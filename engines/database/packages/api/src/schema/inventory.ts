@@ -372,6 +372,13 @@ export const InventoryRecordSchema = z
       .string()
       .optional()
       .describe('Recommended target platform'),
+    recLicenseModel: z
+      .string()
+      .optional()
+      .describe(
+        'Recommended license model (li = License Included, byom = Bring Your ' +
+          'Own Media, byol = Bring Your Own License)',
+      ),
     recTargetVersion: z
       .number()
       .optional()
@@ -640,6 +647,7 @@ export const ASSESSMENT_STATUS_FIELDS: (keyof IInventoryRecord)[] = [
  */
 export const RECOMMENDATION_FIELDS: (keyof IInventoryRecord)[] = [
   'recTargetPlatform',
+  'recLicenseModel',
   'recTargetVersion',
   'recIsUpgradeRequired',
   'recUpgradeNotes',

@@ -1,20 +1,21 @@
+import type {
+  EditSource,
+  IFieldChangeEntry,
+  IRevisionHistory,
+  IRevisionMetadata,
+} from '../schema/revision-history.js';
+import {
+  buildRecommendationOverrides,
+  findActiveManualOverrides,
+  findOverriddenManualEdits,
+  scanFieldEditStates,
+} from './assessment-overrides.js';
 /**
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { describe, it, expect } from 'vitest';
-import {
-  scanFieldEditStates,
-  findOverriddenManualEdits,
-  findActiveManualOverrides,
-  buildRecommendationOverrides,
-} from './assessment-overrides.js';
-import type {
-  IRevisionHistory,
-  IRevisionMetadata,
-  EditSource,
-  IFieldChangeEntry,
-} from '../schema/revision-history.js';
+import { describe, expect, it } from 'vitest';
+
 import type { IInventoryRecord } from '../schema/inventory.js';
 
 const MIGRATION_ID = '00000000-0000-0000-0000-000000000000';
@@ -172,9 +173,66 @@ describe('buildRecommendationOverrides', () => {
     ).toBeUndefined();
   });
 
-  // Route A is gone, so a stored recStorageRoute (from an older inventory) is
-  // no lever and must not reach the assessment as an override.
-  it('does not map a stored recStorageRoute to any override', () => {
+  it('maps an overridden recLicenseModel to the licenseModel override key', () => {
+    const withLicense = {
+      ...record,
+      recLicenseModel: 'byom',
+    } as unknown as IInventoryRecord;
+    const overrides = buildRecommendationOverrides(
+      withLicense,
+      new Set(['recLicenseModel']),
+    );
+    expect(overrides).toEqual({ licenseModel: 'byom' });
+  });
+
+  describe('recTargetPlatform normalization', () => {
+    const platform = (value: string) =>
+      buildRecommendationOverrides(
+        { ...record, recTargetPlatform: value } as unknown as IInventoryRecord,
+        new Set(['recTargetPlatform']),
+      );
+
+    it('passes a platform-only value through without a license model', () => {
+      expect(platform('rds-custom')).toEqual({ targetPlatform: 'rds-custom' });
+    });
+
+    it('splits a legacy combined value into platform + license model', () => {
+      expect(platform('rds-li')).toEqual({
+        targetPlatform: 'rds',
+        licenseModel: 'li',
+      });
+      expect(platform('rds-byol')).toEqual({
+        targetPlatform: 'rds',
+        licenseModel: 'byol',
+      });
+      // Legacy `rds-byom` only ever meant RDS Custom BYOM.
+      expect(platform('rds-byom')).toEqual({
+        targetPlatform: 'rds-custom',
+        licenseModel: 'byom',
+      });
+    });
+
+    it('lets an explicit recLicenseModel override win over the legacy value', () => {
+      const overrides = buildRecommendationOverrides(
+        {
+          ...record,
+          recTargetPlatform: 'rds-li',
+          recLicenseModel: 'byom',
+        } as unknown as IInventoryRecord,
+        new Set(['recTargetPlatform', 'recLicenseModel']),
+      );
+      expect(overrides).toEqual({
+        targetPlatform: 'rds',
+        licenseModel: 'byom',
+      });
+    });
+
+    it('ignores an unrecognised platform value', () => {
+      expect(platform('aurora')).toBeUndefined();
+    });
+  });
+
+  it('maps an overridden recStorageRoute to the storageRoute override key', () => {
     const withRoute = {
       ...record,
       recStorageRoute: 'route-a-efs-bridge',

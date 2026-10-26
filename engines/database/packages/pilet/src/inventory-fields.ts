@@ -187,6 +187,12 @@ const COMMON_FIELDS: FieldDef[] = [
     type: 'string',
   },
   {
+    key: 'recLicenseModel',
+    labelKey: 'fields.recLicenseModel.label',
+    descriptionKey: 'fields.recLicenseModel.description',
+    type: 'string',
+  },
+  {
     key: 'recTargetVersion',
     labelKey: 'fields.recTargetVersion.label',
     descriptionKey: 'fields.recTargetVersion.description',
@@ -376,6 +382,7 @@ const COMMON_FIELD_GROUPS: FieldGroup[] = [
       'assessmentStatus',
       'assessmentStatusReason',
       'recTargetPlatform',
+      'recLicenseModel',
       'recTargetVersion',
       'recIsUpgradeRequired',
       'recUpgradeNotes',
@@ -1229,6 +1236,18 @@ const SQLSERVER_ONLY_FIELDS: FieldDef[] = [
     type: 'boolean',
   },
   {
+    key: 'requiresSSRS',
+    labelKey: 'fields.sqlserver.requiresSSRS.label',
+    descriptionKey: 'fields.sqlserver.requiresSSRS.description',
+    type: 'boolean',
+  },
+  {
+    key: 'requiresSSAS',
+    labelKey: 'fields.sqlserver.requiresSSAS.label',
+    descriptionKey: 'fields.sqlserver.requiresSSAS.description',
+    type: 'boolean',
+  },
+  {
     key: 'isRebuildingIndexesOnlineRequired',
     labelKey: 'fields.sqlserver.isRebuildingIndexesOnlineRequired.label',
     descriptionKey:
@@ -1341,6 +1360,8 @@ const SQLSERVER_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'osLevelAccessRequired',
       'systemAccessRequired',
       'softwareAssuranceAvailable',
+      'requiresSSRS',
+      'requiresSSAS',
       'isReadReplicaRequired',
       'readReplicaCount',
       'isRebuildingIndexesOnlineRequired',
@@ -1537,6 +1558,8 @@ export const SQLSERVER_TAB_COLUMNS = {
     'osLevelAccessRequired',
     'systemAccessRequired',
     'softwareAssuranceAvailable',
+    'requiresSSRS',
+    'requiresSSAS',
     'isReadReplicaRequired',
     'readReplicaCount',
     'isRebuildingIndexesOnlineRequired',
@@ -1560,6 +1583,7 @@ export const ASSESSMENT_STATUS_COLUMNS: (keyof InventoryRecord)[] = [
 /** Recommendation columns (populated by assessment) */
 export const RECOMMENDATION_COLUMNS: (keyof InventoryRecord)[] = [
   'recTargetPlatform',
+  'recLicenseModel',
   'recTargetVersion',
   'recIsUpgradeRequired',
   'recUpgradeNotes',

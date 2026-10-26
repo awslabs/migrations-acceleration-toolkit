@@ -168,7 +168,8 @@ describe('SQL Server RDS Custom minimum version floor', () => {
     );
 
     expect(result.error).toBeUndefined();
-    expect(result.target?.target).toBe('rds-li');
+    expect(result.target?.target).toBe('rds');
+    expect(result.target?.licenseModel).toBe('li');
     const criteria = filterInstanceTypes.mock.calls[0][0] as {
       engine: string;
       engineVersion: string;

@@ -6,6 +6,7 @@ import type { IInventoryRecord } from '../schema/inventory.js';
 import type { IRevisionHistory } from '../schema/revision-history.js';
 import {
   RECOMMENDATION_OVERRIDE_KEYS,
+  normalizeTargetPlatform,
   type RecommendationOverrides,
 } from '../assessment-workflows/types.js';
 
@@ -128,6 +129,24 @@ export function buildRecommendationOverrides(
     if (!overrideKey) continue; // not a lever field — ignore
     const value = (record as Record<string, unknown>)[fieldKey];
     if (value === undefined || value === null) continue;
+    // `recTargetPlatform` used to carry the license model too (`rds-li`,
+    // `rds-byom`, …). Normalize so a value typed against the old vocabulary —
+    // whether hand-edited now or persisted by an earlier assessment — still
+    // produces a valid platform, and contributes its license model unless
+    // `recLicenseModel` was overridden explicitly as well.
+    if (overrideKey === 'targetPlatform' && typeof value === 'string') {
+      const normalized = normalizeTargetPlatform(value);
+      if (!normalized) continue; // unrecognised platform — ignore the override
+      overrides.targetPlatform = normalized.target;
+      if (
+        value !== normalized.target &&
+        !overriddenKeys.has('recLicenseModel')
+      ) {
+        overrides.licenseModel = normalized.licenseModel;
+      }
+      hasOverride = true;
+      continue;
+    }
     (overrides as Record<string, unknown>)[overrideKey] = value;
     hasOverride = true;
   }

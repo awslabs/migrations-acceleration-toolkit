@@ -1,0 +1,286 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/**
+ * End-to-end assessment tests for SQL Server BYOM on regular Amazon RDS:
+ * the platform/license split, the pricing license type sizing is run with,
+ * decision-tree step 4 (the instance-family gate and its License Included
+ * fallback), manual license-model overrides, and that RDS Custom BYOM still
+ * routes to the RDS Custom migration strategies.
+ */
+import type {
+  RdsInstanceSpec,
+  SqlServerAssessmentInput,
+  SqlServerAssessmentQuestionnaires,
+} from '../types';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+function candidate(
+  instanceType: string,
+  vCPU: number,
+  onDemandHourlyUSD: number,
+): RdsInstanceSpec {
+  return {
+    instanceType,
+    vCPU,
+    memoryGiB: vCPU * 8,
+    storageOptions: [
+      {
+        storageType: 'gp3',
+        maxStorageGiB: 16000,
+        maxIops: 256000,
+        maxThroughputMBps: 4000,
+        supportsAdditionalStorageVolumes: false,
+      },
+    ],
+    pricing: { onDemandHourlyUSD, licenseModel: 'Bring your own media' },
+  };
+}
+
+/** BYOM-eligible classes (the newer unbundled families). */
+const byomPool = [candidate('db.m7i.xlarge', 4, 0.356)];
+/** License Included is orderable on every family, including older ones. */
+const liPool = [candidate('db.m5.xlarge', 4, 0.4)];
+
+const filterInstanceTypes = vi.fn(
+  async (criteria: { licenseType: string }): Promise<RdsInstanceSpec[]> =>
+    criteria.licenseType === 'rds-byom' ? byomPool : liPool,
+);
+const selectBestInstance = vi.fn(
+  (instanceTypes: RdsInstanceSpec[]): RdsInstanceSpec =>
+    [...instanceTypes].sort(
+      (a, b) =>
+        (a.pricing?.onDemandHourlyUSD ?? 0) -
+        (b.pricing?.onDemandHourlyUSD ?? 0),
+    )[0],
+);
+const getInstanceSpec = vi.fn();
+
+vi.mock('../rds-client', () => ({
+  getMinStorageByType: async () => ({ gp2: 20, gp3: 20, io1: 20, io2: 20 }),
+  EngineVersionNotAvailableError: class EngineVersionNotAvailableError extends Error {},
+  filterInstanceTypes: (...args: unknown[]) =>
+    filterInstanceTypes(args[0] as { licenseType: string }),
+  selectBestInstance: (...args: unknown[]) =>
+    selectBestInstance(args[0] as RdsInstanceSpec[]),
+  getInstanceSpec: (...args: unknown[]) => getInstanceSpec(...args),
+  resolveReadReplicaCount: vi.fn(() => 0),
+  resolveReadReplicaSizing: vi.fn(),
+  getDeveloperEditionInstanceClasses: vi.fn(),
+}));
+
+const getSqlServerByomInstanceClasses = vi.fn(
+  async () => new Set(['db.m7i.xlarge', 'db.r7i.xlarge']),
+);
+
+vi.mock('../pricing-client', () => ({
+  getInstanceSpecsMapFromPricing: async () =>
+    new Map([
+      ['db.m7i.xlarge', { vCPU: 4, memoryGiB: 32 }],
+      ['db.m5.xlarge', { vCPU: 4, memoryGiB: 32 }],
+    ]),
+  getSqlServerByomInstanceClasses: (...args: unknown[]) =>
+    getSqlServerByomInstanceClasses(...(args as [string, string])),
+}));
+
+const { getSqlServerAssessment } = await import('./assessment.js');
+
+const baseInput: SqlServerAssessmentInput = {
+  databaseVersion: '16',
+  databaseEdition: 'Enterprise Edition',
+  featureUsage: [],
+  biFeatures: [],
+  utilisationMetrics: {
+    vCPUCount: 4,
+    totalMemory: 16,
+    metrics: {
+      cpu: { p95: 0.5 },
+      memory: { utilisationPercentage: 0.5 },
+      iops: { max: 1000, min: 100 },
+      maxThroughput: 100,
+      totalStorage: 200,
+    },
+  },
+};
+
+const baseQuestionnaires: SqlServerAssessmentQuestionnaires = {
+  isCOTSApplication: false,
+  isCompatibleWithMinimumVersion: true,
+  isCOTSApplicationCompatibleWithMinimumSupportedVersion: false,
+  osLevelAccessRequired: false,
+  systemAccessRequired: false,
+  softwareAssuranceAvailable: true,
+  requiresSSRS: false,
+  requiresSSAS: false,
+  isReadReplicaRequired: false,
+  readReplicaCount: 0,
+  isRebuildingIndexesOnlineRequired: false,
+  isUpgradeTo2019OrNewerPlanned: false,
+  allTableHavePK: true,
+  usesSparseColumns: false,
+  usesComputedColumns: false,
+  usesTemporalTables: false,
+  usesColumnLevelEncryption: false,
+  usesClusteredColumnStoreIndex: false,
+  usesMemoryOptimizedTables: false,
+  usesDelayedDurability: false,
+  minimalCutoverDowntimeRequired: false,
+  requireMultiAZ: false,
+  targetAWSRegion: 'ap-southeast-2',
+  environment: 'prod',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  filterInstanceTypes.mockImplementation(async (criteria) =>
+    criteria.licenseType === 'rds-byom' ? byomPool : liPool,
+  );
+  getSqlServerByomInstanceClasses.mockResolvedValue(
+    new Set(['db.m7i.xlarge', 'db.r7i.xlarge']),
+  );
+});
+
+describe('SQL Server assessment — BYOM on regular RDS', () => {
+  it('recommends the RDS platform with the BYOM license model', async () => {
+    const result = await getSqlServerAssessment(baseInput, baseQuestionnaires);
+
+    expect(result.error).toBeUndefined();
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byom' });
+    expect(result.sizing?.instanceType).toBe('db.m7i.xlarge');
+  });
+
+  it('sizes and prices against the BYOM pricing rows on the regular engine', async () => {
+    await getSqlServerAssessment(baseInput, baseQuestionnaires);
+
+    const criteria = filterInstanceTypes.mock.calls[0][0] as {
+      engine: string;
+      licenseType: string;
+    };
+    // Regular RDS engine — BYOM must NOT route through RDS Custom. The engine
+    // suffix is `-se` because this small Enterprise source is downgraded to
+    // Standard by the edition step, which also drives the pricing SKU.
+    expect(criteria.engine).toBe('sqlserver-se');
+    expect(criteria.licenseType).toBe('rds-byom');
+  });
+
+  it('confirms the recommended instance family on the event trail', async () => {
+    const result = await getSqlServerAssessment(baseInput, baseQuestionnaires);
+
+    expect(result.eventTrail.join('\n')).toContain(
+      'Recommended instance db.m7i.xlarge is on BYOM-eligible family m7i',
+    );
+  });
+
+  it('stays on License Included when Software Assurance is unavailable', async () => {
+    const result = await getSqlServerAssessment(baseInput, {
+      ...baseQuestionnaires,
+      softwareAssuranceAvailable: false,
+    });
+
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+      licenseType: 'rds-li',
+    });
+  });
+
+  describe('instance-family gate (decision-tree step 4)', () => {
+    it('falls back to License Included when no BYOM family fits', async () => {
+      // BYOM is published in the region, but no BYOM-priced class satisfies the
+      // sizing requirements.
+      filterInstanceTypes.mockImplementation(async (criteria) =>
+        criteria.licenseType === 'rds-byom' ? [] : liPool,
+      );
+
+      const result = await getSqlServerAssessment(
+        baseInput,
+        baseQuestionnaires,
+      );
+
+      expect(result.error).toBeUndefined();
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+      expect(result.sizing?.instanceType).toBe('db.m5.xlarge');
+      expect(result.eventTrail.join('\n')).toContain(
+        'No BYOM-eligible instance family in ap-southeast-2 satisfies the sizing requirements; falling back to RDS License Included',
+      );
+    });
+
+    it('surfaces the error instead of falling back when the license model was pinned by hand', async () => {
+      filterInstanceTypes.mockImplementation(async (criteria) =>
+        criteria.licenseType === 'rds-byom' ? [] : liPool,
+      );
+
+      const result = await getSqlServerAssessment(
+        baseInput,
+        baseQuestionnaires,
+        { licenseModel: 'byom' },
+      );
+
+      expect(result.error?.code).toBe('SIZING_NO_MATCHING_INSTANCE_FOUND');
+    });
+  });
+
+  describe('manual license-model override', () => {
+    it('forces License Included on a BYOM-eligible record', async () => {
+      const result = await getSqlServerAssessment(
+        baseInput,
+        baseQuestionnaires,
+        { licenseModel: 'li' },
+      );
+
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+      expect(result.eventTrail.join('\n')).toContain(
+        'Using overridden license model: li',
+      );
+      // The BYOM gates are skipped entirely when the reviewer has decided.
+      expect(getSqlServerByomInstanceClasses).not.toHaveBeenCalled();
+    });
+
+    it('forces BYOM on a record with no Software Assurance', async () => {
+      const result = await getSqlServerAssessment(
+        baseInput,
+        { ...baseQuestionnaires, softwareAssuranceAvailable: false },
+        { licenseModel: 'byom' },
+      );
+
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'byom' });
+    });
+  });
+
+  describe('RDS Custom BYOM', () => {
+    const customQuestionnaires: SqlServerAssessmentQuestionnaires = {
+      ...baseQuestionnaires,
+      osLevelAccessRequired: true,
+      minimalCutoverDowntimeRequired: false,
+    };
+
+    it('keeps the custom platform and routes to the custom engine', async () => {
+      const result = await getSqlServerAssessment(
+        baseInput,
+        customQuestionnaires,
+      );
+
+      expect(result.target).toEqual({
+        target: 'rds-custom',
+        licenseModel: 'byom',
+      });
+      expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+        // `-se` after the edition downgrade, as above.
+        engine: 'custom-sqlserver-se',
+        licenseType: 'rds-byom',
+      });
+      // The BYOM gates apply to regular RDS only — RDS Custom BYOM is decided
+      // by Software Assurance alone.
+      expect(getSqlServerByomInstanceClasses).not.toHaveBeenCalled();
+    });
+
+    it('uses the RDS Custom migration strategies, not the managed-RDS ones', async () => {
+      const result = await getSqlServerAssessment(
+        baseInput,
+        customQuestionnaires,
+      );
+
+      expect(result.migration).toBe('native-log-shipping');
+    });
+  });
+});

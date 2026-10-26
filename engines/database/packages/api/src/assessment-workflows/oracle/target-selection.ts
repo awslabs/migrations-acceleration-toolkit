@@ -48,7 +48,7 @@ function decideTarget(
     eventTrail.push(
       'OS level or system access is required, suggesting EC2 with specialist SA consultation...',
     );
-    return { target: 'ec2' };
+    return { target: 'ec2', licenseModel: 'byol' };
   } else {
     eventTrail.push(
       'No OS level or system access required, proceeding with feature compatibility check...',
@@ -73,7 +73,7 @@ function capacityAssessmentForRds(
         eventTrail.push(
           'vCPU limit is met, proceeding with RDS License Included...',
         );
-        return { target: 'rds-li' };
+        return { target: 'rds', licenseModel: 'li' };
       } else {
         eventTrail.push(
           'vCPU limit exceeded, suggesting discussion with AWS DB Specialist SA...',
@@ -86,11 +86,11 @@ function capacityAssessmentForRds(
       }
     } else {
       eventTrail.push('BYOL preferred, proceeding with RDS BYOL...');
-      return { target: 'rds-byol' };
+      return { target: 'rds', licenseModel: 'byol' };
     }
   }
   eventTrail.push('Capacity exceeds RDS limits, suggesting EC2...');
-  return { target: 'ec2' };
+  return { target: 'ec2', licenseModel: 'byol' };
 }
 
 function checkFeatureCompatibility(
@@ -131,7 +131,7 @@ function checkFeatureCompatibility(
     eventTrail.push(
       'Unsupported features detected, suggesting EC2 with specialist SA consultation...',
     );
-    return { target: 'ec2' };
+    return { target: 'ec2', licenseModel: 'byol' };
   } else {
     eventTrail.push(
       'All features are supported, proceeding with RDS assessment...',

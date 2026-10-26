@@ -164,7 +164,8 @@ describe('decideOracleTarget', () => {
         { ...baseInput, preferLicenseIncluded: false },
         trail,
       );
-      expect(result.target).toBe('rds-byol');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('byol');
     });
 
     it('recommends RDS License Included when within the 16-vCPU limit', () => {
@@ -177,7 +178,8 @@ describe('decideOracleTarget', () => {
         },
         trail,
       );
-      expect(result.target).toBe('rds-li');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('li');
     });
 
     it('throws when license-included is preferred but vCPU exceeds 16', () => {

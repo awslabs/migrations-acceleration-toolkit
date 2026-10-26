@@ -58,11 +58,22 @@ function AssessmentStatusBadge({ status }: { status: string | undefined }) {
 const SLICE_COLORS: Record<string, string> = {
   // Assessment failure — always red
   Failed: '#d13212',
-  // Target platforms — blues and purples, no success/warning connotations
-  'rds-li': '#0972d3', // AWS blue
-  'rds-byol': '#5a6ea1', // slate blue
-  'rds-custom': '#8456ce', // purple
-  ec2: '#3d5a99', // deep blue
+  // Platform + license model — blues and purples, no success/warning
+  // connotations. Keys match the `<platform> (<license>)` slice labels, with the
+  // legacy combined `recTargetPlatform` values kept so inventories assessed
+  // before the platform/license split still colour correctly.
+  'rds (li)': '#0972d3', // AWS blue
+  'rds (byom)': '#2ea597', // teal
+  'rds (byol)': '#5a6ea1', // slate blue
+  'rds-custom (li)': '#8456ce', // purple
+  'rds-custom (byom)': '#a26fe0', // light purple
+  'rds-custom (byol)': '#6b4ba8', // deep purple
+  'ec2 (byol)': '#3d5a99', // deep blue
+  'rds-li': '#0972d3',
+  'rds-byol': '#5a6ea1',
+  'rds-byom': '#a26fe0',
+  'rds-custom': '#8456ce',
+  ec2: '#3d5a99',
   // Not yet assessed
   'Not Assessed': '#879596',
 };
@@ -102,7 +113,7 @@ const MigrationOverviewContent: React.FC<{
   // ── Unified pie data ────────────────────────────────────────────────────────
   // Per record:
   //   - assessmentStatus === 'failure' → error code label (all red shades)
-  //   - recTargetPlatform present      → platform name (coloured by platform)
+  //   - recTargetPlatform present      → "platform (license model)" slice
   //   - otherwise                      → "Not Assessed" (grey)
   //
   // Failed slices are broken down by assessmentErrorCode so users can see
@@ -121,7 +132,12 @@ const MigrationOverviewContent: React.FC<{
           : 'Incomplete';
         failure = true;
       } else if (r.recTargetPlatform) {
-        key = r.recTargetPlatform;
+        // Platform and license model are separate recommendation fields, so the
+        // slice reports both — otherwise an RDS BYOM and an RDS License
+        // Included recommendation would be indistinguishable.
+        key = r.recLicenseModel
+          ? `${r.recTargetPlatform} (${r.recLicenseModel})`
+          : r.recTargetPlatform;
       } else {
         key = 'Not Assessed';
       }
@@ -233,8 +249,12 @@ const MigrationOverviewContent: React.FC<{
                     id: 'recTargetPlatform',
                     header: t('migrationOverview.target'),
                     cell: (item: InventoryRecord) =>
-                      item.recTargetPlatform ?? '—',
-                    width: 100,
+                      item.recTargetPlatform
+                        ? item.recLicenseModel
+                          ? `${item.recTargetPlatform} (${item.recLicenseModel})`
+                          : item.recTargetPlatform
+                        : '—',
+                    width: 140,
                   },
                   {
                     id: 'recInstanceType',

@@ -3,7 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  DeploymentEnvironment,
+  DeploymentEnvironmentSchema,
   MaxCapacity,
+  RdsLicenseModel,
+  SqlServerEdition,
   SqlServerUtilisationMetrics,
   TargetAssessmentResult,
 } from '../types';
@@ -16,6 +20,7 @@ import {
   calculatevCPURequirements,
 } from './sizing-rds';
 
+import { getSqlServerByomInstanceClasses } from '../pricing-client';
 import { sqlServerConfig } from './config';
 
 interface TargetAssessmentInput {
@@ -25,6 +30,32 @@ interface TargetAssessmentInput {
   utilisationMetrics: SqlServerUtilisationMetrics;
   softwareAssuranceAvailable: boolean;
   biFeaturesInUse: string[];
+}
+
+/**
+ * Inputs to the BYOM eligibility decision for a record already routed to
+ * regular Amazon RDS.
+ *
+ * Deliberately separate from `TargetAssessmentInput`: the gates key off the
+ * *recommended* edition and major version, which are only known after the
+ * version-upgrade and edition-downgrade steps have run — i.e. after the
+ * platform decision.
+ */
+interface ByomEligibilityInput {
+  /** Recommended (post-downgrade / non-prod Developer) edition. */
+  recommendedEdition: SqlServerEdition;
+  /** Recommended (post-upgrade) SQL Server major version. */
+  recommendedMajorVersion: number;
+  /** Target AWS region for the migration. */
+  region: string;
+  /** Whether the workload requires SQL Server Reporting Services. */
+  requiresSSRS: boolean;
+  /** Whether the workload requires SQL Server Analysis Services. */
+  requiresSSAS: boolean;
+  /** Whether the customer has active Microsoft Software Assurance. */
+  softwareAssuranceAvailable: boolean;
+  /** Deployment environment; Developer Edition is only viable off production. */
+  environment?: DeploymentEnvironment;
 }
 
 function decideTarget(
@@ -88,7 +119,7 @@ function assessVersionAndUpgradePath(
   eventTrail.push(
     `Source version is ${input.version} which is older than SQL Server 2019 (15) detected, suggesting EC2...`,
   );
-  return { target: 'ec2' };
+  return { target: 'ec2', licenseModel: 'byol' };
 }
 
 function checkFeatureCompatibility(
@@ -139,8 +170,12 @@ function capacityAssessmentForRds(
         'target-selection',
       );
     } else {
+      // Platform decided. The license model (License Included vs BYOM) is
+      // resolved later by `assessByomEligibility`, once the recommended edition
+      // and major version are known; 'li' is the provisional default so a
+      // record is never left without a license model.
       eventTrail.push('All checks passed, proceeding with RDS...');
-      return { target: 'rds-li' };
+      return { target: 'rds', licenseModel: 'li' };
     }
   } else {
     eventTrail.push(
@@ -167,12 +202,12 @@ function capacityAssessmentForRdsCustom(
       eventTrail.push(
         'Software Assurance available, proceeding with RDS Custom for SQL Server BYOM...',
       );
-      return { target: 'rds-byom' };
+      return { target: 'rds-custom', licenseModel: 'byom' };
     } else {
       eventTrail.push(
         'Software Assurance not available, proceeding with RDS Custom for SQL Server License Included...',
       );
-      return { target: 'rds-custom' };
+      return { target: 'rds-custom', licenseModel: 'li' };
     }
   } else {
     eventTrail.push(
@@ -209,4 +244,150 @@ function isWithinRdsCapacity(
   );
 }
 
-export { decideTarget };
+/**
+ * The pricing-dataset `databaseEdition` a recommended edition is costed under.
+ * BYOM is only published for Standard and Enterprise; Web has no BYOM offering.
+ */
+function byomPricingEdition(
+  edition: SqlServerEdition,
+): 'Enterprise' | 'Standard' | undefined {
+  if (edition === 'enterprise-edition') return 'Enterprise';
+  if (edition === 'standard-edition') return 'Standard';
+  return undefined;
+}
+
+/**
+ * Decide the license model for a record already routed to **regular Amazon RDS**
+ * (BYOM on RDS Custom is decided in `capacityAssessmentForRdsCustom`, which has
+ * no edition/version/region constraints).
+ *
+ * Gates, in order, each falling back to License Included:
+ *  1. edition — Enterprise or Standard, or Developer outside production;
+ *  2. recommended major version — 2019 / 2022 / 2025;
+ *  3. no SSRS / SSAS requirement (neither runs under BYOM);
+ *  4. the target region publishes BYOM prices for the recommended edition;
+ *  5. active Software Assurance (License Mobility is what makes BYOM legal).
+ *
+ * Gate 4 reads published pricing rather than
+ * `DescribeOrderableDBInstanceOptions`: `bring-your-own-media` is a valid
+ * license model there, but it returns no orderable options until the account
+ * completes the BYOM own-media prerequisite, whereas the pricing dataset
+ * enumerates exactly where AWS offers BYOM.
+ *
+ * Developer Edition skips the Software Assurance gate: AWS already publishes the
+ * Developer engines as "Bring your own media" and the Developer licence is free,
+ * so there is no Software Assurance precondition to check.
+ */
+async function assessByomEligibility(
+  input: ByomEligibilityInput,
+  eventTrail: string[],
+): Promise<RdsLicenseModel> {
+  eventTrail.push(
+    'Assessing BYOM (Bring Your Own Media) eligibility for the RDS recommendation...',
+  );
+
+  const isDeveloper = input.recommendedEdition === 'developer-edition';
+  const isProd = input.environment === DeploymentEnvironmentSchema.enum.prod;
+
+  // Gate 1: edition.
+  if (isDeveloper && isProd) {
+    eventTrail.push(
+      'Recommended edition is Developer Edition in a production environment, which is not licensed for production use; falling back to RDS License Included...',
+    );
+    return 'li';
+  }
+  const pricingEdition = isDeveloper
+    ? undefined
+    : byomPricingEdition(input.recommendedEdition);
+  if (!isDeveloper && !pricingEdition) {
+    eventTrail.push(
+      `Recommended edition ${input.recommendedEdition} has no BYOM offering (BYOM covers Enterprise, Standard and Developer only); falling back to RDS License Included...`,
+    );
+    return 'li';
+  }
+
+  // Gate 2: recommended major version.
+  const byomVersions: readonly number[] =
+    sqlServerConfig.byomSupportedMajorVersions;
+  if (!byomVersions.includes(input.recommendedMajorVersion)) {
+    eventTrail.push(
+      `Recommended SQL Server major version ${input.recommendedMajorVersion} is not offered with BYOM (supported: ${sqlServerConfig.byomSupportedMajorVersions.join(', ')}); falling back to RDS License Included...`,
+    );
+    return 'li';
+  }
+
+  // Gate 3: SSRS / SSAS.
+  if (input.requiresSSRS || input.requiresSSAS) {
+    const required = [
+      input.requiresSSRS ? 'SSRS' : undefined,
+      input.requiresSSAS ? 'SSAS' : undefined,
+    ]
+      .filter(Boolean)
+      .join(' and ');
+    eventTrail.push(
+      `Workload requires ${required}, which RDS does not offer under BYOM; falling back to RDS License Included...`,
+    );
+    return 'li';
+  }
+
+  // Gate 4: region. Developer is published under its own editions, which the
+  // Developer sizing/pricing path resolves; only Enterprise/Standard need the
+  // BYOM region probe.
+  if (pricingEdition) {
+    // A pricing-dataset failure must not fail the assessment: BYOM is an
+    // optimisation on top of a recommendation that is already valid under
+    // License Included, so an unanswerable probe degrades to License Included
+    // with the reason on the trail (the same way the cost features degrade).
+    let byomClasses: Set<string>;
+    try {
+      byomClasses = await getSqlServerByomInstanceClasses(
+        input.region,
+        pricingEdition,
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      eventTrail.push(
+        `Unable to determine BYOM availability in ${input.region} (${message}); falling back to RDS License Included...`,
+      );
+      return 'li';
+    }
+    if (byomClasses.size === 0) {
+      eventTrail.push(
+        `AWS publishes no SQL Server ${pricingEdition} BYOM pricing in ${input.region}, so BYOM is not offered there; falling back to RDS License Included...`,
+      );
+      return 'li';
+    }
+    const families = Array.from(
+      new Set(
+        Array.from(byomClasses)
+          .map((cls) => cls.split('.')[1])
+          .filter(Boolean),
+      ),
+    ).sort();
+    eventTrail.push(
+      `BYOM is offered for SQL Server ${pricingEdition} in ${input.region} on instance families: ${families.join(', ')}`,
+    );
+  }
+
+  // Gate 5: Software Assurance.
+  if (isDeveloper) {
+    eventTrail.push(
+      'Recommended edition is Developer Edition, which AWS offers as Bring Your Own Media with no Software Assurance precondition; proceeding with RDS BYOM...',
+    );
+    return 'byom';
+  }
+  if (!input.softwareAssuranceAvailable) {
+    eventTrail.push(
+      'Microsoft Software Assurance is not available, so License Mobility cannot be used; falling back to RDS License Included...',
+    );
+    return 'li';
+  }
+
+  eventTrail.push(
+    'All BYOM checks passed (edition, version, no SSRS/SSAS, region and active Software Assurance); proceeding with RDS BYOM...',
+  );
+  return 'byom';
+}
+
+export { assessByomEligibility, decideTarget };
+export type { ByomEligibilityInput };

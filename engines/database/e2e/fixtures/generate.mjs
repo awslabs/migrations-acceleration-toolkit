@@ -398,7 +398,8 @@ function buildSqlServer() {
         Environment: 'prod',
       }),
     ),
-    // 6) RDS Custom / BYOM: OS-level access + software assurance → rds-byom.
+    // 6) RDS Custom / BYOM: OS-level access + software assurance → platform
+    //    `rds-custom` with license model `byom`.
     scenarioRow(
       base,
       withDefaults({

@@ -16,6 +16,7 @@
  * target to the source vCPUs rather than shrinking it again.
  */
 import type { IInventoryRecord } from '../schema/inventory.js';
+import { normalizeTargetPlatform } from '../assessment-workflows/types.js';
 import {
   DBC_MODEL,
   type DbcEdition,
@@ -112,7 +113,14 @@ export function dbcTargetEdition(record: IInventoryRecord): DbcEdition {
 export function dbcTargetLicenseModel(
   record: IInventoryRecord,
 ): DbcLicenseModel {
-  if (record.recTargetPlatform === 'rds-li') return 'LI';
+  // `recLicenseModel` is the authoritative field; fall back to the legacy
+  // combined `recTargetPlatform` for records assessed before the split.
+  const licenseModel =
+    record.recLicenseModel ??
+    normalizeTargetPlatform(record.recTargetPlatform ?? '')?.licenseModel;
+  if (licenseModel === 'li') return 'LI';
+  if (licenseModel === 'byom') return 'BYOM';
+  if (licenseModel === 'byol') return isSqlServer(record) ? 'BYOM' : 'BYOL';
   return isSqlServer(record) ? 'BYOM' : 'BYOL';
 }
 
