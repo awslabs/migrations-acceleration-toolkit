@@ -25,7 +25,12 @@ import {
   MigrationExecutionSettingsSchema,
   nativeBackupSettings,
 } from '../schema/execution-settings.js';
-import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
+import type {
+  MigrationDecisionOutput,
+  RdsLicenseModel,
+  StorageRoute,
+} from '../assessment-workflows/types.js';
+import { normalizeTargetPlatform } from '../assessment-workflows/types.js';
 import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
 import { checkTargetEngineVersionOffered } from '../assessment-workflows/oracle/target-engine-version.js';
 import {
@@ -112,56 +117,22 @@ import { TaskTokenInputSchema } from '../schema/task.js';
 
 // ─── IaC Generation Context ─────────────────────────────────────────────────
 
-const IAC_TARGETS = ['ec2', 'rds-custom', 'rds-li', 'rds-byol'] as const;
-export type IacTarget = (typeof IAC_TARGETS)[number];
-
-/** RDS Custom with the customer's own media is built as RDS Custom. */
-function iacTargetOf({
-  dbIdentifier,
-  recTargetPlatform,
-}: IInventoryRecord): IacTarget {
-  const target = recTargetPlatform || 'rds-byol';
-  if (target === 'rds-byom') return 'rds-custom';
-  const known = IAC_TARGETS.find((iacTarget) => iacTarget === target);
-  if (!known) {
-    throw new Error(
-      `${dbIdentifier}'s target platform, ${target}, isn't one Generate IaC builds: ${IAC_TARGETS.join(', ')}.`,
-    );
+/**
+ * The CDK expression for an RDS instance's `licenseModel`.
+ *
+ * `rds.LicenseModel` has no BYOM member (CDK's enum predates RDS BYOM for SQL
+ * Server), so BYOM is emitted as the raw CloudFormation value cast through the
+ * enum type — the L2 passes it straight to the resource property.
+ */
+function cdkLicenseModelExpression(licenseModel: RdsLicenseModel): string {
+  switch (licenseModel) {
+    case 'li':
+      return 'rds.LicenseModel.LICENSE_INCLUDED';
+    case 'byom':
+      return "'bring-your-own-media' as rds.LicenseModel";
+    default:
+      return 'rds.LicenseModel.BRING_YOUR_OWN_LICENSE';
   }
-  return known;
-}
-
-function databaseStackName(projectName: string, target: IacTarget): string {
-  assertProjectName(projectName, 'the database stack name');
-  return `${projectName}-${target === 'rds-li' || target === 'rds-byol' ? 'rds' : target}`;
-}
-
-/** The project's stacks, and what deletes its migration stacks at Clean up. */
-export function stackLayout(
-  projectName: string,
-  region: string,
-  target: IacTarget,
-  capabilities: SyncStackCapabilities,
-): Pick<
-  IacGenerationContext,
-  | 'migrationStackName'
-  | 'migrationSyncStackName'
-  | 'databaseStackName'
-  | 'needsEgressSubnets'
-  | 'needsSyncStack'
-  | 'cleanUpCommands'
-> {
-  const withSyncStack = needsSyncStack(capabilities);
-  return {
-    migrationStackName: migrationStackName(projectName),
-    migrationSyncStackName: migrationSyncStackName(projectName),
-    databaseStackName: databaseStackName(projectName, target),
-    needsEgressSubnets: withSyncStack || target === 'ec2',
-    needsSyncStack: withSyncStack,
-    cleanUpCommands: migrationStacksDeletionCommands(projectName, region, {
-      withSyncStack,
-    }),
-  };
 }
 
 interface IacGenerationContext {
@@ -176,10 +147,7 @@ interface IacGenerationContext {
   region: string;
   sourceEngine: SourceEngine;
   engineLabel: string;
-  target: IacTarget;
-  migrationStackName: string;
-  migrationSyncStackName: string;
-  databaseStackName: string;
+  target: 'ec2' | 'rds-custom' | 'rds';
   targetVersion: number;
   customEngine: string;
   dbPort: number;
@@ -208,7 +176,14 @@ interface IacGenerationContext {
   memoryGiB: number;
   edition: 'enterprise-edition' | 'standard-edition';
   cdkEngine: string;
-  licenseModel: 'LICENSE_INCLUDED' | 'BRING_YOUR_OWN_LICENSE';
+  /**
+   * The CDK expression rendered for the RDS instance's `licenseModel`.
+   *
+   * A full expression rather than an enum member name because SQL Server BYOM
+   * has no `rds.LicenseModel` member: CDK's enum predates it, so the raw
+   * CloudFormation value is cast through the enum type instead.
+   */
+  licenseModel: string;
   /**
    * The Target RDS service name MAT's connect strings use, emitted as the RDS
    * stack's `DatabaseName` Output. rds-stack leaves CDK's `databaseName` unset
@@ -524,7 +499,16 @@ export function buildIacGenerationContext(
     record.dbIdentifier,
     record.recInstanceType || 'db.r5.large',
   );
-  const target = iacTargetOf(record);
+  // `recTargetPlatform` is platform-only, but records assessed before the
+  // platform/license split still carry combined values (`rds-li`, `rds-byom`,
+  // …), so normalize and take the license model from `recLicenseModel` when the
+  // assessment supplied one.
+  const normalizedTarget = normalizeTargetPlatform(
+    record.recTargetPlatform || '',
+  ) ?? { target: 'rds' as const, licenseModel: 'byol' as const };
+  const target = normalizedTarget.target;
+  const licenseModel = (record.recLicenseModel ??
+    normalizedTarget.licenseModel) as RdsLicenseModel;
   const edition = (record.recEdition ||
     'enterprise-edition') as IacGenerationContext['edition'];
   const targetVersion = resolveTargetVersion(record);
@@ -646,8 +630,7 @@ export function buildIacGenerationContext(
     memoryGiB: record.recInstanceMemoryGib || record.clusterTotalMemoryGb || 32,
     edition,
     cdkEngine: profile.cdk.engine(edition, targetVersion),
-    licenseModel:
-      target === 'rds-li' ? 'LICENSE_INCLUDED' : 'BRING_YOUR_OWN_LICENSE',
+    licenseModel: cdkLicenseModelExpression(licenseModel),
     targetServiceName: DEFAULT_TARGET_SERVICE_NAME,
     // The Assessment's decision, which the pricing estimate is also built on —
     // not the Source's `haSetup`, which the Collector writes as 'None' (never
@@ -747,8 +730,7 @@ export async function generateCdkProject(
 
   // Remove inapplicable stack templates based on target
   const stacksToRemove: Record<string, string[]> = {
-    'rds-li': ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
-    'rds-byol': ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
+    rds: ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
     'rds-custom': ['src/stacks/rds-stack.ts', 'src/stacks/ec2-stack.ts'],
     ec2: ['src/stacks/rds-stack.ts', 'src/stacks/rds-custom-stack.ts'],
   };

@@ -17,6 +17,7 @@ import {
   StorageType,
 } from './types';
 import {
+  BYOM_OCPU_LICENSE_EDITIONS,
   DEVELOPER_PRICING_EDITIONS,
   getInstanceSpecsFromPricing,
   getInstanceSpecsMapFromPricing,
@@ -1289,8 +1290,15 @@ export async function computeLicensePricing(
   // minimum. Multi-AZ doubles the Windows OS license (one per instance), but
   // the SQL Server license is billed once regardless of deployment option, so
   // it stays at the single-instance price.
+  //
+  // When AWS publishes no SQL Server rate for the edition the engine license is
+  // not AWS-billed at all — BYOM (customer-supplied media under Software
+  // Assurance) and the Developer editions (free licence). Report zero billable
+  // SQL Server vCPU in that case rather than the 4-vCPU floor, so the breakdown
+  // does not imply a charge that was never made.
   const windowsBillableVCpu = vcpu * instanceMultiplier;
-  const sqlServerBillableVCpu = Math.max(vcpu, SQL_SERVER_MIN_LICENSED_VCPU);
+  const sqlServerBillableVCpu =
+    sqlServerRate === 0 ? 0 : Math.max(vcpu, SQL_SERVER_MIN_LICENSED_VCPU);
 
   const windowsHourlyUSD = windowsRate * windowsBillableVCpu;
   const sqlServerHourlyUSD = sqlServerRate * sqlServerBillableVCpu;
@@ -1389,9 +1397,17 @@ export async function getInstancePricing(
       }
       // Regular RDS: match by licenseModel and never fall through to a Custom
       // SKU (whose price differs and whose licenseModel is "NA").
-      return (
-        item.deploymentModel !== 'Custom' && item.licenseModel === licenseModel
-      );
+      if (item.deploymentModel === 'Custom') return false;
+      if (item.licenseModel !== licenseModel) return false;
+      // For SQL Server, pin the edition too. "Bring your own media" is shared
+      // by the BYOM rows of the requested edition AND by the Developer editions
+      // ('Enterprise Developer' / 'Standard Developer'), which are priced from
+      // their own SKUs; matching on licenseModel alone would let a Developer row
+      // represent a Standard/Enterprise BYOM recommendation.
+      if (databaseEngine === 'SQL Server' && sqlEdition) {
+        return item.databaseEdition === sqlEdition;
+      }
+      return true;
     });
 
     if (items.length === 0) {
@@ -1457,22 +1473,31 @@ export async function getInstancePricing(
     const instanceMultiplier = isMultiAZ ? 2 : 1;
 
     // For unbundled SQL Server instances the instance hour is compute-only, so
-    // the separately-billed license fee must be added on top. This covers both
-    // license-included instances (Windows + SQL Server) and the 2025 Developer
-    // editions, which are unbundled "Bring your own media": AWS publishes a
-    // Windows OS rate for 'Enterprise Developer'/'Standard Developer' and no SQL
-    // Server rate (the Developer license is free), so omitting this would
-    // under-report the true cost by the Windows charge.
+    // the separately-billed license fee must be added on top. Three cases:
+    //  - License Included → Windows + SQL Server, both per vCPU-hour;
+    //  - BYOM → Windows ONLY. The customer supplies the SQL Server media under
+    //    License Mobility / Software Assurance, so AWS publishes a Windows rate
+    //    under 'Enterprise - BYOM' / 'Standard - BYOM' and no SQL Server rate.
+    //    The compute rate itself is identical to the License Included unbundled
+    //    rate, so the SQL Server fee is exactly what BYOM saves — omitting the
+    //    Windows charge here would under-report the true cost;
+    //  - the 2025 Developer editions, also unbundled "Bring your own media":
+    //    Windows rate published under 'Enterprise Developer'/'Standard
+    //    Developer', no SQL Server rate (the Developer license is free).
+    const isByom =
+      baseItem.licenseModel === 'Bring your own media' && !isDeveloper;
     let licensePricing: RdsLicensePricing | undefined;
     if (
       databaseEngine === 'SQL Server' &&
       baseItem.unbundledLicensing === true &&
-      (baseItem.licenseModel === 'License included' || isDeveloper) &&
+      (baseItem.licenseModel === 'License included' || isByom || isDeveloper) &&
       sqlEdition
     ) {
       licensePricing = await computeLicensePricing(
         region,
-        sqlEdition,
+        isByom
+          ? (BYOM_OCPU_LICENSE_EDITIONS[sqlEdition] ?? sqlEdition)
+          : sqlEdition,
         baseItem.vcpu,
         instanceMultiplier,
       );

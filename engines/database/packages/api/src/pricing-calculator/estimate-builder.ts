@@ -25,6 +25,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { IInventoryRecord } from '../schema/inventory.js';
+import { normalizeTargetPlatform } from '../assessment-workflows/types.js';
 import {
   fallbackCalculatorConfig,
   type EngineKey,
@@ -122,17 +123,24 @@ function deploymentOption(requireMultiAZ: boolean | undefined): string {
 }
 
 /**
- * License Model label. recTargetPlatform encodes the license model:
- *  - `rds-li` → License included
- *  - `rds-byol` / `rds-byom` → bring-your-own (engine-specific label)
+ * License Model label, from the recommendation's `recLicenseModel`:
+ *  - `li`   → License included
+ *  - `byom` → Bring your own media (SQL Server)
+ *  - `byol` → Bring your own license (engine-specific label)
  * These match the AWS pricing-dataset licenseModel strings (see
- * `pricingLicenseModel` in rds-client.ts).
+ * `pricingLicenseModel` in rds-client.ts). Records assessed before the
+ * platform/license split carry the model inside `recTargetPlatform`, so that is
+ * normalized as a fallback.
  */
 function licenseModel(
   engine: EngineKey,
+  recLicenseModel: string | undefined,
   recTargetPlatform: string | undefined,
 ): string {
-  if (recTargetPlatform === 'rds-li') return 'License included';
+  const resolved =
+    recLicenseModel ??
+    normalizeTargetPlatform(recTargetPlatform ?? '')?.licenseModel;
+  if (resolved === 'li') return 'License included';
   return engine === 'sqlserver'
     ? 'Bring your own media'
     : 'Bring your own license';
@@ -304,7 +312,11 @@ export function buildCalculatorEstimate(
   const regionName = regionDisplayName(regionCode);
 
   const multiAz = deploymentOption(record.recRequireMultiAZ);
-  const license = licenseModel(engine, record.recTargetPlatform);
+  const license = licenseModel(
+    engine,
+    record.recLicenseModel,
+    record.recTargetPlatform,
+  );
   const edition = databaseEdition(engine, record.recEdition);
   // Unbundled Licensing = TRUE is only valid for instance types the calculator
   // prices with separately-billed licensing; sending TRUE for a FALSE-only

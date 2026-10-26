@@ -10,6 +10,9 @@ import {
   SqlServerAssessmentResult,
   SqlServerEdition,
   SqlServerMigrationDecisionOutput,
+  TargetAssessmentResult,
+  isRdsCustomPlatform,
+  pricingLicenseTypeFor,
 } from '../types';
 import {
   SIZING_ERRORS,
@@ -19,7 +22,7 @@ import {
 } from './error';
 
 import { assessVersionUpgrade } from './version-upgrade';
-import { decideTarget } from './target-selection';
+import { assessByomEligibility, decideTarget } from './target-selection';
 import {
   downgradeEdition,
   recommendDeveloperForNonProd,
@@ -99,12 +102,18 @@ async function getSqlServerAssessment(
     // step 2: target assessment.
     // A manual override of the target platform is taken as-is (including 'ec2').
     currentPhase = 'target-selection';
-    let targetAssessment;
+    let targetAssessment: TargetAssessmentResult;
     if (overrides?.targetPlatform !== undefined) {
       eventTrail.push(
         `Using overridden target platform: ${overrides.targetPlatform}`,
       );
-      targetAssessment = { target: overrides.targetPlatform };
+      // The license model defaults to License Included for an overridden
+      // platform and is refined below (either by an explicit `recLicenseModel`
+      // override or, on regular RDS, by the BYOM gates).
+      targetAssessment = {
+        target: overrides.targetPlatform,
+        licenseModel: 'li' as const,
+      };
     } else {
       targetAssessment = decideTarget(
         {
@@ -195,22 +204,45 @@ async function getSqlServerAssessment(
     // feeds the Developer sizing/pricing constraints.
     const sizingEdition = downgradeAssessment as SqlServerEdition;
 
+    // step 3b: license model.
+    // Decided here rather than inside target selection because the BYOM gates
+    // key off the RECOMMENDED edition and major version, which are only known
+    // once the version-upgrade and edition-downgrade steps have run. RDS Custom
+    // already resolved its own license model from Software Assurance (it has no
+    // edition/version/region constraints), so only regular RDS is assessed.
+    currentPhase = 'target-selection';
+    if (overrides?.licenseModel !== undefined) {
+      eventTrail.push(
+        `Using overridden license model: ${overrides.licenseModel}`,
+      );
+      targetAssessment.licenseModel = overrides.licenseModel;
+    } else if (targetAssessment.target === 'rds') {
+      targetAssessment.licenseModel = await assessByomEligibility(
+        {
+          recommendedEdition: sizingEdition,
+          recommendedMajorVersion: versionUpgradeAssessment.target,
+          region: questionaires.targetAWSRegion,
+          requiresSSRS: questionaires.requiresSSRS ?? false,
+          requiresSSAS: questionaires.requiresSSAS ?? false,
+          softwareAssuranceAvailable: questionaires.softwareAssuranceAvailable,
+          environment: questionaires.environment,
+        },
+        eventTrail,
+      );
+    }
+
     // step 4: sizing.
-    // Both RDS Custom targets use a `custom-sqlserver-*` engine so they are
-    // priced from the dedicated RDS Custom SKUs: `rds-custom` is RDS Custom
-    // with License Included (AWS-provided media) and `rds-byom` is RDS Custom
-    // with Bring Your Own Media (Customer-provided media). `rds-li` is regular
-    // Amazon RDS. The License-Included vs BYOM distinction is carried by the
-    // sizing `licenseType` (derived from the target) and resolved to the
-    // correct Custom media-type SKU during pricing.
+    // RDS Custom uses a `custom-sqlserver-*` engine so it is priced from the
+    // dedicated RDS Custom SKUs, whose License Included (AWS-provided media) vs
+    // BYOM (Customer-provided media) split is selected by the license model.
+    // Regular RDS prices from the standard SKUs, where the same license model
+    // selects the "License included" or "Bring your own media" rows.
     //
     // The engine's edition suffix comes from the recommended (post-downgrade)
     // edition — not the source edition — so the pricing SKU matches what the
     // recommendation actually proposes (e.g. Standard, not Enterprise).
     currentPhase = 'sizing';
-    const isCustom =
-      targetAssessment.target === 'rds-custom' ||
-      targetAssessment.target === 'rds-byom';
+    const isCustom = isRdsCustomPlatform(targetAssessment.target);
     // Both Enterprise and Developer editions run on the `-ee` engine: Developer
     // Edition is functionally equivalent to Enterprise, and its supported
     // instance classes (m6i/r6i) are only orderable under the `sqlserver-ee`
@@ -230,15 +262,15 @@ async function getSqlServerAssessment(
         ? 'custom-sqlserver-se'
         : 'sqlserver-se';
 
-    let sizingAssessment;
-    try {
-      sizingAssessment = await sizeRdsInstance(
+    const runSizing = (licenseModel: TargetAssessmentResult['licenseModel']) =>
+      sizeRdsInstance(
         {
           engine: engineName,
           version: `${versionUpgradeAssessment.target}.00`,
           region: questionaires.targetAWSRegion,
           utilisationMetrics: input.utilisationMetrics,
           target: targetAssessment.target,
+          licenseModel,
           deploymentOption: questionaires.requireMultiAZ
             ? 'Multi-AZ'
             : 'Single-AZ',
@@ -255,6 +287,10 @@ async function getSqlServerAssessment(
         eventTrail,
         overrides,
       );
+
+    let sizingAssessment;
+    try {
+      sizingAssessment = await runSizing(targetAssessment.licenseModel);
     } catch (sizingError) {
       // AWS offers no engine version for the recommended target on this engine —
       // e.g. RDS Custom for SQL Server has no template for the source's major
@@ -277,7 +313,41 @@ async function getSqlServerAssessment(
           'sizing',
         );
       }
-      throw sizingError;
+
+      // BYOM instance-family gate (decision-tree step 4). BYOM is published only
+      // on the newer unbundled families, so a workload whose requirements can
+      // only be met by another family has no BYOM-priced candidate and sizing
+      // ends with NO_INSTANCE_FOUND. That is a license-model constraint rather
+      // than a dead end: re-size the same workload as License Included, which is
+      // orderable on every family, so the record still gets a recommendation.
+      // Skipped when the reviewer pinned the license model by hand — then the
+      // constraint is the answer they asked for and must surface as an error.
+      // Developer Edition is excluded: AWS publishes it only as "Bring your own
+      // media", so there is no License Included variant to fall back to and the
+      // fallback would mask a genuine "no Developer class available" result.
+      const canFallBackToLicenseIncluded =
+        !isCustom &&
+        targetAssessment.licenseModel === 'byom' &&
+        sizingEdition !== 'developer-edition' &&
+        overrides?.licenseModel === undefined &&
+        sizingError instanceof SqlServerAssessmentError &&
+        sizingError.code === SIZING_ERRORS.NO_INSTANCE_FOUND;
+      if (canFallBackToLicenseIncluded) {
+        eventTrail.push(
+          `No BYOM-eligible instance family in ${questionaires.targetAWSRegion} satisfies the sizing requirements; falling back to RDS License Included and re-sizing...`,
+        );
+        targetAssessment.licenseModel = 'li';
+        sizingAssessment = await runSizing('li');
+      } else {
+        throw sizingError;
+      }
+    }
+
+    if (!isCustom && targetAssessment.licenseModel === 'byom') {
+      const family = sizingAssessment.instanceType.split('.')[1];
+      eventTrail.push(
+        `Recommended instance ${sizingAssessment.instanceType} is on BYOM-eligible family ${family}; keeping the RDS BYOM recommendation.`,
+      );
     }
 
     // step 4b: read-replica sizing. Independent of the edition decision — a
@@ -300,8 +370,7 @@ async function getSqlServerAssessment(
         engine: engineName,
         version: `${versionUpgradeAssessment.target}.00`,
         region: questionaires.targetAWSRegion,
-        licenseType:
-          targetAssessment.target === 'rds-byom' ? 'rds-byom' : 'rds-li',
+        licenseType: pricingLicenseTypeFor(targetAssessment.licenseModel),
         environment: questionaires.environment,
         sourceEdition: sizingEdition,
         eventTrail,

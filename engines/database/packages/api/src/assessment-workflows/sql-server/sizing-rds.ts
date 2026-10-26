@@ -9,6 +9,8 @@ import {
   SizeRdsInstanceInput,
   SqlServerUtilisationMetrics,
   StorageType,
+  isRdsCustomPlatform,
+  pricingLicenseTypeFor,
 } from '../types';
 import {
   MAX_TOTAL_STORAGE_TIB,
@@ -260,9 +262,9 @@ async function sizeRdsInstance(
   eventTrail.push('Sizing RDS instance...');
   // RDS Custom (License Included or BYOM) has lower gp3 storage limits than
   // regular RDS and supports no additional storage volumes, which changes both
-  // the gp3→io2 storage-type crossover and the multi-volume gate below.
-  const isRdsCustom =
-    input.target === 'rds-custom' || input.target === 'rds-byom';
+  // the gp3→io2 storage-type crossover and the multi-volume gate below. Keyed
+  // off the platform alone: the license model does not affect either limit.
+  const isRdsCustom = isRdsCustomPlatform(input.target);
   const vCPURequirement = calculatevCPURequirements(
     input.utilisationMetrics as SqlServerUtilisationMetrics,
     eventTrail,
@@ -362,7 +364,7 @@ async function sizeRdsInstance(
     region: input.region,
     engine: input.engine,
     engineVersion: input.version,
-    licenseType: input.target === 'rds-byom' ? 'rds-byom' : 'rds-li',
+    licenseType: pricingLicenseTypeFor(input.licenseModel),
   });
 
   // Skipped when storageType is overridden: selectStorageType() is then never
@@ -419,14 +421,11 @@ async function sizeRdsInstance(
     engine: input.engine,
     engineVersion: input.version,
     developerPricingEdition: developerClasses?.pricingEdition,
-    // License-Included targets (regular RDS `rds-li` and RDS Custom License
-    // Included `rds-custom`) price as license-included; only `rds-byom` (RDS
-    // Custom Bring Your Own Media) prices as BYOM. For custom engines this
-    // license type also selects the Custom SKU media type during pricing
-    // (rds-li → AWS-provided, rds-byom → Customer-provided).
-    licenseType: (input.target === 'rds-byom' ? 'rds-byom' : 'rds-li') as
-      | 'rds-li'
-      | 'rds-byom',
+    // The license model drives the pricing SKU: License Included prices against
+    // the license-included rows, BYOM against the "Bring your own media" rows.
+    // For custom engines it also selects the Custom SKU media type during
+    // pricing (li → AWS-provided, byom → Customer-provided).
+    licenseType: pricingLicenseTypeFor(input.licenseModel),
     minIOPS: iopsRequirement,
     minMemoryGiB: memoryRequirement,
     minStorageGiB: storageGB,
@@ -571,9 +570,9 @@ async function sizeRdsInstance(
     maxIopsPerGib: chosenStorage?.maxIopsPerGib,
     iops: iopsRequirement,
   });
-  // `isRdsCustom` (declared above, covering both rds-custom and rds-byom) also
-  // gates multi-volume: RDS Custom for SQL Server does not support additional
-  // storage volumes regardless of license model.
+  // `isRdsCustom` (declared above) also gates multi-volume: RDS Custom for SQL
+  // Server does not support additional storage volumes regardless of license
+  // model.
   let plan;
   try {
     plan = planStorageVolumes({

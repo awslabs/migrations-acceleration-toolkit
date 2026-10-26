@@ -178,6 +178,8 @@ export const SqlServerInventoryRecordSchema = z
     softwareAssuranceAvailable: coercedBoolean
       .optional()
       .describe('softwareAssuranceAvailable'),
+    requiresSSRS: coercedBoolean.optional().describe('requiresSSRS'),
+    requiresSSAS: coercedBoolean.optional().describe('requiresSSAS'),
     isReadReplicaRequired: coercedBoolean
       .optional()
       .describe('isReadReplicaRequired'),
@@ -260,6 +262,10 @@ export const SqlServerInventoryRecordSchema = z
       .string()
       .optional()
       .describe('Recommended target platform'),
+    recLicenseModel: z
+      .string()
+      .optional()
+      .describe('Recommended license model'),
     recTargetVersion: z
       .number()
       .optional()
@@ -418,6 +424,8 @@ export const SQLSERVER_QUESTIONNAIRE_DEFAULTS: Partial<ISqlServerInventoryRecord
     osLevelAccessRequired: false,
     systemAccessRequired: false,
     softwareAssuranceAvailable: false,
+    requiresSSRS: false,
+    requiresSSAS: false,
     isReadReplicaRequired: false,
     readReplicaCount: 0,
     isRebuildingIndexesOnlineRequired: false,
@@ -715,6 +723,16 @@ export const SQLSERVER_CSV_FIELD_DEFS: Record<string, SqlServerCsvFieldDef> = {
   },
   softwareAssuranceAvailable: {
     fieldName: 'softwareAssuranceAvailable',
+    type: 'boolean',
+    optional: true,
+  },
+  requiresSSRS: {
+    fieldName: 'requiresSSRS',
+    type: 'boolean',
+    optional: true,
+  },
+  requiresSSAS: {
+    fieldName: 'requiresSSAS',
     type: 'boolean',
     optional: true,
   },

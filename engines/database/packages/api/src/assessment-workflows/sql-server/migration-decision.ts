@@ -4,13 +4,14 @@
  */
 import { MIGRATION_DECISION_ERRORS, SqlServerAssessmentError } from './error';
 import {
-  RdsTarget,
+  RdsPlatform,
   SqlServerEdition,
   SqlServerMigrationDecisionOutput,
+  isRdsCustomPlatform,
 } from '../types';
 
 interface MigrationDecisionInput {
-  targetPlatform: RdsTarget;
+  targetPlatform: RdsPlatform;
   targetEdition: SqlServerEdition;
   massMigrationRequired?: boolean;
   minimalCutoverDowntimeRequired?: boolean;
@@ -29,7 +30,11 @@ function migrationDecision(
   eventTrail: string[],
 ): SqlServerMigrationDecisionOutput {
   eventTrail.push('Making migration decision...');
-  if (input.targetPlatform !== 'rds-custom') {
+  // Keyed off the platform, not a combined platform+license value: RDS Custom
+  // uses the Custom strategies (native log shipping / DB mirroring /
+  // distributed availability group) under BOTH of its license models, while
+  // regular RDS uses the managed-service strategies under both of its own.
+  if (!isRdsCustomPlatform(input.targetPlatform)) {
     return migrateRds(input, eventTrail);
   }
   return migrateRdsCustom(input, eventTrail);

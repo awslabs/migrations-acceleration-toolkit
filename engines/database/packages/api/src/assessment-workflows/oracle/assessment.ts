@@ -10,6 +10,7 @@ import {
   OracleAssessmentResult,
   OracleMigrationDecisionOutput,
   RecommendationOverrides,
+  pricingLicenseTypeFor,
 } from '../types';
 import { OracleAssessmentError, TARGET_SELECTION_ERRORS } from './errors';
 
@@ -100,7 +101,12 @@ export async function getOracleAssessment(
       eventTrail.push(
         `Using overridden target platform: ${overrides.targetPlatform}`,
       );
-      targetAssessment = { target: overrides.targetPlatform };
+      targetAssessment = {
+        target: overrides.targetPlatform,
+        licenseModel:
+          overrides.licenseModel ??
+          (questionaires.preferLicenseIncluded ? 'li' : 'byol'),
+      };
     } else {
       targetAssessment = decideOracleTarget(
         {
@@ -148,6 +154,7 @@ export async function getOracleAssessment(
         region: questionaires.targetAWSRegion,
         utilisationMetrics: input.utilisationMetrics,
         target: targetAssessment.target,
+        licenseModel: targetAssessment.licenseModel,
         deploymentOption: questionaires.requireMultiAZ
           ? 'Multi-AZ'
           : 'Single-AZ',
@@ -177,8 +184,7 @@ export async function getOracleAssessment(
         engine: engineName,
         version: versionUpgradeAssessment.target,
         region: questionaires.targetAWSRegion,
-        licenseType:
-          targetAssessment.target === 'rds-li' ? 'rds-li' : 'rds-byol',
+        licenseType: pricingLicenseTypeFor(targetAssessment.licenseModel),
         environment: questionaires.environment,
         eventTrail,
       });
@@ -195,7 +201,7 @@ export async function getOracleAssessment(
     } else {
       downgradeAssessment = downgradeEdition(
         {
-          isLicenseIncluded: targetAssessment.target === 'rds-li',
+          isLicenseIncluded: targetAssessment.licenseModel === 'li',
           isEnterpriseEdition: input.databaseEdition === 'Enterprise Edition',
           isReadReplicaRequired: questionaires.isReadReplicaRequired,
           recommendedInstance: sizingAssessment,
