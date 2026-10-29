@@ -503,6 +503,21 @@ export function buildIacGenerationContext(
   // platform/license split still carry combined values (`rds-li`, `rds-byom`,
   // …), so normalize and take the license model from `recLicenseModel` when the
   // assessment supplied one.
+  // An unrecognised value must fail here rather than be coerced: silently
+  // treating it as RDS + BYOL generates a stack for a combination the engine
+  // never recommended (and, for SQL Server, one RDS does not support), which
+  // then fails at CloudFormation deploy time instead of at generation.
+  if (
+    record.recTargetPlatform &&
+    normalizeTargetPlatform(record.recTargetPlatform) === undefined
+  ) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message:
+        `Unrecognised recommended target platform "${record.recTargetPlatform}" for ` +
+        `${record.dbIdentifier}. Expected one of: rds, rds-custom, ec2.`,
+    });
+  }
   const normalizedTarget = normalizeTargetPlatform(
     record.recTargetPlatform || '',
   ) ?? { target: 'rds' as const, licenseModel: 'byol' as const };

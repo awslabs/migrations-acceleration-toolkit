@@ -5,6 +5,8 @@
 import type {
   MaxCapacity,
   OracleUtilisationMetrics,
+  RdsLicenseModel,
+  RdsPlatform,
   TargetAssessmentResult,
 } from '../types';
 import { OracleAssessmentError, TARGET_SELECTION_ERRORS } from './errors';
@@ -167,5 +169,71 @@ function isWithinRdsCapacity(
   );
 }
 
-export { decideTarget as decideOracleTarget };
+/**
+ * Clamp a license model to one Oracle on AWS actually offers, for the case where
+ * the platform decision was bypassed by a manual `recTargetPlatform` override
+ * and `decideTarget`'s own rules therefore never ran.
+ *
+ * Three Oracle constraints the generic override path cannot know about:
+ * - **BYOM does not exist for Oracle.** It is SQL Server's License Mobility
+ *   model. A `byom` value can arrive from an explicit `recLicenseModel` edit or
+ *   from a legacy `rds-byom` platform value (which normalizes to RDS Custom +
+ *   BYOM), and would be reported on the recommendation and forwarded to the DBC
+ *   request as an Oracle+BYOM pair that does not exist.
+ * - **RDS Custom for Oracle is BYOL-only** — there is no License Included
+ *   media, so a `li` value finds no price row for the Custom SKUs.
+ * - **License Included is Standard Edition 2 only.** An Enterprise Edition
+ *   source priced as License Included looks up a SKU that is not published.
+ *
+ * Each clamp is recorded on the event trail, so a reviewer sees that their
+ * override was narrowed and why, rather than silently getting a different
+ * license model than they typed.
+ */
+function resolveOracleLicenseModel(
+  input: {
+    platform: RdsPlatform;
+    requested?: RdsLicenseModel;
+    preferLicenseIncluded: boolean;
+    isEnterpriseEdition: boolean;
+  },
+  eventTrail: string[],
+): RdsLicenseModel {
+  const licenseIncludedAvailable =
+    input.platform === 'rds' && !input.isEnterpriseEdition;
+
+  if (input.requested === 'byom') {
+    eventTrail.push(
+      'Overridden license model is BYOM, which Oracle does not offer (it is SQL Server-only); using BYOL instead...',
+    );
+    return 'byol';
+  }
+
+  if (input.requested === 'li' && !licenseIncludedAvailable) {
+    eventTrail.push(
+      input.platform === 'rds'
+        ? 'Overridden license model is License Included, which Oracle offers on Standard Edition 2 only; using BYOL for this Enterprise Edition source instead...'
+        : 'Overridden license model is License Included, which RDS Custom for Oracle does not offer (BYOL only); using BYOL instead...',
+    );
+    return 'byol';
+  }
+
+  if (input.requested !== undefined) return input.requested;
+
+  // No explicit license-model override: fall back to the questionnaire
+  // preference, but only where License Included is actually offered.
+  if (input.preferLicenseIncluded && licenseIncludedAvailable) {
+    eventTrail.push(
+      'License Included preferred and available for this platform/edition; using License Included...',
+    );
+    return 'li';
+  }
+  if (input.preferLicenseIncluded) {
+    eventTrail.push(
+      'License Included preferred but not offered for this platform/edition; using BYOL...',
+    );
+  }
+  return 'byol';
+}
+
+export { decideTarget as decideOracleTarget, resolveOracleLicenseModel };
 export type { TargetAssessmentInput };

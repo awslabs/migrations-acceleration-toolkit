@@ -6,6 +6,7 @@ import type { IInventoryRecord } from '../schema/inventory.js';
 import type { IRevisionHistory } from '../schema/revision-history.js';
 import {
   RECOMMENDATION_OVERRIDE_KEYS,
+  isRdsLicenseModel,
   normalizeTargetPlatform,
   type RecommendationOverrides,
 } from '../assessment-workflows/types.js';
@@ -134,6 +135,17 @@ export function buildRecommendationOverrides(
     // whether hand-edited now or persisted by an earlier assessment — still
     // produces a valid platform, and contributes its license model unless
     // `recLicenseModel` was overridden explicitly as well.
+    // `recLicenseModel` is free text in the record, so a hand-edited near-miss
+    // ('BYOM', 'li ', 'License Included') must not become an override: the
+    // pricing layer would otherwise size and cost against the wrong SKU.
+    // Dropping it leaves the engine to recompute the license model, which is
+    // the same outcome as never having overridden it.
+    if (overrideKey === 'licenseModel') {
+      if (!isRdsLicenseModel(value)) continue;
+      overrides.licenseModel = value;
+      hasOverride = true;
+      continue;
+    }
     if (overrideKey === 'targetPlatform' && typeof value === 'string') {
       const normalized = normalizeTargetPlatform(value);
       if (!normalized) continue; // unrecognised platform — ignore the override

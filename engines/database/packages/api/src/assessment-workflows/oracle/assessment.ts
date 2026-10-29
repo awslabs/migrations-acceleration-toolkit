@@ -15,7 +15,10 @@ import {
 import { OracleAssessmentError, TARGET_SELECTION_ERRORS } from './errors';
 
 import { assessVersionUpgrade } from './version-upgrade';
-import { decideOracleTarget } from './target-selection';
+import {
+  decideOracleTarget,
+  resolveOracleLicenseModel,
+} from './target-selection';
 import { downgradeEdition } from './downgrade-decision';
 import { migrationDecision } from './migration-decision';
 import { sizeRdsInstance } from './sizing-rds';
@@ -101,11 +104,21 @@ export async function getOracleAssessment(
       eventTrail.push(
         `Using overridden target platform: ${overrides.targetPlatform}`,
       );
+      // The platform decision is bypassed, so `decideOracleTarget`'s own rules
+      // (RDS Custom is BYOL-only, License Included is SE2 and <= 16 vCPU) never
+      // run. Clamp the license model to something Oracle actually offers rather
+      // than pricing against a SKU that does not exist.
       targetAssessment = {
         target: overrides.targetPlatform,
-        licenseModel:
-          overrides.licenseModel ??
-          (questionaires.preferLicenseIncluded ? 'li' : 'byol'),
+        licenseModel: resolveOracleLicenseModel(
+          {
+            platform: overrides.targetPlatform,
+            requested: overrides.licenseModel,
+            preferLicenseIncluded: questionaires.preferLicenseIncluded,
+            isEnterpriseEdition: input.databaseEdition === 'Enterprise Edition',
+          },
+          eventTrail,
+        ),
       };
     } else {
       targetAssessment = decideOracleTarget(
@@ -121,6 +134,31 @@ export async function getOracleAssessment(
         },
         eventTrail,
       );
+    }
+
+    // A license-model override on its own (no platform override) must still be
+    // honoured — the platform branch above only sees it when the reviewer
+    // overrode both. Clamped the same way, so an Oracle-invalid value cannot
+    // reach pricing.
+    if (
+      overrides?.licenseModel !== undefined &&
+      overrides?.targetPlatform === undefined
+    ) {
+      eventTrail.push(
+        `Using overridden license model: ${overrides.licenseModel}`,
+      );
+      targetAssessment = {
+        ...targetAssessment,
+        licenseModel: resolveOracleLicenseModel(
+          {
+            platform: targetAssessment.target,
+            requested: overrides.licenseModel,
+            preferLicenseIncluded: questionaires.preferLicenseIncluded,
+            isEnterpriseEdition: input.databaseEdition === 'Enterprise Edition',
+          },
+          eventTrail,
+        ),
+      };
     }
 
     if (targetAssessment.target === 'ec2') {

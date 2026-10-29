@@ -71,7 +71,8 @@ import { sizeRdsInstance } from './sizing-rds.js';
 function makeInput(metrics: SqlServerUtilisationMetrics): SizeRdsInstanceInput {
   return {
     utilisationMetrics: metrics,
-    target: 'rds-li',
+    target: 'rds',
+    licenseModel: 'li',
     engine: 'sqlserver-se',
     version: 15,
     region: 'us-east-1',

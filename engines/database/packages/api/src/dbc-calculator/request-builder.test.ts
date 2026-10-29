@@ -114,6 +114,38 @@ describe('dbcTargetLicenseModel', () => {
     );
   });
 
+  it('reports BYOM only for SQL Server, never for Oracle', () => {
+    // BYOM is the SQL Server-only value in DbcLicenseModel; Oracle's
+    // bring-your-own option is BYOL, so an Oracle record carrying byom (an
+    // explicit edit, or a legacy rds-byom value) must not send Oracle+BYOM.
+    expect(dbcTargetLicenseModel(oracle({ recLicenseModel: 'byom' }))).toBe(
+      'BYOL',
+    );
+    expect(dbcTargetLicenseModel(sqlServer({ recLicenseModel: 'byom' }))).toBe(
+      'BYOM',
+    );
+  });
+
+  it('reports bring-your-own for RDS Custom and EC2, whatever the license model', () => {
+    // DBC has no RDS Custom or EC2 target, so LI cannot be reported against
+    // one — the platform is checked before the license model.
+    expect(
+      dbcTargetLicenseModel(
+        oracle({ recTargetPlatform: 'rds-custom', recLicenseModel: 'li' }),
+      ),
+    ).toBe('BYOL');
+    expect(
+      dbcTargetLicenseModel(
+        sqlServer({ recTargetPlatform: 'rds-custom', recLicenseModel: 'li' }),
+      ),
+    ).toBe('BYOM');
+    expect(
+      dbcTargetLicenseModel(
+        oracle({ recTargetPlatform: 'ec2', recLicenseModel: 'byol' }),
+      ),
+    ).toBe('BYOL');
+  });
+
   it('falls back to the legacy combined recTargetPlatform', () => {
     expect(dbcTargetLicenseModel(oracle({ recTargetPlatform: 'rds-li' }))).toBe(
       'LI',
@@ -125,10 +157,11 @@ describe('dbcTargetLicenseModel', () => {
     expect(
       dbcTargetLicenseModel(sqlServer({ recTargetPlatform: 'rds-byom' })),
     ).toBe('BYOM');
-    // Legacy `rds-custom` meant RDS Custom License Included.
+    // Legacy `rds-custom` meant RDS Custom License Included, but DBC has no
+    // RDS Custom target to report LI against.
     expect(
       dbcTargetLicenseModel(sqlServer({ recTargetPlatform: 'rds-custom' })),
-    ).toBe('LI');
+    ).toBe('BYOM');
   });
 
   it('defaults to the engine bring-your-own variant with no recommendation', () => {

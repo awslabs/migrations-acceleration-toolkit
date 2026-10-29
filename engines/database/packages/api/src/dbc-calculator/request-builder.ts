@@ -106,22 +106,38 @@ export function dbcTargetEdition(record: IInventoryRecord): DbcEdition {
 }
 
 /**
+ * The engine's bring-your-own licence label. `BYOM` is the SQL Server-only
+ * value in `DbcLicenseModel`; Oracle's bring-your-own option is `BYOL`, and
+ * sending Oracle+BYOM is a pair DBC does not recognise.
+ */
+function bringYourOwn(record: IInventoryRecord): DbcLicenseModel {
+  return isSqlServer(record) ? 'BYOM' : 'BYOL';
+}
+
+/**
  * Licence model of the recommended target. DBC has no EC2 or RDS Custom
  * target, so those map to the bring-your-own RDS variant — the nearest proxy,
  * and labor cost does not depend on the licence model anyway.
+ *
+ * Only a *regular RDS* recommendation can report `LI`: the platform is checked
+ * before the licence model precisely because RDS Custom License Included (and
+ * EC2) have no DBC equivalent to report it against.
  */
 export function dbcTargetLicenseModel(
   record: IInventoryRecord,
 ): DbcLicenseModel {
-  // `recLicenseModel` is the authoritative field; fall back to the legacy
-  // combined `recTargetPlatform` for records assessed before the split.
-  const licenseModel =
-    record.recLicenseModel ??
-    normalizeTargetPlatform(record.recTargetPlatform ?? '')?.licenseModel;
+  // `recLicenseModel` / `recTargetPlatform` are the authoritative fields; a
+  // record assessed before the platform/license split carries both inside
+  // `recTargetPlatform`, so normalize it as the fallback for each.
+  const normalized = normalizeTargetPlatform(record.recTargetPlatform ?? '');
+  const platform = normalized?.target;
+  const licenseModel = record.recLicenseModel ?? normalized?.licenseModel;
+
+  if (platform === 'rds-custom' || platform === 'ec2') {
+    return bringYourOwn(record);
+  }
   if (licenseModel === 'li') return 'LI';
-  if (licenseModel === 'byom') return 'BYOM';
-  if (licenseModel === 'byol') return isSqlServer(record) ? 'BYOM' : 'BYOL';
-  return isSqlServer(record) ? 'BYOM' : 'BYOL';
+  return bringYourOwn(record);
 }
 
 /** Source vCPUs: the cluster aggregate (Oracle) or logical CPU count (SQL). */
