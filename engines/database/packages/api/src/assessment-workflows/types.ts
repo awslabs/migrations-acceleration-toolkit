@@ -118,20 +118,51 @@ export function isRdsCustomPlatform(platform: RdsPlatform): boolean {
   return platform === 'rds-custom';
 }
 
+/** The license models a recommendation may carry. */
+export const RDS_LICENSE_MODELS: readonly RdsLicenseModel[] = [
+  'li',
+  'byom',
+  'byol',
+];
+
+/**
+ * Whether a value is a valid `RdsLicenseModel`.
+ *
+ * Used to validate a hand-edited `recLicenseModel` before it becomes an
+ * override: unlike `recTargetPlatform` (which goes through
+ * `normalizeTargetPlatform`), the raw field is free text in the record, and a
+ * near-miss like `'BYOM'` or `'li '` must not reach the pricing layer.
+ */
+export function isRdsLicenseModel(value: unknown): value is RdsLicenseModel {
+  return (
+    typeof value === 'string' &&
+    (RDS_LICENSE_MODELS as readonly string[]).includes(value)
+  );
+}
+
 /**
  * Map a recommended license model to the `licenseType` vocabulary the pricing
  * and orderable-options layers use (`FilterCriteria.licenseType`).
+ *
+ * Exhaustive on purpose: an unrecognised value used to fall through to
+ * License Included, which priced the recommendation against the wrong SKU and
+ * reported a confidently wrong cost with no error anywhere. Callers validate
+ * with `isRdsLicenseModel` first, so reaching the throw is a bug.
  */
 export function pricingLicenseTypeFor(
   licenseModel: RdsLicenseModel,
 ): FilterCriteria['licenseType'] {
   switch (licenseModel) {
+    case 'li':
+      return 'rds-li';
     case 'byom':
       return 'rds-byom';
     case 'byol':
       return 'rds-byol';
-    default:
-      return 'rds-li';
+    default: {
+      const unreachable: never = licenseModel;
+      throw new Error(`Unsupported license model: ${String(unreachable)}`);
+    }
   }
 }
 

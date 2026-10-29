@@ -26,7 +26,12 @@ import {
   SQLSERVER_RECOMMENDATION_FIELDS,
   SQLSERVER_PROTECTED_ASSESSMENT_FIELDS,
 } from './sqlserver-inventory.js';
-import { RECOMMENDATION_OVERRIDE_KEYS } from '../assessment-workflows/types.js';
+import {
+  RECOMMENDATION_OVERRIDE_KEYS,
+  isRdsLicenseModel,
+  pricingLicenseTypeFor,
+} from '../assessment-workflows/types.js';
+import { buildRecommendationOverrides } from '../procedures/assessment-overrides.js';
 
 /**
  * Helper to create a minimal valid IInventoryRecord with optional overrides.
@@ -156,6 +161,50 @@ describe('mergeRecordPreservingAssessment', () => {
     // Annotation field from incoming is kept
     expect((result as Record<string, unknown>)['customField1']).toBe(
       'new-value',
+    );
+  });
+});
+
+describe('license-model override validation', () => {
+  // `recLicenseModel` is free text in the record, and unlike `recTargetPlatform`
+  // it used to reach the pricing layer unchecked: `pricingLicenseTypeFor` mapped
+  // anything unrecognised to License Included, so a near-miss edit produced a
+  // confidently wrong cost with no error. The override layer now drops invalid
+  // values (the engine recomputes the license model) and the mapping is
+  // exhaustive.
+  it('accepts the three valid license models', () => {
+    for (const value of ['li', 'byom', 'byol']) {
+      expect(isRdsLicenseModel(value)).toBe(true);
+      const overrides = buildRecommendationOverrides(
+        { dbIdentifier: 'db1', recLicenseModel: value } as never,
+        new Set(['recLicenseModel']),
+      );
+      expect(overrides).toEqual({ licenseModel: value });
+    }
+  });
+
+  it.each(['BYOM', 'li ', 'License Included', 'rds-byom', '', 'LI'])(
+    'drops the invalid license-model override %o',
+    (value) => {
+      expect(isRdsLicenseModel(value)).toBe(false);
+      expect(
+        buildRecommendationOverrides(
+          { dbIdentifier: 'db1', recLicenseModel: value } as never,
+          new Set(['recLicenseModel']),
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  it('maps each license model to its pricing license type', () => {
+    expect(pricingLicenseTypeFor('li')).toBe('rds-li');
+    expect(pricingLicenseTypeFor('byom')).toBe('rds-byom');
+    expect(pricingLicenseTypeFor('byol')).toBe('rds-byol');
+  });
+
+  it('throws rather than defaulting to License Included on an unknown value', () => {
+    expect(() => pricingLicenseTypeFor('BYOM' as never)).toThrowError(
+      /Unsupported license model/,
     );
   });
 });

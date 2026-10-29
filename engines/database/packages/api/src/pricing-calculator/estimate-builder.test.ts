@@ -314,6 +314,43 @@ describe('buildCalculatorEstimate — SQL Server unbundled licensing flag', () =
     expect(row['Unbundled Licensing'].value).toBe('FALSE');
   });
 
+  it('never reports a bring-your-own-license path for SQL Server', () => {
+    // SQL Server has no BYOL on RDS; its bring-your-own model is BYOM. Whatever
+    // non-LI license model a record carries (including a `byol` value that only
+    // makes sense for Oracle), the calculator's SQL Server rows must say
+    // "Bring your own media" so the estimate is priced against a real SKU.
+    for (const recLicenseModel of ['byom', 'byol']) {
+      const est = buildCalculatorEstimate(
+        sqlServerRecord({ recTargetPlatform: 'rds', recLicenseModel }),
+        NOW,
+      );
+      const row =
+        firstService(est).svc.calculationComponents.columnFormIPM.value[0];
+      expect(row['License Model'].value).toBe('Bring your own media');
+    }
+  });
+
+  it('reads the license model from recLicenseModel, not the platform', () => {
+    const byom = buildCalculatorEstimate(
+      sqlServerRecord({ recTargetPlatform: 'rds', recLicenseModel: 'byom' }),
+      NOW,
+    );
+    const li = buildCalculatorEstimate(
+      sqlServerRecord({ recTargetPlatform: 'rds', recLicenseModel: 'li' }),
+      NOW,
+    );
+    expect(
+      firstService(byom).svc.calculationComponents.columnFormIPM.value[0][
+        'License Model'
+      ].value,
+    ).toBe('Bring your own media');
+    expect(
+      firstService(li).svc.calculationComponents.columnFormIPM.value[0][
+        'License Model'
+      ].value,
+    ).toBe('License included');
+  });
+
   it('unbundledOverride wins over the raw flag (calculator support gating)', () => {
     // Assessment marked it unbundled, but the caller resolved that the calculator
     // does NOT support TRUE for this instance type → override forces FALSE.

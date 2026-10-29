@@ -86,7 +86,8 @@ const metrics: OracleUtilisationMetrics = {
 function makeInput(): SizeRdsInstanceInput {
   return {
     utilisationMetrics: metrics,
-    target: 'rds-byol',
+    target: 'rds',
+    licenseModel: 'byol',
     engine: 'oracle-ee',
     version: 19,
     region: 'us-east-1',
