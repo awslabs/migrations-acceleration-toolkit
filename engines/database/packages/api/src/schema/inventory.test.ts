@@ -18,6 +18,14 @@ import {
   InventoryRecordSchema,
   type IInventoryRecord,
 } from './inventory.js';
+import {
+  RECOMMENDATION_FIELDS,
+  PROTECTED_ASSESSMENT_FIELDS,
+} from './inventory.js';
+import {
+  SQLSERVER_RECOMMENDATION_FIELDS,
+  SQLSERVER_PROTECTED_ASSESSMENT_FIELDS,
+} from './sqlserver-inventory.js';
 import { RECOMMENDATION_OVERRIDE_KEYS } from '../assessment-workflows/types.js';
 
 /**
@@ -149,6 +157,38 @@ describe('mergeRecordPreservingAssessment', () => {
     expect((result as Record<string, unknown>)['customField1']).toBe(
       'new-value',
     );
+  });
+});
+
+describe('SQL Server vs base recommendation field lists', () => {
+  // The SQL Server schema mirrors the base recommendation list, and each feeds
+  // its own protected-field set (what discovery / review-inventory refuse to let
+  // a user overwrite). The two drifted historically — `recStorageVolumeCount`
+  // and `recStoragePerVolumeGiB` were only in the base list — which silently
+  // leaves an assessment-populated field unprotected for whichever consumer
+  // reads the SQL Server set. Assert they stay identical so a new `rec*` field
+  // cannot be added to one and forgotten in the other.
+  it('lists the same recommendation fields as the base schema', () => {
+    expect([...SQLSERVER_RECOMMENDATION_FIELDS].sort()).toEqual(
+      [...RECOMMENDATION_FIELDS].sort(),
+    );
+  });
+
+  it('protects every base-protected field in the SQL Server set', () => {
+    const missing = [...PROTECTED_ASSESSMENT_FIELDS].filter(
+      (f) => !SQLSERVER_PROTECTED_ASSESSMENT_FIELDS.has(f),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('protects the license-model recommendation', () => {
+    // `recLicenseModel` is written by the assessment and feeds pricing, the DBC
+    // request and IaC generation, so an unprotected overwrite in a discovery
+    // edit would corrupt the recommendation.
+    expect(SQLSERVER_PROTECTED_ASSESSMENT_FIELDS.has('recLicenseModel')).toBe(
+      true,
+    );
+    expect(PROTECTED_ASSESSMENT_FIELDS.has('recLicenseModel')).toBe(true);
   });
 });
 

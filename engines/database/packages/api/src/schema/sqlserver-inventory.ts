@@ -843,6 +843,7 @@ export const SQLSERVER_ASSESSMENT_STATUS_FIELDS: (keyof ISqlServerInventoryRecor
 export const SQLSERVER_RECOMMENDATION_FIELDS: (keyof ISqlServerInventoryRecord)[] =
   [
     'recTargetPlatform',
+    'recLicenseModel',
     'recTargetVersion',
     'recIsUpgradeRequired',
     'recUpgradeNotes',
@@ -853,6 +854,8 @@ export const SQLSERVER_RECOMMENDATION_FIELDS: (keyof ISqlServerInventoryRecord)[
     'recReadReplicaCount',
     'recInstanceVcpu',
     'recInstanceMemoryGib',
+    'recStorageVolumeCount',
+    'recStoragePerVolumeGiB',
     'recRequireMultiAZ',
   ];
 
