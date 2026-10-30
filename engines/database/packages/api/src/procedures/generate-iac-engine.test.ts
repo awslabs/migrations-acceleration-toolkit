@@ -103,17 +103,70 @@ describe('buildIacGenerationContext license model', () => {
     );
   }
 
+  function buildOracle(overrides: Partial<IInventoryRecord>) {
+    return buildIacGenerationContext(
+      record({
+        sourceEngine: 'oracle',
+        recEdition: 'enterprise-edition',
+        recTargetVersion: 19,
+        recMigrationStrategy: 'oracle-data-pump',
+        ...overrides,
+      }),
+      MIGRATION_ID,
+      settings(),
+      'ext-id-1',
+    );
+  }
+
   it('renders each license model as a CDK expression', () => {
     expect(
       build({ recTargetPlatform: 'rds', recLicenseModel: 'li' }).licenseModel,
     ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
     expect(
-      build({ recTargetPlatform: 'rds', recLicenseModel: 'byol' }).licenseModel,
+      buildOracle({ recTargetPlatform: 'rds', recLicenseModel: 'byol' })
+        .licenseModel,
     ).toBe('rds.LicenseModel.BRING_YOUR_OWN_LICENSE');
     // BYOM has no `rds.LicenseModel` member, so it is emitted as a cast.
     expect(
       build({ recTargetPlatform: 'rds', recLicenseModel: 'byom' }).licenseModel,
     ).toBe("'bring-your-own-media' as rds.LicenseModel");
+  });
+
+  it('rejects a license model the engine does not offer on RDS', () => {
+    // Individually valid, but invalid for the engine — `isRdsLicenseModel`
+    // cannot see that, and emitting it synthesises a stack CloudFormation then
+    // rejects.
+    expect(() =>
+      build({ recTargetPlatform: 'rds', recLicenseModel: 'byol' }),
+    ).toThrowError(/RDS for SQL Server does not offer BYOL/);
+    expect(() =>
+      buildOracle({ recTargetPlatform: 'rds', recLicenseModel: 'byom' }),
+    ).toThrowError(/RDS for Oracle does not offer BYOM/);
+  });
+
+  it('rejects the legacy rds-byol platform for a SQL Server record', () => {
+    // Legacy combined values normalize to a license model too, so the engine
+    // check has to cover them.
+    expect(() => build({ recTargetPlatform: 'rds-byol' })).toThrowError(
+      /RDS for SQL Server does not offer BYOL/,
+    );
+  });
+
+  it('defaults an unassessed record per engine rather than to BYOL', () => {
+    // No recommendation at all: RDS for SQL Server has no BYOL, so the old
+    // one-size default generated a stack that failed in CloudFormation.
+    expect(build({ recTargetPlatform: undefined }).licenseModel).toBe(
+      'rds.LicenseModel.LICENSE_INCLUDED',
+    );
+    expect(buildOracle({ recTargetPlatform: undefined }).licenseModel).toBe(
+      'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
+    );
+  });
+
+  it('leaves RDS Custom alone — its stack takes no license model', () => {
+    expect(() =>
+      build({ recTargetPlatform: 'rds-custom', recLicenseModel: 'byol' }),
+    ).not.toThrow();
   });
 
   it('falls back to the platform license model when recLicenseModel is blank', () => {
@@ -123,6 +176,14 @@ describe('buildIacGenerationContext license model', () => {
     expect(
       build({ recTargetPlatform: 'rds-li', recLicenseModel: '' }).licenseModel,
     ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
+  });
+
+  it('rejects an invalid license model for a SQL Server record', () => {
+    for (const recLicenseModel of ['BYOM', 'li ', 'License Included']) {
+      expect(() =>
+        build({ recTargetPlatform: 'rds', recLicenseModel }),
+      ).toThrowError(/Unrecognised recommended license model/);
+    }
   });
 
   it('rejects an unrecognised license model instead of defaulting to BYOL', () => {

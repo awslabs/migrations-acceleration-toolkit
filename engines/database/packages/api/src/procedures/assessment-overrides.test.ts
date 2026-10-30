@@ -213,6 +213,13 @@ describe('buildRecommendationOverrides', () => {
     });
 
     it('lets an explicit recLicenseModel override win over the legacy value', () => {
+      // `rds` + `byom` is the combination this feature adds: RDS BYOM for SQL
+      // Server. (Legacy `rds-byom` meant RDS *Custom* BYOM, which is why the
+      // normalization of that value maps to `rds-custom` — not because standard
+      // RDS cannot be BYOM.) Engine-specific validity is enforced downstream:
+      // Oracle narrows BYOM to BYOL in `resolveOracleLicenseModel`, and IaC
+      // generation rejects an engine/platform/license triple RDS does not
+      // offer. This layer is engine-agnostic by design.
       const overrides = buildRecommendationOverrides(
         {
           ...record,

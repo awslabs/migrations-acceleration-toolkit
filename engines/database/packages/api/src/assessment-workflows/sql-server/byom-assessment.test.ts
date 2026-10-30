@@ -326,6 +326,44 @@ describe('SQL Server assessment — BYOM on regular RDS', () => {
       expect(getSqlServerByomInstanceClasses).not.toHaveBeenCalled();
     });
 
+    it('decides BYOM from Software Assurance when only the platform is overridden', async () => {
+      // Step 3b assesses regular RDS only, so an `rds-custom` platform override
+      // was pinned to License Included and sized against the AWS-provided media
+      // SKUs — the wrong price for a customer who has Software Assurance.
+      const result = await getSqlServerAssessment(
+        baseInput,
+        baseQuestionnaires,
+        { targetPlatform: 'rds-custom' },
+      );
+
+      expect(result.target).toEqual({
+        target: 'rds-custom',
+        licenseModel: 'byom',
+      });
+      expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+        licenseType: 'rds-byom',
+      });
+      expect(result.eventTrail.join('\n')).toContain(
+        'Software Assurance available, using RDS Custom for SQL Server BYOM for the overridden platform',
+      );
+    });
+
+    it('uses License Included for an overridden RDS Custom without Software Assurance', async () => {
+      const result = await getSqlServerAssessment(
+        baseInput,
+        { ...baseQuestionnaires, softwareAssuranceAvailable: false },
+        { targetPlatform: 'rds-custom' },
+      );
+
+      expect(result.target).toEqual({
+        target: 'rds-custom',
+        licenseModel: 'li',
+      });
+      expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+        licenseType: 'rds-li',
+      });
+    });
+
     it('uses the RDS Custom migration strategies, not the managed-RDS ones', async () => {
       const result = await getSqlServerAssessment(
         baseInput,

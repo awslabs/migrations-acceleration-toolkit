@@ -127,6 +127,31 @@ import { TaskTokenInputSchema } from '../schema/task.js';
  * Server), so BYOM is emitted as the raw CloudFormation value cast through the
  * enum type — the L2 passes it straight to the resource property.
  */
+/**
+ * Why a (engine, platform, license model) triple cannot be deployed, or
+ * `undefined` when it can.
+ *
+ * `RdsLicenseModel` is engine-agnostic by design — `types.ts` says
+ * engine-specific callers must narrow it — and IaC generation is the last place
+ * to do so before the value becomes a CloudFormation property. RDS Custom is
+ * excluded: its stack template does not take a license model (the media type is
+ * a property of the engine it is created from).
+ */
+function unsupportedEngineLicenseModel(
+  sourceEngine: SourceEngine,
+  target: IacGenerationContext['target'],
+  licenseModel: RdsLicenseModel,
+): string | undefined {
+  if (target !== 'rds') return undefined;
+  if (sourceEngine === 'sqlserver' && licenseModel === 'byol') {
+    return 'Amazon RDS for SQL Server does not offer BYOL — use License Included (li) or Bring Your Own Media (byom)';
+  }
+  if (sourceEngine !== 'sqlserver' && licenseModel === 'byom') {
+    return `Amazon RDS for ${sourceEngine === 'oracle' ? 'Oracle' : sourceEngine} does not offer BYOM — use License Included (li) or BYOL (byol)`;
+  }
+  return undefined;
+}
+
 function cdkLicenseModelExpression(licenseModel: RdsLicenseModel): string {
   switch (licenseModel) {
     case 'li':
@@ -528,9 +553,15 @@ export function buildIacGenerationContext(
         `${record.dbIdentifier}. Expected one of: rds, rds-custom, ec2.`,
     });
   }
+  // With no recommendation at all, default per engine rather than to RDS+BYOL
+  // for everything: RDS for SQL Server has no BYOL, so that default produced a
+  // stack that synthesised and then failed in CloudFormation.
   const normalizedTarget = normalizeTargetPlatform(
     record.recTargetPlatform || '',
-  ) ?? { target: 'rds' as const, licenseModel: 'byol' as const };
+  ) ?? {
+    target: 'rds' as const,
+    licenseModel: sourceEngine === 'sqlserver' ? 'li' : ('byol' as const),
+  };
   const target = normalizedTarget.target;
   // `recLicenseModel` is free text in the record. A present-but-invalid value
   // must fail here rather than fall through `cdkLicenseModelExpression` to
@@ -551,6 +582,23 @@ export function buildIacGenerationContext(
   )
     ? record.recLicenseModel
     : normalizedTarget.licenseModel;
+
+  // A license model that is individually valid can still be invalid *for this
+  // engine on this platform*, and `isRdsLicenseModel` cannot see that: RDS for
+  // SQL Server offers License Included and BYOM but no BYOL, RDS for Oracle
+  // offers License Included and BYOL but no BYOM. Emitting the wrong one
+  // synthesises a stack that CloudFormation then rejects, so reject it here.
+  const unsupportedLicenseModel = unsupportedEngineLicenseModel(
+    sourceEngine,
+    target,
+    licenseModel,
+  );
+  if (unsupportedLicenseModel) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `${unsupportedLicenseModel} (database ${record.dbIdentifier}).`,
+    });
+  }
   const edition = (record.recEdition ||
     'enterprise-edition') as IacGenerationContext['edition'];
   const targetVersion = resolveTargetVersion(record);

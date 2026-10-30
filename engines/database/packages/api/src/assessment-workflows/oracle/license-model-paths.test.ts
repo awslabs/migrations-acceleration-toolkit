@@ -129,21 +129,54 @@ describe('Oracle license model — computed path (no override)', () => {
     });
   });
 
-  it('clamps License Included to BYOL for an Enterprise Edition source', async () => {
-    // decideOracleTarget checks the vCPU ceiling but not the edition, so this
-    // path used to report (and size against) an Oracle LI SKU that only exists
-    // for SE2.
+  it('keeps License Included for an Enterprise Edition source and downgrades it to SE2', async () => {
+    // License Included is an SE2 offering, and this is how the workflow gets
+    // there: an EE source that prefers License Included is downgraded. A clamp
+    // keyed on the *source* edition forced BYOL here and disabled the downgrade
+    // entirely, because `downgradeEdition` only downgrades an EE source when the
+    // license is License Included.
     const result = await getOracleAssessment(input('Enterprise Edition'), {
       ...baseQuestionnaires,
       preferLicenseIncluded: true,
     });
 
     expect(result.error).toBeUndefined();
+    expect(result.edition).toBe('standard-edition');
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+  });
+
+  it('records BYOL when an edition override pins Enterprise Edition', async () => {
+    // An edition override bypasses the downgrade, so it is the one way the
+    // recommendation can end up on Enterprise Edition while the license model
+    // says License Included — a pair Oracle does not offer. Reconciled after
+    // the edition decision.
+    const result = await getOracleAssessment(
+      input('Enterprise Edition'),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { edition: 'enterprise-edition' },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.edition).toBe('enterprise-edition');
     expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
-    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
-      licenseType: 'rds-byol',
-    });
-    expect(result.eventTrail.join('\n')).toContain('Standard Edition 2 only');
+    expect(result.eventTrail.join('\n')).toContain(
+      'does not offer with License Included',
+    );
+  });
+
+  it('keeps License Included when the edition is overridden to SE2', async () => {
+    // The mirror case: a reviewer downgrading an EE source by hand and asking
+    // for License Included used to be forced to BYOL by the source-edition
+    // clamp, leaving an SE2 recommendation priced as BYOL.
+    const result = await getOracleAssessment(
+      input('Enterprise Edition'),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { edition: 'standard-edition' },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.edition).toBe('standard-edition');
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
   });
 });
 
@@ -198,6 +231,23 @@ describe('Oracle license model — override-only path', () => {
 });
 
 describe('Oracle license model — platform override path', () => {
+  it('enforces the License Included vCPU ceiling that the bypassed decision would have', async () => {
+    // A platform override skips decideOracleTarget, so its 16-vCPU ceiling on
+    // License Included never ran — nothing stopped an LI recommendation for a
+    // 32-vCPU workload, a configuration AWS does not offer.
+    const result = await getOracleAssessment(
+      input('Standard Edition 2', 32),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { targetPlatform: 'rds' },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+    expect(result.eventTrail.join('\n')).toContain(
+      'not offered for Oracle above 16 vCPU',
+    );
+  });
+
   it('clamps RDS Custom to BYOL even when License Included is preferred', async () => {
     const result = await getOracleAssessment(
       input('Standard Edition 2'),
