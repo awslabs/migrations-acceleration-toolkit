@@ -150,10 +150,16 @@ export function buildRecommendationOverrides(
       const normalized = normalizeTargetPlatform(value);
       if (!normalized) continue; // unrecognised platform — ignore the override
       overrides.targetPlatform = normalized.target;
-      if (
-        value !== normalized.target &&
-        !overriddenKeys.has('recLicenseModel')
-      ) {
+      // Only a *valid* license override should suppress the license model a
+      // legacy combined value implies. Keying off mere presence meant an
+      // invalid hand-edited `recLicenseModel` (dropped above) also discarded
+      // the implied model, leaving e.g. `rds-byom` as RDS Custom with no
+      // license model for the engine to recompute — and nothing to stop it
+      // pairing RDS Custom with License Included.
+      const hasValidLicenseOverride =
+        overriddenKeys.has('recLicenseModel') &&
+        isRdsLicenseModel((record as Record<string, unknown>).recLicenseModel);
+      if (value !== normalized.target && !hasValidLicenseOverride) {
         overrides.licenseModel = normalized.licenseModel;
       }
       hasOverride = true;

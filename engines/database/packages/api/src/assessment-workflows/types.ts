@@ -182,6 +182,14 @@ export function pricingLicenseTypeFor(
  *
  * Returns `undefined` for an unrecognised value so callers can surface it
  * rather than silently defaulting.
+ *
+ * The license model it reports is **engine-agnostic** and is a default, not a
+ * guarantee: `rds-custom` maps to License Included because RDS Custom for SQL
+ * Server offers it, but RDS Custom for Oracle is BYOL-only. Engine-specific
+ * callers must narrow the result — Oracle through `resolveOracleLicenseModel`,
+ * and the DBC request / calculator estimate through their own platform rule
+ * (RDS Custom and EC2 report the engine's bring-your-own model regardless of
+ * the license model recorded).
  */
 export function normalizeTargetPlatform(
   value: string,

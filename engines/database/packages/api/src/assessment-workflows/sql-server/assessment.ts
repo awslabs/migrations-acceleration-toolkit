@@ -343,6 +343,47 @@ async function getSqlServerAssessment(
       }
     }
 
+    // The family gate above only catches the case where BYOM sizing found
+    // *nothing*. Sizing has its own memory-priority fallback: when no class
+    // satisfies both the vCPU and the memory requirement it relaxes the vCPU
+    // floor and returns the closest match. Restricted to the BYOM families that
+    // can leave an under-provisioned recommendation standing while a License
+    // Included family — orderable on every generation — would have met both.
+    // So compare the result against the requirement and prefer License Included
+    // when it genuinely does better.
+    if (
+      !isCustom &&
+      targetAssessment.licenseModel === 'byom' &&
+      sizingEdition !== 'developer-edition' &&
+      overrides?.licenseModel === undefined &&
+      overrides?.instanceType === undefined
+    ) {
+      const requiredVCPU = calculatevCPURequirements(input.utilisationMetrics);
+      if (sizingAssessment.vCPU < requiredVCPU) {
+        eventTrail.push(
+          `BYOM-eligible families could only satisfy the memory requirement: ${sizingAssessment.instanceType} has ${sizingAssessment.vCPU} vCPU against a requirement of ${requiredVCPU.toFixed(1)}. Checking whether RDS License Included can satisfy both...`,
+        );
+        try {
+          const licenseIncluded = await runSizing('li');
+          if (licenseIncluded.vCPU >= requiredVCPU) {
+            eventTrail.push(
+              `RDS License Included satisfies both requirements with ${licenseIncluded.instanceType} (${licenseIncluded.vCPU} vCPU); falling back to License Included rather than recommending an under-provisioned BYOM instance.`,
+            );
+            targetAssessment.licenseModel = 'li';
+            sizingAssessment = licenseIncluded;
+          } else {
+            eventTrail.push(
+              'RDS License Included cannot satisfy the vCPU requirement either; keeping the BYOM recommendation.',
+            );
+          }
+        } catch {
+          eventTrail.push(
+            'RDS License Included sizing found no candidate either; keeping the BYOM recommendation.',
+          );
+        }
+      }
+    }
+
     if (!isCustom && targetAssessment.licenseModel === 'byom') {
       const family = sizingAssessment.instanceType.split('.')[1];
       eventTrail.push(

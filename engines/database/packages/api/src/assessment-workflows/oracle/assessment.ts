@@ -9,7 +9,10 @@ import {
   OracleAssessmentQuestionnaires,
   OracleAssessmentResult,
   OracleMigrationDecisionOutput,
+  RdsLicenseModel,
+  RdsPlatform,
   RecommendationOverrides,
+  TargetAssessmentResult,
   pricingLicenseTypeFor,
 } from '../types';
 import { OracleAssessmentError, TARGET_SELECTION_ERRORS } from './errors';
@@ -99,67 +102,66 @@ export async function getOracleAssessment(
     // A manual override of the target platform is taken as-is (including 'ec2',
     // which the user may explicitly choose), bypassing the normal decision.
     currentPhase = 'target-selection';
-    let targetAssessment;
+
+    // A license-model override has to be visible to `decideOracleTarget`, not
+    // just applied to its result: the platform decision itself branches on the
+    // License Included preference and *throws* when License Included is asked
+    // for above 16 vCPU. A reviewer overriding the license model to BYOL to get
+    // past that error would otherwise still hit it.
+    const preferLicenseIncluded =
+      overrides?.licenseModel !== undefined
+        ? overrides.licenseModel === 'li'
+        : questionaires.preferLicenseIncluded;
+    const isEnterpriseEdition = input.databaseEdition === 'Enterprise Edition';
+
+    let platform: RdsPlatform;
+    let computedLicenseModel: RdsLicenseModel | undefined;
     if (overrides?.targetPlatform !== undefined) {
       eventTrail.push(
         `Using overridden target platform: ${overrides.targetPlatform}`,
       );
-      // The platform decision is bypassed, so `decideOracleTarget`'s own rules
-      // (RDS Custom is BYOL-only, License Included is SE2 and <= 16 vCPU) never
-      // run. Clamp the license model to something Oracle actually offers rather
-      // than pricing against a SKU that does not exist.
-      targetAssessment = {
-        target: overrides.targetPlatform,
-        licenseModel: resolveOracleLicenseModel(
-          {
-            platform: overrides.targetPlatform,
-            requested: overrides.licenseModel,
-            preferLicenseIncluded: questionaires.preferLicenseIncluded,
-            isEnterpriseEdition: input.databaseEdition === 'Enterprise Edition',
-          },
-          eventTrail,
-        ),
-      };
+      platform = overrides.targetPlatform;
     } else {
-      targetAssessment = decideOracleTarget(
+      const decided = decideOracleTarget(
         {
           version: versionUpgradeAssessment.target.toString(),
           featureUsage: input.featureUsage,
           needsOsLevelOrSysAccess:
             questionaires.osLevelAccessRequired ||
             questionaires.systemAccessRequired,
-          preferLicenseIncluded: questionaires.preferLicenseIncluded,
+          preferLicenseIncluded,
           racRequired: questionaires.racRequired,
           utilisationMetrics: input.utilisationMetrics,
         },
         eventTrail,
       );
+      platform = decided.target;
+      computedLicenseModel = decided.licenseModel;
     }
 
-    // A license-model override on its own (no platform override) must still be
-    // honoured — the platform branch above only sees it when the reviewer
-    // overrode both. Clamped the same way, so an Oracle-invalid value cannot
-    // reach pricing.
-    if (
-      overrides?.licenseModel !== undefined &&
-      overrides?.targetPlatform === undefined
-    ) {
+    if (overrides?.licenseModel !== undefined) {
       eventTrail.push(
         `Using overridden license model: ${overrides.licenseModel}`,
       );
-      targetAssessment = {
-        ...targetAssessment,
-        licenseModel: resolveOracleLicenseModel(
-          {
-            platform: targetAssessment.target,
-            requested: overrides.licenseModel,
-            preferLicenseIncluded: questionaires.preferLicenseIncluded,
-            isEnterpriseEdition: input.databaseEdition === 'Enterprise Edition',
-          },
-          eventTrail,
-        ),
-      };
     }
+
+    // One clamp for every path. `decideOracleTarget` enforces the vCPU ceiling
+    // on License Included but not the edition rule, and the override path
+    // enforces neither, so both results are narrowed to a license model Oracle
+    // actually offers before anything downstream — sizing, read-replica
+    // pricing, the DBC request, the calculator estimate — reads it.
+    const targetAssessment: TargetAssessmentResult = {
+      target: platform,
+      licenseModel: resolveOracleLicenseModel(
+        {
+          platform,
+          requested: overrides?.licenseModel ?? computedLicenseModel,
+          preferLicenseIncluded,
+          isEnterpriseEdition,
+        },
+        eventTrail,
+      ),
+    };
 
     if (targetAssessment.target === 'ec2') {
       eventTrail.push(

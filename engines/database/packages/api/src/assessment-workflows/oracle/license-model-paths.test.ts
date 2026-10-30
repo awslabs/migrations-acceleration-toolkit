@@ -1,0 +1,216 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+/**
+ * End-to-end tests for the Oracle license model across all three paths into it:
+ * the computed one (no override), a platform override, and a license-model
+ * override on its own.
+ *
+ * The clamp used to sit on the override paths only, so the *computed* result
+ * could report (and price) License Included for an Enterprise Edition source —
+ * a SKU Oracle does not publish. And because the license-model override was
+ * applied only after `decideOracleTarget` had run, overriding to BYOL could not
+ * get a reviewer past the License-Included vCPU ceiling that same decision
+ * raises.
+ */
+import type {
+  OracleAssessmentInput,
+  OracleAssessmentQuestionnaires,
+  RdsInstanceSpec,
+} from '../types';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const candidate: RdsInstanceSpec = {
+  instanceType: 'db.r5.xlarge',
+  vCPU: 4,
+  memoryGiB: 32,
+  storageOptions: [
+    {
+      storageType: 'gp3',
+      maxStorageGiB: 16000,
+      maxIops: 256000,
+      maxThroughputMBps: 4000,
+      supportsAdditionalStorageVolumes: false,
+    },
+  ],
+  pricing: { onDemandHourlyUSD: 1, licenseModel: 'Bring your own license' },
+};
+
+const filterInstanceTypes = vi.fn(async () => [candidate]);
+
+vi.mock('../rds-client', () => ({
+  getMinStorageByType: async () => ({ gp2: 20, gp3: 20, io1: 20, io2: 20 }),
+  EngineVersionNotAvailableError: class EngineVersionNotAvailableError extends Error {},
+  filterInstanceTypes: (...args: unknown[]) => filterInstanceTypes(...args),
+  selectBestInstance: (types: RdsInstanceSpec[]) => types[0],
+  getInstanceSpec: vi.fn(),
+  resolveReadReplicaCount: vi.fn(() => 0),
+  resolveReadReplicaSizing: vi.fn(),
+}));
+
+vi.mock('../pricing-client', () => ({
+  getInstanceSpecsMapFromPricing: async () =>
+    new Map([['db.r5.xlarge', { vCPU: 4, memoryGiB: 32 }]]),
+}));
+
+const { getOracleAssessment } = await import('./assessment.js');
+
+/** Database-level CPU drives the vCPU requirement (min of db and instance). */
+function metrics(dbCpu: number) {
+  return {
+    database: {
+      cpu: { average: dbCpu, max: dbCpu },
+      memory: { sgaAndPga: 8 },
+      iops: { average: 100, max: 200 },
+      storage: { allocated: 200, used: 100 },
+      throughput: { average: 50, max: 100 },
+    },
+    instance: {
+      vCPUCount: 64,
+      cpu: { average: 10000, max: 10000 },
+      memory: { total: 64, free: 32 },
+      totalStorage: 200,
+      nodes: 1,
+      iops: { average: 100, max: 200 },
+      throughput: { average: 50, max: 100 },
+      racCluster: false,
+    },
+  };
+}
+
+function input(databaseEdition: string, dbCpu = 4): OracleAssessmentInput {
+  return {
+    databaseVersion: '19.0',
+    databaseEdition,
+    featureUsage: [],
+    isRACCluster: false,
+    sourcePlatform: 'on-premises',
+    utilisationMetrics: metrics(dbCpu),
+  };
+}
+
+const baseQuestionnaires: OracleAssessmentQuestionnaires = {
+  isIsvCotsApplication: false,
+  isCompatibleWithMinimumVersion: true,
+  isCOTSApplicationCompatibleWithMinimumSupportedVersion: false,
+  osLevelAccessRequired: false,
+  systemAccessRequired: false,
+  preferLicenseIncluded: false,
+  optimiseForLicense: false,
+  isReadReplicaRequired: false,
+  readReplicaCount: 0,
+  preferEnterpriseEdition: false,
+  allTableHavePK: true,
+  tablesWithoutPK: 0,
+  minimalCutoverDowntimeRequired: false,
+  preferGoldenGate: false,
+  requireMultiAZ: false,
+  targetAWSRegion: 'us-east-1',
+  environment: 'prod',
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  filterInstanceTypes.mockResolvedValue([candidate]);
+});
+
+describe('Oracle license model — computed path (no override)', () => {
+  it('keeps License Included for a Standard Edition 2 source that prefers it', async () => {
+    const result = await getOracleAssessment(input('Standard Edition 2'), {
+      ...baseQuestionnaires,
+      preferLicenseIncluded: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+      licenseType: 'rds-li',
+    });
+  });
+
+  it('clamps License Included to BYOL for an Enterprise Edition source', async () => {
+    // decideOracleTarget checks the vCPU ceiling but not the edition, so this
+    // path used to report (and size against) an Oracle LI SKU that only exists
+    // for SE2.
+    const result = await getOracleAssessment(input('Enterprise Edition'), {
+      ...baseQuestionnaires,
+      preferLicenseIncluded: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+      licenseType: 'rds-byol',
+    });
+    expect(result.eventTrail.join('\n')).toContain('Standard Edition 2 only');
+  });
+});
+
+describe('Oracle license model — override-only path', () => {
+  it('lets a BYOL override clear the License-Included vCPU ceiling error', async () => {
+    // 32 vCPU + "prefer License Included" is exactly the combination
+    // decideOracleTarget rejects with LICENSE_INCLUDED_VCPU_LIMIT. Overriding
+    // the license model to BYOL is the reviewer's way out of that error, so the
+    // override has to reach the decision, not just its result.
+    const unresolved = await getOracleAssessment(
+      input('Standard Edition 2', 32),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+    );
+    expect(unresolved.error?.code).toBe(
+      'TARGET_SELECTION_LICENSE_INCLUDED_VCPU_LIMIT_EXCEEDED',
+    );
+
+    const resolved = await getOracleAssessment(
+      input('Standard Edition 2', 32),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { licenseModel: 'byol' },
+    );
+    expect(resolved.error).toBeUndefined();
+    expect(resolved.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+  });
+
+  it('applies a license-model override with no platform override', async () => {
+    const result = await getOracleAssessment(
+      input('Standard Edition 2'),
+      { ...baseQuestionnaires, preferLicenseIncluded: false },
+      { licenseModel: 'li' },
+    );
+
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+    expect(result.eventTrail.join('\n')).toContain(
+      'Using overridden license model: li',
+    );
+  });
+
+  it('clamps a BYOM override, which Oracle does not offer', async () => {
+    const result = await getOracleAssessment(
+      input('Standard Edition 2'),
+      baseQuestionnaires,
+      { licenseModel: 'byom' },
+    );
+
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+      licenseType: 'rds-byol',
+    });
+  });
+});
+
+describe('Oracle license model — platform override path', () => {
+  it('clamps RDS Custom to BYOL even when License Included is preferred', async () => {
+    const result = await getOracleAssessment(
+      input('Standard Edition 2'),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { targetPlatform: 'rds-custom' },
+    );
+
+    expect(result.target).toEqual({
+      target: 'rds-custom',
+      licenseModel: 'byol',
+    });
+    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+      licenseType: 'rds-byol',
+    });
+  });
+});

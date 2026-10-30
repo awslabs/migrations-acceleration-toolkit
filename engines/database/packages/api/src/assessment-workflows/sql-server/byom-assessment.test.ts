@@ -205,6 +205,58 @@ describe('SQL Server assessment — BYOM on regular RDS', () => {
       );
     });
 
+    it('prefers License Included over an under-provisioned BYOM instance', async () => {
+      // Sizing's memory-priority fallback relaxes the vCPU floor when no class
+      // satisfies both requirements, so a restricted BYOM family set can return
+      // an undersized instance without throwing. The family gate only catches
+      // "nothing found", so this used to stand as the recommendation even
+      // though a License Included family met both requirements.
+      // 8 vCPU x p95 0.5 => a vCPU requirement of 4.
+      const demanding = {
+        ...baseInput,
+        utilisationMetrics: { ...baseInput.utilisationMetrics, vCPUCount: 8 },
+      };
+      const undersizedByom = candidate('db.m7i.large', 2, 0.2);
+      const adequateLi = candidate('db.m5.xlarge', 4, 0.5);
+      filterInstanceTypes.mockImplementation(async (criteria) =>
+        criteria.licenseType === 'rds-byom' ? [undersizedByom] : [adequateLi],
+      );
+
+      const result = await getSqlServerAssessment(
+        demanding,
+        baseQuestionnaires,
+      );
+
+      expect(result.error).toBeUndefined();
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+      expect(result.sizing?.instanceType).toBe('db.m5.xlarge');
+      const trail = result.eventTrail.join('\n');
+      expect(trail).toContain(
+        'BYOM-eligible families could only satisfy the memory requirement',
+      );
+      expect(trail).toContain('falling back to License Included');
+    });
+
+    it('keeps BYOM when License Included cannot do better either', async () => {
+      // 8 vCPU x p95 0.5 => a vCPU requirement of 4.
+      const demanding = {
+        ...baseInput,
+        utilisationMetrics: { ...baseInput.utilisationMetrics, vCPUCount: 8 },
+      };
+      const undersized = candidate('db.m7i.large', 2, 0.2);
+      filterInstanceTypes.mockImplementation(async () => [undersized]);
+
+      const result = await getSqlServerAssessment(
+        demanding,
+        baseQuestionnaires,
+      );
+
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'byom' });
+      expect(result.eventTrail.join('\n')).toContain(
+        'cannot satisfy the vCPU requirement either; keeping the BYOM recommendation',
+      );
+    });
+
     it('surfaces the error instead of falling back when the license model was pinned by hand', async () => {
       filterInstanceTypes.mockImplementation(async (criteria) =>
         criteria.licenseType === 'rds-byom' ? [] : liPool,
