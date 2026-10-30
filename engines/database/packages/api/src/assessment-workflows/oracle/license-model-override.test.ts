@@ -49,7 +49,7 @@ describe('resolveOracleLicenseModel', () => {
         requested: 'li',
       });
       expect(licenseModel).toBe('byol');
-      expect(trail).toContain('RDS Custom for Oracle does not offer');
+      expect(trail).toContain('not offered by RDS Custom for Oracle');
     });
 
     it('rejects License Included for an Enterprise Edition source', () => {

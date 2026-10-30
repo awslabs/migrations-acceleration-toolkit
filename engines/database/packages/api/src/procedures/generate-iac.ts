@@ -30,7 +30,10 @@ import type {
   RdsLicenseModel,
   StorageRoute,
 } from '../assessment-workflows/types.js';
-import { normalizeTargetPlatform } from '../assessment-workflows/types.js';
+import {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types.js';
 import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
 import { checkTargetEngineVersionOffered } from '../assessment-workflows/oracle/target-engine-version.js';
 import {
@@ -130,8 +133,15 @@ function cdkLicenseModelExpression(licenseModel: RdsLicenseModel): string {
       return 'rds.LicenseModel.LICENSE_INCLUDED';
     case 'byom':
       return "'bring-your-own-media' as rds.LicenseModel";
-    default:
+    case 'byol':
       return 'rds.LicenseModel.BRING_YOUR_OWN_LICENSE';
+    default: {
+      // Exhaustive rather than defaulting to BYOL: silently emitting a license
+      // model the caller did not ask for produces a stack that deploys the
+      // wrong licence (or, for SQL Server, fails in CloudFormation).
+      const unreachable: never = licenseModel;
+      throw new Error(`Unsupported license model: ${String(unreachable)}`);
+    }
   }
 }
 
@@ -522,8 +532,25 @@ export function buildIacGenerationContext(
     record.recTargetPlatform || '',
   ) ?? { target: 'rds' as const, licenseModel: 'byol' as const };
   const target = normalizedTarget.target;
-  const licenseModel = (record.recLicenseModel ??
-    normalizedTarget.licenseModel) as RdsLicenseModel;
+  // `recLicenseModel` is free text in the record. A present-but-invalid value
+  // must fail here rather than fall through `cdkLicenseModelExpression` to
+  // BYOL — for SQL Server that is a license model RDS does not support, so the
+  // stack would synthesise cleanly and then fail at CloudFormation deploy time.
+  // An empty string counts as absent (a cleared edit), which is why this is not
+  // a plain `??`.
+  if (record.recLicenseModel && !isRdsLicenseModel(record.recLicenseModel)) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message:
+        `Unrecognised recommended license model "${record.recLicenseModel}" for ` +
+        `${record.dbIdentifier}. Expected one of: li, byom, byol.`,
+    });
+  }
+  const licenseModel: RdsLicenseModel = isRdsLicenseModel(
+    record.recLicenseModel,
+  )
+    ? record.recLicenseModel
+    : normalizedTarget.licenseModel;
   const edition = (record.recEdition ||
     'enterprise-edition') as IacGenerationContext['edition'];
   const targetVersion = resolveTargetVersion(record);

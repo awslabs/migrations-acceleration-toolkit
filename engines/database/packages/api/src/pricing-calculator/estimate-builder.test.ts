@@ -351,6 +351,37 @@ describe('buildCalculatorEstimate — SQL Server unbundled licensing flag', () =
     ).toBe('License included');
   });
 
+  it.each(['', 'LI', 'li ', 'License Included', 'nonsense'])(
+    'ignores the invalid recLicenseModel %o and uses the platform',
+    (recLicenseModel) => {
+      // Free text in the record: an empty string from a cleared edit, or a
+      // near-miss, must not win over the platform's own license model — `??`
+      // let both through and priced a legacy License Included record as BYOM.
+      const est = buildCalculatorEstimate(
+        sqlServerRecord({ recTargetPlatform: 'rds-li', recLicenseModel }),
+        NOW,
+      );
+      const row =
+        firstService(est).svc.calculationComponents.columnFormIPM.value[0];
+      expect(row['License Model'].value).toBe('License included');
+    },
+  );
+
+  it('never reports License Included for RDS Custom or EC2', () => {
+    // `normalizeTargetPlatform` is engine-agnostic and reports `li` for
+    // `rds-custom`, but RDS Custom for Oracle is BYOL-only — pricing it as
+    // License Included picks a SKU the engine does not publish.
+    const custom = buildCalculatorEstimate(
+      oracleRecord({ recTargetPlatform: 'rds-custom', recLicenseModel: 'li' }),
+      NOW,
+    );
+    expect(
+      firstService(custom).svc.calculationComponents.columnFormIPM.value[0][
+        'License Model'
+      ].value,
+    ).toBe('Bring your own license');
+  });
+
   it('unbundledOverride wins over the raw flag (calculator support gating)', () => {
     // Assessment marked it unbundled, but the caller resolved that the calculator
     // does NOT support TRUE for this instance type → override forces FALSE.

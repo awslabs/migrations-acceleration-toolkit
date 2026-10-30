@@ -85,3 +85,57 @@ describe('buildIacGenerationContext engine awareness', () => {
     ).toThrow(/unknown source engine/i);
   });
 });
+
+describe('buildIacGenerationContext license model', () => {
+  const base = {
+    sourceEngine: 'sqlserver' as const,
+    recEdition: 'standard-edition',
+    recTargetVersion: 15,
+    recMigrationStrategy: 'native-backup-restore',
+  };
+
+  function build(overrides: Partial<IInventoryRecord>) {
+    return buildIacGenerationContext(
+      record({ ...base, ...overrides }),
+      MIGRATION_ID,
+      settings(),
+      'ext-id-1',
+    );
+  }
+
+  it('renders each license model as a CDK expression', () => {
+    expect(
+      build({ recTargetPlatform: 'rds', recLicenseModel: 'li' }).licenseModel,
+    ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
+    expect(
+      build({ recTargetPlatform: 'rds', recLicenseModel: 'byol' }).licenseModel,
+    ).toBe('rds.LicenseModel.BRING_YOUR_OWN_LICENSE');
+    // BYOM has no `rds.LicenseModel` member, so it is emitted as a cast.
+    expect(
+      build({ recTargetPlatform: 'rds', recLicenseModel: 'byom' }).licenseModel,
+    ).toBe("'bring-your-own-media' as rds.LicenseModel");
+  });
+
+  it('falls back to the platform license model when recLicenseModel is blank', () => {
+    // A cleared edit leaves an empty string, which `??` would have let through
+    // to the BYOL default — wrong for a SQL Server License Included record and,
+    // on RDS, a license model SQL Server does not support at all.
+    expect(
+      build({ recTargetPlatform: 'rds-li', recLicenseModel: '' }).licenseModel,
+    ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
+  });
+
+  it('rejects an unrecognised license model instead of defaulting to BYOL', () => {
+    for (const recLicenseModel of ['BYOM', 'li ', 'License Included']) {
+      expect(() =>
+        build({ recTargetPlatform: 'rds', recLicenseModel }),
+      ).toThrowError(/Unrecognised recommended license model/);
+    }
+  });
+
+  it('rejects an unrecognised target platform', () => {
+    expect(() => build({ recTargetPlatform: 'aurora' })).toThrowError(
+      /Unrecognised recommended target platform/,
+    );
+  });
+});

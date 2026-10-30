@@ -196,6 +196,36 @@ describe('license-model override validation', () => {
     },
   );
 
+  it('keeps the legacy implied license model when the explicit override is invalid', () => {
+    // A hand-edited `recLicenseModel` of 'BYOM' is dropped, but it must not
+    // also discard the license model implied by a legacy `recTargetPlatform`:
+    // that left RDS Custom with no license model for the engine to recompute,
+    // and nothing to stop it pairing RDS Custom with License Included.
+    expect(
+      buildRecommendationOverrides(
+        {
+          dbIdentifier: 'db1',
+          recTargetPlatform: 'rds-byom',
+          recLicenseModel: 'BYOM',
+        } as never,
+        new Set(['recTargetPlatform', 'recLicenseModel']),
+      ),
+    ).toEqual({ targetPlatform: 'rds-custom', licenseModel: 'byom' });
+  });
+
+  it('lets a valid explicit override win over the legacy implied model', () => {
+    expect(
+      buildRecommendationOverrides(
+        {
+          dbIdentifier: 'db1',
+          recTargetPlatform: 'rds-byom',
+          recLicenseModel: 'li',
+        } as never,
+        new Set(['recTargetPlatform', 'recLicenseModel']),
+      ),
+    ).toEqual({ targetPlatform: 'rds-custom', licenseModel: 'li' });
+  });
+
   it('maps each license model to its pricing license type', () => {
     expect(pricingLicenseTypeFor('li')).toBe('rds-li');
     expect(pricingLicenseTypeFor('byom')).toBe('rds-byom');

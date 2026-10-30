@@ -170,11 +170,17 @@ function isWithinRdsCapacity(
 }
 
 /**
- * Clamp a license model to one Oracle on AWS actually offers, for the case where
- * the platform decision was bypassed by a manual `recTargetPlatform` override
- * and `decideTarget`'s own rules therefore never ran.
+ * Clamp a license model to one Oracle on AWS actually offers.
  *
- * Three Oracle constraints the generic override path cannot know about:
+ * Applied to **every** path — `decideTarget`'s own result as well as a manual
+ * `recTargetPlatform` / `recLicenseModel` override — because the two enforce
+ * different subsets of Oracle's licensing rules: `decideTarget` checks the
+ * License Included vCPU ceiling but not the edition, and the override path
+ * bypasses the decision entirely. The vCPU ceiling stays in `decideTarget`
+ * (where it raises an actionable specialist error); this clamp covers the rules
+ * that are a property of the engine rather than of the sizing.
+ *
+ * Three Oracle constraints the caller cannot be relied on to know:
  * - **BYOM does not exist for Oracle.** It is SQL Server's License Mobility
  *   model. A `byom` value can arrive from an explicit `recLicenseModel` edit or
  *   from a legacy `rds-byom` platform value (which normalizes to RDS Custom +
@@ -185,9 +191,9 @@ function isWithinRdsCapacity(
  * - **License Included is Standard Edition 2 only.** An Enterprise Edition
  *   source priced as License Included looks up a SKU that is not published.
  *
- * Each clamp is recorded on the event trail, so a reviewer sees that their
- * override was narrowed and why, rather than silently getting a different
- * license model than they typed.
+ * Each clamp is recorded on the event trail, so a reviewer sees that the
+ * license model was narrowed and why, rather than silently getting a different
+ * one than the questionnaire or their override implied.
  */
 function resolveOracleLicenseModel(
   input: {
@@ -203,7 +209,7 @@ function resolveOracleLicenseModel(
 
   if (input.requested === 'byom') {
     eventTrail.push(
-      'Overridden license model is BYOM, which Oracle does not offer (it is SQL Server-only); using BYOL instead...',
+      'Requested license model is BYOM, which Oracle does not offer (it is SQL Server-only); using BYOL instead...',
     );
     return 'byol';
   }
@@ -211,8 +217,8 @@ function resolveOracleLicenseModel(
   if (input.requested === 'li' && !licenseIncludedAvailable) {
     eventTrail.push(
       input.platform === 'rds'
-        ? 'Overridden license model is License Included, which Oracle offers on Standard Edition 2 only; using BYOL for this Enterprise Edition source instead...'
-        : 'Overridden license model is License Included, which RDS Custom for Oracle does not offer (BYOL only); using BYOL instead...',
+        ? 'License Included is offered for Oracle on Standard Edition 2 only; using BYOL for this Enterprise Edition source instead...'
+        : 'License Included is not offered by RDS Custom for Oracle (BYOL only); using BYOL instead...',
     );
     return 'byol';
   }

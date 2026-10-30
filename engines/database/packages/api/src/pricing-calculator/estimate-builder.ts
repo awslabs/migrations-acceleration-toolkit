@@ -25,7 +25,10 @@
 
 import { randomUUID } from 'node:crypto';
 import type { IInventoryRecord } from '../schema/inventory.js';
-import { normalizeTargetPlatform } from '../assessment-workflows/types.js';
+import {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types.js';
 import {
   fallbackCalculatorConfig,
   type EngineKey,
@@ -137,13 +140,25 @@ function licenseModel(
   recLicenseModel: string | undefined,
   recTargetPlatform: string | undefined,
 ): string {
-  const resolved =
-    recLicenseModel ??
-    normalizeTargetPlatform(recTargetPlatform ?? '')?.licenseModel;
-  if (resolved === 'li') return 'License included';
-  return engine === 'sqlserver'
-    ? 'Bring your own media'
-    : 'Bring your own license';
+  const normalized = normalizeTargetPlatform(recTargetPlatform ?? '');
+  // `recLicenseModel` is free text in the record, so an empty string from a
+  // cleared edit, or a near-miss like 'LI', must not win over the platform's
+  // own license model — `??` would let both through. Anything that is not a
+  // valid model is ignored in favour of the platform-derived value.
+  const resolved = isRdsLicenseModel(recLicenseModel)
+    ? recLicenseModel
+    : normalized?.licenseModel;
+
+  // Only regular RDS can be License Included here: RDS Custom for Oracle is
+  // BYOL-only, and `normalizeTargetPlatform` is engine-agnostic so it reports
+  // `li` for any legacy/overridden `rds-custom`. Pricing those as License
+  // Included would pick a SKU that does not exist for the engine.
+  const bringYourOwn =
+    engine === 'sqlserver' ? 'Bring your own media' : 'Bring your own license';
+  if (normalized?.target === 'rds-custom' || normalized?.target === 'ec2') {
+    return bringYourOwn;
+  }
+  return resolved === 'li' ? 'License included' : bringYourOwn;
 }
 
 /**
