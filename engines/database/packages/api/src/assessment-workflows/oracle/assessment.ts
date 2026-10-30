@@ -20,11 +20,12 @@ import { OracleAssessmentError, TARGET_SELECTION_ERRORS } from './errors';
 import { assessVersionUpgrade } from './version-upgrade';
 import {
   decideOracleTarget,
+  reconcileOracleEditionLicense,
   resolveOracleLicenseModel,
 } from './target-selection';
 import { downgradeEdition } from './downgrade-decision';
 import { migrationDecision } from './migration-decision';
-import { sizeRdsInstance } from './sizing-rds';
+import { calculatevCPURequirements, sizeRdsInstance } from './sizing-rds';
 import {
   resolveReadReplicaCount,
   resolveReadReplicaSizing,
@@ -112,7 +113,6 @@ export async function getOracleAssessment(
       overrides?.licenseModel !== undefined
         ? overrides.licenseModel === 'li'
         : questionaires.preferLicenseIncluded;
-    const isEnterpriseEdition = input.databaseEdition === 'Enterprise Edition';
 
     let platform: RdsPlatform;
     let computedLicenseModel: RdsLicenseModel | undefined;
@@ -157,7 +157,14 @@ export async function getOracleAssessment(
           platform,
           requested: overrides?.licenseModel ?? computedLicenseModel,
           preferLicenseIncluded,
-          isEnterpriseEdition,
+          // Only needed where `decideOracleTarget` was bypassed: it enforces the
+          // License Included vCPU ceiling itself (as a specialist error), so
+          // supplying it on that path would clamp what the decision already
+          // vetted.
+          requiredVCpu:
+            overrides?.targetPlatform !== undefined
+              ? calculatevCPURequirements(input.utilisationMetrics)
+              : undefined,
         },
         eventTrail,
       ),
@@ -251,6 +258,18 @@ export async function getOracleAssessment(
         eventTrail,
       );
     }
+
+    // The downgrade takes License Included as an *input* (an Enterprise Edition
+    // source on License Included is downgraded to SE2, which is how Oracle
+    // offers it) but can decline — the instance may exceed SE2's limits, the
+    // customer may have asked to stay on Enterprise, or an Enterprise-only
+    // feature may be in use. Reconcile afterwards so the recommendation never
+    // pairs Enterprise Edition with License Included.
+    targetAssessment.licenseModel = reconcileOracleEditionLicense(
+      downgradeAssessment,
+      targetAssessment.licenseModel,
+      eventTrail,
+    );
 
     // phase 5: migration strategy.
     // A manual override of the migration strategy is taken as-is.

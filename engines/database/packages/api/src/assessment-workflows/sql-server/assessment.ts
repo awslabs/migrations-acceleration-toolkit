@@ -107,12 +107,29 @@ async function getSqlServerAssessment(
       eventTrail.push(
         `Using overridden target platform: ${overrides.targetPlatform}`,
       );
-      // The license model defaults to License Included for an overridden
-      // platform and is refined below (either by an explicit `recLicenseModel`
-      // override or, on regular RDS, by the BYOM gates).
+      // RDS Custom decides BYOM from Software Assurance alone, and that
+      // decision has to be made here too: step 3b only assesses regular RDS, so
+      // a plain `rds-custom` override would otherwise be pinned to License
+      // Included and sized/priced against the AWS-provided media SKUs even for
+      // a customer with Software Assurance. (A legacy `rds-byom` override is
+      // unaffected — `normalizeTargetPlatform` supplies `byom` for it.)
+      // Regular RDS keeps License Included as the provisional value and is
+      // refined below by the BYOM gates.
+      const overriddenLicenseModel =
+        overrides.targetPlatform === 'rds-custom' &&
+        questionaires.softwareAssuranceAvailable
+          ? ('byom' as const)
+          : ('li' as const);
+      if (overrides.targetPlatform === 'rds-custom') {
+        eventTrail.push(
+          questionaires.softwareAssuranceAvailable
+            ? 'Software Assurance available, using RDS Custom for SQL Server BYOM for the overridden platform...'
+            : 'Software Assurance not available, using RDS Custom for SQL Server License Included for the overridden platform...',
+        );
+      }
       targetAssessment = {
         target: overrides.targetPlatform,
-        licenseModel: 'li' as const,
+        licenseModel: overriddenLicenseModel,
       };
     } else {
       targetAssessment = decideTarget(
@@ -208,8 +225,9 @@ async function getSqlServerAssessment(
     // Decided here rather than inside target selection because the BYOM gates
     // key off the RECOMMENDED edition and major version, which are only known
     // once the version-upgrade and edition-downgrade steps have run. RDS Custom
-    // already resolved its own license model from Software Assurance (it has no
-    // edition/version/region constraints), so only regular RDS is assessed.
+    // is excluded because it has no edition/version/region constraints — its
+    // license model comes from Software Assurance alone, resolved either by
+    // `decideTarget` or, for an overridden platform, in step 2 above.
     currentPhase = 'target-selection';
     if (overrides?.licenseModel !== undefined) {
       eventTrail.push(

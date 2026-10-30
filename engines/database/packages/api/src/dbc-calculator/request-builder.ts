@@ -16,7 +16,10 @@
  * target to the source vCPUs rather than shrinking it again.
  */
 import type { IInventoryRecord } from '../schema/inventory.js';
-import { normalizeTargetPlatform } from '../assessment-workflows/types.js';
+import {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types.js';
 import {
   DBC_MODEL,
   type DbcEdition,
@@ -131,7 +134,13 @@ export function dbcTargetLicenseModel(
   // `recTargetPlatform`, so normalize it as the fallback for each.
   const normalized = normalizeTargetPlatform(record.recTargetPlatform ?? '');
   const platform = normalized?.target;
-  const licenseModel = record.recLicenseModel ?? normalized?.licenseModel;
+  // `recLicenseModel` is a plain `z.string()` in the record, so an empty string
+  // from a cleared edit or a near-miss like 'LI' must not win over the
+  // platform-derived value — `??` let both through, and the DBC request then
+  // disagreed with the pricing estimate, which already guards this way.
+  const licenseModel = isRdsLicenseModel(record.recLicenseModel)
+    ? record.recLicenseModel
+    : normalized?.licenseModel;
 
   if (platform === 'rds-custom' || platform === 'ec2') {
     return bringYourOwn(record);

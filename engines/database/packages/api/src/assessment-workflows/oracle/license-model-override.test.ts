@@ -17,7 +17,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { resolveOracleLicenseModel } from './target-selection.js';
+import {
+  reconcileOracleEditionLicense,
+  resolveOracleLicenseModel,
+} from './target-selection.js';
 
 type Input = Parameters<typeof resolveOracleLicenseModel>[0];
 
@@ -27,7 +30,6 @@ function resolve(overrides: Partial<Input> = {}) {
     {
       platform: 'rds',
       preferLicenseIncluded: false,
-      isEnterpriseEdition: false,
       ...overrides,
     },
     trail,
@@ -52,16 +54,31 @@ describe('resolveOracleLicenseModel', () => {
       expect(trail).toContain('not offered by RDS Custom for Oracle');
     });
 
-    it('rejects License Included for an Enterprise Edition source', () => {
+    it('rejects License Included above the 16-vCPU ceiling', () => {
+      // Only reachable on the override path: `decideOracleTarget` raises an
+      // actionable specialist error for this, but a platform override bypasses
+      // that decision, and nothing else checked the ceiling.
       const { licenseModel, trail } = resolve({
         requested: 'li',
-        isEnterpriseEdition: true,
+        requiredVCpu: 24,
       });
       expect(licenseModel).toBe('byol');
-      expect(trail).toContain('Standard Edition 2 only');
+      expect(trail).toContain('not offered for Oracle above 16 vCPU');
     });
 
-    it('accepts License Included for SE2 on regular RDS', () => {
+    it('accepts License Included on regular RDS within the ceiling', () => {
+      expect(resolve({ requested: 'li' }).licenseModel).toBe('li');
+      expect(resolve({ requested: 'li', requiredVCpu: 16 }).licenseModel).toBe(
+        'li',
+      );
+    });
+
+    it('does not key on the source edition', () => {
+      // License Included is an SE2 offering, but an Enterprise Edition *source*
+      // can still be recommended it — that is the input `downgradeEdition` uses
+      // to move the target edition to SE2. Clamping here on the source edition
+      // disabled the EE -> SE2 downgrade entirely; the edition/license pair is
+      // reconciled after the downgrade instead.
       expect(resolve({ requested: 'li' }).licenseModel).toBe('li');
     });
 
@@ -89,16 +106,43 @@ describe('resolveOracleLicenseModel', () => {
         preferLicenseIncluded: true,
       });
       expect(custom.licenseModel).toBe('byol');
-      expect(custom.trail).toContain('not offered for this platform/edition');
+      expect(custom.trail).toContain('not offered by RDS Custom for Oracle');
 
-      expect(
-        resolve({ preferLicenseIncluded: true, isEnterpriseEdition: true })
-          .licenseModel,
-      ).toBe('byol');
+      // Same for the preference running past the vCPU ceiling.
+      const oversized = resolve({
+        preferLicenseIncluded: true,
+        requiredVCpu: 32,
+      });
+      expect(oversized.licenseModel).toBe('byol');
+      expect(oversized.trail).toContain('not offered for Oracle above 16 vCPU');
     });
 
     it('uses BYOL when License Included is not preferred', () => {
       expect(resolve().licenseModel).toBe('byol');
     });
+  });
+});
+
+describe('reconcileOracleEditionLicense', () => {
+  it('records BYOL when the recommendation stayed on Enterprise Edition', () => {
+    const trail: string[] = [];
+    expect(
+      reconcileOracleEditionLicense('enterprise-edition', 'li', trail),
+    ).toBe('byol');
+    expect(trail.join('\n')).toContain('does not offer with License Included');
+  });
+
+  it('keeps License Included once the edition has been downgraded to SE2', () => {
+    const trail: string[] = [];
+    expect(reconcileOracleEditionLicense('standard-edition', 'li', trail)).toBe(
+      'li',
+    );
+    expect(trail).toEqual([]);
+  });
+
+  it('leaves BYOL alone on either edition', () => {
+    for (const edition of ['enterprise-edition', 'standard-edition'] as const) {
+      expect(reconcileOracleEditionLicense(edition, 'byol', [])).toBe('byol');
+    }
   });
 });
