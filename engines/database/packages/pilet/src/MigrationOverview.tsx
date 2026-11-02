@@ -27,6 +27,7 @@ import {
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { recommendationTargetLabel } from './recommendation-label';
 
 import Box from '@cloudscape-design/components/box';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
@@ -59,9 +60,9 @@ const SLICE_COLORS: Record<string, string> = {
   // Assessment failure — always red
   Failed: '#d13212',
   // Platform + license model — blues and purples, no success/warning
-  // connotations. Keys match the `<platform> (<license>)` slice labels, with the
-  // legacy combined `recTargetPlatform` values kept so inventories assessed
-  // before the platform/license split still colour correctly.
+  // connotations. Keys match the `<platform> (<license>)` slice labels. Legacy
+  // combined values need no entries of their own: `recommendationTargetLabel`
+  // normalizes them, so a pre-split `rds-li` record colours as `rds (li)`.
   'rds (li)': '#0972d3', // AWS blue
   'rds (byom)': '#2ea597', // teal
   'rds (byol)': '#5a6ea1', // slate blue
@@ -69,11 +70,6 @@ const SLICE_COLORS: Record<string, string> = {
   'rds-custom (byom)': '#a26fe0', // light purple
   'rds-custom (byol)': '#6b4ba8', // deep purple
   'ec2 (byol)': '#3d5a99', // deep blue
-  'rds-li': '#0972d3',
-  'rds-byol': '#5a6ea1',
-  'rds-byom': '#a26fe0',
-  'rds-custom': '#8456ce',
-  ec2: '#3d5a99',
   // Not yet assessed
   'Not Assessed': '#879596',
 };
@@ -134,10 +130,10 @@ const MigrationOverviewContent: React.FC<{
       } else if (r.recTargetPlatform) {
         // Platform and license model are separate recommendation fields, so the
         // slice reports both — otherwise an RDS BYOM and an RDS License
-        // Included recommendation would be indistinguishable.
-        key = r.recLicenseModel
-          ? `${r.recTargetPlatform} (${r.recLicenseModel})`
-          : r.recTargetPlatform;
+        // Included recommendation would be indistinguishable. Normalized so a
+        // legacy combined value does not split one recommendation across two
+        // slices (see recommendation-label).
+        key = recommendationTargetLabel(r) ?? 'Not Assessed';
       } else {
         key = 'Not Assessed';
       }
@@ -249,11 +245,7 @@ const MigrationOverviewContent: React.FC<{
                     id: 'recTargetPlatform',
                     header: t('migrationOverview.target'),
                     cell: (item: InventoryRecord) =>
-                      item.recTargetPlatform
-                        ? item.recLicenseModel
-                          ? `${item.recTargetPlatform} (${item.recLicenseModel})`
-                          : item.recTargetPlatform
-                        : '—',
+                      recommendationTargetLabel(item) ?? '—',
                     width: 140,
                   },
                   {

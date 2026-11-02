@@ -671,6 +671,18 @@ export const RECOMMENDATION_FIELDS: (keyof IInventoryRecord)[] = [
  * Editing any other recommendation field has no effect (it is recomputed every
  * assessment pass), so only these are exposed as editable in the review UI.
  */
+/**
+ * Re-exported so a consumer that reads `recTargetPlatform` / `recLicenseModel`
+ * can interpret them the same way the engine does — the UI has to normalize
+ * legacy combined values and validate the free-text license model exactly as
+ * IaC generation and the calculators do, or the same record ends up labelled
+ * two different ways in two places.
+ */
+export {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types';
+
 export const RECOMMENDATION_OVERRIDE_FIELDS: (keyof IInventoryRecord)[] =
   Object.keys(RECOMMENDATION_OVERRIDE_KEYS) as (keyof IInventoryRecord)[];
 

@@ -164,6 +164,23 @@ describe('dbcTargetLicenseModel', () => {
     ).toBe('BYOM');
   });
 
+  it('does not report LI for a record with no or an unknown platform', () => {
+    // `normalizeTargetPlatform` returns undefined for both, so the platform is
+    // unknown — ruling out rds-custom/ec2 instead of requiring `rds` let a
+    // `recLicenseModel: 'li'` on such a record report a DBC target that was
+    // never recommended.
+    expect(
+      dbcTargetLicenseModel(
+        oracle({ recTargetPlatform: undefined, recLicenseModel: 'li' }),
+      ),
+    ).toBe('BYOL');
+    expect(
+      dbcTargetLicenseModel(
+        sqlServer({ recTargetPlatform: 'aurora', recLicenseModel: 'li' }),
+      ),
+    ).toBe('BYOM');
+  });
+
   it('defaults to the engine bring-your-own variant with no recommendation', () => {
     expect(
       dbcTargetLicenseModel(oracle({ recTargetPlatform: undefined })),
