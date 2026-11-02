@@ -1274,7 +1274,7 @@
     },
     "recTargetPlatform": {
       "label": "建議目標平台",
-      "description": "建議的 AWS 目標平台（例如 rds-li、rds-byol、rds-custom、ec2）。"
+      "description": "建議的 AWS 目標平台（rds、rds-custom 或 ec2）。授權模式會另外列出。"
     },
     "recTargetVersion": {
       "label": "建議目標版本",

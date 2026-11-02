@@ -1274,7 +1274,7 @@
     },
     "recTargetPlatform": {
       "label": "Empfohlene Zielplattform",
-      "description": "Empfohlene AWS-Zielplattform (z. B. rds-li, rds-byol, rds-custom, ec2)."
+      "description": "Empfohlene AWS-Zielplattform (rds, rds-custom oder ec2). Das Lizenzmodell wird separat ausgewiesen."
     },
     "recTargetVersion": {
       "label": "Empfohlene Zielversion",

@@ -1274,7 +1274,7 @@
     },
     "recTargetPlatform": {
       "label": "Plataforma destino recomendada",
-      "description": "Plataforma destino de AWS recomendada (ej. rds-li, rds-byol, rds-custom, ec2)."
+      "description": "Plataforma destino de AWS recomendada (rds, rds-custom o ec2). El modelo de licencia se informa por separado."
     },
     "recTargetVersion": {
       "label": "Versión destino recomendada",
