@@ -90,6 +90,31 @@ describe('licensing references', () => {
     expect(md).toContain('(BYOM) for Amazon RDS for SQL');
   });
 
+  it.each(['postgresql', 'mysql'])(
+    'offers no SQL Server guidance for a %s portfolio',
+    (sourceEngine) => {
+      // `includes('sql')` matched these too, so an open-source portfolio was
+      // handed SQL Server licensing *and* BYOM references. Not reachable from
+      // today's `SOURCE_ENGINES` (oracle | sqlserver), but records pass unknown
+      // fields through, and this is the behaviour to keep if MAT gains these
+      // engines.
+      const md = reportFor(sourceEngine);
+      expect(md).not.toContain('SQL Server');
+      expect(md).not.toContain('BYOM');
+      expect(md).not.toContain('BYOL');
+      // The engine-agnostic reference still stands.
+      expect(md).toContain('Amazon RDS pricing & licensing overview');
+    },
+  );
+
+  it('still matches the SQL Server spellings that do mean SQL Server', () => {
+    for (const sourceEngine of ['sqlserver', 'SQL Server', 'mssql']) {
+      expect(reportFor(sourceEngine)).toContain(
+        '(BYOM) for Amazon RDS for SQL',
+      );
+    }
+  });
+
   it('always keeps the engine-agnostic pricing reference', () => {
     for (const engine of ['oracle', 'sqlserver']) {
       expect(reportFor(engine)).toContain(

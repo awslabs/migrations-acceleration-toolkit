@@ -367,19 +367,38 @@ describe('buildCalculatorEstimate — SQL Server unbundled licensing flag', () =
     },
   );
 
-  it('never reports License Included for RDS Custom or EC2', () => {
-    // `normalizeTargetPlatform` is engine-agnostic and reports `li` for
-    // `rds-custom`, but RDS Custom for Oracle is BYOL-only — pricing it as
-    // License Included picks a SKU the engine does not publish.
-    const custom = buildCalculatorEstimate(
-      oracleRecord({ recTargetPlatform: 'rds-custom', recLicenseModel: 'li' }),
-      NOW,
-    );
-    expect(
-      firstService(custom).svc.calculationComponents.columnFormIPM.value[0][
-        'License Model'
-      ].value,
-    ).toBe('Bring your own license');
+  it.each(['rds-custom', 'ec2'])(
+    'never reports License Included for the %s platform',
+    (recTargetPlatform) => {
+      // Neither platform has an RDS License Included SKU to price against:
+      // `normalizeTargetPlatform` is engine-agnostic and reports `li` for
+      // `rds-custom`, but RDS Custom for Oracle is BYOL-only, and EC2 is
+      // self-managed. Either one priced as License Included picks a SKU the
+      // engine does not publish.
+      const est = buildCalculatorEstimate(
+        oracleRecord({ recTargetPlatform, recLicenseModel: 'li' }),
+        NOW,
+      );
+      expect(
+        firstService(est).svc.calculationComponents.columnFormIPM.value[0][
+          'License Model'
+        ].value,
+      ).toBe('Bring your own license');
+    },
+  );
+
+  it('never reports License Included for SQL Server on those platforms either', () => {
+    for (const recTargetPlatform of ['rds-custom', 'ec2']) {
+      const est = buildCalculatorEstimate(
+        sqlServerRecord({ recTargetPlatform, recLicenseModel: 'li' }),
+        NOW,
+      );
+      expect(
+        firstService(est).svc.calculationComponents.columnFormIPM.value[0][
+          'License Model'
+        ].value,
+      ).toBe('Bring your own media');
+    }
   });
 
   it('unbundledOverride wins over the raw flag (calculator support gating)', () => {
