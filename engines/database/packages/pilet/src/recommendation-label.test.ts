@@ -11,9 +11,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  RDS_LICENSE_MODELS,
+  RDS_PLATFORMS,
+} from '@mat/engine-database-api/dist/schema/inventory.js';
+import {
   isRecognisedRecommendationTarget,
   recommendationTargetLabel,
 } from './recommendation-label';
+import { SLICE_COLORS } from './MigrationOverview';
 
 describe('recommendationTargetLabel', () => {
   it('combines the platform with the license model', () => {
@@ -221,5 +226,35 @@ describe('recommendationTargetLabel', () => {
     expect(
       recommendationTargetLabel({ recLicenseModel: 'byom' }),
     ).toBeUndefined();
+  });
+});
+
+describe('slice colour coverage', () => {
+  // A hand-written colour map fell behind the labels the helper can emit: an
+  // `ec2 (li)` record (reachable when `sourceEngine` is unrecognised, so the
+  // license model is left as recorded) had no entry and was coloured amber as
+  // "unrecognised" in the chart, while the table showed it as perfectly normal.
+  // The map is now derived from these same vocabularies; this asserts it.
+  it('has a colour for every platform and license-model combination', () => {
+    const missing: string[] = [];
+    for (const platform of RDS_PLATFORMS) {
+      for (const licenseModel of RDS_LICENSE_MODELS) {
+        const label = `${platform} (${licenseModel})`;
+        if (!SLICE_COLORS[label]) missing.push(label);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  it('gives every combination a distinct colour from "Not Assessed"', () => {
+    // Sharing that grey is what made an unexpected value read as an unassessed
+    // database.
+    for (const platform of RDS_PLATFORMS) {
+      for (const licenseModel of RDS_LICENSE_MODELS) {
+        expect(SLICE_COLORS[`${platform} (${licenseModel})`]).not.toBe(
+          SLICE_COLORS['Not Assessed'],
+        );
+      }
+    }
   });
 });

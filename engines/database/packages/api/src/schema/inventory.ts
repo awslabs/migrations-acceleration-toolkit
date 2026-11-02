@@ -679,7 +679,10 @@ export const RECOMMENDATION_FIELDS: (keyof IInventoryRecord)[] = [
  * two different ways in two places.
  */
 export {
+  RDS_LICENSE_MODELS,
+  RDS_PLATFORMS,
   isRdsLicenseModel,
+  narrowLicenseModelForEngine,
   normalizeTargetPlatform,
 } from '../assessment-workflows/types';
 

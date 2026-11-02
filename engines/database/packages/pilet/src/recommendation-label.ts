@@ -32,6 +32,7 @@
  */
 import {
   isRdsLicenseModel,
+  narrowLicenseModelForEngine,
   normalizeTargetPlatform,
 } from '@mat/engine-database-api/dist/schema/inventory.js';
 
@@ -40,47 +41,6 @@ export interface RecommendationTarget {
   sourceEngine?: string;
   recTargetPlatform?: string;
   recLicenseModel?: string;
-}
-
-/**
- * Narrow a license model to one the engine offers on that platform — the
- * engine-specific step `normalizeTargetPlatform` explicitly leaves to callers,
- * and the same narrowing `resolveOracleLicenseModel` /
- * `resolveSqlServerLicenseModel` apply during assessment.
- *
- * Reached for a record whose stored license model predates those clamps (a
- * pre-split record has no `recLicenseModel` at all) or was hand-edited after
- * them, which is exactly when the label would otherwise contradict the costs
- * already computed for it. A record with no recognisable `sourceEngine` is left
- * alone — there is nothing to narrow *towards*.
- */
-function narrowForEngine(
-  sourceEngine: string | undefined,
-  platform: 'rds' | 'rds-custom' | 'ec2',
-  licenseModel: 'li' | 'byom' | 'byol',
-): 'li' | 'byom' | 'byol' {
-  // Narrowing is an engine-specific correction, so an unknown engine is no
-  // basis for one: show what the record holds rather than imposing one engine's
-  // rules on a record that may belong to the other.
-  if (sourceEngine !== 'sqlserver' && sourceEngine !== 'oracle') {
-    return licenseModel;
-  }
-  const isSqlServer = sourceEngine === 'sqlserver';
-
-  // EC2 is self-managed: the license is always customer-provided.
-  if (platform === 'ec2') return isSqlServer ? 'byom' : 'byol';
-
-  if (isSqlServer) {
-    // SQL Server has no BYOL; its bring-your-own model is BYOM. License
-    // Included is valid on both regular RDS and RDS Custom.
-    return licenseModel === 'byol' ? 'byom' : licenseModel;
-  }
-
-  // BYOM is SQL Server-only, and Oracle offers License Included on regular
-  // RDS alone (RDS Custom for Oracle is BYOL-only).
-  if (licenseModel === 'byom') return 'byol';
-  if (licenseModel === 'li' && platform !== 'rds') return 'byol';
-  return licenseModel;
 }
 
 /**
@@ -103,7 +63,9 @@ export function recommendationTargetLabel(
   const recorded = isRdsLicenseModel(record.recLicenseModel)
     ? record.recLicenseModel
     : normalized.licenseModel;
-  const licenseModel = narrowForEngine(
+  // The engine's own rule, shared with the calculator estimate and the
+  // assessment so the label cannot narrow differently from the price.
+  const licenseModel = narrowLicenseModelForEngine(
     record.sourceEngine,
     normalized.target,
     recorded,
