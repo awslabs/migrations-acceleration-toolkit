@@ -27,7 +27,10 @@ import {
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { recommendationTargetLabel } from './recommendation-label';
+import {
+  isRecognisedRecommendationTarget,
+  recommendationTargetLabel,
+} from './recommendation-label';
 
 import Box from '@cloudscape-design/components/box';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
@@ -70,9 +73,21 @@ const SLICE_COLORS: Record<string, string> = {
   'rds-custom (byom)': '#a26fe0', // light purple
   'rds-custom (byol)': '#6b4ba8', // deep purple
   'ec2 (byol)': '#3d5a99', // deep blue
+  'ec2 (byom)': '#2f4a80', // darker deep blue
   // Not yet assessed
   'Not Assessed': '#879596',
 };
+
+/**
+ * Colour for a slice whose label is not in {@link SLICE_COLORS} — an
+ * unrecognised `recTargetPlatform`, which `recommendationTargetLabel` passes
+ * through deliberately rather than dropping.
+ *
+ * Deliberately NOT the 'Not Assessed' grey: sharing it made an unexpected value
+ * read as an unassessed database, which is the one reading that guarantees
+ * nobody investigates it.
+ */
+const UNKNOWN_SLICE_COLOR = '#b88c2e'; // amber — unrecognised, needs a look
 
 // ─── Main Content ─────────────────────────────────────────────────────────────
 
@@ -133,7 +148,9 @@ const MigrationOverviewContent: React.FC<{
         // Included recommendation would be indistinguishable. Normalized so a
         // legacy combined value does not split one recommendation across two
         // slices (see recommendation-label).
-        key = recommendationTargetLabel(r) ?? 'Not Assessed';
+        // Non-null: this branch only runs when `recTargetPlatform` is set,
+        // which is the one input the label needs.
+        key = recommendationTargetLabel(r) as string;
       } else {
         key = 'Not Assessed';
       }
@@ -159,7 +176,7 @@ const MigrationOverviewContent: React.FC<{
         const failureIdx = failureKeys.indexOf(title);
         color = RED_SHADES[failureIdx % RED_SHADES.length];
       } else {
-        color = SLICE_COLORS[title] ?? '#879596';
+        color = SLICE_COLORS[title] ?? UNKNOWN_SLICE_COLOR;
       }
       return { title, value, color };
     });
@@ -244,8 +261,26 @@ const MigrationOverviewContent: React.FC<{
                   {
                     id: 'recTargetPlatform',
                     header: t('migrationOverview.target'),
-                    cell: (item: InventoryRecord) =>
-                      recommendationTargetLabel(item) ?? '—',
+                    cell: (item: InventoryRecord) => {
+                      const label = recommendationTargetLabel(item);
+                      if (!label) return '—';
+                      // An unrecognised platform is shown as stored, but
+                      // flagged: unmarked, it reads as just another normalized
+                      // label and nobody asks why it is different.
+                      if (isRecognisedRecommendationTarget(item)) return label;
+                      return (
+                        <span>
+                          {label}{' '}
+                          <Box
+                            variant="small"
+                            color="text-status-warning"
+                            display="inline"
+                          >
+                            (unrecognised)
+                          </Box>
+                        </span>
+                      );
+                    },
                     width: 140,
                   },
                   {
