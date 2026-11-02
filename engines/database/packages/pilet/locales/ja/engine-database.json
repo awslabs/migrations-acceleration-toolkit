@@ -1297,7 +1297,7 @@
     },
     "recTargetPlatform": {
       "label": "推奨ターゲットプラットフォーム",
-      "description": "推奨される AWS ターゲットプラットフォームです（例: rds-li, rds-byol, rds-custom, ec2）。"
+      "description": "推奨される AWS ターゲットプラットフォームです（rds、rds-custom、ec2）。ライセンスモデルは別途報告されます。"
     },
     "recTargetVersion": {
       "label": "推奨ターゲットバージョン",

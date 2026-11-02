@@ -1274,7 +1274,7 @@
     },
     "recTargetPlatform": {
       "label": "권장 대상 플랫폼",
-      "description": "권장되는 AWS 대상 플랫폼입니다 (예: rds-li, rds-byol, rds-custom, ec2)."
+      "description": "권장되는 AWS 대상 플랫폼입니다 (rds, rds-custom 또는 ec2). 라이선스 모델은 별도로 보고됩니다."
     },
     "recTargetVersion": {
       "label": "권장 대상 버전",

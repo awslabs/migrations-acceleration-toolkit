@@ -1274,7 +1274,7 @@
     },
     "recTargetPlatform": {
       "label": "推荐目标平台",
-      "description": "推荐的 AWS 目标平台（例如 rds-li、rds-byol、rds-custom、ec2）。"
+      "description": "推荐的 AWS 目标平台（rds、rds-custom 或 ec2）。许可模式单独报告。"
     },
     "recTargetVersion": {
       "label": "推荐目标版本",
