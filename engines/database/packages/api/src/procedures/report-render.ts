@@ -72,6 +72,13 @@ function paragraphs(items: string[]): string {
 function licensingLinks(byEngine: Record<string, number>): string[] {
   const engines = Object.keys(byEngine).map((e) => e.toLowerCase());
   const links: string[] = [];
+  // `includes('sql')` would also match 'postgresql' and 'mysql', handing an
+  // open-source portfolio two pieces of SQL Server licensing guidance. The keys
+  // are `sourceEngine` values (canonically 'sqlserver'), but records pass
+  // through unknown fields, so match the engine's own spellings rather than a
+  // substring that any SQL-flavoured name satisfies.
+  const isSqlServer = (e: string) =>
+    e.includes('sqlserver') || e.includes('sql server') || e.includes('mssql');
   if (engines.some((e) => e.includes('oracle'))) {
     links.push(
       '[Amazon RDS for Oracle licensing options (BYOL vs License Included)](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Oracle.Concepts.Licensing.html)',
@@ -80,7 +87,7 @@ function licensingLinks(byEngine: Record<string, number>): string[] {
       '[Bring Your Own License (BYOL) guidance for Amazon RDS for Oracle](https://aws.amazon.com/rds/oracle/faqs/#Licensing)',
     );
   }
-  if (engines.some((e) => e.includes('sql'))) {
+  if (engines.some(isSqlServer)) {
     links.push(
       '[Amazon RDS for SQL Server licensing](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_SQLServer.html#SQLServer.Concepts.General.Licensing.Overview)',
       // SQL Server has no BYOL on RDS — its bring-your-own model is BYOM
