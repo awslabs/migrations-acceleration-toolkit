@@ -141,6 +141,7 @@ function unsupportedEngineLicenseModel(
   sourceEngine: SourceEngine,
   target: IacGenerationContext['target'],
   licenseModel: RdsLicenseModel,
+  edition: IacGenerationContext['edition'],
 ): string | undefined {
   if (target !== 'rds') return undefined;
   if (sourceEngine === 'sqlserver' && licenseModel === 'byol') {
@@ -149,7 +150,37 @@ function unsupportedEngineLicenseModel(
   if (sourceEngine !== 'sqlserver' && licenseModel === 'byom') {
     return `Amazon RDS for ${sourceEngine === 'oracle' ? 'Oracle' : sourceEngine} does not offer BYOM — use License Included (li) or BYOL (byol)`;
   }
+  // Oracle License Included is a Standard Edition 2 offering. The engine the
+  // stack is built from comes from `edition`, so Enterprise + License Included
+  // emits an `oracleEe` engine with LICENSE_INCLUDED — rejected at deploy.
+  if (
+    sourceEngine === 'oracle' &&
+    licenseModel === 'li' &&
+    edition !== 'standard-edition'
+  ) {
+    return 'Amazon RDS for Oracle offers License Included on Standard Edition 2 only — use BYOL (byol) for an Enterprise Edition target, or recommend Standard Edition';
+  }
   return undefined;
+}
+
+/**
+ * License model to assume when the record names a platform but no license model
+ * — a platform-only `recTargetPlatform` with `recLicenseModel` absent or
+ * cleared, or no recommendation at all.
+ *
+ * Engine-aware on purpose. The engine-agnostic default from
+ * `normalizeTargetPlatform` is License Included, which RDS for Oracle offers
+ * only on Standard Edition 2; BYOL is the one Oracle model that is always
+ * available. SQL Server is the mirror image: it has no BYOL at all, so License
+ * Included is the only safe assumption there. EC2 is BYOL for both, being
+ * self-managed.
+ */
+function engineDefaultLicenseModel(
+  sourceEngine: SourceEngine,
+  target: IacGenerationContext['target'],
+): RdsLicenseModel {
+  if (target === 'ec2') return 'byol';
+  return sourceEngine === 'sqlserver' ? 'li' : 'byol';
 }
 
 /**
@@ -585,7 +616,7 @@ export function buildIacGenerationContext(
     record.recTargetPlatform || '',
   ) ?? {
     target: 'rds' as const,
-    licenseModel: sourceEngine === 'sqlserver' ? 'li' : ('byol' as const),
+    licenseModel: engineDefaultLicenseModel(sourceEngine, 'rds'),
   };
   const target = normalizedTarget.target;
   // `recLicenseModel` is free text in the record. A present-but-invalid value
@@ -602,21 +633,36 @@ export function buildIacGenerationContext(
         `${record.dbIdentifier}. Expected one of: li, byom, byol.`,
     });
   }
+  // `normalizeTargetPlatform` is engine-agnostic: for a platform-only value it
+  // reports License Included as a *default*, which is wrong for Oracle (RDS for
+  // Oracle offers it on Standard Edition 2 only, and `edition` below defaults to
+  // Enterprise). A legacy combined value, by contrast, states its license model
+  // and is taken as read — `rds-byol` means BYOL. The two are distinguished by
+  // whether the stored value is the platform alone.
+  const platformOnlyTarget =
+    !record.recTargetPlatform ||
+    record.recTargetPlatform === normalizedTarget.target;
   const licenseModel: RdsLicenseModel = isRdsLicenseModel(
     record.recLicenseModel,
   )
     ? record.recLicenseModel
-    : normalizedTarget.licenseModel;
+    : platformOnlyTarget
+      ? engineDefaultLicenseModel(sourceEngine, target)
+      : normalizedTarget.licenseModel;
+
+  const edition = (record.recEdition ||
+    'enterprise-edition') as IacGenerationContext['edition'];
 
   // A license model that is individually valid can still be invalid *for this
-  // engine on this platform*, and `isRdsLicenseModel` cannot see that: RDS for
-  // SQL Server offers License Included and BYOM but no BYOL, RDS for Oracle
-  // offers License Included and BYOL but no BYOM. Emitting the wrong one
-  // synthesises a stack that CloudFormation then rejects, so reject it here.
+  // engine, platform and edition*, and `isRdsLicenseModel` cannot see any of
+  // that. Emitting the wrong one synthesises a stack that CloudFormation then
+  // rejects, so reject it here — the last point before the value becomes a
+  // resource property.
   const unsupportedLicenseModel = unsupportedEngineLicenseModel(
     sourceEngine,
     target,
     licenseModel,
+    edition,
   );
   if (unsupportedLicenseModel) {
     throw new TRPCError({
@@ -624,9 +670,10 @@ export function buildIacGenerationContext(
       message: `${unsupportedLicenseModel} (database ${record.dbIdentifier}).`,
     });
   }
-  const edition = (record.recEdition ||
-    'enterprise-edition') as IacGenerationContext['edition'];
-  const targetVersion = resolveTargetVersion(record);
+  const targetVersion =
+    record.recTargetVersion ||
+    parseInt(record.dbEngineVersion) ||
+    profile.defaults.targetVersion;
   const migrationStrategy = (record.recMigrationStrategy ||
     profile.defaults
       .migrationStrategy) as IacGenerationContext['migrationStrategy'];

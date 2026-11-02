@@ -163,6 +163,98 @@ describe('buildIacGenerationContext license model', () => {
     );
   });
 
+  describe('engine x platform x license model x edition', () => {
+    it('rejects Oracle License Included on an Enterprise Edition target', () => {
+      // Oracle License Included is a Standard Edition 2 offering, and the stack's
+      // engine comes from `edition` — so Enterprise + LI emits an `oracleEe`
+      // engine with LICENSE_INCLUDED, which CloudFormation rejects. The
+      // engine/license check alone could not see this.
+      expect(() =>
+        buildOracle({
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'li',
+          recEdition: 'enterprise-edition',
+        }),
+      ).toThrowError(
+        /Oracle offers License Included on Standard Edition 2 only/,
+      );
+    });
+
+    it('allows Oracle License Included on a Standard Edition target', () => {
+      expect(
+        buildOracle({
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'li',
+          recEdition: 'standard-edition',
+        }).licenseModel,
+      ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
+    });
+
+    it('defaults a platform-only Oracle target to BYOL, not License Included', () => {
+      // `normalizeTargetPlatform('rds')` reports `li` as an engine-agnostic
+      // default. Taking it literally gave Oracle the unsupported EE + LI pair
+      // (and `edition` defaults to Enterprise), so the fallback is engine-aware.
+      expect(
+        buildOracle({ recTargetPlatform: 'rds', recLicenseModel: undefined })
+          .licenseModel,
+      ).toBe('rds.LicenseModel.BRING_YOUR_OWN_LICENSE');
+      expect(
+        buildOracle({ recTargetPlatform: 'rds', recLicenseModel: '' })
+          .licenseModel,
+      ).toBe('rds.LicenseModel.BRING_YOUR_OWN_LICENSE');
+    });
+
+    it('defaults a platform-only SQL Server target to License Included', () => {
+      // The mirror case: SQL Server has no BYOL at all.
+      expect(
+        build({ recTargetPlatform: 'rds', recLicenseModel: undefined })
+          .licenseModel,
+      ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
+    });
+
+    it('honours the license model a legacy combined value states', () => {
+      // `rds-li` / `rds-byol` state their license model, so they are taken as
+      // read rather than replaced by the engine default — subject to the same
+      // edition rule.
+      expect(
+        buildOracle({
+          recTargetPlatform: 'rds-li',
+          recEdition: 'standard-edition',
+        }).licenseModel,
+      ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
+      expect(buildOracle({ recTargetPlatform: 'rds-byol' }).licenseModel).toBe(
+        'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
+      );
+      expect(() =>
+        buildOracle({
+          recTargetPlatform: 'rds-li',
+          recEdition: 'enterprise-edition',
+        }),
+      ).toThrowError(/Standard Edition 2 only/);
+    });
+
+    it('defaults a platform-only RDS Custom target per engine', () => {
+      // RDS Custom for Oracle is BYOL-only; for SQL Server, License Included
+      // exists. Neither reaches the license check (the Custom stack takes no
+      // license model), but the context value should still be engine-correct.
+      expect(
+        buildOracle({ recTargetPlatform: 'rds-custom' }).licenseModel,
+      ).toBe('rds.LicenseModel.BRING_YOUR_OWN_LICENSE');
+      expect(build({ recTargetPlatform: 'rds-custom' }).licenseModel).toBe(
+        'rds.LicenseModel.LICENSE_INCLUDED',
+      );
+    });
+
+    it('defaults an EC2 target to BYOL for both engines', () => {
+      expect(build({ recTargetPlatform: 'ec2' }).licenseModel).toBe(
+        'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
+      );
+      expect(buildOracle({ recTargetPlatform: 'ec2' }).licenseModel).toBe(
+        'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
+      );
+    });
+  });
+
   it('leaves RDS Custom alone — its stack takes no license model', () => {
     expect(() =>
       build({ recTargetPlatform: 'rds-custom', recLicenseModel: 'byol' }),
