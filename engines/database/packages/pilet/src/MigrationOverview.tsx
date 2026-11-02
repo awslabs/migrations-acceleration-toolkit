@@ -28,6 +28,10 @@ import {
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  RDS_LICENSE_MODELS,
+  RDS_PLATFORMS,
+} from '@mat/engine-database-api/dist/schema/inventory.js';
+import {
   isRecognisedRecommendationTarget,
   recommendationTargetLabel,
 } from './recommendation-label';
@@ -59,35 +63,58 @@ function AssessmentStatusBadge({ status }: { status: string | undefined }) {
 
 // ─── Pie chart colour palette ─────────────────────────────────────────────────
 
-const SLICE_COLORS: Record<string, string> = {
+/**
+ * Base colour per target platform — blues and purples, no success/warning
+ * connotations.
+ */
+const PLATFORM_COLORS: Record<string, string> = {
+  rds: '#0972d3', // AWS blue
+  'rds-custom': '#8456ce', // purple
+  ec2: '#3d5a99', // deep blue
+};
+
+/** Per-license-model shade of the platform colour. */
+const LICENSE_COLORS: Record<string, Record<string, string>> = {
+  rds: { li: '#0972d3', byom: '#2ea597', byol: '#5a6ea1' },
+  'rds-custom': { li: '#8456ce', byom: '#a26fe0', byol: '#6b4ba8' },
+  ec2: { li: '#4a6fb5', byom: '#2f4a80', byol: '#3d5a99' },
+};
+
+/**
+ * Slice colours, keyed by the `<platform> (<license>)` labels
+ * `recommendationTargetLabel` produces.
+ *
+ * Derived from the platform and license-model vocabularies rather than listed
+ * by hand: a hand-written map silently fell behind the labels the helper can
+ * emit (an `ec2 (li)` record coloured as "unrecognised" in the chart while the
+ * table showed it as perfectly normal), so every producible combination now has
+ * an entry by construction. `recommendation-label.test.ts` asserts the coverage.
+ */
+export const SLICE_COLORS: Record<string, string> = {
   // Assessment failure — always red
   Failed: '#d13212',
-  // Platform + license model — blues and purples, no success/warning
-  // connotations. Keys match the `<platform> (<license>)` slice labels. Legacy
-  // combined values need no entries of their own: `recommendationTargetLabel`
-  // normalizes them, so a pre-split `rds-li` record colours as `rds (li)`.
-  'rds (li)': '#0972d3', // AWS blue
-  'rds (byom)': '#2ea597', // teal
-  'rds (byol)': '#5a6ea1', // slate blue
-  'rds-custom (li)': '#8456ce', // purple
-  'rds-custom (byom)': '#a26fe0', // light purple
-  'rds-custom (byol)': '#6b4ba8', // deep purple
-  'ec2 (byol)': '#3d5a99', // deep blue
-  'ec2 (byom)': '#2f4a80', // darker deep blue
+  ...Object.fromEntries(
+    RDS_PLATFORMS.flatMap((platform) =>
+      RDS_LICENSE_MODELS.map((licenseModel) => [
+        `${platform} (${licenseModel})`,
+        LICENSE_COLORS[platform]?.[licenseModel] ??
+          PLATFORM_COLORS[platform] ??
+          '#879596',
+      ]),
+    ),
+  ),
   // Not yet assessed
   'Not Assessed': '#879596',
 };
 
-/**
- * Colour for a slice whose label is not in {@link SLICE_COLORS} — an
- * unrecognised `recTargetPlatform`, which `recommendationTargetLabel` passes
- * through deliberately rather than dropping.
- *
- * Deliberately NOT the 'Not Assessed' grey: sharing it made an unexpected value
- * read as an unassessed database, which is the one reading that guarantees
- * nobody investigates it.
- */
 const UNKNOWN_SLICE_COLOR = '#b88c2e'; // amber — unrecognised, needs a look
+
+/**
+ * Colour for a recognised target whose exact label is somehow absent from
+ * {@link SLICE_COLORS} — a neutral platform-ish blue, never the amber that
+ * means "nobody has accounted for this value".
+ */
+const UNKNOWN_RECOGNISED_COLOR = '#5f7d95';
 
 // ─── Main Content ─────────────────────────────────────────────────────────────
 
@@ -132,6 +159,10 @@ const MigrationOverviewContent: React.FC<{
   const pieData = useMemo(() => {
     const counts: Record<string, number> = {};
     const isFailure: Record<string, boolean> = {};
+    // Labels that came from a platform the engine knows. The colour step needs
+    // this because a recognised target whose exact label is missing from
+    // SLICE_COLORS must not be coloured as an anomaly.
+    const recognisedKeys = new Set<string>();
 
     for (const r of records) {
       let key: string;
@@ -151,6 +182,7 @@ const MigrationOverviewContent: React.FC<{
         // Non-null: this branch only runs when `recTargetPlatform` is set,
         // which is the one input the label needs.
         key = recommendationTargetLabel(r) as string;
+        if (isRecognisedRecommendationTarget(r)) recognisedKeys.add(key);
       } else {
         key = 'Not Assessed';
       }
@@ -176,7 +208,14 @@ const MigrationOverviewContent: React.FC<{
         const failureIdx = failureKeys.indexOf(title);
         color = RED_SHADES[failureIdx % RED_SHADES.length];
       } else {
-        color = SLICE_COLORS[title] ?? UNKNOWN_SLICE_COLOR;
+        // Keyed on recognition, not on the label happening to be in the map:
+        // a recognised target must never be coloured as an anomaly while the
+        // table shows it as normal.
+        color =
+          SLICE_COLORS[title] ??
+          (recognisedKeys.has(title)
+            ? UNKNOWN_RECOGNISED_COLOR
+            : UNKNOWN_SLICE_COLOR);
       }
       return { title, value, color };
     });

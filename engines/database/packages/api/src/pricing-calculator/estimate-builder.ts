@@ -27,6 +27,7 @@ import { randomUUID } from 'node:crypto';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import {
   isRdsLicenseModel,
+  narrowLicenseModelForEngine,
   normalizeTargetPlatform,
 } from '../assessment-workflows/types.js';
 import {
@@ -149,16 +150,25 @@ function licenseModel(
     ? recLicenseModel
     : normalized?.licenseModel;
 
-  // Only regular RDS can be License Included here: RDS Custom for Oracle is
-  // BYOL-only, and `normalizeTargetPlatform` is engine-agnostic so it reports
-  // `li` for any legacy/overridden `rds-custom`. Pricing those as License
-  // Included would pick a SKU that does not exist for the engine.
-  const bringYourOwn =
-    engine === 'sqlserver' ? 'Bring your own media' : 'Bring your own license';
-  if (normalized?.target === 'rds-custom' || normalized?.target === 'ec2') {
-    return bringYourOwn;
-  }
-  return resolved === 'li' ? 'License included' : bringYourOwn;
+  // Narrow to what this engine offers on this platform. Deliberately NOT a
+  // blanket "no License Included off regular RDS": that rule is Oracle's (RDS
+  // Custom for Oracle is BYOL-only), and applying it to SQL Server mispriced
+  // the ordinary no-Software-Assurance recommendation — `rds-custom` + `li`,
+  // which RDS Custom for SQL Server genuinely offers — as bring-your-own,
+  // dropping the SQL Server licence from the estimate entirely.
+  const narrowed =
+    normalized && resolved
+      ? narrowLicenseModelForEngine(
+          engine === 'sqlserver' ? 'sqlserver' : 'oracle',
+          normalized.target,
+          resolved,
+        )
+      : resolved;
+
+  if (narrowed === 'li') return 'License included';
+  return engine === 'sqlserver'
+    ? 'Bring your own media'
+    : 'Bring your own license';
 }
 
 /**

@@ -166,6 +166,56 @@ export function pricingLicenseTypeFor(
   }
 }
 
+/** The platforms a recommendation may target. */
+export const RDS_PLATFORMS: readonly RdsPlatform[] = [
+  'rds',
+  'rds-custom',
+  'ec2',
+];
+
+/**
+ * Narrow a license model to one the given engine actually offers on the given
+ * platform.
+ *
+ * `normalizeTargetPlatform` is engine-agnostic (it has no engine to reason
+ * about), so every consumer that turns a stored recommendation into a price, a
+ * label or a CloudFormation property has to apply the engine's own rules. This
+ * is that step, in one place, so the UI label, the calculator estimate and the
+ * assessment cannot each narrow slightly differently:
+ *
+ * - **EC2** is self-managed, so the license is customer-provided whatever the
+ *   record says.
+ * - **SQL Server** has no BYOL — its bring-your-own model is BYOM — but it does
+ *   offer License Included on RDS Custom (AWS-provided media), so that must be
+ *   preserved rather than narrowed away.
+ * - **Oracle** has no BYOM, and offers License Included on regular RDS only
+ *   (RDS Custom for Oracle is BYOL-only).
+ *
+ * An unrecognised engine is left alone: narrowing is an engine-specific
+ * correction, so with no engine there is nothing to narrow *towards*, and
+ * imposing one engine's rules would mislabel a record belonging to the other.
+ */
+export function narrowLicenseModelForEngine(
+  sourceEngine: string | undefined,
+  platform: RdsPlatform,
+  licenseModel: RdsLicenseModel,
+): RdsLicenseModel {
+  if (sourceEngine !== 'sqlserver' && sourceEngine !== 'oracle') {
+    return licenseModel;
+  }
+  const isSqlServer = sourceEngine === 'sqlserver';
+
+  if (platform === 'ec2') return isSqlServer ? 'byom' : 'byol';
+
+  if (isSqlServer) {
+    return licenseModel === 'byol' ? 'byom' : licenseModel;
+  }
+
+  if (licenseModel === 'byom') return 'byol';
+  if (licenseModel === 'li' && platform !== 'rds') return 'byol';
+  return licenseModel;
+}
+
 /**
  * Normalize a stored/overridden target-platform string into the
  * platform + license pair.

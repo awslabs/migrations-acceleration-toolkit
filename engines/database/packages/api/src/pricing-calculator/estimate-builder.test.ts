@@ -368,13 +368,11 @@ describe('buildCalculatorEstimate — SQL Server unbundled licensing flag', () =
   );
 
   it.each(['rds-custom', 'ec2'])(
-    'never reports License Included for the %s platform',
+    'never reports License Included for Oracle on the %s platform',
     (recTargetPlatform) => {
-      // Neither platform has an RDS License Included SKU to price against:
-      // `normalizeTargetPlatform` is engine-agnostic and reports `li` for
-      // `rds-custom`, but RDS Custom for Oracle is BYOL-only, and EC2 is
-      // self-managed. Either one priced as License Included picks a SKU the
-      // engine does not publish.
+      // Oracle's rule: RDS Custom for Oracle is BYOL-only and EC2 is
+      // self-managed, so License Included there prices against a SKU Oracle
+      // does not publish.
       const est = buildCalculatorEstimate(
         oracleRecord({ recTargetPlatform, recLicenseModel: 'li' }),
         NOW,
@@ -387,18 +385,38 @@ describe('buildCalculatorEstimate — SQL Server unbundled licensing flag', () =
     },
   );
 
-  it('never reports License Included for SQL Server on those platforms either', () => {
-    for (const recTargetPlatform of ['rds-custom', 'ec2']) {
-      const est = buildCalculatorEstimate(
-        sqlServerRecord({ recTargetPlatform, recLicenseModel: 'li' }),
-        NOW,
-      );
-      expect(
-        firstService(est).svc.calculationComponents.columnFormIPM.value[0][
-          'License Model'
-        ].value,
-      ).toBe('Bring your own media');
-    }
+  it('keeps License Included for SQL Server on RDS Custom', () => {
+    // This is the ordinary no-Software-Assurance recommendation
+    // (`capacityAssessmentForRdsCustom` returns `rds-custom` + `li`), and RDS
+    // Custom for SQL Server genuinely offers License Included — AWS-provided
+    // media. Applying Oracle's "no LI off regular RDS" rule to SQL Server
+    // priced it as bring-your-own and dropped the SQL Server licence from the
+    // estimate, understating what the customer will actually pay.
+    const est = buildCalculatorEstimate(
+      sqlServerRecord({
+        recTargetPlatform: 'rds-custom',
+        recLicenseModel: 'li',
+      }),
+      NOW,
+    );
+    expect(
+      firstService(est).svc.calculationComponents.columnFormIPM.value[0][
+        'License Model'
+      ].value,
+    ).toBe('License included');
+  });
+
+  it('reports customer-provided media for SQL Server on EC2', () => {
+    // EC2 is self-managed whatever the record says.
+    const est = buildCalculatorEstimate(
+      sqlServerRecord({ recTargetPlatform: 'ec2', recLicenseModel: 'li' }),
+      NOW,
+    );
+    expect(
+      firstService(est).svc.calculationComponents.columnFormIPM.value[0][
+        'License Model'
+      ].value,
+    ).toBe('Bring your own media');
   });
 
   it('unbundledOverride wins over the raw flag (calculator support gating)', () => {
