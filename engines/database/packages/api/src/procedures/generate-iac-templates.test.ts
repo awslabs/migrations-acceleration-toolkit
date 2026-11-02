@@ -163,6 +163,7 @@ function makeContext(overrides: Record<string, unknown>) {
     cdkEngine:
       'rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.VER_19 })',
     licenseModel: 'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
+    licenseModelLabel: 'Bring Your Own License',
     targetServiceName: 'ORCL',
     multiAz: false,
     readReplica: false,
@@ -522,6 +523,29 @@ describe('generateCdkProject template smoke test', () => {
       "licenseModel: 'bring-your-own-media' as rds.LicenseModel,",
     );
     expect(stack).not.toContain('&#39;');
+  });
+
+  // The README is generated from the same context as the code, and it had the
+  // same two faults: a stale `rds-li`/`rds-byol` condition left the RDS stack
+  // out of its stack table for every RDS deployment, and it printed the raw CDK
+  // expression (HTML-escaped) where a licence name belonged.
+  it('documents the RDS stack and names the licence in prose', async () => {
+    const context = makeContext({
+      target: 'rds',
+      licenseModel: "'bring-your-own-media' as rds.LicenseModel",
+      licenseModelLabel: 'Bring Your Own Media',
+    });
+    const projectDir = join(tmpDir, 'project');
+    await generateCdkProject(projectDir, context as never);
+
+    const readme = await fs.readFile(join(projectDir, 'README.md'), 'utf-8');
+    // The generated README is prettier-formatted, so the table cells are
+    // column-padded — match the row rather than an exact substring.
+    expect(readme).toMatch(/`test-project-rds`\s*\|\s*RDS Oracle instance/);
+    expect(readme).toContain('Bring Your Own Media');
+    // No TypeScript, and no HTML entities, in the prose.
+    expect(readme).not.toContain('as rds.LicenseModel');
+    expect(readme).not.toContain('&#39;');
   });
 
   // Route B's `rdsadmin_s3_tasks.download_from_s3` needs BOTH the

@@ -288,6 +288,26 @@ describe('SQL Server assessment — BYOM on regular RDS', () => {
       expect(getSqlServerByomInstanceClasses).not.toHaveBeenCalled();
     });
 
+    it('narrows a BYOL override to BYOM, which is what SQL Server offers', async () => {
+      // `RdsLicenseModel` is engine-agnostic, so 'byol' passes validation — but
+      // SQL Server has no BYOL, and `pricingLicenseModel` maps any non-LI type
+      // on a sqlserver engine to "Bring your own media". Reporting 'byol' would
+      // have disagreed with the price that was actually charged.
+      const result = await getSqlServerAssessment(
+        baseInput,
+        baseQuestionnaires,
+        { licenseModel: 'byol' },
+      );
+
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'byom' });
+      expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+        licenseType: 'rds-byom',
+      });
+      expect(result.eventTrail.join('\n')).toContain(
+        'BYOL, which SQL Server does not offer on AWS',
+      );
+    });
+
     it('forces BYOM on a record with no Software Assurance', async () => {
       const result = await getSqlServerAssessment(
         baseInput,

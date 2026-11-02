@@ -164,6 +164,25 @@ describe('Oracle license model — computed path (no override)', () => {
     );
   });
 
+  it('prices an Enterprise-pinned record as BYOL, matching the reported model', async () => {
+    // The reconciliation used to run after sizing and read-replica pricing, so
+    // this record reported BYOL while both prices had been computed as License
+    // Included — a combination RDS does not sell. An overridden edition is known
+    // before sizing, so it is settled there.
+    const result = await getOracleAssessment(
+      input('Standard Edition 2'),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { edition: 'enterprise-edition' },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+    // The price the recommendation quotes has to be the BYOL price.
+    expect(filterInstanceTypes.mock.calls[0][0]).toMatchObject({
+      licenseType: 'rds-byol',
+    });
+  });
+
   it('keeps License Included when the edition is overridden to SE2', async () => {
     // The mirror case: a reviewer downgrading an EE source by hand and asking
     // for License Included used to be forced to BYOL by the source-edition

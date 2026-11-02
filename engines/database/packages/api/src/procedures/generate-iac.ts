@@ -152,6 +152,28 @@ function unsupportedEngineLicenseModel(
   return undefined;
 }
 
+/**
+ * Human-readable license-model name for prose (the generated README).
+ *
+ * Separate from `cdkLicenseModelExpression`, which emits TypeScript: rendering
+ * that expression into the README printed raw code with HTML-escaped quotes
+ * where a licence name belonged.
+ */
+function licenseModelLabel(licenseModel: RdsLicenseModel): string {
+  switch (licenseModel) {
+    case 'li':
+      return 'License Included';
+    case 'byom':
+      return 'Bring Your Own Media';
+    case 'byol':
+      return 'Bring Your Own License';
+    default: {
+      const unreachable: never = licenseModel;
+      throw new Error(`Unsupported license model: ${String(unreachable)}`);
+    }
+  }
+}
+
 function cdkLicenseModelExpression(licenseModel: RdsLicenseModel): string {
   switch (licenseModel) {
     case 'li':
@@ -216,9 +238,12 @@ interface IacGenerationContext {
    *
    * A full expression rather than an enum member name because SQL Server BYOM
    * has no `rds.LicenseModel` member: CDK's enum predates it, so the raw
-   * CloudFormation value is cast through the enum type instead.
+   * CloudFormation value is cast through the enum type instead. Only for
+   * generated *code* — prose uses `licenseModelLabel`.
    */
   licenseModel: string;
+  /** Human-readable license-model name, for the generated README. */
+  licenseModelLabel: string;
   /**
    * The Target RDS service name MAT's connect strings use, emitted as the RDS
    * stack's `DatabaseName` Output. rds-stack leaves CDK's `databaseName` unset
@@ -721,6 +746,7 @@ export function buildIacGenerationContext(
     edition,
     cdkEngine: profile.cdk.engine(edition, targetVersion),
     licenseModel: cdkLicenseModelExpression(licenseModel),
+    licenseModelLabel: licenseModelLabel(licenseModel),
     targetServiceName: DEFAULT_TARGET_SERVICE_NAME,
     // The Assessment's decision, which the pricing estimate is also built on —
     // not the Source's `haSetup`, which the Collector writes as 'None' (never

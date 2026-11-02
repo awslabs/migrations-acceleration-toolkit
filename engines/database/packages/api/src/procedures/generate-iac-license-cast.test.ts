@@ -33,13 +33,25 @@ declare namespace rds {
 }
 `;
 
-/** Compile `licenseModel: <expression>` and return any type errors. */
-function typeCheck(expression: string): string[] {
+/**
+ * Compile `const licenseModel: rds.LicenseModel = <expression>` for each
+ * expression and return the resulting type errors, keyed by expression.
+ *
+ * All expressions share one program: creating a `ts.Program` loads the real
+ * `lib.d.ts`, which costs a couple of seconds, so one per assertion pushed the
+ * file past the default test timeout under parallel load.
+ */
+function typeCheckAll(expressions: string[]): Map<string, string[]> {
   const fileName = 'main.ts';
-  const contents = `${CDK_ENUM_MIRROR}
-const licenseModel: rds.LicenseModel = ${expression};
-void licenseModel;
-`;
+  const header = `${CDK_ENUM_MIRROR}`;
+  const headerLines = header.split('\n').length;
+  const body = expressions
+    .map(
+      (expr, i) =>
+        `const licenseModel${i}: rds.LicenseModel = ${expr};\nvoid licenseModel${i};`,
+    )
+    .join('\n');
+  const contents = `${header}${body}\n`;
 
   const options: ts.CompilerOptions = {
     strict: true,
@@ -66,35 +78,50 @@ void licenseModel;
   host.writeFile = () => undefined;
 
   const program = ts.createProgram([fileName], options, host);
-  return ts
-    .getPreEmitDiagnostics(program)
-    .filter((d) => d.file?.fileName === fileName)
-    .map(
-      (d) =>
+  const byExpression = new Map<string, string[]>(
+    expressions.map((expr) => [expr, [] as string[]]),
+  );
+
+  for (const d of ts.getPreEmitDiagnostics(program)) {
+    if (d.file?.fileName !== fileName || d.start === undefined) continue;
+    const line = d.file.getLineAndCharacterOfPosition(d.start).line;
+    // Two emitted lines per expression, after the enum mirror.
+    const index = Math.floor((line - (headerLines - 1)) / 2);
+    const expr = expressions[index];
+    if (!expr) continue;
+    byExpression
+      .get(expr)
+      ?.push(
         `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`,
-    );
+      );
+  }
+  return byExpression;
 }
 
 describe('generated licenseModel expressions', () => {
+  const BYOM_CAST = "'bring-your-own-media' as rds.LicenseModel";
+  const LI = 'rds.LicenseModel.LICENSE_INCLUDED';
+  const BYOL = 'rds.LicenseModel.BRING_YOUR_OWN_LICENSE';
+  // The shape the EJS escaping bug produced: `&#39;...&#39;` parses as an
+  // identifier sequence, so it survives a parse-only check but not a type check.
+  const ESCAPED = 'bringYourOwnMedia as rds.LicenseModel';
+
+  const results = typeCheckAll([BYOM_CAST, LI, BYOL, ESCAPED]);
+
   it('accepts the BYOM assertion on the raw CloudFormation value', () => {
     // The reviewed concern was TS2352 ("Conversion of type ... may be a
     // mistake"). It does not apply: a string literal is comparable to a string
     // enum's underlying type, so the assertion is legal — verified here, and
     // against the real aws-cdk-lib enum outside this workspace.
-    expect(typeCheck("'bring-your-own-media' as rds.LicenseModel")).toEqual([]);
+    expect(results.get(BYOM_CAST)).toEqual([]);
   });
 
   it('accepts the enum members used for License Included and BYOL', () => {
-    expect(typeCheck('rds.LicenseModel.LICENSE_INCLUDED')).toEqual([]);
-    expect(typeCheck('rds.LicenseModel.BRING_YOUR_OWN_LICENSE')).toEqual([]);
+    expect(results.get(LI)).toEqual([]);
+    expect(results.get(BYOL)).toEqual([]);
   });
 
   it('would reject a bare unquoted value, the shape EJS escaping produced', () => {
-    // Guards the sibling bug: `<%= %>` rendered `&#39;bring-your-own-media&#39;`,
-    // which parses but does not type-check. If the template ever reverts to the
-    // escaping tag, this is the signal the parse-only smoke test misses.
-    expect(
-      typeCheck('bringYourOwnMedia as rds.LicenseModel').length,
-    ).toBeGreaterThan(0);
+    expect(results.get(ESCAPED)?.length ?? 0).toBeGreaterThan(0);
   });
 });
