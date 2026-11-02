@@ -389,5 +389,37 @@ async function assessByomEligibility(
   return 'byom';
 }
 
-export { assessByomEligibility, decideTarget };
+/**
+ * Clamp a license model to one SQL Server on AWS actually offers.
+ *
+ * SQL Server has **no BYOL**: its bring-your-own model is BYOM ("Bring your own
+ * media", via License Mobility through Software Assurance). `RdsLicenseModel` is
+ * engine-agnostic, so `byol` can arrive from an explicit `recLicenseModel`
+ * override and would otherwise be reported as the recommendation while
+ * `pricingLicenseModel` — which maps any non-License-Included type on a
+ * `sqlserver*` engine to "Bring your own media" — had priced it as BYOM. The
+ * mismatch then reaches the DBC request, the calculator estimate and IaC
+ * generation as a SQL Server + BYOL pair that does not exist.
+ *
+ * Coerced to BYOM rather than rejected: `byol` expresses the same customer
+ * intent ("I bring the licence") and is exactly what the pricing layer already
+ * charged for, so this makes the reported model agree with the cost rather than
+ * failing a record over vocabulary.
+ *
+ * The Oracle counterpart is `resolveOracleLicenseModel`.
+ */
+function resolveSqlServerLicenseModel(
+  requested: RdsLicenseModel,
+  eventTrail: string[],
+): RdsLicenseModel {
+  if (requested === 'byol') {
+    eventTrail.push(
+      'Requested license model is BYOL, which SQL Server does not offer on AWS; using BYOM (Bring Your Own Media) instead...',
+    );
+    return 'byom';
+  }
+  return requested;
+}
+
+export { assessByomEligibility, decideTarget, resolveSqlServerLicenseModel };
 export type { ByomEligibilityInput };

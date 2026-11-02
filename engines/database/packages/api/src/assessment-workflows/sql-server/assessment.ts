@@ -22,7 +22,11 @@ import {
 } from './error';
 
 import { assessVersionUpgrade } from './version-upgrade';
-import { assessByomEligibility, decideTarget } from './target-selection';
+import {
+  assessByomEligibility,
+  decideTarget,
+  resolveSqlServerLicenseModel,
+} from './target-selection';
 import {
   downgradeEdition,
   recommendDeveloperForNonProd,
@@ -233,7 +237,13 @@ async function getSqlServerAssessment(
       eventTrail.push(
         `Using overridden license model: ${overrides.licenseModel}`,
       );
-      targetAssessment.licenseModel = overrides.licenseModel;
+      // `RdsLicenseModel` is engine-agnostic, so an override can name BYOL —
+      // which SQL Server does not offer. Narrow it here, or the recommendation
+      // would report BYOL while pricing had already charged it as BYOM.
+      targetAssessment.licenseModel = resolveSqlServerLicenseModel(
+        overrides.licenseModel,
+        eventTrail,
+      );
     } else if (targetAssessment.target === 'rds') {
       targetAssessment.licenseModel = await assessByomEligibility(
         {

@@ -186,6 +186,21 @@ export async function getOracleAssessment(
       };
     }
 
+    // An *overridden* edition is known before sizing, so reconcile it with the
+    // license model now rather than after the downgrade phase: sizing and
+    // read-replica pricing both read the license model, and flipping it
+    // afterwards would report BYOL against prices computed as License Included.
+    // (The computed path cannot be settled this early — `downgradeEdition`
+    // needs the sized instance — but it also cannot produce the invalid pair:
+    // with License Included it either downgrades to SE2 or raises an error.)
+    if (overrides?.edition !== undefined) {
+      targetAssessment.licenseModel = reconcileOracleEditionLicense(
+        overrides.edition as Edition,
+        targetAssessment.licenseModel,
+        eventTrail,
+      );
+    }
+
     // phase 3: sizing
     currentPhase = 'sizing';
     // Map database edition to RDS engine name
@@ -259,12 +274,14 @@ export async function getOracleAssessment(
       );
     }
 
-    // The downgrade takes License Included as an *input* (an Enterprise Edition
-    // source on License Included is downgraded to SE2, which is how Oracle
-    // offers it) but can decline — the instance may exceed SE2's limits, the
-    // customer may have asked to stay on Enterprise, or an Enterprise-only
-    // feature may be in use. Reconcile afterwards so the recommendation never
-    // pairs Enterprise Edition with License Included.
+    // Safety net for the computed path. The downgrade takes License Included as
+    // an *input* (an Enterprise Edition source on License Included is
+    // downgraded to SE2, which is how Oracle offers it), and with that license
+    // model it either returns SE2 or raises an error — so this cannot currently
+    // change anything that sizing has already priced. It stays as a guard in
+    // case the downgrade rules grow a path that keeps Enterprise Edition, and
+    // it is a no-op for an overridden edition, which was reconciled before
+    // sizing above.
     targetAssessment.licenseModel = reconcileOracleEditionLicense(
       downgradeAssessment,
       targetAssessment.licenseModel,
