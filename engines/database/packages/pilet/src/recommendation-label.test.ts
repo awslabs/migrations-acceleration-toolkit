@@ -10,7 +10,10 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { recommendationTargetLabel } from './recommendation-label';
+import {
+  isRecognisedRecommendationTarget,
+  recommendationTargetLabel,
+} from './recommendation-label';
 
 describe('recommendationTargetLabel', () => {
   it('combines the platform with the license model', () => {
@@ -65,6 +68,135 @@ describe('recommendationTargetLabel', () => {
       ).toBe('rds (li)');
     },
   );
+
+  describe('engine-specific narrowing', () => {
+    // `normalizeTargetPlatform` is engine-agnostic by design, so the label has
+    // to apply the same engine rules the assessment does — otherwise it
+    // contradicts the cost column next to it.
+    it('never shows License Included for Oracle off regular RDS', () => {
+      // A pre-split record has no recLicenseModel, so the fallback used the
+      // engine-agnostic `li` — but RDS Custom for Oracle is BYOL-only, and the
+      // stored cost was computed as BYOL.
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'oracle',
+          recTargetPlatform: 'rds-custom',
+        }),
+      ).toBe('rds-custom (byol)');
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'oracle',
+          recTargetPlatform: 'rds-custom',
+          recLicenseModel: 'li',
+        }),
+      ).toBe('rds-custom (byol)');
+    });
+
+    it('keeps License Included for SQL Server on RDS Custom', () => {
+      // The mirror case: RDS Custom for SQL Server *does* offer License
+      // Included (AWS-provided media), so this one must not be narrowed.
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'rds-custom',
+          recLicenseModel: 'li',
+        }),
+      ).toBe('rds-custom (li)');
+    });
+
+    it('shows EC2 as customer-licensed for either engine', () => {
+      // EC2 is self-managed, so an `li`/`byom` value there contradicts how the
+      // record was priced — and `ec2 (li)` had no colour, so it rendered in the
+      // same grey as an unassessed database.
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'oracle',
+          recTargetPlatform: 'ec2',
+          recLicenseModel: 'li',
+        }),
+      ).toBe('ec2 (byol)');
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'ec2',
+          recLicenseModel: 'li',
+        }),
+      ).toBe('ec2 (byom)');
+    });
+
+    it('never shows BYOM for Oracle or BYOL for SQL Server', () => {
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'oracle',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byom',
+        }),
+      ).toBe('rds (byol)');
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byol',
+        }),
+      ).toBe('rds (byom)');
+    });
+
+    it('leaves the recorded value alone when the engine is unknown', () => {
+      // Narrowing is an engine-specific correction; with no recognisable
+      // engine, imposing one engine's rules would mislabel a record belonging
+      // to the other.
+      expect(
+        recommendationTargetLabel({
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byom',
+        }),
+      ).toBe('rds (byom)');
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'postgres',
+          recTargetPlatform: 'ec2',
+          recLicenseModel: 'li',
+        }),
+      ).toBe('ec2 (li)');
+    });
+
+    it('leaves a valid engine/platform/license combination alone', () => {
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byom',
+        }),
+      ).toBe('rds (byom)');
+      expect(
+        recommendationTargetLabel({
+          sourceEngine: 'oracle',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'li',
+        }),
+      ).toBe('rds (li)');
+    });
+  });
+
+  describe('isRecognisedRecommendationTarget', () => {
+    it.each(['rds', 'rds-custom', 'ec2', 'rds-li', 'rds-byol', 'rds-byom'])(
+      'recognises %s',
+      (recTargetPlatform) => {
+        expect(isRecognisedRecommendationTarget({ recTargetPlatform })).toBe(
+          true,
+        );
+      },
+    );
+
+    it.each(['aurora', 'RDS', '', undefined])(
+      'does not recognise %o',
+      (recTargetPlatform) => {
+        expect(isRecognisedRecommendationTarget({ recTargetPlatform })).toBe(
+          false,
+        );
+      },
+    );
+  });
 
   it('passes an unrecognised platform through undecorated', () => {
     // Visible rather than dropped or guessed at — but never paired with a
