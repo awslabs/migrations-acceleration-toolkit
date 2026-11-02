@@ -122,9 +122,10 @@ function bringYourOwn(record: IInventoryRecord): DbcLicenseModel {
  * target, so those map to the bring-your-own RDS variant — the nearest proxy,
  * and labor cost does not depend on the licence model anyway.
  *
- * Only a *regular RDS* recommendation can report `LI`: the platform is checked
- * before the licence model precisely because RDS Custom License Included (and
- * EC2) have no DBC equivalent to report it against.
+ * Only a *regular RDS* recommendation can report `LI`: RDS Custom License
+ * Included (and EC2) have no DBC equivalent to report it against, and neither
+ * does a record whose platform is missing or unrecognised — all of those fall
+ * back to the engine's bring-your-own label.
  */
 export function dbcTargetLicenseModel(
   record: IInventoryRecord,
@@ -142,10 +143,12 @@ export function dbcTargetLicenseModel(
     ? record.recLicenseModel
     : normalized?.licenseModel;
 
-  if (platform === 'rds-custom' || platform === 'ec2') {
-    return bringYourOwn(record);
-  }
-  if (licenseModel === 'li') return 'LI';
+  // Positive check on the platform rather than ruling out the other two: an
+  // absent or unrecognised `recTargetPlatform` leaves `platform` undefined, and
+  // ruling out meant a `recLicenseModel: 'li'` on such a record still reported
+  // LI — contradicting the rule above, and reporting a DBC target that was
+  // never recommended.
+  if (platform === 'rds' && licenseModel === 'li') return 'LI';
   return bringYourOwn(record);
 }
 
