@@ -191,18 +191,21 @@ export const RDS_PLATFORMS: readonly RdsPlatform[] = [
  * - **Oracle** has no BYOM, and offers License Included on regular RDS only
  *   (RDS Custom for Oracle is BYOL-only).
  *
- * An unrecognised engine is left alone: narrowing is an engine-specific
- * correction, so with no engine there is nothing to narrow *towards*, and
- * imposing one engine's rules would mislabel a record belonging to the other.
+ * Anything that is not SQL Server is treated as Oracle, rather than left
+ * un-narrowed. `sourceEngine` is `z.enum(['oracle', 'sqlserver'])` with
+ * `.default('oracle')`, so a missing or unrecognised value only reaches here
+ * from an unparsed object — and both of the other consumers of a stored
+ * recommendation (`generate-iac`'s validation and the calculator estimate)
+ * already read it that way. An earlier version returned the license model
+ * untouched instead, which left the three layers disagreeing about a case none
+ * of them can really see: the helper would accept `byom` on an engine
+ * `generate-iac` then rejected it for.
  */
 export function narrowLicenseModelForEngine(
   sourceEngine: string | undefined,
   platform: RdsPlatform,
   licenseModel: RdsLicenseModel,
 ): RdsLicenseModel {
-  if (sourceEngine !== 'sqlserver' && sourceEngine !== 'oracle') {
-    return licenseModel;
-  }
   const isSqlServer = sourceEngine === 'sqlserver';
 
   if (platform === 'ec2') return isSqlServer ? 'byom' : 'byol';

@@ -45,6 +45,42 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.needsStagingEc2).toBe(false);
   });
 
+  it('maps a Web-edition recommendation to the Web engine', () => {
+    // `standard-edition ? se : ee` sent Web to Enterprise, so a Web
+    // recommendation deployed — and was billed as — an Enterprise instance.
+    const ctx = buildIacGenerationContext(
+      record({
+        sourceEngine: 'sqlserver',
+        recTargetPlatform: 'rds',
+        recEdition: 'web-edition',
+        recTargetVersion: 15,
+      }),
+      MIGRATION_ID,
+      settings(),
+      'ext-id-1',
+    );
+    expect(ctx.cdkEngine).toBe(
+      'rds.DatabaseInstanceEngine.sqlServerWeb({ version: rds.SqlServerEngineVersion.VER_15 })',
+    );
+  });
+
+  it('still generates RDS Custom for a Developer-edition recommendation', () => {
+    // Only the regular RDS path refuses Developer: RDS Custom is where the
+    // Developer engines are deployable, and `customEngine` already names one.
+    const ctx = buildIacGenerationContext(
+      record({
+        sourceEngine: 'sqlserver',
+        recTargetPlatform: 'rds-custom',
+        recEdition: 'developer-edition',
+        recTargetVersion: 15,
+      }),
+      MIGRATION_ID,
+      settings(),
+      'ext-id-1',
+    );
+    expect(ctx.customEngine).toBe('custom-sqlserver-ee');
+  });
+
   it('uses the SQL Server Enterprise custom engine for an enterprise record', () => {
     const ctx = iacContext(
       record({ sourceEngine: 'sqlserver', recEdition: 'enterprise-edition' }),
@@ -192,16 +228,19 @@ describe('buildIacGenerationContext license model', () => {
 
     it('rejects SQL Server BYOM on an edition RDS does not offer it for', () => {
       // The mirror of the Oracle edition rule: AWS publishes SQL Server BYOM
-      // SKUs for Enterprise and Standard only, which the assessment already
-      // encodes in `byomPricingEdition`. An overridden Web-edition
-      // recommendation would otherwise emit a BYOM stack AWS does not sell.
+      // SKUs for Enterprise, Standard and Developer, which the assessment
+      // already encodes (`byomPricingEdition` plus the Developer branch of
+      // `assessByomEligibility`). An overridden Web-edition recommendation
+      // would otherwise emit a BYOM stack AWS does not sell.
       expect(() =>
         build({
           recTargetPlatform: 'rds',
           recLicenseModel: 'byom',
           recEdition: 'web-edition',
         }),
-      ).toThrowError(/Bring Your Own Media on Enterprise and Standard/);
+      ).toThrowError(
+        /Bring Your Own Media on Enterprise, Standard and Develop/,
+      );
     });
 
     it.each(['enterprise-edition', 'standard-edition'])(
@@ -216,6 +255,22 @@ describe('buildIacGenerationContext license model', () => {
         ).toBe("'bring-your-own-media' as rds.LicenseModel");
       },
     );
+
+    it('refuses a Developer target on regular RDS, and says why', () => {
+      // A non-prod SQL Server source is routinely recommended Developer
+      // Edition + BYOM, and the engine mapping used to send it to
+      // `sqlServerEe` — deploying a paid Enterprise database for a
+      // free-licence recommendation. The licence model is not the problem
+      // (AWS publishes the Developer engines as own-media), so the refusal
+      // names the real blocker: those engines have no CDK L2 factory.
+      expect(() =>
+        build({
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byom',
+          recEdition: 'developer-edition',
+        }),
+      ).toThrowError(/Developer Edition has no deployable Amazon RDS engine/);
+    });
 
     it('defaults a platform-only Oracle target to BYOL, not License Included', () => {
       // `normalizeTargetPlatform('rds')` reports `li` as an engine-agnostic

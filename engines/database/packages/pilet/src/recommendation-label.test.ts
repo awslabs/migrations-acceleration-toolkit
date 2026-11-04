@@ -231,11 +231,14 @@ describe('recommendationTargetLabel', () => {
 });
 
 describe('slice colour coverage', () => {
-  // A hand-written colour map fell behind the labels the helper can emit: an
-  // `ec2 (li)` record (reachable when `sourceEngine` is unrecognised, so the
-  // license model is left as recorded) had no entry and was coloured amber as
+  // A hand-written colour map fell behind the labels the helper could emit: a
+  // combination nobody had listed had no entry and was coloured amber as
   // "unrecognised" in the chart, while the table showed it as perfectly normal.
-  // The map is now derived from these same vocabularies; this asserts it.
+  // The map is now derived from the platform and license-model vocabularies, so
+  // it covers a few pairs no record can actually produce (EC2 is always
+  // customer-licensed, for one) — over-coverage by construction is the point:
+  // it cannot fall behind. These assert both that and the label a record
+  // really produces.
   it('has a colour for every platform and license-model combination', () => {
     const missing: string[] = [];
     for (const platform of RDS_PLATFORMS) {
