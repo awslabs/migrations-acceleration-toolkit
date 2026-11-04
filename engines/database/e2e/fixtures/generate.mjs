@@ -335,7 +335,27 @@ function buildSqlServer() {
         Environment: 'prod',
       }),
     ),
-    // 2) Non-prod → Developer edition.
+    // 2) BYOM: SQL-HAPPY-01 with Software Assurance available, which is the one
+    //    input that decides License Included vs Bring Your Own Media. Kept
+    //    byte-identical to the happy row otherwise so `byom.spec.ts` can use
+    //    the pair as a controlled comparison — the licence model is the only
+    //    thing that may differ between them.
+    scenarioRow(
+      base,
+      withDefaults({
+        'Server Name': 'SQL-BYOM-01',
+        'SQL Server Current Edition': 'Standard Edition',
+        'SQL Server current Version': '15.0.4430.1',
+        'RDS Compatible': 'Y',
+        'Enterprise Level Feature Used': '',
+        'Logical CPU Count': '8',
+        'MaxMemorySettings GB': '32',
+        'Total Storage(GB)': '1500',
+        Environment: 'prod',
+        softwareAssuranceAvailable: 'Y',
+      }),
+    ),
+    // 3) Non-prod → Developer edition.
     scenarioRow(
       base,
       withDefaults({
@@ -350,7 +370,7 @@ function buildSqlServer() {
         Environment: 'non-prod',
       }),
     ),
-    // 3) Multi-AZ: compute x2 + Multi-AZ storage; unbundled SQL license once.
+    // 4) Multi-AZ: compute x2 + Multi-AZ storage; unbundled SQL license once.
     scenarioRow(
       base,
       withDefaults({
@@ -366,7 +386,7 @@ function buildSqlServer() {
         Environment: 'prod',
       }),
     ),
-    // 4) Small instance: exercises SQL Server 4-vCPU license floor.
+    // 5) Small instance: exercises SQL Server 4-vCPU license floor.
     scenarioRow(
       base,
       withDefaults({
@@ -381,7 +401,7 @@ function buildSqlServer() {
         Environment: 'prod',
       }),
     ),
-    // 5) Enterprise features + upgrade planned → stays Enterprise Edition.
+    // 6) Enterprise features + upgrade planned → stays Enterprise Edition.
     scenarioRow(
       base,
       withDefaults({
@@ -398,7 +418,7 @@ function buildSqlServer() {
         Environment: 'prod',
       }),
     ),
-    // 6) RDS Custom / BYOM: OS-level access + software assurance → platform
+    // 7) RDS Custom / BYOM: OS-level access + software assurance → platform
     //    `rds-custom` with license model `byom`.
     scenarioRow(
       base,

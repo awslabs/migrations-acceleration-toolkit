@@ -197,6 +197,15 @@ const SQLSERVER_DEPLOY_INFRASTRUCTURE_DIFFERENCES = `# Deploy Infrastructure —
   Included** and **Bring Your Own Media (BYOM)** — License Mobility under
   Software Assurance, where you supply the media and your own SQL Server
   licences. Ignore every "RDS BYOL" instruction below.
+- **BYOM has an account prerequisite, and your account may not have it yet.**
+  AWS publishes BYOM prices for Enterprise and Standard, which is what the
+  assessment reads to decide eligibility — but
+  \`DescribeOrderableDBInstanceOptions\` returns **no** BYOM options until the
+  account has completed the own-media prerequisite with AWS, and until then a
+  \`bring-your-own-media\` instance cannot actually be created. Confirm the
+  prerequisite before deploying a BYOM stack; if it is outstanding, deploy
+  License Included and switch later, or use RDS Custom for SQL Server, where
+  own media has always been supported.
 - **BYOM is not licence-free.** The SQL Server licence is yours, but the
   instance price still carries a per-vCPU **Windows** licence fee. That fee is
   why "optimise for licence cost" still changes the recommendation under BYOM,

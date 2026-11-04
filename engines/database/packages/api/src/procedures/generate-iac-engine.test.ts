@@ -64,13 +64,37 @@ describe('buildIacGenerationContext engine awareness', () => {
     );
   });
 
-  it('still generates RDS Custom for a Developer-edition recommendation', () => {
-    // Only the regular RDS path refuses Developer: RDS Custom is where the
-    // Developer engines are deployable, and `customEngine` already names one.
+  it('refuses a Developer-edition recommendation on RDS Custom too', () => {
+    // This used to assert `customEngine === 'custom-sqlserver-ee'`, which
+    // blessed the same billing substitution the Web case above fixes:
+    // `engine-profiles.customEngine` only returns `-se` or `-ee`, so a
+    // free-licence Developer recommendation generated an **Enterprise** engine.
+    // `getDeveloperEditionInstanceClasses` borrows `custom-sqlserver-*` as a
+    // sizing proxy, which is fine for choosing an instance class and not fine
+    // for naming the engine a stack deploys.
+    expect(() =>
+      buildIacGenerationContext(
+        record({
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'rds-custom',
+          recEdition: 'developer-edition',
+          recTargetVersion: 15,
+        }),
+        MIGRATION_ID,
+        settings(),
+        'ext-id-1',
+      ),
+    ).toThrowError(/Developer Edition has no deployable RDS Custom engine/);
+  });
+
+  it('still generates a Developer-edition recommendation for EC2', () => {
+    // EC2 is the one managed-nothing target: the customer installs the
+    // database, the stack names no engine, so Developer is ordinary there and
+    // must not be caught by the refusal above.
     const ctx = buildIacGenerationContext(
       record({
         sourceEngine: 'sqlserver',
-        recTargetPlatform: 'rds-custom',
+        recTargetPlatform: 'ec2',
         recEdition: 'developer-edition',
         recTargetVersion: 15,
       }),
@@ -78,7 +102,7 @@ describe('buildIacGenerationContext engine awareness', () => {
       settings(),
       'ext-id-1',
     );
-    expect(ctx.customEngine).toBe('custom-sqlserver-ee');
+    expect(ctx.target).toBe('ec2');
   });
 
   it('uses the SQL Server Enterprise custom engine for an enterprise record', () => {
