@@ -190,6 +190,33 @@ describe('buildIacGenerationContext license model', () => {
       ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
     });
 
+    it('rejects SQL Server BYOM on an edition RDS does not offer it for', () => {
+      // The mirror of the Oracle edition rule: AWS publishes SQL Server BYOM
+      // SKUs for Enterprise and Standard only, which the assessment already
+      // encodes in `byomPricingEdition`. An overridden Web-edition
+      // recommendation would otherwise emit a BYOM stack AWS does not sell.
+      expect(() =>
+        build({
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byom',
+          recEdition: 'web-edition',
+        }),
+      ).toThrowError(/Bring Your Own Media on Enterprise and Standard/);
+    });
+
+    it.each(['enterprise-edition', 'standard-edition'])(
+      'allows SQL Server BYOM on %s',
+      (recEdition) => {
+        expect(
+          build({
+            recTargetPlatform: 'rds',
+            recLicenseModel: 'byom',
+            recEdition,
+          }).licenseModel,
+        ).toBe("'bring-your-own-media' as rds.LicenseModel");
+      },
+    );
+
     it('defaults a platform-only Oracle target to BYOL, not License Included', () => {
       // `normalizeTargetPlatform('rds')` reports `li` as an engine-agnostic
       // default. Taking it literally gave Oracle the unsupported EE + LI pair

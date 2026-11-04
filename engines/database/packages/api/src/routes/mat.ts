@@ -132,6 +132,24 @@ const DEFAULT_DASHBOARD = {
       ],
     },
     {
+      // The platform alone no longer says what the licence costs: an RDS
+      // recommendation can be License Included, BYOM or BYOL, and that choice
+      // is most of the difference between two otherwise identical estimates.
+      // Grouping cost by licence model is what the platform grouping used to
+      // give before the two were split into separate fields.
+      title: 'Estimated yearly cost by license model (USD)',
+      view: 'bar',
+      width: 2,
+      metrics: [
+        [
+          'Resources/Engine',
+          'metadata.recPricingYearlyUSD',
+          'Sum',
+          { GroupBy: 'Resources/Engine:metadata.recLicenseModel' },
+        ],
+      ],
+    },
+    {
       title: 'Databases by status over time',
       view: 'timeSeries',
       width: 4,

@@ -16,6 +16,11 @@
 import type { IInventoryData } from '../schema/discovery.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import { usesRacFeature } from '../assessment-workflows/oracle/config.js';
+import {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+  type RdsLicenseModel,
+} from '../assessment-workflows/types.js';
 
 type Rec = IInventoryRecord & Record<string, unknown>;
 
@@ -399,7 +404,12 @@ export interface ReportFacts {
       totalRecommendedMemoryGiB: number;
       overProvisionedDatabases: number;
     };
-    licensing: { byolDatabases: number; licenseIncludedDatabases: number };
+    licensing: {
+      byolDatabases: number;
+      /** SQL Server Bring Your Own Media — counted apart from BYOL. */
+      byomDatabases: number;
+      licenseIncludedDatabases: number;
+    };
     /**
      * Yearly labor cost of operating the source estate vs. the recommended
      * AWS targets, from the DBC calculator. Only present when at least one
@@ -797,12 +807,29 @@ export function buildReportFacts(data: IInventoryData): ReportFacts {
   };
 
   // ── Financial: licensing rollup ────────────────────────────────────────
-  const byolCount = assessed.filter(
-    (r) => (r.recTargetPlatform ?? '').toLowerCase() === 'rds-byol',
-  ).length;
+  // Read from `recLicenseModel`, with the legacy combined `recTargetPlatform`
+  // normalized as the fallback for records assessed before the platform/license
+  // split. Counting `recTargetPlatform === 'rds-byol'` stopped working at that
+  // split: the value no longer exists, so every BYOL *and* BYOM record was
+  // reported as License Included.
+  //
+  // BYOM is counted separately rather than folded into bring-your-own: it is a
+  // distinct commercial position (customer-supplied SQL Server media under
+  // Software Assurance) and the whole point of distinguishing it is that its
+  // cost differs from both of the others.
+  const licenseModelOf = (r: Rec): RdsLicenseModel | undefined => {
+    if (isRdsLicenseModel(r.recLicenseModel)) return r.recLicenseModel;
+    return normalizeTargetPlatform(String(r.recTargetPlatform ?? ''))
+      ?.licenseModel;
+  };
+  const countBy = (model: RdsLicenseModel) =>
+    assessed.filter((r) => licenseModelOf(r) === model).length;
+  const byomDatabases = countBy('byom');
+  const byolDatabases = countBy('byol');
   const licensing = {
-    byolDatabases: byolCount,
-    licenseIncludedDatabases: assessed.length - byolCount,
+    byolDatabases,
+    byomDatabases,
+    licenseIncludedDatabases: assessed.length - byolDatabases - byomDatabases,
   };
 
   // ── Migration: tooling ─────────────────────────────────────────────────

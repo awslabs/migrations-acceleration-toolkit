@@ -128,6 +128,20 @@ import { TaskTokenInputSchema } from '../schema/task.js';
  * enum type — the L2 passes it straight to the resource property.
  */
 /**
+ * SQL Server editions Amazon RDS offers BYOM on.
+ *
+ * Mirrors `byomPricingEdition` in the SQL Server target selection, which is the
+ * assessment's own source for this: AWS publishes BYOM SKUs for Enterprise and
+ * Standard only. Developer Edition is excluded deliberately — AWS prices it
+ * from its own `*-Developer` SKUs, and the IaC target for it is RDS Custom
+ * rather than the regular RDS stack this check guards.
+ */
+const BYOM_CAPABLE_SQLSERVER_EDITIONS: readonly string[] = [
+  'enterprise-edition',
+  'standard-edition',
+];
+
+/**
  * Why a (engine, platform, license model) triple cannot be deployed, or
  * `undefined` when it can.
  *
@@ -159,6 +173,18 @@ function unsupportedEngineLicenseModel(
     edition !== 'standard-edition'
   ) {
     return 'Amazon RDS for Oracle offers License Included on Standard Edition 2 only — use BYOL (byol) for an Enterprise Edition target, or recommend Standard Edition';
+  }
+  // The SQL Server mirror of the same rule: RDS offers BYOM on Enterprise and
+  // Standard only (the assessment knows this too — `byomPricingEdition`
+  // reports no BYOM edition for anything else, and AWS publishes BYOM SKUs for
+  // those two editions alone). An overridden Web-edition recommendation would
+  // otherwise emit a BYOM stack AWS does not sell.
+  if (
+    sourceEngine === 'sqlserver' &&
+    licenseModel === 'byom' &&
+    !BYOM_CAPABLE_SQLSERVER_EDITIONS.includes(edition)
+  ) {
+    return `Amazon RDS for SQL Server offers Bring Your Own Media on Enterprise and Standard editions only (target edition is ${edition}) — use License Included (li), or recommend Enterprise or Standard`;
   }
   return undefined;
 }

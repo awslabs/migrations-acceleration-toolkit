@@ -8,6 +8,8 @@ import {
   entityNameOf,
   entityStatusOf,
   toInventoryEntities,
+  METADATA_FIELDS,
+  dimensionDeclarations,
 } from './inventory-entities.js';
 
 describe('entityIdOf', () => {
@@ -151,5 +153,28 @@ describe('toInventoryEntities', () => {
       'Database 3',
     ]);
     expect(entities[0].status).toBe('skipped');
+  });
+});
+
+describe('METADATA_FIELDS', () => {
+  const keys = METADATA_FIELDS.map((f) => f.key);
+
+  it('exposes both halves of the recommended target as dimensions', () => {
+    // The platform/license split moved the licence model out of
+    // `recTargetPlatform`, so a dashboard grouping by platform alone stopped
+    // separating License Included from BYOL/BYOM — including the
+    // cost-by-platform widget, where that difference is the whole point.
+    expect(keys).toContain('recTargetPlatform');
+    expect(keys).toContain('recLicenseModel');
+  });
+
+  it('declares every metadata field as a dimension path', () => {
+    for (const key of keys) {
+      expect(dimensionDeclarations).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ key: `$.metadata.${key}` }),
+        ]),
+      );
+    }
   });
 });

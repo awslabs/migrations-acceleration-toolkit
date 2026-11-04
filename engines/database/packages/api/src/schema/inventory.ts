@@ -368,6 +368,13 @@ export const InventoryRecordSchema = z
       .describe('Assessment event trail (log of assessment decisions)'),
 
     // ── Recommendation (populated by assessment) ─────────────────────────────
+    // Both of the next two are deliberately `z.string()` rather than enums:
+    // records assessed before the platform/license split hold combined values
+    // (`rds-li`, `rds-byom`, …), and an enum here would fail to parse them —
+    // taking a whole saved inventory down rather than one field. They are
+    // interpreted on read with `normalizeTargetPlatform` / `isRdsLicenseModel`,
+    // and constrained at the point of *entry* by the enum controls in the
+    // pilet's field definitions.
     recTargetPlatform: z
       .string()
       .optional()

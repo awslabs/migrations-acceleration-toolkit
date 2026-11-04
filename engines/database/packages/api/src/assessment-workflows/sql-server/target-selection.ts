@@ -30,6 +30,16 @@ interface TargetAssessmentInput {
   utilisationMetrics: SqlServerUtilisationMetrics;
   softwareAssuranceAvailable: boolean;
   biFeaturesInUse: string[];
+  /**
+   * Whether the workload requires SQL Server Analysis Services.
+   *
+   * Taken as a raw answer rather than pre-mapped into `biFeaturesInUse`
+   * because one of the incompatibilities it implies — SSAS on SQL Server 2022 —
+   * depends on the *recommended* version, which only this step knows. The
+   * combinations that depend on inventory answers alone (SSAS on Multi-AZ,
+   * SSRS with a read replica) are mapped by `buildSqlServerBiFeatures`.
+   */
+  requiresSSAS?: boolean;
 }
 
 /**
@@ -154,19 +164,31 @@ function capacityAssessmentForRds(
     eventTrail.push(
       'Capacity is within RDS limits, proceeding BI unsupported features check...',
     );
-    if (
-      sqlServerConfig.unsupportedBIFeatures.some((x) =>
-        input.biFeaturesInUse.includes(x),
-      )
-    ) {
+    const biFeatures = [
+      ...input.biFeaturesInUse,
+      // Version-dependent, so derivable only here: RDS does not offer SSAS on
+      // SQL Server 2022.
+      ...(input.requiresSSAS && input.version === 16
+        ? ['SSAS on SQL 2022']
+        : []),
+    ];
+    const unsupportedInUse = sqlServerConfig.unsupportedBIFeatures.filter((x) =>
+      biFeatures.includes(x),
+    );
+    if (unsupportedInUse.length > 0) {
       eventTrail.push(
-        `BI unsupported features detected, ${sqlServerConfig.unsupportedBIFeatures
-          .filter((x) => input.biFeaturesInUse.includes(x))
-          .join(', ')} suggesting discussion with AWS DB Specialist SA...`,
+        `BI unsupported features detected, ${unsupportedInUse.join(
+          ', ',
+        )} suggesting discussion with AWS DB Specialist SA...`,
       );
+      // Name the combination in the message, not just on the trail: this is the
+      // record's `assessmentStatusReason`, and "unsupported BI features" alone
+      // leaves the reviewer no idea which answer caused it.
       throw new SqlServerAssessmentError(
         TARGET_SELECTION_ERRORS.UNSUPPORTED_BI_FEATURES,
-        'Unsupported BI features in use, contact AWS DB Specialist SA',
+        `Amazon RDS does not support this BI requirement (${unsupportedInUse.join(
+          ', ',
+        )}); contact an AWS DB Specialist SA`,
         'target-selection',
       );
     } else {
