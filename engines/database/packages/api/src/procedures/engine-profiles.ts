@@ -170,8 +170,17 @@ export const ENGINE_PROFILES = {
     },
     cdk: {
       engine(edition, version) {
+        // Each recommended edition maps to its own engine. A two-way
+        // `standard-edition ? se : ee` sent Web *and* Developer to Enterprise,
+        // so a Web recommendation deployed (and was billed as) an Enterprise
+        // instance. Developer has no RDS engine in CDK at all — generate-iac
+        // refuses it before reaching here rather than substituting one.
         const factory =
-          edition === 'standard-edition' ? 'sqlServerSe' : 'sqlServerEe';
+          edition === 'standard-edition'
+            ? 'sqlServerSe'
+            : edition === 'web-edition'
+              ? 'sqlServerWeb'
+              : 'sqlServerEe';
         return `rds.DatabaseInstanceEngine.${factory}({ version: rds.SqlServerEngineVersion.VER_${version} })`;
       },
       customEngine(edition) {

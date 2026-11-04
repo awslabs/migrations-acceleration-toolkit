@@ -130,16 +130,50 @@ import { TaskTokenInputSchema } from '../schema/task.js';
 /**
  * SQL Server editions Amazon RDS offers BYOM on.
  *
- * Mirrors `byomPricingEdition` in the SQL Server target selection, which is the
- * assessment's own source for this: AWS publishes BYOM SKUs for Enterprise and
- * Standard only. Developer Edition is excluded deliberately — AWS prices it
- * from its own `*-Developer` SKUs, and the IaC target for it is RDS Custom
- * rather than the regular RDS stack this check guards.
+ * Enterprise and Standard are what `byomPricingEdition` covers — the
+ * assessment's own source for this, driven by the BYOM SKUs AWS publishes.
+ * Developer belongs here too: `assessByomEligibility` recommends BYOM for a
+ * non-prod Developer target without a Software Assurance check, because AWS
+ * publishes the Developer engines as own-media and the licence is free. It is
+ * rejected further down on a different ground (there is no deployable CDK
+ * engine for it), so leaving it out of this list refused those records with the
+ * wrong reason attached.
  */
 const BYOM_CAPABLE_SQLSERVER_EDITIONS: readonly string[] = [
   'enterprise-edition',
   'standard-edition',
+  'developer-edition',
 ];
+
+/**
+ * Why the recommended edition cannot be deployed as a regular RDS instance, or
+ * `undefined` when it can.
+ *
+ * The engine a stack is built from comes from the edition, and the mapping used
+ * to be `edition === 'standard-edition' ? sqlServerSe : sqlServerEe` — so both
+ * of the editions outside that pair silently produced an **Enterprise** stack.
+ * For a non-prod Developer recommendation (which the assessment makes routinely,
+ * precisely because the Developer licence is free) that meant deploying a paid
+ * Enterprise database.
+ *
+ * Web is now mapped to its own engine. Developer cannot be: its engines
+ * (`sqlserver-dev-ee` / `sqlserver-dev-se`) have no CDK L2 factory and are
+ * CEV-gated, which is also why the regular-RDS orderable-options API cannot be
+ * asked about them (see `getDeveloperEditionInstanceClasses`). Refusing is
+ * visible and has a way forward; quietly deploying the Enterprise engine in its
+ * place is neither.
+ */
+function unsupportedRdsEdition(
+  sourceEngine: SourceEngine,
+  target: IacGenerationContext['target'],
+  edition: string,
+): string | undefined {
+  if (target !== 'rds' || sourceEngine !== 'sqlserver') return undefined;
+  if (edition === 'developer-edition') {
+    return 'SQL Server Developer Edition has no deployable Amazon RDS engine in CDK (`sqlserver-dev-*` is CEV-gated and has no L2 engine factory) — generate RDS Custom for a Developer target, or override the recommended edition to Standard or Enterprise';
+  }
+  return undefined;
+}
 
 /**
  * Why a (engine, platform, license model) triple cannot be deployed, or
@@ -184,7 +218,7 @@ function unsupportedEngineLicenseModel(
     licenseModel === 'byom' &&
     !BYOM_CAPABLE_SQLSERVER_EDITIONS.includes(edition)
   ) {
-    return `Amazon RDS for SQL Server offers Bring Your Own Media on Enterprise and Standard editions only (target edition is ${edition}) — use License Included (li), or recommend Enterprise or Standard`;
+    return `Amazon RDS for SQL Server offers Bring Your Own Media on Enterprise, Standard and Developer editions only (target edition is ${edition}) — use License Included (li), or recommend Enterprise or Standard`;
   }
   return undefined;
 }
@@ -694,6 +728,20 @@ export function buildIacGenerationContext(
     throw new TRPCError({
       code: 'BAD_REQUEST',
       message: `${unsupportedLicenseModel} (database ${record.dbIdentifier}).`,
+    });
+  }
+
+  // Same reasoning one step earlier: the edition itself decides which engine
+  // the stack is built from, and not every recommended edition has one.
+  const unsupportedEdition = unsupportedRdsEdition(
+    sourceEngine,
+    target,
+    edition,
+  );
+  if (unsupportedEdition) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `${unsupportedEdition} (database ${record.dbIdentifier}).`,
     });
   }
   const targetVersion =
