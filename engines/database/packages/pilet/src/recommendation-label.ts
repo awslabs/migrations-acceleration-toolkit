@@ -30,6 +30,10 @@
  * IaC generation actually used for that record — a label that disagrees with
  * the cost column beside it is worse than no label.
  */
+import type {
+  RdsLicenseModel,
+  RdsPlatform,
+} from '@mat/engine-database-api/dist/schema/inventory.js';
 import {
   isRdsLicenseModel,
   narrowLicenseModelForEngine,
@@ -44,7 +48,40 @@ export interface RecommendationTarget {
 }
 
 /**
- * `"<platform> (<license model>)"` for a recommended target, e.g. `rds (byom)`.
+ * Service names for the platforms, as AWS writes them.
+ *
+ * The slugs are storage and API vocabulary; a recommendation is something a
+ * reader has to act on, so the UI names the service rather than showing
+ * `rds-custom`.
+ */
+export const PLATFORM_LABELS: Record<RdsPlatform, string> = {
+  rds: 'RDS',
+  'rds-custom': 'RDS Custom',
+  ec2: 'EC2',
+};
+
+/**
+ * License-model names, matching the strings the generated README uses
+ * (`licenseModelLabel` in `generate-iac`) so a record reads the same in the UI
+ * and in the artefacts generated from it.
+ */
+export const LICENSE_MODEL_LABELS: Record<RdsLicenseModel, string> = {
+  li: 'License Included',
+  byom: 'Bring Your Own Media',
+  byol: 'Bring Your Own License',
+};
+
+/** `"<Platform> (<License model>)"`, from the already-normalized pair. */
+export function targetLabelFor(
+  platform: RdsPlatform,
+  licenseModel: RdsLicenseModel,
+): string {
+  return `${PLATFORM_LABELS[platform]} (${LICENSE_MODEL_LABELS[licenseModel]})`;
+}
+
+/**
+ * `"<Platform> (<License model>)"` for a recommended target, e.g.
+ * `RDS (Bring Your Own Media)`.
  *
  * Returns `undefined` when there is no recommendation to label. An
  * unrecognised platform is passed through unchanged rather than dropped or
@@ -71,7 +108,7 @@ export function recommendationTargetLabel(
     recorded,
   );
 
-  return `${normalized.target} (${licenseModel})`;
+  return targetLabelFor(normalized.target, licenseModel);
 }
 
 /**
