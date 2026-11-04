@@ -34,6 +34,7 @@ import {
 import {
   isRecognisedRecommendationTarget,
   recommendationTargetLabel,
+  targetLabelFor,
 } from './recommendation-label';
 
 import Box from '@cloudscape-design/components/box';
@@ -81,7 +82,7 @@ const LICENSE_COLORS: Record<string, Record<string, string>> = {
 };
 
 /**
- * Slice colours, keyed by the `<platform> (<license>)` labels
+ * Slice colours, keyed by the `<Platform> (<License model>)` labels
  * `recommendationTargetLabel` produces.
  *
  * Derived from the platform and license-model vocabularies rather than listed
@@ -96,7 +97,9 @@ export const SLICE_COLORS: Record<string, string> = {
   ...Object.fromEntries(
     RDS_PLATFORMS.flatMap((platform) =>
       RDS_LICENSE_MODELS.map((licenseModel) => [
-        `${platform} (${licenseModel})`,
+        // Keyed through the same builder the slice label goes through, so the
+        // two cannot drift into "recognised target, no colour".
+        targetLabelFor(platform, licenseModel),
         LICENSE_COLORS[platform]?.[licenseModel] ??
           PLATFORM_COLORS[platform] ??
           '#879596',
@@ -108,13 +111,6 @@ export const SLICE_COLORS: Record<string, string> = {
 };
 
 const UNKNOWN_SLICE_COLOR = '#b88c2e'; // amber — unrecognised, needs a look
-
-/**
- * Colour for a recognised target whose exact label is somehow absent from
- * {@link SLICE_COLORS} — a neutral platform-ish blue, never the amber that
- * means "nobody has accounted for this value".
- */
-const UNKNOWN_RECOGNISED_COLOR = '#5f7d95';
 
 // ─── Main Content ─────────────────────────────────────────────────────────────
 
@@ -159,10 +155,6 @@ const MigrationOverviewContent: React.FC<{
   const pieData = useMemo(() => {
     const counts: Record<string, number> = {};
     const isFailure: Record<string, boolean> = {};
-    // Labels that came from a platform the engine knows. The colour step needs
-    // this because a recognised target whose exact label is missing from
-    // SLICE_COLORS must not be coloured as an anomaly.
-    const recognisedKeys = new Set<string>();
 
     for (const r of records) {
       let key: string;
@@ -182,7 +174,6 @@ const MigrationOverviewContent: React.FC<{
         // Non-null: this branch only runs when `recTargetPlatform` is set,
         // which is the one input the label needs.
         key = recommendationTargetLabel(r) as string;
-        if (isRecognisedRecommendationTarget(r)) recognisedKeys.add(key);
       } else {
         key = 'Not Assessed';
       }
@@ -208,14 +199,13 @@ const MigrationOverviewContent: React.FC<{
         const failureIdx = failureKeys.indexOf(title);
         color = RED_SHADES[failureIdx % RED_SHADES.length];
       } else {
-        // Keyed on recognition, not on the label happening to be in the map:
-        // a recognised target must never be coloured as an anomaly while the
-        // table shows it as normal.
-        color =
-          SLICE_COLORS[title] ??
-          (recognisedKeys.has(title)
-            ? UNKNOWN_RECOGNISED_COLOR
-            : UNKNOWN_SLICE_COLOR);
+        // Every label the helper can produce for a recognised platform has a
+        // colour by construction (SLICE_COLORS is built from the same builder),
+        // so a miss here means an unrecognised `recTargetPlatform` passed
+        // through verbatim — which is exactly what the amber is for. There is
+        // deliberately no third "recognised but uncoloured" case: it used to
+        // exist and was unreachable, which is worse than absent.
+        color = SLICE_COLORS[title] ?? UNKNOWN_SLICE_COLOR;
       }
       return { title, value, color };
     });

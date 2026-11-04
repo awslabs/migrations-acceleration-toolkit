@@ -692,6 +692,10 @@ export {
   narrowLicenseModelForEngine,
   normalizeTargetPlatform,
 } from '../assessment-workflows/types';
+export type {
+  RdsLicenseModel,
+  RdsPlatform,
+} from '../assessment-workflows/types';
 
 export const RECOMMENDATION_OVERRIDE_FIELDS: (keyof IInventoryRecord)[] =
   Object.keys(RECOMMENDATION_OVERRIDE_KEYS) as (keyof IInventoryRecord)[];

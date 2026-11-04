@@ -17,6 +17,7 @@ import {
 import {
   isRecognisedRecommendationTarget,
   recommendationTargetLabel,
+  targetLabelFor,
 } from './recommendation-label';
 import { SLICE_COLORS } from './MigrationOverview';
 
@@ -27,27 +28,27 @@ describe('recommendationTargetLabel', () => {
         recTargetPlatform: 'rds',
         recLicenseModel: 'byom',
       }),
-    ).toBe('rds (byom)');
+    ).toBe('RDS (Bring Your Own Media)');
   });
 
   it('normalizes legacy combined platform values', () => {
     // Rendering these raw put a pre-split record in its own slice next to the
     // equivalent post-split one.
     expect(recommendationTargetLabel({ recTargetPlatform: 'rds-li' })).toBe(
-      'rds (li)',
+      'RDS (License Included)',
     );
     expect(recommendationTargetLabel({ recTargetPlatform: 'rds-byol' })).toBe(
-      'rds (byol)',
+      'RDS (Bring Your Own License)',
     );
     // Legacy `rds-byom` only ever meant RDS Custom BYOM.
     expect(recommendationTargetLabel({ recTargetPlatform: 'rds-byom' })).toBe(
-      'rds-custom (byom)',
+      'RDS Custom (Bring Your Own Media)',
     );
     expect(recommendationTargetLabel({ recTargetPlatform: 'rds-custom' })).toBe(
-      'rds-custom (li)',
+      'RDS Custom (License Included)',
     );
     expect(recommendationTargetLabel({ recTargetPlatform: 'ec2' })).toBe(
-      'ec2 (byol)',
+      'EC2 (Bring Your Own License)',
     );
   });
 
@@ -59,7 +60,7 @@ describe('recommendationTargetLabel', () => {
         recTargetPlatform: 'rds-li',
         recLicenseModel: 'byom',
       }),
-    ).toBe('rds (byom)');
+    ).toBe('RDS (Bring Your Own Media)');
   });
 
   it.each(['', 'LI', 'li ', 'BYOM', 'License Included', 'nonsense'])(
@@ -70,7 +71,7 @@ describe('recommendationTargetLabel', () => {
           recTargetPlatform: 'rds-li',
           recLicenseModel,
         }),
-      ).toBe('rds (li)');
+      ).toBe('RDS (License Included)');
     },
   );
 
@@ -87,14 +88,14 @@ describe('recommendationTargetLabel', () => {
           sourceEngine: 'oracle',
           recTargetPlatform: 'rds-custom',
         }),
-      ).toBe('rds-custom (byol)');
+      ).toBe('RDS Custom (Bring Your Own License)');
       expect(
         recommendationTargetLabel({
           sourceEngine: 'oracle',
           recTargetPlatform: 'rds-custom',
           recLicenseModel: 'li',
         }),
-      ).toBe('rds-custom (byol)');
+      ).toBe('RDS Custom (Bring Your Own License)');
     });
 
     it('keeps License Included for SQL Server on RDS Custom', () => {
@@ -106,7 +107,7 @@ describe('recommendationTargetLabel', () => {
           recTargetPlatform: 'rds-custom',
           recLicenseModel: 'li',
         }),
-      ).toBe('rds-custom (li)');
+      ).toBe('RDS Custom (License Included)');
     });
 
     it('shows EC2 as customer-licensed for either engine', () => {
@@ -119,14 +120,14 @@ describe('recommendationTargetLabel', () => {
           recTargetPlatform: 'ec2',
           recLicenseModel: 'li',
         }),
-      ).toBe('ec2 (byol)');
+      ).toBe('EC2 (Bring Your Own License)');
       expect(
         recommendationTargetLabel({
           sourceEngine: 'sqlserver',
           recTargetPlatform: 'ec2',
           recLicenseModel: 'li',
         }),
-      ).toBe('ec2 (byom)');
+      ).toBe('EC2 (Bring Your Own Media)');
     });
 
     it('never shows BYOM for Oracle or BYOL for SQL Server', () => {
@@ -136,14 +137,14 @@ describe('recommendationTargetLabel', () => {
           recTargetPlatform: 'rds',
           recLicenseModel: 'byom',
         }),
-      ).toBe('rds (byol)');
+      ).toBe('RDS (Bring Your Own License)');
       expect(
         recommendationTargetLabel({
           sourceEngine: 'sqlserver',
           recTargetPlatform: 'rds',
           recLicenseModel: 'byol',
         }),
-      ).toBe('rds (byom)');
+      ).toBe('RDS (Bring Your Own Media)');
     });
 
     it('leaves the recorded value alone when the engine is unknown', () => {
@@ -155,14 +156,14 @@ describe('recommendationTargetLabel', () => {
           recTargetPlatform: 'rds',
           recLicenseModel: 'byom',
         }),
-      ).toBe('rds (byom)');
+      ).toBe('RDS (Bring Your Own Media)');
       expect(
         recommendationTargetLabel({
           sourceEngine: 'postgres',
           recTargetPlatform: 'ec2',
           recLicenseModel: 'li',
         }),
-      ).toBe('ec2 (li)');
+      ).toBe('EC2 (License Included)');
     });
 
     it('leaves a valid engine/platform/license combination alone', () => {
@@ -172,14 +173,14 @@ describe('recommendationTargetLabel', () => {
           recTargetPlatform: 'rds',
           recLicenseModel: 'byom',
         }),
-      ).toBe('rds (byom)');
+      ).toBe('RDS (Bring Your Own Media)');
       expect(
         recommendationTargetLabel({
           sourceEngine: 'oracle',
           recTargetPlatform: 'rds',
           recLicenseModel: 'li',
         }),
-      ).toBe('rds (li)');
+      ).toBe('RDS (License Included)');
     });
   });
 
@@ -239,11 +240,28 @@ describe('slice colour coverage', () => {
     const missing: string[] = [];
     for (const platform of RDS_PLATFORMS) {
       for (const licenseModel of RDS_LICENSE_MODELS) {
-        const label = `${platform} (${licenseModel})`;
+        const label = targetLabelFor(platform, licenseModel);
         if (!SLICE_COLORS[label]) missing.push(label);
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('colours the label an actual record produces', () => {
+    // The check above and the map are both built from `targetLabelFor`, so they
+    // would agree even if the label format changed under them. This goes in
+    // through the record instead — the path the chart itself takes — so a
+    // change to how a record is labelled has to keep a colour for it.
+    for (const platform of RDS_PLATFORMS) {
+      for (const licenseModel of RDS_LICENSE_MODELS) {
+        const label = recommendationTargetLabel({
+          recTargetPlatform: platform,
+          recLicenseModel: licenseModel,
+        });
+        expect(label).toBeDefined();
+        expect(SLICE_COLORS[label as string]).toBeDefined();
+      }
+    }
   });
 
   it('gives every combination a distinct colour from "Not Assessed"', () => {
@@ -251,7 +269,7 @@ describe('slice colour coverage', () => {
     // database.
     for (const platform of RDS_PLATFORMS) {
       for (const licenseModel of RDS_LICENSE_MODELS) {
-        expect(SLICE_COLORS[`${platform} (${licenseModel})`]).not.toBe(
+        expect(SLICE_COLORS[targetLabelFor(platform, licenseModel)]).not.toBe(
           SLICE_COLORS['Not Assessed'],
         );
       }
