@@ -144,6 +144,7 @@ async function getSqlServerAssessment(
             questionaires.osLevelAccessRequired ||
             questionaires.systemAccessRequired,
           biFeaturesInUse: input.biFeatures,
+          requiresSSAS: questionaires.requiresSSAS ?? false,
           softwareAssuranceAvailable: questionaires.softwareAssuranceAvailable,
           utilisationMetrics: input.utilisationMetrics,
         },

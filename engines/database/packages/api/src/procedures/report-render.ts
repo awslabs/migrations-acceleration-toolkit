@@ -622,7 +622,19 @@ export function defaultProse(facts: ReportFacts): ReportProse {
       `The projected annual cost of operating the portfolio on AWS is ${usd(e.onDemandAnnualCostUSD)} using on-demand pricing, with meaningful savings available through Reserved Instance and Savings Plan commitments.`,
     ],
     licensingNote: [
-      `${fin.licensing.byolDatabases} database(s) recommended for BYOL (customer-provided licenses).`,
+      // BYOM is its own line, not folded into BYOL: SQL Server has no BYOL on
+      // RDS, so reporting those records as BYOL names a model AWS does not
+      // sell for that engine.
+      ...(fin.licensing.byolDatabases > 0
+        ? [
+            `${fin.licensing.byolDatabases} database(s) recommended for BYOL (customer-provided licenses).`,
+          ]
+        : []),
+      ...(fin.licensing.byomDatabases > 0
+        ? [
+            `${fin.licensing.byomDatabases} database(s) recommended for BYOM (customer-supplied SQL Server media under Software Assurance).`,
+          ]
+        : []),
       `${fin.licensing.licenseIncludedDatabases} database(s) recommended for RDS License Included.`,
     ],
     rightSizingNote: [

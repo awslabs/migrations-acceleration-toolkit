@@ -180,17 +180,33 @@ const COMMON_FIELDS: FieldDef[] = [
   },
 
   // ── Recommendations ───────────────────────────────────────────────────────────
+  // Both of these are override levers, so a free-text box invited values the
+  // engine then had to defend itself against ('BYOM', 'li ', 'License
+  // Included', a typo'd platform) — the cause of a whole family of wrong
+  // labels, wrong colours and silently-dropped overrides. Constrained to the
+  // engine's vocabulary at the point of entry instead, following
+  // `recStorageRoute`.
   {
     key: 'recTargetPlatform',
     labelKey: 'fields.recTargetPlatform.label',
     descriptionKey: 'fields.recTargetPlatform.description',
-    type: 'string',
+    type: 'enum',
+    options: [
+      { label: 'Amazon RDS (rds)', value: 'rds' },
+      { label: 'Amazon RDS Custom (rds-custom)', value: 'rds-custom' },
+      { label: 'Amazon EC2 (ec2)', value: 'ec2' },
+    ],
   },
   {
     key: 'recLicenseModel',
     labelKey: 'fields.recLicenseModel.label',
     descriptionKey: 'fields.recLicenseModel.description',
-    type: 'string',
+    type: 'enum',
+    options: [
+      { label: 'License Included (li)', value: 'li' },
+      { label: 'Bring Your Own Media (byom)', value: 'byom' },
+      { label: 'Bring Your Own License (byol)', value: 'byol' },
+    ],
   },
   {
     key: 'recTargetVersion',

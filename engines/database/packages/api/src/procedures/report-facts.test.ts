@@ -30,7 +30,8 @@ function data(records: IInventoryRecord[]): IInventoryData {
 function assessedRec(o: Partial<IInventoryRecord>): IInventoryRecord {
   return rec({
     assessmentStatus: 'success',
-    recTargetPlatform: 'rds-byol',
+    recTargetPlatform: 'rds',
+    recLicenseModel: 'byol',
     recEdition: 'enterprise-edition',
     recInstanceType: 'db.m5.large',
     recInstanceVcpu: 2,
@@ -268,6 +269,103 @@ describe('buildReportFacts', () => {
     ]);
     // 'small' and 'medium' recommend fewer vCPUs than source (16 -> 2); 'large' does not (2 -> 2).
     expect((f.financial as any).rightSizing.overProvisionedDatabases).toBe(2);
+  });
+});
+
+describe('buildReportFacts › licensing rollup', () => {
+  function facts(records: Partial<IInventoryRecord>[]) {
+    return buildReportFacts({
+      migrationId: 'm',
+      revisionId: 'r',
+      records: records.map((r, i) =>
+        assessedRec({ dbIdentifier: `DB${i}`, ...r }),
+      ),
+    } as IInventoryData).financial.licensing;
+  }
+
+  it('counts each license model from recLicenseModel', () => {
+    // The count used to key off `recTargetPlatform === 'rds-byol'`, a value the
+    // platform/license split removed — so every BYOL *and* BYOM record was
+    // reported as License Included, in the table and in the LLM prompt alike.
+    expect(
+      facts([
+        {
+          sourceEngine: 'oracle',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byol',
+        },
+        {
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'byom',
+        },
+        {
+          sourceEngine: 'sqlserver',
+          recTargetPlatform: 'rds',
+          recLicenseModel: 'li',
+        },
+      ]),
+    ).toEqual({
+      byolDatabases: 1,
+      byomDatabases: 1,
+      licenseIncludedDatabases: 1,
+    });
+  });
+
+  it('counts BYOM apart from BYOL', () => {
+    // SQL Server has no BYOL on RDS, so folding BYOM into it would report a
+    // model AWS does not sell for that engine.
+    const only = facts([
+      {
+        sourceEngine: 'sqlserver',
+        recTargetPlatform: 'rds',
+        recLicenseModel: 'byom',
+      },
+    ]);
+    expect(only.byomDatabases).toBe(1);
+    expect(only.byolDatabases).toBe(0);
+    expect(only.licenseIncludedDatabases).toBe(0);
+  });
+
+  it('reads the license model from a legacy combined platform value', () => {
+    expect(
+      facts([
+        { recTargetPlatform: 'rds-byol', recLicenseModel: undefined },
+        { recTargetPlatform: 'rds-li', recLicenseModel: undefined },
+        // Legacy `rds-byom` only ever meant RDS Custom BYOM.
+        { recTargetPlatform: 'rds-byom', recLicenseModel: undefined },
+      ]),
+    ).toEqual({
+      byolDatabases: 1,
+      byomDatabases: 1,
+      licenseIncludedDatabases: 1,
+    });
+  });
+
+  it('ignores an invalid recLicenseModel in favour of the platform', () => {
+    expect(
+      facts([
+        { recTargetPlatform: 'rds-byol', recLicenseModel: 'BYOL' },
+        { recTargetPlatform: 'rds-li', recLicenseModel: '' },
+      ]),
+    ).toEqual({
+      byolDatabases: 1,
+      byomDatabases: 0,
+      licenseIncludedDatabases: 1,
+    });
+  });
+
+  it('every record lands in exactly one bucket', () => {
+    const l = facts([
+      { recTargetPlatform: 'rds', recLicenseModel: 'byol' },
+      { recTargetPlatform: 'rds', recLicenseModel: 'byom' },
+      { recTargetPlatform: 'rds', recLicenseModel: 'li' },
+      // Unrecognised platform, no license model: falls to License Included.
+      { recTargetPlatform: 'aurora', recLicenseModel: undefined },
+    ]);
+    expect(l.byolDatabases + l.byomDatabases + l.licenseIncludedDatabases).toBe(
+      4,
+    );
   });
 });
 

@@ -104,6 +104,13 @@ export const METADATA_FIELDS: MetadataField[] = [
   { key: 'assessmentErrorCode', type: 'string' },
   // Recommendation
   { key: 'recTargetPlatform', type: 'string' },
+  // The platform no longer encodes the license model, so without this the
+  // platform/license split silently removed a dimension the dashboards had:
+  // every regular-RDS record became `rds`, and widgets grouping by platform
+  // (including "Estimated yearly cost by target platform") stopped separating
+  // License Included from BYOL/BYOM — the cost difference this engine exists to
+  // surface.
+  { key: 'recLicenseModel', type: 'string' },
   { key: 'recEdition', type: 'string' },
   { key: 'recInstanceType', type: 'string' },
   { key: 'recMigrationStrategy', type: 'string' },
