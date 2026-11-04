@@ -11,7 +11,7 @@ They are **generated** from the sample inventory files in [`base/`](./base) by
 | Fixture                   | Base file                             | Rows |
 | ------------------------- | ------------------------------------- | ---- |
 | `oracle-scenarios.csv`    | `design-docs/example-inventory-2.csv` | 8    |
-| `sqlserver-scenarios.csv` | `design-docs/TC059.csv`               | 6    |
+| `sqlserver-scenarios.csv` | `design-docs/TC059.csv`               | 7    |
 
 Regenerate after editing the generator:
 
@@ -44,6 +44,7 @@ where its golden pricing values are pinned. (Set in `generate.mjs` via
 | Server Name      | Scenario / branch exercised                                                                               |
 | ---------------- | --------------------------------------------------------------------------------------------------------- |
 | `SQL-HAPPY-01`   | Happy path: Standard 2019 (v15), RDS-compatible → RDS, single-tier gp3                                    |
+| `SQL-BYOM-01`    | `SQL-HAPPY-01` + Software Assurance → RDS **BYOM**; the pair is the controlled comparison `byom.spec.ts` uses |
 | `SQL-DEV-01`     | Non-prod → Developer Edition                                                                              |
 | `SQL-MULTIAZ-01` | Multi-AZ: compute ×2 + Multi-AZ storage; unbundled SQL license billed once                                |
 | `SQL-SMALL-01`   | 2 vCPU → exercises the SQL Server 4-vCPU license floor                                                    |

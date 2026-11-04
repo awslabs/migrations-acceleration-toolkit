@@ -32,6 +32,16 @@ describe('deployInfrastructureGuidance', () => {
     expect(sqlserver).toContain('no Core Factor Table');
   });
 
+  it('warns that BYOM has an account prerequisite', () => {
+    // The preamble says this section overrides the runbook, so a reviewer acts
+    // on it. Eligibility is read from published pricing; the orderable-options
+    // API reports no BYOM option until the account completes the own-media
+    // prerequisite, so "recommended" does not yet mean "creatable here".
+    expect(sqlserver).toContain('BYOM has an account prerequisite');
+    expect(sqlserver).toContain('DescribeOrderableDBInstanceOptions');
+    expect(sqlserver).toContain('RDS Custom for SQL Server, where');
+  });
+
   it('records that BYOM still carries the Windows licence fee', () => {
     // The one part of a BYOM bill that is still a per-vCPU licence charge; the
     // assessment's cost model is built on it, so the runbook must not imply

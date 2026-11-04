@@ -65,13 +65,18 @@ test('SQL Server BYOM: recommended with Software Assurance, priced without the S
   expect(await reviewAssessment.cellText(BYOM, 'recTargetPlatform')).toMatch(
     /^rds$/i,
   );
-  await reviewAssessment.waitForCell(BYOM, 'recLicenseModel', /byom/i);
+  // Anchored: the cell renders the stored value verbatim (`String(val)`), and an
+  // unanchored /byom/i would also be satisfied by a label that merely contains
+  // it. The control row matters more — /li/i matches "Bring Your Own License",
+  // so a wrongly-recommended BYOL row would have passed the check whose whole
+  // job is to prove SA = N gives License Included.
+  await reviewAssessment.waitForCell(BYOM, 'recLicenseModel', /^byom$/i);
 
   // The control row differs in Software Assurance alone.
   expect(await reviewAssessment.cellText(LI, 'recTargetPlatform')).toMatch(
     /^rds$/i,
   );
-  await reviewAssessment.waitForCell(LI, 'recLicenseModel', /li/i);
+  await reviewAssessment.waitForCell(LI, 'recLicenseModel', /^li$/i);
 
   // ── The licence arithmetic ──────────────────────────────────────────────────
   const byomTrail = await reviewAssessment.readTrail(BYOM);

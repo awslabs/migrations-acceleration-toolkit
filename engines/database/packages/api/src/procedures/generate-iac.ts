@@ -146,31 +146,47 @@ const BYOM_CAPABLE_SQLSERVER_EDITIONS: readonly string[] = [
 ];
 
 /**
- * Why the recommended edition cannot be deployed as a regular RDS instance, or
- * `undefined` when it can.
+ * Why the recommended edition cannot be deployed on the recommended managed
+ * platform, or `undefined` when it can.
  *
- * The engine a stack is built from comes from the edition, and the mapping used
- * to be `edition === 'standard-edition' ? sqlServerSe : sqlServerEe` — so both
- * of the editions outside that pair silently produced an **Enterprise** stack.
- * For a non-prod Developer recommendation (which the assessment makes routinely,
- * precisely because the Developer licence is free) that meant deploying a paid
- * Enterprise database.
+ * The engine a stack is built from comes from the edition, and both mappings
+ * used to collapse everything outside one pair onto **Enterprise**:
+ * `edition === 'standard-edition' ? sqlServerSe : sqlServerEe` for regular RDS,
+ * and `? 'custom-sqlserver-se' : 'custom-sqlserver-ee'` for RDS Custom. For a
+ * non-prod Developer recommendation — which the assessment makes routinely,
+ * precisely because the Developer licence is free — that meant generating a
+ * stack for a **paid Enterprise** database on either platform.
  *
- * Web is now mapped to its own engine. Developer cannot be: its engines
- * (`sqlserver-dev-ee` / `sqlserver-dev-se`) have no CDK L2 factory and are
- * CEV-gated, which is also why the regular-RDS orderable-options API cannot be
- * asked about them (see `getDeveloperEditionInstanceClasses`). Refusing is
- * visible and has a way forward; quietly deploying the Enterprise engine in its
- * place is neither.
+ * Web now maps to its own regular-RDS engine. Developer maps to nothing on
+ * either managed platform:
+ *
+ * - regular RDS: `sqlserver-dev-ee`/`-se` have no CDK L2 engine factory, and
+ *   every published version is `requires-custom-engine-version` with zero
+ *   orderable options (verified against live AWS);
+ * - RDS Custom: `engine-profiles.customEngine` only ever returns `-se` or
+ *   `-ee`. `getDeveloperEditionInstanceClasses` borrows `custom-sqlserver-*`
+ *   as a *sizing* proxy for Developer, which is sound for picking an instance
+ *   class — but naming it in a generated stack deploys that edition's engine,
+ *   which is the Enterprise substitution all over again.
+ *
+ * Which engine a deployable RDS Custom Developer stack should name is an open
+ * question for the SQL Server specialist (`custom-sqlserver-dev` has been
+ * suggested; it does not appear in this account's `DescribeDBEngineVersions`).
+ * Until that is settled, refusing is visible and has a way forward; quietly
+ * generating an Enterprise engine is neither.
+ *
+ * EC2 is deliberately exempt: the database is installed by the customer, so the
+ * stack names no engine and Developer is a perfectly ordinary target there.
  */
 function unsupportedRdsEdition(
   sourceEngine: SourceEngine,
   target: IacGenerationContext['target'],
   edition: string,
 ): string | undefined {
-  if (target !== 'rds' || sourceEngine !== 'sqlserver') return undefined;
+  if (sourceEngine !== 'sqlserver' || target === 'ec2') return undefined;
   if (edition === 'developer-edition') {
-    return 'SQL Server Developer Edition has no deployable Amazon RDS engine in CDK (`sqlserver-dev-*` is CEV-gated and has no L2 engine factory) — generate RDS Custom for a Developer target, or override the recommended edition to Standard or Enterprise';
+    const platform = target === 'rds' ? 'Amazon RDS' : 'RDS Custom';
+    return `SQL Server Developer Edition has no deployable ${platform} engine to generate against (regular RDS: \`sqlserver-dev-*\` is CEV-gated with no CDK L2 factory; RDS Custom: the custom engine name for Developer is unconfirmed, and \`custom-sqlserver-ee\` would deploy Enterprise) — deploy Developer on EC2, or override the recommended edition to Standard or Enterprise`;
   }
   return undefined;
 }
