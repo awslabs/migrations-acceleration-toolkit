@@ -172,6 +172,36 @@ describe('SQL Server assessment — BYOM on regular RDS', () => {
     );
   });
 
+  it('says on the trail how much "optimise for license" is worth under BYOM', async () => {
+    // The lever biases selection towards fewer vCPUs because SQL Server is
+    // licensed per vCPU — but under BYOM that licence is the customer's own and
+    // only the Windows fee scales with vCPU, so it saves far less than the
+    // label implies. A reviewer comparing two records has to be able to see
+    // which case they are looking at.
+    const result = await getSqlServerAssessment(baseInput, {
+      ...baseQuestionnaires,
+      optimiseForLicense: true,
+    });
+
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byom' });
+    expect(result.eventTrail.join('\n')).toContain(
+      'only the Windows license fee scales with vCPU',
+    );
+  });
+
+  it('does not add the BYOM caveat under License Included', async () => {
+    const result = await getSqlServerAssessment(baseInput, {
+      ...baseQuestionnaires,
+      optimiseForLicense: true,
+      softwareAssuranceAvailable: false,
+    });
+
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+    expect(result.eventTrail.join('\n')).not.toContain(
+      'only the Windows license fee scales with vCPU',
+    );
+  });
+
   it('stays on License Included when Software Assurance is unavailable', async () => {
     const result = await getSqlServerAssessment(baseInput, {
       ...baseQuestionnaires,

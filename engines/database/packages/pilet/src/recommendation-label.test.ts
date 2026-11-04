@@ -23,8 +23,12 @@ import { SLICE_COLORS } from './MigrationOverview';
 
 describe('recommendationTargetLabel', () => {
   it('combines the platform with the license model', () => {
+    // `sourceEngine` matters: narrowing treats anything that is not SQL Server
+    // as Oracle (matching the schema default and the other consumers), and
+    // Oracle has no BYOM.
     expect(
       recommendationTargetLabel({
+        sourceEngine: 'sqlserver',
         recTargetPlatform: 'rds',
         recLicenseModel: 'byom',
       }),
@@ -40,13 +44,23 @@ describe('recommendationTargetLabel', () => {
     expect(recommendationTargetLabel({ recTargetPlatform: 'rds-byol' })).toBe(
       'RDS (Bring Your Own License)',
     );
-    // Legacy `rds-byom` only ever meant RDS Custom BYOM.
-    expect(recommendationTargetLabel({ recTargetPlatform: 'rds-byom' })).toBe(
-      'RDS Custom (Bring Your Own Media)',
-    );
-    expect(recommendationTargetLabel({ recTargetPlatform: 'rds-custom' })).toBe(
-      'RDS Custom (License Included)',
-    );
+    // Legacy `rds-byom` only ever meant RDS Custom BYOM — and only SQL Server
+    // has a BYOM model to normalize it to.
+    expect(
+      recommendationTargetLabel({
+        sourceEngine: 'sqlserver',
+        recTargetPlatform: 'rds-byom',
+      }),
+    ).toBe('RDS Custom (Bring Your Own Media)');
+    // RDS Custom for SQL Server does offer License Included (AWS-provided
+    // media); for Oracle it is BYOL-only, which the narrowing tests below
+    // cover.
+    expect(
+      recommendationTargetLabel({
+        sourceEngine: 'sqlserver',
+        recTargetPlatform: 'rds-custom',
+      }),
+    ).toBe('RDS Custom (License Included)');
     expect(recommendationTargetLabel({ recTargetPlatform: 'ec2' })).toBe(
       'EC2 (Bring Your Own License)',
     );
@@ -57,6 +71,7 @@ describe('recommendationTargetLabel', () => {
     // this produced `rds-li (byom)` — self-contradictory, and no colour.
     expect(
       recommendationTargetLabel({
+        sourceEngine: 'sqlserver',
         recTargetPlatform: 'rds-li',
         recLicenseModel: 'byom',
       }),
@@ -147,23 +162,26 @@ describe('recommendationTargetLabel', () => {
       ).toBe('RDS (Bring Your Own Media)');
     });
 
-    it('leaves the recorded value alone when the engine is unknown', () => {
-      // Narrowing is an engine-specific correction; with no recognisable
-      // engine, imposing one engine's rules would mislabel a record belonging
-      // to the other.
+    it('applies the Oracle rules when the engine is missing or unknown', () => {
+      // It used to leave the recorded value alone, on the reasoning that with
+      // no engine there is nothing to narrow towards. But `sourceEngine` is an
+      // enum defaulting to `oracle`, so an absent value only reaches here from
+      // an unparsed object — and `generate-iac` and the calculator estimate
+      // both already read anything non-SQL-Server as Oracle. Three layers
+      // disagreeing about a case none of them can see is worse than one rule.
       expect(
         recommendationTargetLabel({
           recTargetPlatform: 'rds',
           recLicenseModel: 'byom',
         }),
-      ).toBe('RDS (Bring Your Own Media)');
+      ).toBe('RDS (Bring Your Own License)');
       expect(
         recommendationTargetLabel({
           sourceEngine: 'postgres',
           recTargetPlatform: 'ec2',
           recLicenseModel: 'li',
         }),
-      ).toBe('EC2 (License Included)');
+      ).toBe('EC2 (Bring Your Own License)');
     });
 
     it('leaves a valid engine/platform/license combination alone', () => {

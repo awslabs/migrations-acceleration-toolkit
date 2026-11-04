@@ -502,6 +502,18 @@ async function sizeRdsInstance(
       // Primary path: at least one instance satisfies BOTH the vCPU and memory
       // requirements. Select the best based on the optimiseForLicense strategy.
       const optimiseForLicense = input.optimiseForLicense ?? false;
+      // The lever biases selection towards fewer vCPUs because SQL Server is
+      // licensed per vCPU — but under BYOM the SQL Server licence is the
+      // customer's own, and the only per-vCPU licence charge left in the AWS
+      // bill is Windows (about a quarter of the License Included rate). The
+      // lever still helps; it just saves far less than its name suggests, and
+      // a reviewer comparing two records needs to know which case they are
+      // looking at.
+      if (optimiseForLicense && input.licenseModel === 'byom') {
+        eventTrail.push(
+          'Note: "optimise for license" reduces per-vCPU license cost, but under BYOM the SQL Server license is customer-provided — only the Windows license fee scales with vCPU, so the saving is much smaller than under License Included.',
+        );
+      }
       targetInstanceType = selectBestInstance(
         eligibleInstanceTypes,
         optimiseForLicense,
