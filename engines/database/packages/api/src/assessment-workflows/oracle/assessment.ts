@@ -201,56 +201,40 @@ export async function getOracleAssessment(
       );
     }
 
-    // phase 3: sizing
+    // phase 3: sizing.
+    // The engine name carries the edition, and the edition is not settled yet:
+    // `downgradeEdition` needs a sized instance to decide whether SE2 can host
+    // the workload. So size against the SOURCE edition first, then re-size if
+    // the recommendation moves.
     currentPhase = 'sizing';
-    // Map database edition to RDS engine name
-    const engineName =
+    const sourceEngineName =
       input.databaseEdition === 'Enterprise Edition'
         ? 'oracle-ee'
         : 'oracle-se2';
 
-    const sizingAssessment = await sizeRdsInstance(
-      {
-        engine: engineName,
-        version: versionUpgradeAssessment.target,
-        region: questionaires.targetAWSRegion,
-        utilisationMetrics: input.utilisationMetrics,
-        target: targetAssessment.target,
-        licenseModel: targetAssessment.licenseModel,
-        deploymentOption: questionaires.requireMultiAZ
-          ? 'Multi-AZ'
-          : 'Single-AZ',
-        environment: questionaires.environment,
-        optimiseForLicense: questionaires.optimiseForLicense,
-      },
-      eventTrail,
-      overrides,
-    );
-
-    // phase 3b: read-replica sizing. Independent of the edition decision — a
-    // read-replica requirement affects cost regardless of whether the instance
-    // stays on Enterprise. Resolve the count (questionnaire + any override) and,
-    // when >= 1, derive the replica class + Single-AZ pricing.
-    let readReplica: ReadReplicaSizing | undefined;
-    const readReplicaCount = resolveReadReplicaCount(
-      questionaires.isReadReplicaRequired,
-      questionaires.readReplicaCount,
-      overrides?.readReplicaCount,
-      eventTrail,
-    );
-    if (readReplicaCount >= 1) {
-      readReplica = await resolveReadReplicaSizing({
-        master: sizingAssessment,
-        count: readReplicaCount,
-        instanceTypeOverride: overrides?.readReplicaInstanceType,
-        engine: engineName,
-        version: versionUpgradeAssessment.target,
-        region: questionaires.targetAWSRegion,
-        licenseType: pricingLicenseTypeFor(targetAssessment.licenseModel),
-        environment: questionaires.environment,
+    const sizeWith = (engine: string, licenseModel: RdsLicenseModel) =>
+      sizeRdsInstance(
+        {
+          engine,
+          version: versionUpgradeAssessment.target,
+          region: questionaires.targetAWSRegion,
+          utilisationMetrics: input.utilisationMetrics,
+          target: targetAssessment.target,
+          licenseModel,
+          deploymentOption: questionaires.requireMultiAZ
+            ? 'Multi-AZ'
+            : 'Single-AZ',
+          environment: questionaires.environment,
+          optimiseForLicense: questionaires.optimiseForLicense,
+        },
         eventTrail,
-      });
-    }
+        overrides,
+      );
+
+    let sizingAssessment = await sizeWith(
+      sourceEngineName,
+      targetAssessment.licenseModel,
+    );
 
     // phase 4: edition downgrade assessment.
     // A manual override of the edition is taken as-is, bypassing the downgrade
@@ -287,6 +271,68 @@ export async function getOracleAssessment(
       targetAssessment.licenseModel,
       eventTrail,
     );
+
+    // phase 4b: re-size when the edition decision moved the engine.
+    //
+    // License Included is an SE2 offering, so an Enterprise source that prefers
+    // it is downgraded to SE2 — but sizing had already run on `oracle-ee`, and
+    // both `filterInstanceTypes` and `getInstanceSpec` coerce
+    // `oracle-ee` + `rds-li` to BYOL (Enterprise has no License Included SKU).
+    // The recommendation therefore read "SE2, License Included" while the price
+    // beside it was Enterprise BYOL. Re-size against the recommended edition so
+    // the quoted price is the price of the thing being recommended.
+    currentPhase = 'sizing';
+    let engineName = sourceEngineName;
+    const recommendedEngineName =
+      downgradeAssessment === 'standard-edition' ? 'oracle-se2' : 'oracle-ee';
+    if (recommendedEngineName !== sourceEngineName) {
+      eventTrail.push(
+        `Recommended edition (${downgradeAssessment}) differs from the source edition, so the instance was sized against ${sourceEngineName}; re-sizing against ${recommendedEngineName} so the price matches the recommendation...`,
+      );
+      try {
+        sizingAssessment = await sizeWith(
+          recommendedEngineName,
+          targetAssessment.licenseModel,
+        );
+        engineName = recommendedEngineName;
+      } catch (resizeError) {
+        // Do not turn a priced recommendation into a failure: keep the original
+        // sizing and say plainly that the price reflects the source edition.
+        // `downgradeEdition` already refuses to recommend SE2 for a workload
+        // that exceeds its limits, so reaching this is unexpected.
+        const message =
+          resizeError instanceof Error
+            ? resizeError.message
+            : String(resizeError);
+        eventTrail.push(
+          `Unable to re-size against ${recommendedEngineName} (${message}); keeping the ${sourceEngineName} sizing, so the quoted price reflects the source edition rather than the recommended one.`,
+        );
+      }
+    }
+
+    // phase 4c: read-replica sizing. After the edition decision so the replica
+    // is priced from the same engine and license model as the master — it used
+    // to run before it, and inherited the pre-downgrade engine.
+    let readReplica: ReadReplicaSizing | undefined;
+    const readReplicaCount = resolveReadReplicaCount(
+      questionaires.isReadReplicaRequired,
+      questionaires.readReplicaCount,
+      overrides?.readReplicaCount,
+      eventTrail,
+    );
+    if (readReplicaCount >= 1) {
+      readReplica = await resolveReadReplicaSizing({
+        master: sizingAssessment,
+        count: readReplicaCount,
+        instanceTypeOverride: overrides?.readReplicaInstanceType,
+        engine: engineName,
+        version: versionUpgradeAssessment.target,
+        region: questionaires.targetAWSRegion,
+        licenseType: pricingLicenseTypeFor(targetAssessment.licenseModel),
+        environment: questionaires.environment,
+        eventTrail,
+      });
+    }
 
     // phase 5: migration strategy.
     // A manual override of the migration strategy is taken as-is.

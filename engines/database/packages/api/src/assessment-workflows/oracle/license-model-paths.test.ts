@@ -129,6 +129,45 @@ describe('Oracle license model — computed path (no override)', () => {
     });
   });
 
+  it('prices a downgraded SE2 recommendation against SE2, not the source Enterprise engine', async () => {
+    // The engine name carries the edition and is derived from the *source*, so
+    // sizing ran on `oracle-ee` — where `rds-li` is coerced to BYOL, Enterprise
+    // having no License Included SKU. The recommendation therefore read
+    // "SE2, License Included" with an Enterprise BYOL price beside it.
+    const result = await getOracleAssessment(input('Enterprise Edition'), {
+      ...baseQuestionnaires,
+      preferLicenseIncluded: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.edition).toBe('standard-edition');
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'li' });
+
+    // Sized twice: once to feed the downgrade decision, then again against the
+    // edition actually being recommended.
+    const engines = filterInstanceTypes.mock.calls.map(
+      (c) => (c[0] as { engine: string }).engine,
+    );
+    expect(engines[0]).toBe('oracle-ee');
+    expect(engines.at(-1)).toBe('oracle-se2');
+    expect(result.eventTrail.join('\n')).toContain(
+      're-sizing against oracle-se2 so the price matches the recommendation',
+    );
+  });
+
+  it('does not re-size when the edition decision leaves the engine alone', async () => {
+    const result = await getOracleAssessment(input('Standard Edition 2'), {
+      ...baseQuestionnaires,
+      preferLicenseIncluded: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    const engines = filterInstanceTypes.mock.calls.map(
+      (c) => (c[0] as { engine: string }).engine,
+    );
+    expect(new Set(engines)).toEqual(new Set(['oracle-se2']));
+  });
+
   it('keeps License Included for an Enterprise Edition source and downgrades it to SE2', async () => {
     // License Included is an SE2 offering, and this is how the workflow gets
     // there: an EE source that prefers License Included is downgraded. A clamp
