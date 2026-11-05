@@ -281,7 +281,15 @@ function licenseModelLabel(licenseModel: RdsLicenseModel): string {
   }
 }
 
-function cdkLicenseModelExpression(licenseModel: RdsLicenseModel): string {
+/**
+ * Exported so `generate-iac-license-cast.test.ts` can type-check what this
+ * actually emits. That test used to type-check string literals copied from
+ * here, which proved the *shape* was legal TypeScript without proving this
+ * function still produced it.
+ */
+export function cdkLicenseModelExpression(
+  licenseModel: RdsLicenseModel,
+): string {
   switch (licenseModel) {
     case 'li':
       return 'rds.LicenseModel.LICENSE_INCLUDED';
