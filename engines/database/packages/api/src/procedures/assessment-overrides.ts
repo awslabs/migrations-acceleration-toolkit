@@ -146,7 +146,16 @@ export function buildRecommendationOverrides(
       hasOverride = true;
       continue;
     }
-    if (overrideKey === 'targetPlatform' && typeof value === 'string') {
+    if (overrideKey === 'targetPlatform') {
+      // Every rejection here has to `continue`, not fall out of the branch.
+      // The type check used to sit in the condition above, so a non-string
+      // value (a number, boolean or object from a malformed or hand-edited
+      // record) skipped normalization and reached the generic assignment at the
+      // end of the loop — writing an unvalidated value straight into
+      // `overrides.targetPlatform` and handing a non-`RdsPlatform` to the
+      // engine and pricing layers. That is the opposite of what the
+      // "unrecognised platform" guard below exists to do.
+      if (typeof value !== 'string') continue;
       const normalized = normalizeTargetPlatform(value);
       if (!normalized) continue; // unrecognised platform — ignore the override
       overrides.targetPlatform = normalized.target;

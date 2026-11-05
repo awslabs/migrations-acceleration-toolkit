@@ -186,7 +186,7 @@ describe('buildRecommendationOverrides', () => {
   });
 
   describe('recTargetPlatform normalization', () => {
-    const platform = (value: string) =>
+    const platform = (value: unknown) =>
       buildRecommendationOverrides(
         { ...record, recTargetPlatform: value } as unknown as IInventoryRecord,
         new Set(['recTargetPlatform']),
@@ -236,6 +236,21 @@ describe('buildRecommendationOverrides', () => {
 
     it('ignores an unrecognised platform value', () => {
       expect(platform('aurora')).toBeUndefined();
+    });
+
+    it.each([
+      ['a number', 3],
+      ['a boolean', true],
+      ['an object', { target: 'rds' }],
+      ['an array', ['rds']],
+    ])('ignores a non-string platform value (%s)', (_label, value) => {
+      // The type check used to live in the branch's condition, so a non-string
+      // value skipped normalization and fell through to the generic assignment
+      // at the end of the loop — `overrides.targetPlatform` ended up holding
+      // the raw value, which is exactly what the unrecognised-platform guard
+      // exists to prevent. A malformed record must leave the engine to compute
+      // the platform, the same outcome as never having overridden it.
+      expect(platform(value)).toBeUndefined();
     });
   });
 
