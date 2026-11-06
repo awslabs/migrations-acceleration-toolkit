@@ -25,6 +25,7 @@ import { assessVersionUpgrade } from './version-upgrade';
 import {
   assessByomEligibility,
   decideTarget,
+  reconcileSqlServerEditionLicense,
   resolveSqlServerLicenseModel,
 } from './target-selection';
 import {
@@ -220,12 +221,6 @@ async function getSqlServerAssessment(
       );
     }
 
-    // Edition used to constrain and price the instance during sizing: the
-    // recommended (post-downgrade) edition, so an Enterprise source downgraded
-    // to Standard is sized/priced as Standard and a non-prod Developer switch
-    // feeds the Developer sizing/pricing constraints.
-    const sizingEdition = downgradeAssessment as SqlServerEdition;
-
     // step 3b: license model.
     // Decided here rather than inside target selection because the BYOM gates
     // key off the RECOMMENDED edition and major version, which are only known
@@ -248,7 +243,7 @@ async function getSqlServerAssessment(
     } else if (targetAssessment.target === 'rds') {
       targetAssessment.licenseModel = await assessByomEligibility(
         {
-          recommendedEdition: sizingEdition,
+          recommendedEdition: downgradeAssessment as SqlServerEdition,
           recommendedMajorVersion: versionUpgradeAssessment.target,
           region: questionaires.targetAWSRegion,
           requiresSSRS: questionaires.requiresSSRS ?? false,
@@ -259,6 +254,26 @@ async function getSqlServerAssessment(
         eventTrail,
       );
     }
+
+    // Both paths above can settle on License Included, and Developer Edition is
+    // published as own-media only — so either can leave a Developer + License
+    // Included pair AWS does not offer. Reconciled here, after both, rather
+    // than inside the BYOM gates: the override path never reaches those gates.
+    // Runs before sizing, so the engine name and pricing SKU below match the
+    // edition that gets reported.
+    downgradeAssessment = reconcileSqlServerEditionLicense(
+      downgradeAssessment as SqlServerEdition,
+      sourceEdition,
+      targetAssessment.licenseModel,
+      targetAssessment.target,
+      eventTrail,
+    );
+
+    // Edition used to constrain and price the instance during sizing: the
+    // recommended (post-downgrade, post-reconcile) edition, so an Enterprise
+    // source downgraded to Standard is sized/priced as Standard and a non-prod
+    // Developer switch feeds the Developer sizing/pricing constraints.
+    const sizingEdition = downgradeAssessment as SqlServerEdition;
 
     // step 4: sizing.
     // RDS Custom uses a `custom-sqlserver-*` engine so it is priced from the

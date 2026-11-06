@@ -26,7 +26,8 @@ vi.mock('../pricing-client', () => ({
   getInstanceSpecsMapFromPricing: async () => new Map(),
 }));
 
-const { assessByomEligibility } = await import('./target-selection.js');
+const { assessByomEligibility, reconcileSqlServerEditionLicense } =
+  await import('./target-selection.js');
 
 type Input = Parameters<typeof assessByomEligibility>[0];
 
@@ -167,5 +168,78 @@ describe('assessByomEligibility', () => {
       expect(licenseModel).toBe('li');
       expect(trail).toContain('not licensed for production use');
     });
+  });
+});
+
+describe('reconcileSqlServerEditionLicense', () => {
+  // Every BYOM gate falls back to License Included, which is correct for
+  // Enterprise and Standard. Developer is published as own-media only — there
+  // is no License Included Developer SKU — so a Developer recommendation that
+  // fails any gate used to be reported, sized and priced as a pair AWS does
+  // not sell.
+  const reconcile = (
+    recommended: Parameters<typeof reconcileSqlServerEditionLicense>[0],
+    source: Parameters<typeof reconcileSqlServerEditionLicense>[1],
+    licenseModel: Parameters<typeof reconcileSqlServerEditionLicense>[2],
+    target: Parameters<typeof reconcileSqlServerEditionLicense>[3] = 'rds',
+  ) => {
+    const trail: string[] = [];
+    const edition = reconcileSqlServerEditionLicense(
+      recommended,
+      source,
+      licenseModel,
+      target,
+      trail,
+    );
+    return { edition, trail: trail.join('\n') };
+  };
+
+  it('returns the source edition when Developer falls back to License Included', () => {
+    // Developer is only ever chosen as a non-prod optimisation over the source
+    // edition, so dropping it lands where the recommendation would have been
+    // without the optimisation — and both of those pair with LI.
+    for (const source of ['standard-edition', 'enterprise-edition'] as const) {
+      const { edition, trail } = reconcile('developer-edition', source, 'li');
+      expect(edition).toBe(source);
+      expect(trail).toContain(
+        'Developer Edition is only offered with Bring Your Own Media',
+      );
+    }
+  });
+
+  it('keeps Developer when the licence model is BYOM', () => {
+    const { edition, trail } = reconcile(
+      'developer-edition',
+      'standard-edition',
+      'byom',
+    );
+    expect(edition).toBe('developer-edition');
+    expect(trail).toBe('');
+  });
+
+  it('falls back to Standard for a Developer source, which has no paid edition to return to', () => {
+    // Only reachable through an edition override: the non-prod switch never
+    // recommends Developer for an already-Developer source.
+    expect(
+      reconcile('developer-edition', 'developer-edition', 'li').edition,
+    ).toBe('standard-edition');
+  });
+
+  it('leaves every other edition alone under License Included', () => {
+    for (const edition of [
+      'enterprise-edition',
+      'standard-edition',
+      'web-edition',
+    ] as const) {
+      expect(reconcile(edition, 'enterprise-edition', 'li').edition).toBe(
+        edition,
+      );
+    }
+  });
+
+  it('exempts EC2, where the database is self-managed', () => {
+    expect(
+      reconcile('developer-edition', 'standard-edition', 'li', 'ec2').edition,
+    ).toBe('developer-edition');
   });
 });
