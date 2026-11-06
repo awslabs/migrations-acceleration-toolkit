@@ -326,16 +326,53 @@ export async function getOracleAssessment(
       eventTrail.push(
         `Recommended edition (${downgradeAssessment}) differs from the source edition, so the instance was sized against ${sourceEngineName}; re-sizing against ${recommendedEngineName} so the price matches the recommendation...`,
       );
+      // Only the re-size itself is inside the `try`. The SE2-ceiling check
+      // below used to sit in here, which forced the catch to tell *its* error
+      // apart from a sizing failure — and it did that with
+      // `instanceof OracleAssessmentError`, which is exactly what
+      // `sizeRdsInstance` throws when no SE2 class is orderable
+      // (`NO_INSTANCE_FOUND`). So the most likely re-size failure was rethrown
+      // and a record with a perfectly good, already-priced Enterprise sizing
+      // failed outright — the opposite of this block's intent. Keeping the
+      // deliberate throw out of the `try` removes the need to classify errors
+      // at all.
+      // The sizing result type, not `RdsInstanceSpec`: `sizeRdsInstance`
+      // returns the instance plus its storage and pricing decisions.
+      let resized: Awaited<ReturnType<typeof sizeWith>> | undefined;
       try {
-        const resized = await sizeWith(
+        resized = await sizeWith(
           recommendedEngineName,
           targetAssessment.licenseModel,
         );
-        // The re-size picks from a different candidate pool than the one
-        // `downgradeEdition` vetted — a different engine means different
-        // per-class vCPU accounting and a different set of orderable classes —
-        // so the SE2 ceiling has to be re-checked against what came back. The
-        // first sizing passing it does not carry over.
+      } catch (resizeError) {
+        if (editionWasOverridden) {
+          // Keeping the source-edition sizing would report the reviewer's
+          // pinned edition beside a price for a different one, and silently
+          // un-pinning it is not ours to do — so the failure propagates.
+          throw resizeError;
+        }
+        const message =
+          resizeError instanceof Error
+            ? resizeError.message
+            : String(resizeError);
+        // Do not turn a priced recommendation into a failure: keep the sizing
+        // that succeeded and move the edition to match it. Reporting
+        // "SE2, License Included" next to an Enterprise BYOL price is the exact
+        // mismatch this phase exists to remove, so the structured result moves
+        // with the price rather than the event trail carrying the discrepancy
+        // alone — nothing downstream (the DBC request, the calculator estimate,
+        // IaC generation) reads the trail.
+        revertToSourceEdition(
+          `Unable to re-size against ${recommendedEngineName} (${message}); keeping the ${sourceEngineName} sizing and recommending ${sourceEdition} to match it...`,
+        );
+      }
+
+      // The re-size picks from a different candidate pool than the one
+      // `downgradeEdition` vetted — a different engine means different
+      // per-class vCPU accounting and a different set of orderable classes —
+      // so the SE2 ceiling has to be re-checked against what came back. The
+      // first sizing passing it does not carry over.
+      if (resized) {
         if (
           recommendedEngineName === 'oracle-se2' &&
           exceedsStandardEditionLimits(resized)
@@ -363,28 +400,6 @@ export async function getOracleAssessment(
           sizingAssessment = resized;
           engineName = recommendedEngineName;
         }
-      } catch (resizeError) {
-        if (resizeError instanceof OracleAssessmentError) throw resizeError;
-        const message =
-          resizeError instanceof Error
-            ? resizeError.message
-            : String(resizeError);
-        if (editionWasOverridden) {
-          // Keeping the source-edition sizing would report the reviewer's
-          // pinned edition beside a price for a different one, and silently
-          // un-pinning it is not ours to do — so the failure propagates.
-          throw resizeError;
-        }
-        // Do not turn a priced recommendation into a failure: keep the sizing
-        // that succeeded and move the edition to match it. Reporting
-        // "SE2, License Included" next to an Enterprise BYOL price is the exact
-        // mismatch this phase exists to remove, so the structured result moves
-        // with the price rather than the event trail carrying the discrepancy
-        // alone — nothing downstream (the DBC request, the calculator estimate,
-        // IaC generation) reads the trail.
-        revertToSourceEdition(
-          `Unable to re-size against ${recommendedEngineName} (${message}); keeping the ${sourceEngineName} sizing and recommending ${sourceEdition} to match it...`,
-        );
       }
     }
 
