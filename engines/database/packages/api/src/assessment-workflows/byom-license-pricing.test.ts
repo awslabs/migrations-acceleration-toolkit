@@ -82,6 +82,14 @@ function ocpuRates() {
           sqlServerPerVCpuHourUSD: 0.375,
         };
       }
+      // Web has no BYOM edition key, so a BYOM row for it falls back to this
+      // plain key — which carries the License Included SQL Server rate.
+      if (edition === 'Web') {
+        return {
+          windowsPerVCpuHourUSD: 0.046,
+          sqlServerPerVCpuHourUSD: 0.1,
+        };
+      }
       return {};
     },
   );
@@ -203,6 +211,35 @@ describe('getInstancePricing — BYOM license fee', () => {
     );
 
     expect(result?.licensePricing).toBeUndefined();
+  });
+  it('bills no SQL Server license for a BYOM edition with no BYOM rate key', async () => {
+    // `BYOM_OCPU_LICENSE_EDITIONS` maps Enterprise and Standard only, and the
+    // lookup fell back to the plain edition key for anything else — which holds
+    // the *License Included* rates. A BYOM row for Web (or Express, or anything
+    // unexpected in the dataset) therefore gained a SQL Server fee, with the
+    // 4-vCPU minimum, on top of a licence the customer supplies themselves.
+    getPricingMap.mockResolvedValue(
+      mapOf([row({ databaseEdition: 'Web', instanceType: 'db.m7i.xlarge' })]),
+    );
+
+    const result = await getInstancePricing(
+      'ap-southeast-2',
+      'db.m7i.xlarge',
+      'sqlserver-web',
+      'Bring your own media',
+      undefined,
+      'Single-AZ',
+    );
+
+    // Windows is still billed — under BYOM the customer brings the SQL Server
+    // licence, not the operating system.
+    expect(result?.licensePricing?.windowsPerVCpuHourUSD).toBe(0.046);
+    expect(result?.licensePricing?.windowsHourlyUSD).toBeCloseTo(0.046 * 4, 6);
+    // …and nothing for SQL Server, despite the fallback key publishing a rate.
+    expect(result?.licensePricing?.sqlServerPerVCpuHourUSD).toBe(0);
+    expect(result?.licensePricing?.sqlServerHourlyUSD).toBe(0);
+    expect(result?.licensePricing?.sqlServerBillableVCpu).toBe(0);
+    expect(result?.licensePricing?.totalHourlyUSD).toBeCloseTo(0.046 * 4, 6);
   });
 });
 
