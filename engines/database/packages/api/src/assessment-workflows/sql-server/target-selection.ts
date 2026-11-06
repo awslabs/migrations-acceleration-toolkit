@@ -7,6 +7,7 @@ import {
   DeploymentEnvironmentSchema,
   MaxCapacity,
   RdsLicenseModel,
+  RdsPlatform,
   SqlServerEdition,
   SqlServerUtilisationMetrics,
   TargetAssessmentResult,
@@ -430,6 +431,56 @@ async function assessByomEligibility(
  *
  * The Oracle counterpart is `resolveOracleLicenseModel`.
  */
+/**
+ * Reconcile the recommended edition with the license model, returning the
+ * edition to recommend.
+ *
+ * **Developer Edition + License Included is not a pair AWS offers.** RDS
+ * publishes Developer only as "Bring your own media" (its SQL Server licence is
+ * free, so there is no License Included Developer SKU to sell), which is why
+ * `byomPricingEdition` reports no BYOM pricing edition for it and the Developer
+ * sizing path reads its own `sqlserver-dev-*` SKUs.
+ *
+ * Every BYOM gate falls back to License Included, which is right for Enterprise
+ * and Standard but left a Developer recommendation paired with a license model
+ * that does not exist for it — and that pair then drove sizing, pricing and IaC
+ * generation. The same pair is reachable from a `recLicenseModel: 'li'`
+ * override on a non-prod Developer record, which is why this runs after *both*
+ * paths rather than inside the gates.
+ *
+ * The fallback is the source edition, because Developer was only ever chosen as
+ * a non-prod optimisation over it (`recommendDeveloperForNonProd`), so dropping
+ * the optimisation lands exactly where the recommendation would have been
+ * without it. A Developer *source* has no paid edition to return to and is only
+ * reachable through an edition override, so it falls back to Standard — the
+ * cheapest edition AWS does offer with License Included.
+ *
+ * EC2 is exempt: the database is self-managed there, the license is
+ * customer-provided whatever the record says, and Developer is an ordinary
+ * target.
+ */
+function reconcileSqlServerEditionLicense(
+  recommendedEdition: SqlServerEdition,
+  sourceEdition: SqlServerEdition,
+  licenseModel: RdsLicenseModel,
+  target: RdsPlatform,
+  eventTrail: string[],
+): SqlServerEdition {
+  if (
+    target === 'ec2' ||
+    recommendedEdition !== 'developer-edition' ||
+    licenseModel !== 'li'
+  ) {
+    return recommendedEdition;
+  }
+  const fallback: SqlServerEdition =
+    sourceEdition === 'developer-edition' ? 'standard-edition' : sourceEdition;
+  eventTrail.push(
+    `Developer Edition is only offered with Bring Your Own Media, so it cannot be recommended with License Included; recommending ${fallback} instead...`,
+  );
+  return fallback;
+}
+
 function resolveSqlServerLicenseModel(
   requested: RdsLicenseModel,
   eventTrail: string[],
@@ -443,5 +494,10 @@ function resolveSqlServerLicenseModel(
   return requested;
 }
 
-export { assessByomEligibility, decideTarget, resolveSqlServerLicenseModel };
+export {
+  assessByomEligibility,
+  decideTarget,
+  reconcileSqlServerEditionLicense,
+  resolveSqlServerLicenseModel,
+};
 export type { ByomEligibilityInput };

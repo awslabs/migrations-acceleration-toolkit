@@ -150,6 +150,58 @@ beforeEach(() => {
 });
 
 describe('getSqlServerAssessment environment-driven Developer recommendation', () => {
+  it('does not recommend Developer + License Included when BYOM is unavailable', async () => {
+    // Every BYOM gate falls back to License Included, and Developer is
+    // published as own-media only — so a Developer recommendation that fails a
+    // gate used to be reported, sized and priced as Developer + License
+    // Included, a pair AWS does not sell. Here the gate is the recommended
+    // major version: 14 (SQL Server 2017) is supported as a target but is not
+    // one of the versions offered with BYOM.
+    const result = await getSqlServerAssessment(
+      {
+        ...baseInput,
+        databaseVersion: '14',
+        databaseEdition: 'Standard Edition',
+      },
+      {
+        ...baseQuestionnaires,
+        environment: 'non-prod',
+        softwareAssuranceAvailable: true,
+      },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.target?.licenseModel).toBe('li');
+    // Reverted to the source edition, which License Included does cover.
+    expect(result.edition).toBe('standard-edition');
+    const trail = result.eventTrail.join('\n');
+    expect(trail).toContain('is not offered with BYOM');
+    expect(trail).toContain(
+      'Developer Edition is only offered with Bring Your Own Media',
+    );
+  });
+
+  it('does not recommend Developer + License Included when SSRS is required', async () => {
+    // The same invalid pair through a different gate — SSRS does not run under
+    // BYOM, so the licence falls back and the edition has to follow.
+    const result = await getSqlServerAssessment(
+      { ...baseInput, databaseEdition: 'Enterprise Edition' },
+      {
+        ...baseQuestionnaires,
+        environment: 'non-prod',
+        softwareAssuranceAvailable: true,
+        requiresSSRS: true,
+      },
+    );
+
+    expect(result.error).toBeUndefined();
+    expect(result.target?.licenseModel).toBe('li');
+    expect(result.edition).toBe('enterprise-edition');
+    expect(result.eventTrail.join('\n')).toContain(
+      'Developer Edition is only offered with Bring Your Own Media',
+    );
+  });
+
   it('recommends Developer Edition on a supported instance for a non-prod Standard source', async () => {
     const result = await getSqlServerAssessment(
       { ...baseInput, databaseEdition: 'Standard Edition' },
