@@ -55,7 +55,7 @@ function downgradeEdition(
 
   if (!isRecommendInstanceValid) {
     eventTrail.push(
-      `Recommended instance size exceeds standard edition limits (vCPU: ${input.recommendedInstance.vCPU} > 16 or memory: ${input.recommendedInstance.memoryGiB}GB > 128GB). Staying on enterprise edition...`,
+      `Recommended instance size exceeds standard edition limits (vCPU: ${input.recommendedInstance.vCPU} > ${STANDARD_EDITION_MAX_VCPU} or memory: ${input.recommendedInstance.memoryGiB}GB > ${STANDARD_EDITION_MAX_MEMORY_GIB}GB). Staying on enterprise edition...`,
     );
     return 'enterprise-edition';
   }
@@ -82,13 +82,49 @@ function checkApplicability(
   return isEnterpriseEdition && isLicenseInclude;
 }
 
+/**
+ * Amazon RDS for Oracle Standard Edition 2 instance ceiling.
+ *
+ * The vCPU bound coincides with the License Included ceiling in
+ * `target-selection.ts` (`LICENSE_INCLUDED_MAX_VCPU`) because License Included
+ * *is* an SE2 offering — same limit reached from two directions, kept separate
+ * because they answer different questions (can this edition run it / is this
+ * license model offered for it).
+ */
+const STANDARD_EDITION_MAX_VCPU = 16;
+const STANDARD_EDITION_MAX_MEMORY_GIB = 128;
+
+/** Whether an instance is too large for Standard Edition 2 to run. */
+function exceedsStandardEditionLimits(instance: {
+  vCPU: number;
+  memoryGiB: number;
+}): boolean {
+  return (
+    instance.vCPU > STANDARD_EDITION_MAX_VCPU ||
+    instance.memoryGiB > STANDARD_EDITION_MAX_MEMORY_GIB
+  );
+}
+
+/**
+ * Whether the instance is within SE2's limits.
+ *
+ * Returns `false` — rather than throwing — when the workload is too big for SE2
+ * but the reviewer asked to stay on Enterprise: that is not an error, it is the
+ * answer, and `downgradeEdition` turns it into an Enterprise recommendation.
+ *
+ * It used to return `true` in that case, which made the
+ * `!isRecommendInstanceValid` branch in `downgradeEdition` unreachable and sent
+ * an oversized workload on to `return 'standard-edition'` — recommending SE2
+ * for an instance SE2 cannot run, for the very records whose questionnaire said
+ * "prefer Enterprise".
+ */
 function validateInstanceSize(
   instance: RdsInstanceSpec,
   stayOnEnterpriseEdition?: boolean,
 ): boolean {
-  if (instance.vCPU > 16 || instance.memoryGiB > 128) {
+  if (exceedsStandardEditionLimits(instance)) {
     if (stayOnEnterpriseEdition) {
-      return true;
+      return false;
     }
 
     throw new OracleAssessmentError(
@@ -157,5 +193,10 @@ function checkReadReplicaRequirements(
   }
 }
 
-export { downgradeEdition };
+export {
+  downgradeEdition,
+  exceedsStandardEditionLimits,
+  STANDARD_EDITION_MAX_MEMORY_GIB,
+  STANDARD_EDITION_MAX_VCPU,
+};
 export type { DownGradeEditionInput };
