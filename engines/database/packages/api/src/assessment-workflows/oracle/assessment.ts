@@ -15,7 +15,11 @@ import {
   TargetAssessmentResult,
   pricingLicenseTypeFor,
 } from '../types';
-import { OracleAssessmentError, TARGET_SELECTION_ERRORS } from './errors';
+import {
+  EDITION_DOWNGRADE_ERRORS,
+  OracleAssessmentError,
+  TARGET_SELECTION_ERRORS,
+} from './errors';
 
 import { assessVersionUpgrade } from './version-upgrade';
 import {
@@ -286,7 +290,35 @@ export async function getOracleAssessment(
     // The recommendation therefore read "SE2, License Included" while the price
     // beside it was Enterprise BYOL. Re-size against the recommended edition so
     // the quoted price is the price of the thing being recommended.
+    // Two rules hold through every branch below:
+    //  - the reported edition, license model and price always describe the same
+    //    configuration — a recommendation that cannot be ordered is never
+    //    returned just because the event trail admits it;
+    //  - a manually overridden edition is never silently replaced. Where the
+    //    computed path falls back, the override path raises instead, so the
+    //    reviewer is told their pinned combination is impossible rather than
+    //    quietly given a different one.
     currentPhase = 'sizing';
+    const editionWasOverridden = overrides?.edition !== undefined;
+    const sourceEdition: Edition =
+      sourceEngineName === 'oracle-ee'
+        ? 'enterprise-edition'
+        : 'standard-edition';
+    /**
+     * Fall back to the source edition, keeping the sizing already computed
+     * against it. That sizing is the right one to keep: it ran on
+     * `sourceEngineName`, so its price is the source edition's price, and
+     * reconciling the license model keeps the pair one Oracle offers.
+     */
+    const revertToSourceEdition = (reason: string) => {
+      eventTrail.push(reason);
+      downgradeAssessment = sourceEdition;
+      targetAssessment.licenseModel = reconcileOracleEditionLicense(
+        downgradeAssessment,
+        targetAssessment.licenseModel,
+        eventTrail,
+      );
+    };
     let engineName = sourceEngineName;
     const recommendedEngineName =
       downgradeAssessment === 'standard-edition' ? 'oracle-se2' : 'oracle-ee';
@@ -308,34 +340,50 @@ export async function getOracleAssessment(
           recommendedEngineName === 'oracle-se2' &&
           exceedsStandardEditionLimits(resized)
         ) {
-          // Recommending SE2 on an instance SE2 cannot run is worse than
-          // recommending Enterprise: revert the edition and keep the Enterprise
-          // sizing already computed above. That sizing is the right one to keep
-          // — it ran on `oracle-ee`, where `filterInstanceTypes` coerces
-          // `rds-li` to BYOL, so it is already the Enterprise BYOL price the
-          // reverted recommendation reports.
-          eventTrail.push(
-            `Re-sized instance ${resized.instanceType} (${resized.vCPU} vCPU, ${resized.memoryGiB} GiB) exceeds Standard Edition 2's limits (${STANDARD_EDITION_MAX_VCPU} vCPU / ${STANDARD_EDITION_MAX_MEMORY_GIB} GiB), so SE2 cannot run it; recommending Enterprise Edition on the ${sourceEngineName} sizing instead...`,
-          );
-          downgradeAssessment = 'enterprise-edition';
-          targetAssessment.licenseModel = reconcileOracleEditionLicense(
-            downgradeAssessment,
-            targetAssessment.licenseModel,
-            eventTrail,
+          const breach = `Re-sized instance ${resized.instanceType} (${resized.vCPU} vCPU, ${resized.memoryGiB} GiB) exceeds Standard Edition 2's limits (${STANDARD_EDITION_MAX_VCPU} vCPU / ${STANDARD_EDITION_MAX_MEMORY_GIB} GiB), so SE2 cannot run it`;
+          if (editionWasOverridden) {
+            // The reviewer pinned Standard Edition 2 (possibly alongside a
+            // pinned instance type) for a workload SE2 cannot run. Rewriting
+            // their edition *and* its license model behind a trail line is
+            // worse than saying so: this is the same contradiction
+            // `downgradeEdition` raises on the computed path, so it raises the
+            // same actionable error and routes the record for review.
+            throw new OracleAssessmentError(
+              EDITION_DOWNGRADE_ERRORS.INSTANCE_EXCEEDS_SE_LIMIT,
+              `${breach}. The edition was manually overridden to standard-edition, so it was not changed — pin a smaller instance type or override the edition to enterprise-edition.`,
+              'sizing',
+            );
+          }
+          // Computed path: recommending SE2 on an instance SE2 cannot run is
+          // worse than recommending Enterprise, so fall back.
+          revertToSourceEdition(
+            `${breach}; recommending ${sourceEdition} on the ${sourceEngineName} sizing instead...`,
           );
         } else {
           sizingAssessment = resized;
           engineName = recommendedEngineName;
         }
       } catch (resizeError) {
-        // Do not turn a priced recommendation into a failure: keep the original
-        // sizing and say plainly that the price reflects the source edition.
+        if (resizeError instanceof OracleAssessmentError) throw resizeError;
         const message =
           resizeError instanceof Error
             ? resizeError.message
             : String(resizeError);
-        eventTrail.push(
-          `Unable to re-size against ${recommendedEngineName} (${message}); keeping the ${sourceEngineName} sizing, so the quoted price reflects the source edition rather than the recommended one.`,
+        if (editionWasOverridden) {
+          // Keeping the source-edition sizing would report the reviewer's
+          // pinned edition beside a price for a different one, and silently
+          // un-pinning it is not ours to do — so the failure propagates.
+          throw resizeError;
+        }
+        // Do not turn a priced recommendation into a failure: keep the sizing
+        // that succeeded and move the edition to match it. Reporting
+        // "SE2, License Included" next to an Enterprise BYOL price is the exact
+        // mismatch this phase exists to remove, so the structured result moves
+        // with the price rather than the event trail carrying the discrepancy
+        // alone — nothing downstream (the DBC request, the calculator estimate,
+        // IaC generation) reads the trail.
+        revertToSourceEdition(
+          `Unable to re-size against ${recommendedEngineName} (${message}); keeping the ${sourceEngineName} sizing and recommending ${sourceEdition} to match it...`,
         );
       }
     }
