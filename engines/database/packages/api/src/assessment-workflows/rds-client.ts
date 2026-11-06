@@ -1278,12 +1278,34 @@ export async function computeLicensePricing(
   databaseEdition: string,
   vcpu: number | undefined,
   instanceMultiplier: number,
+  opts: {
+    /**
+     * Whether AWS bills a SQL Server license for this row. False for the
+     * own-media models — BYOM (the customer supplies the license under Software
+     * Assurance) and the Developer editions (the license is free).
+     *
+     * Stated by the caller rather than inferred from the dataset having no
+     * SQL Server rate under the edition key. The inference held only while the
+     * key was a BYOM/Developer one: an edition with no entry in
+     * `BYOM_OCPU_LICENSE_EDITIONS` (Web or Express on "Bring your own media",
+     * or anything unexpected in the dataset) fell back to the plain edition
+     * key, which carries the **License Included** rates — so a BYOM estimate
+     * silently gained a SQL Server fee, with the 4-vCPU minimum, that the
+     * customer is already paying themselves.
+     */
+    billSqlServerLicense?: boolean;
+  } = {},
 ): Promise<RdsLicensePricing | undefined> {
   if (!vcpu || vcpu <= 0) return undefined;
 
   const rates = await getOcpuLicenseRates(region, databaseEdition);
   const windowsRate = rates.windowsPerVCpuHourUSD ?? 0;
-  const sqlServerRate = rates.sqlServerPerVCpuHourUSD ?? 0;
+  // Windows is billed either way: under BYOM the customer brings the SQL Server
+  // license, not the operating system.
+  const sqlServerRate =
+    opts.billSqlServerLicense === false
+      ? 0
+      : (rates.sqlServerPerVCpuHourUSD ?? 0);
   if (windowsRate === 0 && sqlServerRate === 0) return undefined;
 
   // Windows OS is licensed on actual vCPU; SQL Server enforces a per-core
@@ -1500,6 +1522,11 @@ export async function getInstancePricing(
           : sqlEdition,
         baseItem.vcpu,
         instanceMultiplier,
+        // The own-media models bill no SQL Server license. Said explicitly
+        // because the edition-key fallback above can land on a License
+        // Included key (an edition with no BYOM mapping), whose published
+        // SQL Server rate would otherwise be charged on a BYOM row.
+        { billSqlServerLicense: !isByom && !isDeveloper },
       );
     }
 

@@ -133,9 +133,46 @@ test('SQL Server BYOM: recommended with Software Assurance, priced without the S
   );
 
   // ── The trail says why ──────────────────────────────────────────────────────
+  // Assert the SELECTION-stage lines, not merely that the word BYOM appears
+  // anywhere. A bare /BYOM/ was a tautology: the cost stage always prints
+  // "[License] SQL Server: not billed by AWS — the customer supplies the
+  // license (BYOM / Developer Edition)", which this spec has already asserted
+  // above, so the match said nothing about the decision having been made or
+  // explained. /Software Assurance/i was no better — it is also in the
+  // fallback line "Microsoft Software Assurance is not available…", so it
+  // passed on a License Included record too.
   const trail = byomTrail.raw.join('\n');
-  expect(trail).toMatch(/BYOM/);
-  // The eligibility gates are the reviewable part of the decision: a record
-  // that reads "BYOM" with no stated reason cannot be checked by a reviewer.
-  expect(trail).toMatch(/Software Assurance/i);
+  // The gates' verdict, naming what was checked — the reviewable part of the
+  // decision.
+  expect(trail).toContain(
+    'All BYOM checks passed (edition, version, no SSRS/SSAS, region and active Software Assurance); proceeding with RDS BYOM',
+  );
+  // The region/edition probe that fed the verdict, read from published pricing
+  // rather than the orderable-options API — and the instance-family gate
+  // confirming the class actually recommended is one of the families it found.
+  //
+  // Derived from the recommendation rather than hardcoding `db.r7i.xlarge`: the
+  // class comes from live pricing, so pinning it would make this spec fail on
+  // price drift instead of on a regression. Naming the real instance keeps the
+  // assertion strong — the family gate has to be about what was recommended.
+  const instanceType = await reviewAssessment.cellText(BYOM, 'recInstanceType');
+  const family = instanceType.split('.')[1];
+  expect(family, `family parsed from ${instanceType}`).toBeTruthy();
+  expect(trail).toContain(
+    'BYOM is offered for SQL Server Standard in us-east-1 on instance families:',
+  );
+  expect(trail).toMatch(
+    new RegExp(
+      `BYOM is offered for SQL Server Standard in us-east-1 on instance families: .*\\b${family}\\b`,
+    ),
+  );
+  expect(trail).toContain(
+    `Recommended instance ${instanceType} is on BYOM-eligible family ${family}; keeping the RDS BYOM recommendation.`,
+  );
+
+  // The control row states the opposite verdict, which is what makes the
+  // comparison above meaningful rather than two reads of the same outcome.
+  expect(liTrail.raw.join('\n')).toContain(
+    'Microsoft Software Assurance is not available, so License Mobility cannot be used; falling back to RDS License Included',
+  );
 });
