@@ -196,6 +196,74 @@ describe('Oracle license model — computed path (no override)', () => {
     expect(trail).toContain('does not offer with License Included');
   });
 
+  it('raises instead of rewriting an overridden SE2 edition that cannot fit', async () => {
+    // The computed path falls back to Enterprise; an override must not be
+    // silently replaced. The reviewer pinned SE2 for a workload SE2 cannot run,
+    // so the record is routed for review with the same error the computed path
+    // raises — rather than coming back as Enterprise + BYOL, neither of which
+    // they asked for.
+    filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
+      const { engine } = criteria as { engine: string };
+      return engine === 'oracle-se2' ? [oversizedForSe2] : [candidate];
+    });
+
+    const result = await getOracleAssessment(
+      input('Enterprise Edition'),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { edition: 'standard-edition' },
+    );
+
+    expect(result.error?.code).toBe(
+      'EDITION_DOWNGRADE_INSTANCE_EXCEEDS_STANDARD_EDITION_LIMIT',
+    );
+    expect(result.error?.message).toContain('manually overridden');
+  });
+
+  it('moves the edition to match the sizing it kept when the re-size fails', async () => {
+    // The catch used to keep the oracle-ee sizing while leaving the edition on
+    // SE2 and the licence on LI — "SE2, License Included" beside an Enterprise
+    // BYOL price, the exact mismatch this phase exists to remove. Nothing
+    // downstream reads the event trail, so the structured fields have to move.
+    filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
+      const { engine } = criteria as { engine: string };
+      if (engine === 'oracle-se2') throw new Error('no SE2 capacity');
+      return [candidate];
+    });
+
+    const result = await getOracleAssessment(input('Enterprise Edition'), {
+      ...baseQuestionnaires,
+      preferLicenseIncluded: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(result.edition).toBe('enterprise-edition');
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+    expect(result.sizing?.instanceType).toBe('db.r5.xlarge');
+    expect(result.eventTrail.join('\n')).toContain(
+      'keeping the oracle-ee sizing and recommending enterprise-edition to match it',
+    );
+  });
+
+  it('propagates a failed re-size when the edition was overridden', async () => {
+    // Same failure, but the edition is the reviewer's: reverting it would
+    // un-pin their choice, and keeping it would price a different edition. So
+    // the failure surfaces.
+    filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
+      const { engine } = criteria as { engine: string };
+      if (engine === 'oracle-se2') throw new Error('no SE2 capacity');
+      return [candidate];
+    });
+
+    const result = await getOracleAssessment(
+      input('Enterprise Edition'),
+      { ...baseQuestionnaires, preferLicenseIncluded: true },
+      { edition: 'standard-edition' },
+    );
+
+    expect(result.error).toBeDefined();
+    expect(result.edition).not.toBe('enterprise-edition');
+  });
+
   it('does not re-size when the edition decision leaves the engine alone', async () => {
     const result = await getOracleAssessment(input('Standard Edition 2'), {
       ...baseQuestionnaires,
