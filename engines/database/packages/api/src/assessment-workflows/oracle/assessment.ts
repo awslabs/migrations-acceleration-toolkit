@@ -23,7 +23,12 @@ import {
   reconcileOracleEditionLicense,
   resolveOracleLicenseModel,
 } from './target-selection';
-import { downgradeEdition } from './downgrade-decision';
+import {
+  downgradeEdition,
+  exceedsStandardEditionLimits,
+  STANDARD_EDITION_MAX_MEMORY_GIB,
+  STANDARD_EDITION_MAX_VCPU,
+} from './downgrade-decision';
 import { migrationDecision } from './migration-decision';
 import { calculatevCPURequirements, sizeRdsInstance } from './sizing-rds';
 import {
@@ -290,16 +295,41 @@ export async function getOracleAssessment(
         `Recommended edition (${downgradeAssessment}) differs from the source edition, so the instance was sized against ${sourceEngineName}; re-sizing against ${recommendedEngineName} so the price matches the recommendation...`,
       );
       try {
-        sizingAssessment = await sizeWith(
+        const resized = await sizeWith(
           recommendedEngineName,
           targetAssessment.licenseModel,
         );
-        engineName = recommendedEngineName;
+        // The re-size picks from a different candidate pool than the one
+        // `downgradeEdition` vetted — a different engine means different
+        // per-class vCPU accounting and a different set of orderable classes —
+        // so the SE2 ceiling has to be re-checked against what came back. The
+        // first sizing passing it does not carry over.
+        if (
+          recommendedEngineName === 'oracle-se2' &&
+          exceedsStandardEditionLimits(resized)
+        ) {
+          // Recommending SE2 on an instance SE2 cannot run is worse than
+          // recommending Enterprise: revert the edition and keep the Enterprise
+          // sizing already computed above. That sizing is the right one to keep
+          // — it ran on `oracle-ee`, where `filterInstanceTypes` coerces
+          // `rds-li` to BYOL, so it is already the Enterprise BYOL price the
+          // reverted recommendation reports.
+          eventTrail.push(
+            `Re-sized instance ${resized.instanceType} (${resized.vCPU} vCPU, ${resized.memoryGiB} GiB) exceeds Standard Edition 2's limits (${STANDARD_EDITION_MAX_VCPU} vCPU / ${STANDARD_EDITION_MAX_MEMORY_GIB} GiB), so SE2 cannot run it; recommending Enterprise Edition on the ${sourceEngineName} sizing instead...`,
+          );
+          downgradeAssessment = 'enterprise-edition';
+          targetAssessment.licenseModel = reconcileOracleEditionLicense(
+            downgradeAssessment,
+            targetAssessment.licenseModel,
+            eventTrail,
+          );
+        } else {
+          sizingAssessment = resized;
+          engineName = recommendedEngineName;
+        }
       } catch (resizeError) {
         // Do not turn a priced recommendation into a failure: keep the original
         // sizing and say plainly that the price reflects the source edition.
-        // `downgradeEdition` already refuses to recommend SE2 for a workload
-        // that exceeds its limits, so reaching this is unexpected.
         const message =
           resizeError instanceof Error
             ? resizeError.message

@@ -37,6 +37,14 @@ const candidate: RdsInstanceSpec = {
   pricing: { onDemandHourlyUSD: 1, licenseModel: 'Bring your own license' },
 };
 
+/** Too large for SE2 (16 vCPU / 128 GiB), to drive the post-re-size check. */
+const oversizedForSe2: RdsInstanceSpec = {
+  ...candidate,
+  instanceType: 'db.r5.8xlarge',
+  vCPU: 32,
+  memoryGiB: 256,
+};
+
 const filterInstanceTypes = vi.fn(async () => [candidate]);
 
 vi.mock('../rds-client', () => ({
@@ -51,7 +59,10 @@ vi.mock('../rds-client', () => ({
 
 vi.mock('../pricing-client', () => ({
   getInstanceSpecsMapFromPricing: async () =>
-    new Map([['db.r5.xlarge', { vCPU: 4, memoryGiB: 32 }]]),
+    new Map([
+      ['db.r5.xlarge', { vCPU: 4, memoryGiB: 32 }],
+      ['db.r5.8xlarge', { vCPU: 32, memoryGiB: 256 }],
+    ]),
 }));
 
 const { getOracleAssessment } = await import('./assessment.js');
@@ -153,6 +164,36 @@ describe('Oracle license model — computed path (no override)', () => {
     expect(result.eventTrail.join('\n')).toContain(
       're-sizing against oracle-se2 so the price matches the recommendation',
     );
+  });
+
+  it('reverts to Enterprise when the re-sized SE2 instance exceeds SE2 limits', async () => {
+    // `downgradeEdition` validated the FIRST sizing, which ran on `oracle-ee`.
+    // The re-size picks from a different candidate pool (different engine →
+    // different per-class vCPU accounting and orderable classes), so the SE2
+    // ceiling has to be re-checked against what came back: otherwise the
+    // recommendation is SE2 License Included on an instance SE2 cannot run.
+    filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
+      const { engine } = criteria as { engine: string };
+      return engine === 'oracle-se2' ? [oversizedForSe2] : [candidate];
+    });
+
+    const result = await getOracleAssessment(input('Enterprise Edition'), {
+      ...baseQuestionnaires,
+      preferLicenseIncluded: true,
+    });
+
+    expect(result.error).toBeUndefined();
+    // Enterprise, not SE2 — and BYOL, because Oracle does not offer Enterprise
+    // with License Included.
+    expect(result.edition).toBe('enterprise-edition');
+    expect(result.target).toEqual({ target: 'rds', licenseModel: 'byol' });
+    // The Enterprise sizing is kept, not the oversized SE2 one.
+    expect(result.sizing?.instanceType).toBe('db.r5.xlarge');
+    const trail = result.eventTrail.join('\n');
+    expect(trail).toContain(
+      "exceeds Standard Edition 2's limits (16 vCPU / 128 GiB)",
+    );
+    expect(trail).toContain('does not offer with License Included');
   });
 
   it('does not re-size when the edition decision leaves the engine alone', async () => {
