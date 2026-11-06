@@ -224,10 +224,15 @@ describe('Oracle license model — computed path (no override)', () => {
     // SE2 and the licence on LI — "SE2, License Included" beside an Enterprise
     // BYOL price, the exact mismatch this phase exists to remove. Nothing
     // downstream reads the event trail, so the structured fields have to move.
+    //
+    // The re-size fails the way it really fails: no orderable SE2 class, so the
+    // real `sizeRdsInstance` raises its own `NO_INSTANCE_FOUND`
+    // (OracleAssessmentError). An earlier version of this test threw a plain
+    // `Error` from the mock instead, which is why it passed while the catch
+    // was rethrowing every OracleAssessmentError and failing the assessment.
     filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
       const { engine } = criteria as { engine: string };
-      if (engine === 'oracle-se2') throw new Error('no SE2 capacity');
-      return [candidate];
+      return engine === 'oracle-se2' ? [] : [candidate];
     });
 
     const result = await getOracleAssessment(input('Enterprise Edition'), {
@@ -250,8 +255,7 @@ describe('Oracle license model — computed path (no override)', () => {
     // the failure surfaces.
     filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
       const { engine } = criteria as { engine: string };
-      if (engine === 'oracle-se2') throw new Error('no SE2 capacity');
-      return [candidate];
+      return engine === 'oracle-se2' ? [] : [candidate];
     });
 
     const result = await getOracleAssessment(
@@ -260,7 +264,8 @@ describe('Oracle license model — computed path (no override)', () => {
       { edition: 'standard-edition' },
     );
 
-    expect(result.error).toBeDefined();
+    // The real sizing error, propagated rather than swallowed.
+    expect(result.error?.code).toBe('SIZING_NO_MATCHING_INSTANCE_FOUND');
     expect(result.edition).not.toBe('enterprise-edition');
   });
 
@@ -369,6 +374,51 @@ describe('Oracle license model — override-only path', () => {
     expect(resolved.error).toBeUndefined();
     expect(resolved.target).toEqual({ target: 'rds', licenseModel: 'byol' });
   });
+
+  it.each([
+    [16, 'at the ceiling'],
+    [17, 'one vCPU over it'],
+  ])(
+    'treats the License Included ceiling the same way on both paths (%i vCPU, %s)',
+    async (requiredVCpu, _label) => {
+      // The two paths deliberately differ in *how* they enforce this, which is
+      // why the clamp is given `requiredVCpu` only when `decideOracleTarget`
+      // was bypassed: the computed path raises an actionable specialist error,
+      // and the override path — which never reaches that decision — clamps to
+      // BYOL instead of erroring on a reviewer's own instruction. What must
+      // match is the boundary itself, pinned here from both directions.
+      const computed = await getOracleAssessment(
+        input('Standard Edition 2', requiredVCpu),
+        { ...baseQuestionnaires, preferLicenseIncluded: true },
+      );
+      const overridden = await getOracleAssessment(
+        input('Standard Edition 2', requiredVCpu),
+        { ...baseQuestionnaires, preferLicenseIncluded: true },
+        { targetPlatform: 'rds' },
+      );
+
+      if (requiredVCpu <= 16) {
+        expect(computed.error).toBeUndefined();
+        expect(computed.target).toEqual({ target: 'rds', licenseModel: 'li' });
+        expect(overridden.target).toEqual({
+          target: 'rds',
+          licenseModel: 'li',
+        });
+      } else {
+        expect(computed.error?.code).toBe(
+          'TARGET_SELECTION_LICENSE_INCLUDED_VCPU_LIMIT_EXCEEDED',
+        );
+        expect(overridden.error).toBeUndefined();
+        expect(overridden.target).toEqual({
+          target: 'rds',
+          licenseModel: 'byol',
+        });
+        expect(overridden.eventTrail.join('\n')).toContain(
+          'not offered for Oracle above 16 vCPU',
+        );
+      }
+    },
+  );
 
   it('applies a license-model override with no platform override', async () => {
     const result = await getOracleAssessment(
