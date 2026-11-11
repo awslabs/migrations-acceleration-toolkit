@@ -148,7 +148,16 @@ describe('crash guard', () => {
       rejection: process.listenerCount('unhandledRejection'),
       exception: process.listenerCount('uncaughtException'),
     };
-    const dispose = installCrashGuard();
+
+    // Stubbed exit + registered disposer, so a failing assertion below cannot
+    // leave a guard installed on the Vitest worker. With the real
+    // `process.exit`, a leaked `uncaughtException` listener would turn any later
+    // uncaught error in this worker into an immediate exit(1) — killing the
+    // worker and surfacing as unrelated failures. That is precisely the
+    // cross-test leak this test is about, so it must not be able to cause it.
+    const dispose = installCrashGuard({ exit: vi.fn() });
+    disposers.push(dispose);
+
     expect(process.listenerCount('unhandledRejection')).toBe(
       before.rejection + 1,
     );
