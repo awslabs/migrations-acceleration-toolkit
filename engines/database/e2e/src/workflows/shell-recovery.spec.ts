@@ -146,6 +146,36 @@ test('fails fast on a non-recoverable shell boundary', async ({ page }) => {
 });
 
 /**
+ * The boundary locator matches any `#root` descendant whose whole text reads
+ * `Error: <word>` — which the APP can render itself (an inline `Error: timeout`
+ * alert on a page that mounted fine). Triaging that as the shell boundary would
+ * throw on a perfectly healthy page, so the mount signal wins and the triage
+ * reads `#root`'s own full text (the real boundary *replaces* the app).
+ */
+test('does not mistake the app\'s own "Error: <word>" text for the boundary', async ({
+  page,
+}) => {
+  await page.route('**/migrations', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body:
+        '<html><body><div id="root"><h1>Migrations</h1>' +
+        '<div>Error: timeout</div></div></body></html>',
+    });
+  });
+
+  // Must return normally rather than throwing: the app mounted, so that text is
+  // its own and nothing here is a shell bootstrap failure.
+  await gotoApp(page, '/migrations', { budgetMs: 20_000, settleMs: 500 });
+
+  await expect(
+    page.locator('#root').getByRole('heading', { level: 1 }),
+  ).toBeVisible();
+});
+
+/**
  * A 4xx document will not fix itself on a reload — a 401/403 means the
  * ALB/Cognito session expired, a 404 that the path is not served. Only 5xx is
  * the restart window worth retrying.

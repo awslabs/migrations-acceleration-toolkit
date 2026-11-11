@@ -45,6 +45,29 @@ const RECOVERY_BUDGET_MS = 120_000;
 /** Pause between reload attempts, so we are not hammering a restarting backend. */
 const SETTLE_MS = 10_000;
 
+/**
+ * Decide what a confirmed shell boundary means. `loading` is the transient
+ * pilet-feed/bootstrap failure a reload fixes; any other type means the shell
+ * mounted and a route or component is genuinely broken, so failing immediately
+ * beats spending the budget and then blaming the platform for a product bug.
+ */
+function triageBoundary(
+  path: string,
+  text: string,
+  type: string,
+): 'shell-error' {
+  if (type !== RECOVERABLE_BOUNDARY) {
+    throw new Error(
+      `gotoApp: ${path} rendered the Piral shell's "${text}" boundary. ` +
+        `Only "Error: ${RECOVERABLE_BOUNDARY}" (a failed pilet-feed bootstrap) ` +
+        `is a transient platform blip — "${type}" means the shell mounted and ` +
+        `the route or a component is broken, so this is a real failure rather ` +
+        `than something to reload away.`,
+    );
+  }
+  return 'shell-error';
+}
+
 export interface GotoAppOptions {
   /** Total budget across reloads (default {@link RECOVERY_BUDGET_MS}). */
   budgetMs?: number;
@@ -164,25 +187,46 @@ export async function gotoApp(
         ]);
 
         if (raced === 'boundary') {
-          const text = (
-            (await boundary.textContent().catch(() => '')) ?? ''
-          ).trim();
-          const type =
-            text.match(SHELL_ERROR_BOUNDARY)?.[1]?.toLowerCase() ?? 'unknown';
+          // Two guards before trusting that hit, because the locator matches any
+          // descendant of `#root` whose whole text reads `Error: <word>` — which
+          // the APP can render itself (an inline `Error: timeout` alert on a page
+          // that mounted perfectly well). Treating that as the shell boundary
+          // would throw on a healthy page.
+          //
+          // 1. If the app mounted, it is the app's own text by definition: the
+          //    real boundary replaces the app, so the two cannot coexist.
+          if (await mounted.isVisible().catch(() => false)) {
+            outcome = 'mounted';
+          } else {
+            // 2. The real boundary IS the entire content of `#root`, so triage
+            //    on `#root`'s own full text rather than on a descendant's.
+            const rootText = (
+              (await page
+                .locator('#root')
+                .textContent()
+                .catch(() => '')) ?? ''
+            ).trim();
+            const type = rootText
+              .match(SHELL_ERROR_BOUNDARY)?.[1]
+              ?.toLowerCase();
 
-          // Fail fast on anything but `loading`: the app DID come up, and a
-          // route or component is genuinely broken. Retrying would spend the
-          // budget and then report platform downtime for a product bug.
-          if (type !== RECOVERABLE_BOUNDARY) {
-            throw new Error(
-              `gotoApp: ${path} rendered the Piral shell's "${text}" boundary. ` +
-                `Only "Error: ${RECOVERABLE_BOUNDARY}" (a failed pilet-feed ` +
-                `bootstrap) is a transient platform blip — "${type}" means the ` +
-                `shell mounted and the route or a component is broken, so this ` +
-                `is a real failure rather than something to reload away.`,
-            );
+            if (!type) {
+              // App content that merely looks like a boundary, and no mount yet
+              // — let the mount signal decide this attempt rather than guessing.
+              outcome = await mounted
+                .waitFor({
+                  state: 'visible',
+                  timeout: Math.max(
+                    1_000,
+                    Math.min(timeout, deadline - Date.now()),
+                  ),
+                })
+                .then(() => 'mounted' as const)
+                .catch(() => 'gave-up' as const);
+            } else {
+              outcome = triageBoundary(path, rootText, type);
+            }
           }
-          outcome = 'shell-error';
         } else {
           outcome = raced;
         }
