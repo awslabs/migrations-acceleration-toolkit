@@ -268,6 +268,25 @@ try {
       }
     }
     log(`done — ${matches.length - failures}/${matches.length} deleted.`);
+
+    // Say the quiet part out loud. `migrations.delete` is a GLOBAL action
+    // (`platform:migration.delete`) that only a system-scoped role grants, and
+    // the e2e user is deliberately a plain signed-in user — so if it has not
+    // been granted such a role, EVERY delete here is refused and the instance
+    // keeps accumulating `${PREFIX}*` migrations. CI runs this with `|| true`,
+    // which would otherwise hide that completely: the job log would show a
+    // cleanup step that "ran" while nothing was ever removed. Name the cause
+    // and the remedy once, so a silent leak cannot masquerade as a clean run.
+    if (failures > 0) {
+      console.error(
+        `[cleanup-e2e] ${failures}/${matches.length} migration(s) were NOT deleted — ` +
+          `the instance is still accumulating them. If the errors above are ` +
+          `403/FORBIDDEN, the signed-in user (${mode === 'deployed' ? process.env.MAT_E2E_USERNAME : 'local user'}) ` +
+          `lacks the global \`platform:migration.delete\` permission: grant it a ` +
+          `system-scoped role such as "Migration Manager". Cancelling alone leaves ` +
+          `the migrations in place.`,
+      );
+    }
   }
 } finally {
   await browser.close();
