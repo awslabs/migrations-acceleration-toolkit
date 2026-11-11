@@ -116,6 +116,59 @@ test('retries when the navigation itself fails outright', async ({ page }) => {
   ).toBeVisible();
 });
 
+/**
+ * Only `loading` is a transient blip. A `not_found` / `page` / `extension`
+ * boundary means the shell mounted and a route or component is broken — matching
+ * the boundary generically and triaging the type is what stops that being
+ * retried for the whole budget and then mis-reported as platform downtime
+ * (~2 minutes to blame the wrong thing).
+ */
+test('fails fast on a non-recoverable shell boundary', async ({ page }) => {
+  let documents = 0;
+  await page.route('**/migrations', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    documents += 1;
+    return route.fulfill({
+      status: 200,
+      contentType: 'text/html',
+      body: '<html><body><div id="root"><div>Error: not_found</div></div></body></html>',
+    });
+  });
+
+  const started = Date.now();
+  await expect(
+    gotoApp(page, '/migrations', { budgetMs: 60_000, settleMs: 1_000 }),
+  ).rejects.toThrow(/rendered the Piral shell's "Error: not_found" boundary/);
+
+  // One attempt, and nothing like the full budget spent.
+  expect(documents).toBe(1);
+  expect(Date.now() - started).toBeLessThan(30_000);
+});
+
+/**
+ * A 4xx document will not fix itself on a reload — a 401/403 means the
+ * ALB/Cognito session expired, a 404 that the path is not served. Only 5xx is
+ * the restart window worth retrying.
+ */
+test('fails fast on a 4xx document instead of retrying', async ({ page }) => {
+  let documents = 0;
+  await page.route('**/migrations', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    documents += 1;
+    return route.fulfill({
+      status: 403,
+      contentType: 'text/html',
+      body: '<html><body>Forbidden</body></html>',
+    });
+  });
+
+  await expect(
+    gotoApp(page, '/migrations', { budgetMs: 60_000, settleMs: 1_000 }),
+  ).rejects.toThrow(/returned 403 for the app document/);
+
+  expect(documents).toBe(1);
+});
+
 test('fails with an actionable error when the shell never bootstraps', async ({
   page,
 }) => {

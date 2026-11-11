@@ -12,7 +12,17 @@ import type { Page } from '@playwright/test';
  * `extension`) mean the app came up and a route or component is genuinely
  * broken, which a test SHOULD fail on rather than retry away.
  */
-const SHELL_BOOTSTRAP_ERROR = /^\s*Error:\s*loading\s*$/i;
+const SHELL_ERROR_BOUNDARY = /^\s*Error:\s*(\w+)\s*$/i;
+
+/**
+ * The only boundary type worth reloading for. Matching the boundary *generically*
+ * and then checking the type is what keeps the code honest about the comment
+ * above: a `not_found` / `page` / `extension` boundary would otherwise match
+ * neither the mount signal (it is not an `h1`) nor a `loading`-only pattern, so
+ * it fell into `gave-up` and was retried for the whole budget before reporting
+ * platform downtime — about two minutes to mis-diagnose a broken route.
+ */
+const RECOVERABLE_BOUNDARY = 'loading';
 
 /**
  * How long one attempt waits for the page to either mount or fall over. Matches
@@ -98,9 +108,28 @@ export async function gotoApp(
       // `<center><h1>502 Bad Gateway</h1></center>` — an `h1`, which an
       // unscoped heading check would happily accept as "the app mounted",
       // returning success at the one moment we should retry.
-      if (nav.response && !nav.response.ok()) {
+      // Only a 5xx document is the transient gateway/restart case worth
+      // reloading for — that is the ALB error page this check exists to catch.
+      // `response.ok()` would have been wrong in both directions: it rejects a
+      // 304, which Chromium can legitimately report for a revalidated document
+      // that loaded fine (so a healthy page would have been retried until the
+      // budget expired and then blamed on platform downtime), and it lumps 4xx in
+      // with 5xx even though a 401/403 from an expired ALB/Cognito session, or a
+      // 404, will not fix itself on a reload.
+      const status = nav.response?.status();
+
+      if (status !== undefined && status >= 400 && status < 500) {
+        throw new Error(
+          `gotoApp: ${path} returned ${status} for the app document. Reloading ` +
+            `will not change that — a 401/403 here means the ALB/Cognito session ` +
+            `expired, a 404 means the path is not served. This is not a platform ` +
+            `restart.`,
+        );
+      }
+
+      if (status !== undefined && status >= 500) {
         outcome = 'nav-failed';
-        detail = `document responded ${nav.response.status()}`;
+        detail = `document responded ${status}`;
       } else {
         // Mount signal, scoped to the SPA's own root. Every app page renders its
         // title as an `h1` inside `#root` (including while its data loads), and
@@ -109,10 +138,13 @@ export async function gotoApp(
         // app wholesale inside `#root`, so the two remain mutually exclusive.
         const mounted = page
           .locator('#root')
-          .getByRole('heading', { level: 1 });
-        const shellError = page
+          .getByRole('heading', { level: 1 })
+          .first();
+        // Matched generically, then triaged by type below.
+        const boundary = page
           .locator('#root')
-          .getByText(SHELL_BOOTSTRAP_ERROR);
+          .getByText(SHELL_ERROR_BOUNDARY)
+          .first();
 
         // Never wait past the budget, so a hanging page cannot run the spec out
         // of time before this reports what it saw.
@@ -120,18 +152,40 @@ export async function gotoApp(
           5_000,
           Math.min(MOUNT_TIMEOUT_MS, deadline - Date.now()),
         );
-        outcome = await Promise.race([
+        const raced = await Promise.race([
           mounted
-            .first()
             .waitFor({ state: 'visible', timeout })
             .then(() => 'mounted' as const)
             .catch(() => 'gave-up' as const),
-          shellError
-            .first()
+          boundary
             .waitFor({ state: 'visible', timeout })
-            .then(() => 'shell-error' as const)
+            .then(() => 'boundary' as const)
             .catch(() => 'gave-up' as const),
         ]);
+
+        if (raced === 'boundary') {
+          const text = (
+            (await boundary.textContent().catch(() => '')) ?? ''
+          ).trim();
+          const type =
+            text.match(SHELL_ERROR_BOUNDARY)?.[1]?.toLowerCase() ?? 'unknown';
+
+          // Fail fast on anything but `loading`: the app DID come up, and a
+          // route or component is genuinely broken. Retrying would spend the
+          // budget and then report platform downtime for a product bug.
+          if (type !== RECOVERABLE_BOUNDARY) {
+            throw new Error(
+              `gotoApp: ${path} rendered the Piral shell's "${text}" boundary. ` +
+                `Only "Error: ${RECOVERABLE_BOUNDARY}" (a failed pilet-feed ` +
+                `bootstrap) is a transient platform blip — "${type}" means the ` +
+                `shell mounted and the route or a component is broken, so this ` +
+                `is a real failure rather than something to reload away.`,
+            );
+          }
+          outcome = 'shell-error';
+        } else {
+          outcome = raced;
+        }
       }
     }
 
@@ -149,13 +203,24 @@ export async function gotoApp(
         ? 'the Piral shell kept rendering its "Error: loading" bootstrap boundary'
         : outcome === 'nav-failed'
           ? `the navigation itself never returned a usable document (${detail})`
-          : 'the page rendered neither the app nor an error';
+          : "the page rendered neither the app nor the shell's error boundary";
+
+    // Don't assert platform downtime for an outcome that does not imply it.
+    // `gave-up` means the document arrived fine and nothing recognisable
+    // rendered — far more likely a page that mounts without an `h1` in `#root`,
+    // or a JS bundle that never ran, than an ALB 502.
+    const hint =
+      outcome === 'gave-up'
+        ? `Check the page itself: either it mounts without an <h1> inside ` +
+          `#root, or its JS bundle never ran. A platform restart is only one ` +
+          `possible cause.`
+        : `The platform is likely down or restarting (check for an ALB 502 on ` +
+          `/api/engines.listPilets).`;
 
     if (Date.now() + settleMs >= deadline) {
       throw new Error(
         `gotoApp: ${path} never mounted — ${because} across ${attempt} ` +
-          `attempt(s) in ${budgetMs}ms. The platform is likely down or ` +
-          `restarting (check for an ALB 502 on /api/engines.listPilets).`,
+          `attempt(s) in ${budgetMs}ms. ${hint}`,
       );
     }
 

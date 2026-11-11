@@ -109,17 +109,38 @@ function readKeepList(path) {
     );
   }
 
-  const ids = content
-    .split('\n')
-    .map((line) => line.match(/\bid=([0-9a-f-]{36})\b/i)?.[1])
-    .filter(Boolean)
-    .map((id) => id.toLowerCase());
+  // Validate EVERY line, not just "did anything parse at all".
+  //
+  // The writer (src/fixtures.ts) appends exactly one entry per line, each
+  // containing `id=<uuid>` and terminated with `\n`. So any non-empty line
+  // without an id, or a file that does not end on a line boundary, means we are
+  // looking at a partial write — and quietly keeping the ids that *did* parse
+  // would delete the migration named on the broken line. That is the precise
+  // evidence this flag exists to protect, so refuse the whole sweep instead.
+  const lines = content.split('\n');
 
-  if (ids.length === 0 && content.trim() !== '') {
+  // A well-formed file's final split element is '' (the text after the last
+  // `\n`). Anything else is an entry cut off mid-write.
+  if (lines.pop() !== '') {
     fail(
-      `--keep-from ${path} has content but no \`id=<uuid>\` entries; refusing to ` +
-        `sweep rather than delete migrations it was meant to protect.`,
+      `--keep-from ${path} does not end on a line boundary, so its last entry ` +
+        `was written only partially; refusing to sweep rather than delete the ` +
+        `migration it names.`,
     );
+  }
+
+  const ids = [];
+  for (const [index, line] of lines.entries()) {
+    if (line.trim() === '') continue;
+    const id = line.match(/\bid=([0-9a-f-]{36})\b/i)?.[1];
+    if (!id) {
+      fail(
+        `--keep-from ${path} line ${index + 1} has no \`id=<uuid>\`: ` +
+          `"${line.slice(0, 120)}". Refusing to sweep rather than delete a ` +
+          `migration this line may have been protecting.`,
+      );
+    }
+    ids.push(id.toLowerCase());
   }
 
   return new Set(ids);
