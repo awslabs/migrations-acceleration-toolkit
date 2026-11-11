@@ -4,6 +4,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 import { escapeRegExp, workflowOptionPattern } from '../helpers/selectors';
+import { gotoApp } from '../helpers/navigation';
 
 /**
  * Platform-shell navigation: create a migration and open its workflow tasks.
@@ -23,9 +24,7 @@ export class MigrationsPage {
    * directly — the list page "New" button is known to be flaky.
    */
   async createMigration(workflowName: string, name: string): Promise<string> {
-    await this.page.goto('/migrations/create', {
-      waitUntil: 'domcontentloaded',
-    });
+    await gotoApp(this.page, '/migrations/create');
 
     // Workflow selector — a Cloudscape Select renders as a button whose
     // accessible name includes "Select a workflow". Open it and pick the option.
@@ -80,9 +79,7 @@ export class MigrationsPage {
   }
 
   async gotoMigration(migrationId: string): Promise<void> {
-    await this.page.goto(`/migrations/${migrationId}`, {
-      waitUntil: 'domcontentloaded',
-    });
+    await gotoApp(this.page, `/migrations/${migrationId}`);
   }
 
   /**
@@ -143,7 +140,7 @@ export class MigrationsPage {
    * splitting the cell's text (adjacent badges concatenate without a separator).
    */
   async listedTags(migrationName: string): Promise<string[]> {
-    await this.page.goto('/migrations', { waitUntil: 'domcontentloaded' });
+    await gotoApp(this.page, '/migrations');
     const row = this.page.getByRole('row', {
       name: new RegExp(escapeRegExp(migrationName)),
     });
@@ -305,16 +302,44 @@ export class MigrationsPage {
     }
 
     // Delete (only offered once terminal).
-    const deleteBtn = this.page.getByRole('button', {
-      name: 'Delete migration',
-    });
-    if (await deleteBtn.count()) {
-      await deleteBtn.first().click();
-      await this.page.getByRole('button', { name: 'Confirm' }).first().click();
-      // Deletion navigates back to the migrations list.
-      await this.page
-        .waitForURL(/\/migrations\/?($|\?)/, { timeout: 60_000 })
-        .catch(() => {});
+    //
+    // The button renders for everyone but is `disabled` unless the signed-in
+    // user can call `migrations.delete`, which the policy table makes a GLOBAL
+    // action (`platform:migration.delete`, granted only by a system-scoped role
+    // such as Migration Manager) — owning the migration does not grant it. The
+    // deployed suite runs as a plain Cognito user with no admin permission *by
+    // design* (see global-setup's waitForEngineReady), so there it is never
+    // enabled; locally, where auth is bypassed, it is.
+    //
+    // Probing with `count()` alone therefore found a visible-but-disabled button
+    // and handed it to `click()`, which retried until the full 30s action
+    // timeout expired — on EVERY teardown, passing tests included, so no
+    // migration was ever deleted and each spec paid 30s for the privilege. Wait
+    // for it to actually become enabled, briefly, and otherwise leave the
+    // migration cancelled: it is terminal, which is the most this role can do.
+    const deleteBtn = this.page
+      .getByRole('button', { name: 'Delete migration' })
+      .first();
+    if (!(await deleteBtn.count())) return;
+
+    const deletable = await expect(deleteBtn)
+      .toBeEnabled({ timeout: 10_000 })
+      .then(() => true)
+      .catch(() => false);
+
+    if (!deletable) {
+      console.warn(
+        `[cleanup] "Delete migration" stayed disabled for ${migrationId} — ` +
+          `left cancelled (this role has no platform:migration.delete grant)`,
+      );
+      return;
     }
+
+    await deleteBtn.click();
+    await this.page.getByRole('button', { name: 'Confirm' }).first().click();
+    // Deletion navigates back to the migrations list.
+    await this.page
+      .waitForURL(/\/migrations\/?($|\?)/, { timeout: 60_000 })
+      .catch(() => {});
   }
 }

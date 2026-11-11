@@ -33,6 +33,7 @@ import {
 } from './services/proxy-process.js';
 
 import { IMiddlewareContext } from './middleware/index.js';
+import { installCrashGuard } from './crash-guard.js';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
 import { ensureCoreEngineRegistered } from './services/core-engine.js';
@@ -43,6 +44,10 @@ import {
   ENGINE_AUTHZ_PATH,
   handleEngineAuthz,
 } from './middleware/engine-authz.js';
+
+// Before anything else does async work: a stray rejection must not take the
+// platform (and every in-flight migration) down with it. See crash-guard.ts.
+installCrashGuard();
 
 if (!IS_AWS_DEPLOYMENT && !process.env.KIRO_API_KEY) {
   try {
@@ -159,7 +164,9 @@ relaunchRegisteredEngines()
     console.error('[Engine] Failed to relaunch registered engines:', error);
   })
   .finally(() => {
-    ensureCoreEngineRegistered();
+    ensureCoreEngineRegistered().catch((error) =>
+      console.error('[Engine] Failed to register the core engine:', error),
+    );
     // Engines get fresh host ports on each relaunch — regenerate the proxy's
     // dynamic config so its routes point at the new ports.
     if (MAT_PROXY_MODE === 'traefik-process') {

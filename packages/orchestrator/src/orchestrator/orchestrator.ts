@@ -811,11 +811,23 @@ export class WorkflowOrchestrator {
     const RETRY_DELAY_MS = 500;
     const MAX_RETRIES = 5;
 
+    // `changeInstance` hands back the rejection of the change it ran, and a
+    // timer callback has no caller to propagate to — so discarding that promise
+    // with `void` turned any throw from `attemptRetry` into an unhandled
+    // rejection, which Node answers by killing the backend. `attemptRetry`
+    // guards its own body, but its first `await` (the pendingMessageStore read)
+    // sits outside that try, so the hole is reachable. Log and leave the message
+    // buffered instead: a retry that cannot run is not worth an outage.
     const retry = (attempt: number) =>
-      setTimeout(
-        () => void this.changeInstance(instanceId, () => attemptRetry(attempt)),
-        RETRY_DELAY_MS,
-      );
+      setTimeout(() => {
+        this.changeInstance(instanceId, () => attemptRetry(attempt)).catch(
+          (error) =>
+            console.error(
+              `[DeliverMessage:Retry] Attempt ${attempt} for message '${messageId}' failed:`,
+              error instanceof Error ? error.message : error,
+            ),
+        );
+      }, RETRY_DELAY_MS);
 
     const attemptRetry = async (attempt: number) => {
       // Check if the message is still pending (hasn't been consumed by auto-resume)

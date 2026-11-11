@@ -30,16 +30,52 @@
  *   MAT_E2E_USERNAME/PASSWORD   Cognito creds (deployed mode)
  *   PLAYWRIGHT_CHROMIUM_PATH    full chromium path in restricted envs
  *   --prefix <str>        name prefix to match (default "e2e-")
+ *   --keep-from <file>    spare the migration ids listed in a failed-migrations.log,
+ *                         so a sweep after a failed run keeps that run's failures
+ *                         inspectable while still clearing earlier leftovers
  *   --dry-run             list matches, make no changes
  */
 
 import { chromium } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 
 // ── args ──────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const prefixIdx = args.indexOf('--prefix');
 const PREFIX = prefixIdx >= 0 ? args[prefixIdx + 1] : 'e2e-';
+const keepFromIdx = args.indexOf('--keep-from');
+const KEEP_FROM = keepFromIdx >= 0 ? args[keepFromIdx + 1] : undefined;
+
+/**
+ * Migration ids to spare, read from the suite's `failed-migrations.log`
+ * (`name=<n>\tid=<uuid>\treason=<...>` per line).
+ *
+ * This is what lets the sweep run after a FAILED run instead of only a green
+ * one. The old "green runs only" gate assumed a failing run's leftovers would be
+ * swept by the next green run — but once the suite started failing every time
+ * (every `e2e-deployed` run since the RBAC commit c3a9399e), the sweep simply
+ * never ran again and `e2e-*` migrations piled up on the instance for a month.
+ * Keeping just the CURRENT run's failures preserves the reason the gate existed
+ * — the migration that actually failed stays inspectable — without letting
+ * every previous run's leftovers accumulate forever.
+ *
+ * A missing/unreadable file is not an error: most invocations have no keep-list.
+ */
+function readKeepList(path) {
+  if (!path) return new Set();
+  try {
+    const ids = readFileSync(path, 'utf-8')
+      .split('\n')
+      .map((line) => line.match(/\bid=([0-9a-f-]{36})\b/i)?.[1])
+      .filter(Boolean);
+    return new Set(ids);
+  } catch {
+    return new Set();
+  }
+}
+
+const KEEP_IDS = readKeepList(KEEP_FROM);
 
 const mode = process.env.MAT_E2E_MODE ?? 'local';
 const baseUrl = (
@@ -132,23 +168,44 @@ async function listMigrations(page) {
 
 const TERMINAL = new Set(['cancelled', 'completed', 'failed', 'terminated']);
 
-/** Cancel (if not already terminal) then delete a migration via the API. */
-async function cancelAndDelete(page, m) {
-  if (!TERMINAL.has((m.status ?? '').toLowerCase())) {
-    const c = await trpcPost(page, 'migrations.update', {
-      migrationId: m.migrationId,
-      status: 'cancelled',
-      statusReason: 'e2e cleanup',
-    });
-    if (!c.ok) {
-      throw new Error(
-        `cancel failed: HTTP ${c.status} ${JSON.stringify(c.body).slice(0, 160)}`,
-      );
-    }
-  }
-  const d = await trpcPost(page, 'migrations.delete', {
+async function cancel(page, m) {
+  const c = await trpcPost(page, 'migrations.update', {
     migrationId: m.migrationId,
+    status: 'cancelled',
+    statusReason: 'e2e cleanup',
   });
+  if (!c.ok) {
+    throw new Error(
+      `cancel failed: HTTP ${c.status} ${JSON.stringify(c.body).slice(0, 160)}`,
+    );
+  }
+}
+
+async function remove(page, m) {
+  return trpcPost(page, 'migrations.delete', { migrationId: m.migrationId });
+}
+
+/**
+ * Cancel (if not already terminal) then delete a migration via the API.
+ *
+ * The status on a `migrations.list` row is the **execution instance**'s, but
+ * `migrations.delete` refuses on the **migration entity**'s — and the two
+ * genuinely diverge: a workflow that ran to its end leaves the instance
+ * `terminated` while the entity is still `running`, so the TERMINAL shortcut
+ * below skipped the cancel and the delete came back 400 "Cannot delete a
+ * migration that is still running. Cancel it first." Rather than guess which
+ * status governs, let the server tell us: if the delete is refused for that
+ * reason, cancel and delete again.
+ */
+async function cancelAndDelete(page, m) {
+  if (!TERMINAL.has((m.status ?? '').toLowerCase())) await cancel(page, m);
+
+  let d = await remove(page, m);
+  if (!d.ok && /cancel it first|still running/i.test(JSON.stringify(d.body))) {
+    await cancel(page, m);
+    d = await remove(page, m);
+  }
+
   if (!d.ok || d.data?.success !== true) {
     throw new Error(
       `delete failed: HTTP ${d.status} ${JSON.stringify(d.body).slice(0, 160)}`,
@@ -182,9 +239,15 @@ try {
   }
 
   const all = await listMigrations(page);
-  const matches = all.filter((m) => m.name.startsWith(PREFIX));
+  const prefixed = all.filter((m) => m.name.startsWith(PREFIX));
+  const matches = prefixed.filter((m) => !KEEP_IDS.has(m.migrationId));
+  const kept = prefixed.length - matches.length;
   log(
-    `found ${all.length} migrations; ${matches.length} match name prefix "${PREFIX}".`,
+    `found ${all.length} migrations; ${prefixed.length} match name prefix "${PREFIX}"` +
+      (KEEP_FROM
+        ? `; keeping ${kept} listed in ${KEEP_FROM} for inspection`
+        : '') +
+      `.`,
   );
   matches.forEach((m) => log(`  • ${m.name} (${m.migrationId}) [${m.status}]`));
 
