@@ -45,8 +45,11 @@ import {
   handleEngineAuthz,
 } from './middleware/engine-authz.js';
 
-// Before anything else does async work: a stray rejection must not take the
-// platform (and every in-flight migration) down with it. See crash-guard.ts.
+// Before anything else does async work: log every unhandled fault with its
+// stack, so the faulting path is findable. A stray *rejection* must not take the
+// platform (and every in-flight migration) down with it; an uncaught *exception*
+// still exits, so systemd restarts us rather than leaving a process that faulted
+// during startup alive and never listening. See crash-guard.ts.
 installCrashGuard();
 
 if (!IS_AWS_DEPLOYMENT && !process.env.KIRO_API_KEY) {

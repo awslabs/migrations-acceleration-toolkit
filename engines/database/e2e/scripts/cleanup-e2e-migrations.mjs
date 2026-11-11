@@ -32,7 +32,11 @@
  *   --prefix <str>        name prefix to match (default "e2e-")
  *   --keep-from <file>    spare the migration ids listed in a failed-migrations.log,
  *                         so a sweep after a failed run keeps that run's failures
- *                         inspectable while still clearing earlier leftovers
+ *                         inspectable while still clearing earlier leftovers.
+ *                         An ABSENT file is fine (a green run writes none, so
+ *                         there is nothing to protect); an unreadable or
+ *                         unparseable one ABORTS the sweep rather than risk
+ *                         deleting the evidence it was meant to keep.
  *   --dry-run             list matches, make no changes
  */
 
@@ -47,6 +51,18 @@ const PREFIX = prefixIdx >= 0 ? args[prefixIdx + 1] : 'e2e-';
 const keepFromIdx = args.indexOf('--keep-from');
 const KEEP_FROM = keepFromIdx >= 0 ? args[keepFromIdx + 1] : undefined;
 
+/** Abort with a clean message rather than a stack — this runs in CI logs. */
+function fail(message) {
+  console.error(`[cleanup-e2e] ${message}`);
+  process.exit(1);
+}
+
+// A flag with no value would otherwise read as "keep nothing" and sweep the very
+// migrations it was meant to protect.
+if (keepFromIdx >= 0 && (!KEEP_FROM || KEEP_FROM.startsWith('--'))) {
+  fail('--keep-from needs a file path.');
+}
+
 /**
  * Migration ids to spare, read from the suite's `failed-migrations.log`
  * (`name=<n>\tid=<uuid>\treason=<...>` per line).
@@ -60,19 +76,53 @@ const KEEP_FROM = keepFromIdx >= 0 ? args[keepFromIdx + 1] : undefined;
  * — the migration that actually failed stays inspectable — without letting
  * every previous run's leftovers accumulate forever.
  *
- * A missing/unreadable file is not an error: most invocations have no keep-list.
+ * Read failures are NOT all equal, and conflating them is destructive:
+ *
+ * - **absent** is the normal green-run case. The suite only writes the log when a
+ *   test fails, and CI passes `--keep-from` unconditionally, so "no file" means
+ *   "nothing failed, nothing to protect" — sweep everything.
+ * - **unreadable, or present-but-unparseable** means we cannot tell *which*
+ *   migrations were meant to survive (a permissions error, a directory, a
+ *   half-written file, a race with the step that writes it). Falling back to an
+ *   empty keep-list there would delete the failed run's evidence — the one thing
+ *   this flag exists to preserve — so refuse to sweep at all instead.
+ *
+ * Ids are lower-cased here and at the comparison: the match is case-insensitive,
+ * so a log and an API that disagree on UUID case must still line up.
  */
 function readKeepList(path) {
   if (!path) return new Set();
+
+  let content;
   try {
-    const ids = readFileSync(path, 'utf-8')
-      .split('\n')
-      .map((line) => line.match(/\bid=([0-9a-f-]{36})\b/i)?.[1])
-      .filter(Boolean);
-    return new Set(ids);
-  } catch {
-    return new Set();
+    content = readFileSync(path, 'utf-8');
+  } catch (err) {
+    if (err?.code === 'ENOENT') {
+      log(
+        `no keep-list at ${path} — nothing failed this run; sweeping all matches.`,
+      );
+      return new Set();
+    }
+    fail(
+      `--keep-from ${path} could not be read (${err?.code ?? err?.message}); ` +
+        `refusing to sweep, because the failed migrations it protects would be deleted.`,
+    );
   }
+
+  const ids = content
+    .split('\n')
+    .map((line) => line.match(/\bid=([0-9a-f-]{36})\b/i)?.[1])
+    .filter(Boolean)
+    .map((id) => id.toLowerCase());
+
+  if (ids.length === 0 && content.trim() !== '') {
+    fail(
+      `--keep-from ${path} has content but no \`id=<uuid>\` entries; refusing to ` +
+        `sweep rather than delete migrations it was meant to protect.`,
+    );
+  }
+
+  return new Set(ids);
 }
 
 const KEEP_IDS = readKeepList(KEEP_FROM);
@@ -240,7 +290,9 @@ try {
 
   const all = await listMigrations(page);
   const prefixed = all.filter((m) => m.name.startsWith(PREFIX));
-  const matches = prefixed.filter((m) => !KEEP_IDS.has(m.migrationId));
+  const matches = prefixed.filter(
+    (m) => !KEEP_IDS.has(String(m.migrationId).toLowerCase()),
+  );
   const kept = prefixed.length - matches.length;
   log(
     `found ${all.length} migrations; ${prefixed.length} match name prefix "${PREFIX}"` +

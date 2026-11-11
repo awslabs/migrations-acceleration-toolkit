@@ -58,6 +58,64 @@ test('recovers a navigation that lands on a shell-bootstrap failure', async ({
   expect(feedCalls).toBeGreaterThan(1);
 });
 
+/**
+ * The ALB's own 502 body is `<center><h1>502 Bad Gateway</h1></center>`. An
+ * unscoped "is there an h1?" mount check accepts that as the app having
+ * rendered — returning success at the exact moment we should retry, and handing
+ * the caller the same misleading timeout this helper exists to prevent. The
+ * mount signal is therefore scoped to the SPA's `#root`, which a gateway error
+ * page does not have, and the document's status is checked too.
+ */
+test('retries when the document itself is an ALB error page', async ({
+  page,
+}) => {
+  let documents = 0;
+  await page.route('**/migrations', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    documents += 1;
+    if (documents === 1) {
+      return route.fulfill({
+        status: 502,
+        contentType: 'text/html',
+        body:
+          '<html><head><title>502 Bad Gateway</title></head>' +
+          '<body><center><h1>502 Bad Gateway</h1></center></body></html>',
+      });
+    }
+    return route.continue();
+  });
+
+  await gotoApp(page, '/migrations', { settleMs: 1_000 });
+
+  expect(documents).toBeGreaterThan(1);
+  await expect(
+    page.locator('#root').getByRole('heading', { level: 1 }).first(),
+  ).toBeVisible();
+});
+
+/**
+ * `page.goto` REJECTS on a transport failure (connection refused/reset while the
+ * backend restarts, a DNS blip, a navigation timeout). Unhandled, that escapes
+ * on the first attempt and spends none of the recovery budget — the spec fails
+ * with a raw navigation error instead of riding out the restart.
+ */
+test('retries when the navigation itself fails outright', async ({ page }) => {
+  let documents = 0;
+  await page.route('**/migrations', async (route) => {
+    if (route.request().resourceType() !== 'document') return route.continue();
+    documents += 1;
+    if (documents === 1) return route.abort('connectionrefused');
+    return route.continue();
+  });
+
+  await gotoApp(page, '/migrations', { settleMs: 1_000 });
+
+  expect(documents).toBeGreaterThan(1);
+  await expect(
+    page.locator('#root').getByRole('heading', { level: 1 }).first(),
+  ).toBeVisible();
+});
+
 test('fails with an actionable error when the shell never bootstraps', async ({
   page,
 }) => {

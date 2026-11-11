@@ -73,30 +73,67 @@ export async function gotoApp(
   const deadline = Date.now() + budgetMs;
 
   for (let attempt = 1; ; attempt++) {
-    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    let outcome: 'mounted' | 'shell-error' | 'gave-up' | 'nav-failed';
+    let detail = '';
 
-    // Every app page renders its title as an `h1` (including while its data is
-    // still loading), so an h1 is the shell's "I mounted" signal; the error
-    // boundary replaces the app wholesale, so the two are mutually exclusive.
-    const mounted = page.getByRole('heading', { level: 1 }).first();
-    const shellError = page.getByText(SHELL_BOOTSTRAP_ERROR).first();
+    // `page.goto` REJECTS on a transport failure — net::ERR_CONNECTION_REFUSED
+    // or _RESET while the backend restarts, a DNS blip, or the navigation
+    // timeout — which is exactly the window this helper exists for. Letting it
+    // throw would escape the loop on attempt 1 and spend none of the recovery
+    // budget, so a transport failure is just another failed attempt.
+    const nav = await page
+      .goto(path, { waitUntil: 'domcontentloaded' })
+      .then((response) => ({ reached: true as const, response }))
+      .catch((error: unknown) => ({
+        reached: false as const,
+        detail: error instanceof Error ? error.message.split('\n')[0] : '',
+      }));
 
-    // Never wait past the budget, so a hanging page cannot run the spec out of
-    // time before this reports what it saw.
-    const timeout = Math.max(
-      5_000,
-      Math.min(MOUNT_TIMEOUT_MS, deadline - Date.now()),
-    );
-    const outcome = await Promise.race([
-      mounted
-        .waitFor({ state: 'visible', timeout })
-        .then(() => 'mounted' as const)
-        .catch(() => 'gave-up' as const),
-      shellError
-        .waitFor({ state: 'visible', timeout })
-        .then(() => 'shell-error' as const)
-        .catch(() => 'gave-up' as const),
-    ]);
+    if (!nav.reached) {
+      outcome = 'nav-failed';
+      detail = nav.detail;
+    } else {
+      // `goto` does NOT reject on an HTTP error status, so the *document* itself
+      // can be the ALB's error page. That matters because its body is
+      // `<center><h1>502 Bad Gateway</h1></center>` — an `h1`, which an
+      // unscoped heading check would happily accept as "the app mounted",
+      // returning success at the one moment we should retry.
+      if (nav.response && !nav.response.ok()) {
+        outcome = 'nav-failed';
+        detail = `document responded ${nav.response.status()}`;
+      } else {
+        // Mount signal, scoped to the SPA's own root. Every app page renders its
+        // title as an `h1` inside `#root` (including while its data loads), and
+        // an ALB/nginx error page has no `#root` at all — so this cannot be
+        // satisfied by a gateway error. The shell's error boundary replaces the
+        // app wholesale inside `#root`, so the two remain mutually exclusive.
+        const mounted = page
+          .locator('#root')
+          .getByRole('heading', { level: 1 });
+        const shellError = page
+          .locator('#root')
+          .getByText(SHELL_BOOTSTRAP_ERROR);
+
+        // Never wait past the budget, so a hanging page cannot run the spec out
+        // of time before this reports what it saw.
+        const timeout = Math.max(
+          5_000,
+          Math.min(MOUNT_TIMEOUT_MS, deadline - Date.now()),
+        );
+        outcome = await Promise.race([
+          mounted
+            .first()
+            .waitFor({ state: 'visible', timeout })
+            .then(() => 'mounted' as const)
+            .catch(() => 'gave-up' as const),
+          shellError
+            .first()
+            .waitFor({ state: 'visible', timeout })
+            .then(() => 'shell-error' as const)
+            .catch(() => 'gave-up' as const),
+        ]);
+      }
+    }
 
     if (outcome === 'mounted') {
       if (attempt > 1) {
@@ -107,20 +144,25 @@ export async function gotoApp(
       return;
     }
 
+    const because =
+      outcome === 'shell-error'
+        ? 'the Piral shell kept rendering its "Error: loading" bootstrap boundary'
+        : outcome === 'nav-failed'
+          ? `the navigation itself never returned a usable document (${detail})`
+          : 'the page rendered neither the app nor an error';
+
     if (Date.now() + settleMs >= deadline) {
       throw new Error(
-        `gotoApp: ${path} never mounted — the Piral shell ${
-          outcome === 'shell-error'
-            ? 'kept rendering its "Error: loading" bootstrap boundary'
-            : 'rendered neither the page nor an error'
-        } across ${attempt} attempt(s) in ${budgetMs}ms. The platform is likely ` +
-          `down or restarting (check for an ALB 502 on /api/engines.listPilets).`,
+        `gotoApp: ${path} never mounted — ${because} across ${attempt} ` +
+          `attempt(s) in ${budgetMs}ms. The platform is likely down or ` +
+          `restarting (check for an ALB 502 on /api/engines.listPilets).`,
       );
     }
 
     console.warn(
-      `[nav] ${path} did not mount (${outcome}) on attempt ${attempt}; ` +
-        `reloading in ${settleMs}ms — the platform is likely restarting`,
+      `[nav] ${path} did not mount (${outcome}${detail ? `: ${detail}` : ''}) ` +
+        `on attempt ${attempt}; reloading in ${settleMs}ms — the platform is ` +
+        `likely restarting`,
     );
     await page.waitForTimeout(settleMs);
   }
