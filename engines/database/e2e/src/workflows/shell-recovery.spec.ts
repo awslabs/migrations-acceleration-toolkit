@@ -28,9 +28,37 @@ const PILET_FEED = '**/api/engines.listPilets*';
 /** The shell's fatal bootstrap boundary — a whole page reading "Error: loading". */
 const SHELL_ERROR = /^\s*Error:\s*loading\s*$/i;
 
+/** Capture gotoApp's `[nav]` warnings so the recovery REASON can be asserted. */
+async function recordingNavWarnings<T>(
+  run: () => Promise<T>,
+): Promise<{ result: T; warnings: string }> {
+  const warnings: string[] = [];
+  const original = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map(String).join(' '));
+  };
+  try {
+    return { result: await run(), warnings: warnings.join('\n') };
+  } finally {
+    console.warn = original;
+  }
+}
+
 test('recovers a navigation that lands on a shell-bootstrap failure', async ({
   page,
 }) => {
+  // Count DOCUMENT navigations, because that is what proves a reload happened.
+  // Counting pilet-feed calls does not: `/migrations` renders MigrationDashboard,
+  // which runs its own `useReadyEnginesQuery` (engines.listPilets) once mounted,
+  // and React Query retries failed queries — so a single page load reaches two or
+  // more feed calls on its own, and the old `feedCalls > 1` assertion would have
+  // passed with no recovery at all.
+  let documents = 0;
+  await page.route('**/migrations', async (route) => {
+    if (route.request().resourceType() === 'document') documents += 1;
+    return route.continue();
+  });
+
   // Fail only the FIRST pilet-feed request, exactly as a backend restart does:
   // the shell cannot bootstrap, renders "Error: loading", and the next
   // navigation succeeds because the platform is back.
@@ -48,14 +76,21 @@ test('recovers a navigation that lands on a shell-bootstrap failure', async ({
     await route.continue();
   });
 
-  await gotoApp(page, '/migrations', { settleMs: 1_000 });
+  const { warnings } = await recordingNavWarnings(() =>
+    gotoApp(page, '/migrations', { settleMs: 1_000 }),
+  );
 
   // The app mounted rather than the error boundary being left on screen.
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   await expect(page.getByText(SHELL_ERROR)).toHaveCount(0);
-  // It really did take the recovery path, so this test would catch the
-  // mechanism being removed rather than passing because nothing broke.
-  expect(feedCalls).toBeGreaterThan(1);
+
+  // The fault was injected, a reload really happened, and it happened *because*
+  // the shell rendered its bootstrap boundary — not because of some other
+  // outcome. Together these catch the mechanism being removed, which a feed-call
+  // count could not.
+  expect(feedCalls).toBeGreaterThanOrEqual(1);
+  expect(documents).toBeGreaterThan(1);
+  expect(warnings).toContain('shell-error');
 });
 
 /**

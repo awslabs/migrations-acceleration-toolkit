@@ -143,6 +143,21 @@ function readKeepList(path) {
     ids.push(id.toLowerCase());
   }
 
+  // The file EXISTS (absence was handled above and returned early), so it was
+  // created because a test failed — `appendFileSync` creates and writes in one
+  // call, and the writer only runs when the failing test actually created
+  // migrations. An existing file yielding no ids therefore means the write was
+  // lost or the file was truncated, which is the same "present-but-unparseable"
+  // case as the checks above, not the green-run case. Treating it as "keep
+  // nothing" would delete the very migrations the failed run recorded.
+  if (ids.length === 0) {
+    fail(
+      `--keep-from ${path} exists but lists no migration ids; it is only ` +
+        `written when a test fails, so an empty one means the record was lost. ` +
+        `Refusing to sweep rather than delete the failed run's migrations.`,
+    );
+  }
+
   return new Set(ids);
 }
 
