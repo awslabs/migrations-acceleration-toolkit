@@ -34,9 +34,17 @@
  *                         so a sweep after a failed run keeps that run's failures
  *                         inspectable while still clearing earlier leftovers.
  *                         An ABSENT file is fine (a green run writes none, so
- *                         there is nothing to protect); an unreadable or
+ *                         there is nothing to protect); an unreadable, empty or
  *                         unparseable one ABORTS the sweep rather than risk
  *                         deleting the evidence it was meant to keep.
+ *   --min-age <minutes>   only sweep migrations that started more than this long
+ *                         ago. This is the protection that does NOT rely on the
+ *                         keep-list having been written: a job that is cancelled,
+ *                         times out, or loses its worker mid-test never records
+ *                         anything, so only an age guard keeps the current run's
+ *                         migrations safe. Anything that cannot be dated is kept
+ *                         (and reported). Pass a value comfortably longer than
+ *                         one suite run.
  *   --dry-run             list matches, make no changes
  */
 
@@ -50,6 +58,8 @@ const prefixIdx = args.indexOf('--prefix');
 const PREFIX = prefixIdx >= 0 ? args[prefixIdx + 1] : 'e2e-';
 const keepFromIdx = args.indexOf('--keep-from');
 const KEEP_FROM = keepFromIdx >= 0 ? args[keepFromIdx + 1] : undefined;
+const minAgeIdx = args.indexOf('--min-age');
+const MIN_AGE_MIN = minAgeIdx >= 0 ? Number(args[minAgeIdx + 1]) : 0;
 
 /** Abort with a clean message rather than a stack — this runs in CI logs. */
 function fail(message) {
@@ -61,6 +71,10 @@ function fail(message) {
 // migrations it was meant to protect.
 if (keepFromIdx >= 0 && (!KEEP_FROM || KEEP_FROM.startsWith('--'))) {
   fail('--keep-from needs a file path.');
+}
+
+if (minAgeIdx >= 0 && (!Number.isFinite(MIN_AGE_MIN) || MIN_AGE_MIN < 0)) {
+  fail('--min-age needs a non-negative number of minutes.');
 }
 
 /**
@@ -243,7 +257,12 @@ async function listMigrations(page) {
       // Cancel/delete are keyed on migrationId, not the execution instanceId.
       const migrationId = m.migrationId ?? m.id;
       if (migrationId) {
-        out.push({ migrationId, name: m.name ?? '', status: m.status });
+        out.push({
+          migrationId,
+          name: m.name ?? '',
+          status: m.status,
+          startedAt: m.startedAt,
+        });
       }
     }
     const total = typeof data?.total === 'number' ? data.total : out.length;
@@ -326,17 +345,57 @@ try {
 
   const all = await listMigrations(page);
   const prefixed = all.filter((m) => m.name.startsWith(PREFIX));
-  const matches = prefixed.filter(
-    (m) => !KEEP_IDS.has(String(m.migrationId).toLowerCase()),
+
+  const listed = prefixed.filter((m) =>
+    KEEP_IDS.has(String(m.migrationId).toLowerCase()),
   );
-  const kept = prefixed.length - matches.length;
+
+  // Age guard — the protection that does NOT depend on anything having been
+  // recorded. `--keep-from` only covers migrations the fixture teardown managed
+  // to write down, and a job that is cancelled, times out, or loses its worker
+  // mid-test never gets that far: its migrations exist but are unlisted, and a
+  // sweep that trusted the (absent) log would delete the very evidence the
+  // failure needs. Dating each migration instead means the current run's work is
+  // safe however the job died, while everything from earlier runs is still
+  // cleaned — which is what keeps the accumulation loop broken.
+  const cutoff = Date.now() - MIN_AGE_MIN * 60_000;
+  const tooYoung = [];
+  const undateable = [];
+  const sweepable = [];
+
+  for (const m of prefixed) {
+    if (KEEP_IDS.has(String(m.migrationId).toLowerCase())) continue;
+    if (MIN_AGE_MIN > 0) {
+      const started = Date.parse(m.startedAt ?? '');
+      if (Number.isNaN(started)) {
+        // Never delete what cannot be dated; surfaced below so it is not silent.
+        undateable.push(m);
+        continue;
+      }
+      if (started > cutoff) {
+        tooYoung.push(m);
+        continue;
+      }
+    }
+    sweepable.push(m);
+  }
+
+  const matches = sweepable;
   log(
     `found ${all.length} migrations; ${prefixed.length} match name prefix "${PREFIX}"` +
-      (KEEP_FROM
-        ? `; keeping ${kept} listed in ${KEEP_FROM} for inspection`
+      (KEEP_FROM ? `; ${listed.length} listed in ${KEEP_FROM}` : '') +
+      (MIN_AGE_MIN > 0
+        ? `; ${tooYoung.length} younger than ${MIN_AGE_MIN}min`
         : '') +
-      `.`,
+      `; ${matches.length} to sweep.`,
   );
+  if (undateable.length > 0) {
+    console.error(
+      `[cleanup-e2e] ${undateable.length} migration(s) have no usable startedAt ` +
+        `and were KEPT rather than dated — they will never be swept while that ` +
+        `is true: ${undateable.map((m) => m.migrationId).join(', ')}`,
+    );
+  }
   matches.forEach((m) => log(`  • ${m.name} (${m.migrationId}) [${m.status}]`));
 
   if (dryRun) {
