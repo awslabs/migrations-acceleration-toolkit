@@ -49,7 +49,11 @@ function installAndCapture(opts?: CrashGuardOptions): {
     exception: new Set(process.listeners('uncaughtException')),
   };
 
-  disposers.push(installCrashGuard(opts));
+  const guard = installCrashGuard(opts);
+  disposers.push(guard.dispose);
+  // Default these helpers to the post-startup state; the startup-specific tests
+  // install their own guard and deliberately leave it unmarked.
+  guard.markStarted();
 
   const added = (
     event: 'unhandledRejection' | 'uncaughtException',
@@ -121,6 +125,42 @@ describe('crash guard', () => {
     expect(exit).toHaveBeenCalledWith(1);
   });
 
+  /**
+   * "Keep serving" is only coherent once we are actually serving. A bootstrap
+   * promise that rejects before `server.listen` takes effect would otherwise
+   * leave the process alive and never listening — systemd never restarts it and
+   * the ALB serves 502 indefinitely, the same permanent outage as swallowing an
+   * uncaught exception, reached through a promise instead.
+   */
+  it('exits on a rejection that happens before startup completes', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = vi.fn();
+    const guard = installCrashGuard({ exit });
+    disposers.push(guard.dispose);
+
+    // markStarted() deliberately NOT called — we are still booting.
+    const listeners = process.listeners('unhandledRejection');
+    (listeners[listeners.length - 1] as unknown as Listener)(
+      new Error('config load rejected during boot'),
+    );
+
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('stops exiting on rejections once startup is marked complete', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = vi.fn();
+    const guard = installCrashGuard({ exit });
+    disposers.push(guard.dispose);
+    const listeners = process.listeners('unhandledRejection');
+    const onRejection = listeners[listeners.length - 1] as unknown as Listener;
+
+    guard.markStarted();
+    onRejection(new Error('stray rejection while serving'));
+
+    expect(exit).not.toHaveBeenCalled();
+  });
+
   it('logs the stack, which is what names the faulting path', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const fault = new Error('boom');
@@ -155,7 +195,7 @@ describe('crash guard', () => {
     // uncaught error in this worker into an immediate exit(1) — killing the
     // worker and surfacing as unrelated failures. That is precisely the
     // cross-test leak this test is about, so it must not be able to cause it.
-    const dispose = installCrashGuard({ exit: vi.fn() });
+    const { dispose } = installCrashGuard({ exit: vi.fn() });
     disposers.push(dispose);
 
     expect(process.listenerCount('unhandledRejection')).toBe(

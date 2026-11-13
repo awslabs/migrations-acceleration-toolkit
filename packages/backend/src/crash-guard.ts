@@ -26,17 +26,36 @@ export interface CrashGuardOptions {
   exit?: (code: number) => void;
 }
 
+export interface CrashGuard {
+  /**
+   * Mark the server as accepting connections. Until this is called, an unhandled
+   * rejection is treated as a FATAL startup fault and exits — see
+   * {@link installCrashGuard}.
+   */
+  markStarted(): void;
+  /** Remove the process handlers again (for tests). */
+  dispose(): void;
+}
+
 /**
  * Install the process-level fault handlers. Call once, before anything else does
  * async work, so nothing can fault ahead of the handlers.
  *
  * The two events are treated **differently**, on purpose:
  *
- * - `unhandledRejection` → log and keep serving. The backend is a long-running
- *   supervisor for many independent migrations and tRPC already isolates
- *   per-request errors, so letting one fire-and-forget rejection kill every
- *   in-flight workflow is the wrong trade. It is still a bug to fix at its
+ * - `unhandledRejection` **after startup** → log and keep serving. The backend is
+ *   a long-running supervisor for many independent migrations and tRPC already
+ *   isolates per-request errors, so letting one fire-and-forget rejection kill
+ *   every in-flight workflow is the wrong trade. It is still a bug to fix at its
  *   source; this makes it findable instead of fatal.
+ *
+ * - `unhandledRejection` **before startup** → log, then exit. "Keep serving" is
+ *   only a coherent trade once we are actually serving. A bootstrap promise that
+ *   rejects before `server.listen` has taken effect (an awaited config, secret
+ *   or store load) would otherwise leave the process alive and never listening —
+ *   systemd never restarts it, and the ALB serves 502 indefinitely. That is the
+ *   same permanent outage as the uncaught-exception case, reached through a
+ *   promise, so `markStarted()` is what switches the lenient behaviour on.
  *
  * - `uncaughtException` → log, then **exit non-zero**. Node makes no guarantee
  *   about process state after a synchronous throw: a half-applied orchestrator
@@ -54,13 +73,24 @@ export interface CrashGuardOptions {
  *   the process sat at `listening=false` forever. That is the very outage this
  *   module exists to shorten, made permanent.
  *
- * @returns a function that removes the handlers again (for tests).
+ * @returns a handle to mark startup complete and to remove the handlers.
  */
 export function installCrashGuard({
   exit = (code) => process.exit(code),
-}: CrashGuardOptions = {}): () => void {
-  const onRejection = (reason: unknown) =>
+}: CrashGuardOptions = {}): CrashGuard {
+  let started = false;
+
+  const onRejection = (reason: unknown) => {
     logUnhandledFault('UnhandledRejection', reason);
+    if (!started) {
+      console.error(
+        '[UnhandledRejection] This happened before the server was listening, ' +
+          'so it is a fatal startup fault — exiting for the supervisor to ' +
+          'restart, rather than staying up without serving.',
+      );
+      exit(1);
+    }
+  };
 
   const onException = (error: unknown) => {
     logUnhandledFault('UncaughtException', error);
@@ -72,8 +102,13 @@ export function installCrashGuard({
   process.on('unhandledRejection', onRejection);
   process.on('uncaughtException', onException);
 
-  return () => {
-    process.off('unhandledRejection', onRejection);
-    process.off('uncaughtException', onException);
+  return {
+    markStarted: () => {
+      started = true;
+    },
+    dispose: () => {
+      process.off('unhandledRejection', onRejection);
+      process.off('uncaughtException', onException);
+    },
   };
 }

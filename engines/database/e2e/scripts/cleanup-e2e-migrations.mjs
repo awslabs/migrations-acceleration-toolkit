@@ -59,7 +59,6 @@ const PREFIX = prefixIdx >= 0 ? args[prefixIdx + 1] : 'e2e-';
 const keepFromIdx = args.indexOf('--keep-from');
 const KEEP_FROM = keepFromIdx >= 0 ? args[keepFromIdx + 1] : undefined;
 const minAgeIdx = args.indexOf('--min-age');
-const MIN_AGE_MIN = minAgeIdx >= 0 ? Number(args[minAgeIdx + 1]) : 0;
 
 /** Abort with a clean message rather than a stack — this runs in CI logs. */
 function fail(message) {
@@ -73,9 +72,40 @@ if (keepFromIdx >= 0 && (!KEEP_FROM || KEEP_FROM.startsWith('--'))) {
   fail('--keep-from needs a file path.');
 }
 
-if (minAgeIdx >= 0 && (!Number.isFinite(MIN_AGE_MIN) || MIN_AGE_MIN < 0)) {
-  fail('--min-age needs a non-negative number of minutes.');
+/**
+ * Minutes from `--min-age`, validated as a STRING before conversion.
+ *
+ * `Number('')` and `Number('  ')` are **0**, not NaN, so a shell line like
+ * `--min-age "$E2E_MIN_AGE"` with the variable unset would have passed a
+ * numeric-only check and silently disabled the age guard — sweeping the current
+ * run's migrations, including those of a cancelled or timed-out job that never
+ * wrote a keep-list. Those are exactly what the flag exists to protect, so every
+ * way of saying "nothing useful" is rejected instead: missing, empty,
+ * whitespace, another flag, non-numeric, negative, and an explicit 0 (omit the
+ * flag if you really want no age guard).
+ */
+function resolveMinAge() {
+  if (minAgeIdx < 0) return 0;
+
+  const raw = args[minAgeIdx + 1];
+  if (raw === undefined || raw.trim() === '' || raw.startsWith('--')) {
+    fail(
+      '--min-age needs a number of minutes (an empty value would silently ' +
+        'disable the age guard; omit the flag instead).',
+    );
+  }
+
+  const minutes = Number(raw);
+  if (!Number.isFinite(minutes) || minutes <= 0) {
+    fail(
+      `--min-age must be a positive number of minutes (got "${raw}"). Omit the ` +
+        'flag to sweep without an age guard.',
+    );
+  }
+  return minutes;
 }
+
+const MIN_AGE_MIN = resolveMinAge();
 
 /**
  * Migration ids to spare, read from the suite's `failed-migrations.log`

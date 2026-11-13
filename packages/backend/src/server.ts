@@ -50,7 +50,7 @@ import {
 // platform (and every in-flight migration) down with it; an uncaught *exception*
 // still exits, so systemd restarts us rather than leaving a process that faulted
 // during startup alive and never listening. See crash-guard.ts.
-installCrashGuard();
+const crashGuard = installCrashGuard();
 
 if (!IS_AWS_DEPLOYMENT && !process.env.KIRO_API_KEY) {
   try {
@@ -122,7 +122,11 @@ if (MAT_PROXY_MODE === 'traefik-host') {
     );
 }
 
-server.listen(BACKEND_PORT);
+// Only once we are actually accepting connections does "log a stray rejection
+// and keep serving" become the right trade — before that, a rejected bootstrap
+// promise must exit so systemd restarts us instead of leaving a process that
+// never listens. See crash-guard.ts.
+server.listen(BACKEND_PORT, () => crashGuard.markStarted());
 
 console.log(`TRPC server listening on port ${BACKEND_PORT}`);
 
