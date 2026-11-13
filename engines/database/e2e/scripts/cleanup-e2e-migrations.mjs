@@ -376,9 +376,29 @@ try {
   const all = await listMigrations(page);
   const prefixed = all.filter((m) => m.name.startsWith(PREFIX));
 
-  const listed = prefixed.filter((m) =>
-    KEEP_IDS.has(String(m.migrationId).toLowerCase()),
-  );
+  // Collapse execution rows to the MIGRATION they belong to before deciding
+  // anything.
+  //
+  // `migrations.list` returns one row per *execution instance*, and a migration
+  // owns several: `createMigration` starts the assessment workflow, `startWave`
+  // starts an execution-phase one, and `startExecutionInstance` another
+  // (packages/backend/src/procedures/migrations/migrations.ts) — all mapped back
+  // to the same `migrationId`, which is also why cancel/delete key on that
+  // rather than the instance id.
+  //
+  // Judging rows individually was therefore unsafe in exactly the case the age
+  // guard exists for: a migration with an OLD assessment execution and a FRESH
+  // one from the current run had its old row pass the cutoff, and
+  // `cancelAndDelete` removes the whole migration — taking the current run's
+  // work with it. Grouping first also stops a multi-execution migration being
+  // cancelled and deleted once per row.
+  const byMigration = new Map();
+  for (const row of prefixed) {
+    const id = String(row.migrationId);
+    const group = byMigration.get(id);
+    if (group) group.rows.push(row);
+    else byMigration.set(id, { migrationId: row.migrationId, rows: [row] });
+  }
 
   // Age guard — the protection that does NOT depend on anything having been
   // recorded. `--keep-from` only covers migrations the fixture teardown managed
@@ -389,35 +409,51 @@ try {
   // safe however the job died, while everything from earlier runs is still
   // cleaned — which is what keeps the accumulation loop broken.
   const cutoff = Date.now() - MIN_AGE_MIN * 60_000;
+  const listed = [];
   const tooYoung = [];
   const undateable = [];
-  const sweepable = [];
+  const matches = [];
 
-  for (const m of prefixed) {
-    if (KEEP_IDS.has(String(m.migrationId).toLowerCase())) continue;
+  for (const group of byMigration.values()) {
+    // Any row representative is fine for the name/status we log and the
+    // terminal-status shortcut; the id is what cancel/delete act on.
+    const newest = group.rows.reduce((a, b) =>
+      (a.startedAt ?? '') >= (b.startedAt ?? '') ? a : b,
+    );
+    const m = { ...newest, migrationId: group.migrationId };
+
+    if (KEEP_IDS.has(String(group.migrationId).toLowerCase())) {
+      listed.push(m);
+      continue;
+    }
+
     if (MIN_AGE_MIN > 0) {
-      const started = Date.parse(m.startedAt ?? '');
-      if (Number.isNaN(started)) {
-        // Never delete what cannot be dated; surfaced below so it is not silent.
+      const dates = group.rows.map((r) => Date.parse(r.startedAt ?? ''));
+      // Undateable anywhere in the group ⇒ keep the whole migration: we cannot
+      // show every one of its executions is old. Surfaced below, never silent.
+      if (dates.some((d) => Number.isNaN(d))) {
         undateable.push(m);
         continue;
       }
-      if (started > cutoff) {
+      // The NEWEST execution decides. An old one alongside a current one must
+      // not make the migration sweepable.
+      if (Math.max(...dates) > cutoff) {
         tooYoung.push(m);
         continue;
       }
     }
-    sweepable.push(m);
+
+    matches.push(m);
   }
 
-  const matches = sweepable;
   log(
-    `found ${all.length} migrations; ${prefixed.length} match name prefix "${PREFIX}"` +
+    `found ${all.length} execution row(s); ${prefixed.length} match name ` +
+      `prefix "${PREFIX}" across ${byMigration.size} migration(s)` +
       (KEEP_FROM ? `; ${listed.length} listed in ${KEEP_FROM}` : '') +
       (MIN_AGE_MIN > 0
         ? `; ${tooYoung.length} younger than ${MIN_AGE_MIN}min`
         : '') +
-      `; ${matches.length} to sweep.`,
+      `; ${matches.length} migration(s) to sweep.`,
   );
   if (undateable.length > 0) {
     console.error(
@@ -431,20 +467,51 @@ try {
   if (dryRun) {
     log('--dry-run: no changes made.');
   } else {
+    // Stop at the first permission refusal instead of attempting every
+    // migration.
+    //
+    // `platform:migration.delete` is a property of the signed-in user, not of
+    // any one migration: if the first delete is refused for lack of it, so is
+    // every other, and grinding through a month's backlog one migration at a
+    // time (2-4 tRPC calls each) is both pointless and actively harmful. In CI
+    // this runs inside `after_script`, which has a single
+    // `RUNNER_AFTER_SCRIPT_TIMEOUT` budget shared with the result-posting and
+    // Slack steps — so a long doomed loop gets killed partway and the
+    // diagnostic below, the whole reason the step is no longer silenced, never
+    // prints. Failing fast is what guarantees the operator sees the cause.
+    let refusedForPermission = false;
+    let attempted = 0;
     for (const m of matches) {
+      attempted++;
       try {
         await cancelAndDelete(page, m);
         log(`deleted ${m.name} (${m.migrationId})`);
       } catch (err) {
         failures++;
+        const message = String(err?.message ?? err);
         console.error(
-          `[cleanup-e2e] FAILED to delete ${m.name} (${m.migrationId}): ${
-            err?.message ?? err
-          }`,
+          `[cleanup-e2e] FAILED to delete ${m.name} (${m.migrationId}): ${message}`,
         );
+        if (/\b403\b|FORBIDDEN|UNAUTHORIZED/i.test(message)) {
+          refusedForPermission = true;
+          console.error(
+            `[cleanup-e2e] that refusal is a permission problem, not a ` +
+              `per-migration one — stopping after ${attempted}/${matches.length} ` +
+              `rather than repeating it ${matches.length - attempted} more ` +
+              `time(s) and risking the after_script timeout before the ` +
+              `diagnostic below prints.`,
+          );
+          break;
+        }
       }
     }
-    log(`done — ${matches.length - failures}/${matches.length} deleted.`);
+    log(
+      `done — ${attempted - failures}/${attempted} deleted` +
+        (refusedForPermission
+          ? ` (stopped early; ${matches.length - attempted} not attempted)`
+          : '') +
+        '.',
+    );
 
     // Say the quiet part out loud. `migrations.delete` is a GLOBAL action
     // (`platform:migration.delete`) that only a system-scoped role grants, and
