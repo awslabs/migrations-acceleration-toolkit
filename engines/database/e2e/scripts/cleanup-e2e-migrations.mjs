@@ -291,7 +291,14 @@ async function listMigrations(page) {
           migrationId,
           name: m.name ?? '',
           status: m.status,
-          startedAt: m.startedAt,
+          // `migrations.list` is bound to `listExecutionInstances`
+          // (packages/backend/src/router.ts), whose rows carry `startedAt`. But
+          // `listMigrations` exists too and returns migration *entities* dated
+          // with `createdAt`/`updatedAt` instead — and the `data.migrations`
+          // fallback above means this script would happily consume that shape.
+          // Date whichever field is present, so a shape change cannot silently
+          // make every migration undateable and stall the sweep.
+          startedAt: m.startedAt ?? m.createdAt ?? m.updatedAt,
         });
       }
     }
@@ -457,7 +464,7 @@ try {
   );
   if (undateable.length > 0) {
     console.error(
-      `[cleanup-e2e] ${undateable.length} migration(s) have no usable startedAt ` +
+      `[cleanup-e2e] ${undateable.length} migration(s) have no usable timestamp ` +
         `and were KEPT rather than dated — they will never be swept while that ` +
         `is true: ${undateable.map((m) => m.migrationId).join(', ')}`,
     );
