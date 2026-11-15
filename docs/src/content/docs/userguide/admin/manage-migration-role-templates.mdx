@@ -1,0 +1,107 @@
+---
+title: Manage migration role templates
+description: How MAT decides what each user may see and do, and how to grant access.
+---
+:::tip
+If you do not want to create individual roles for every migration, you can use a **migration role template** to automatically assign pre-defined roles for managing a migration.
+:::
+
+A migration role template is a set of roles that all new migrations start with. 
+- When you start a new migration, choose a template. 
+- The migration is assigned that template's roles, granting permissions to users who can manage the migration.
+
+## Pre-defined template and roles
+
+Every template contains the roles to divide the migration work. Each role has a name, a purpose, and a list of associated permissions.
+
+These predefined templates are created with every migration:
+
+| Template | Purpose |
+|----------|---------|
+| [Standard](#standard-template) (default) | Splits the migration work activities across operations, review, and management. |
+| [DB Migration Roles](#db-migration-roles-template) | Designed for database migrations: includes DB specialist who runs the engine tasks, and a reviewer role that signs off on the review steps. |
+
+### Standard template
+
+The **Standard** template is the default migration role template, and is copied into new migrations as a starting point. You can edit this template, or add new templates.
+This template is selected every time you create a new migration, unless you assign a different template as the default.
+
+:::note
+As Standard is the default template, you cannot delete this. To remove it from this list, you will need to nominate another template as the default.
+:::
+
+#### Roles assigned to the standard template
+
+The Standard template has three roles. Each role is created in every new migration that uses this template.
+
+| Role | Purpose |
+|------|---------|
+| Migration Operator | Responible for running the waves, recording what happened, and keeping the resource list current. |
+| Read only | Can view the migration and its progress, but not change anything in the migration workflow. |
+| Reviewer | Can review the migration and comment, but cannot changing anything in the workflow. |
+
+#### Permissions by role
+
+| Permission | Migration Operator | Read only | Reviewer |
+|------------|:---:|:---:|:---:|
+| `migration:details.view` | ✓ | ✓ | ✓ |
+| `migration:resource.view` | ✓ | ✓ | ✓ |
+| `migration:note.view` | ✓ | | ✓ |
+| `migration:note.write` | ✓ | | ✓ |
+| `migration:resource.tag` | ✓ | | |
+| `migration:wave.plan` | ✓ | | |
+| `migration:wave.start` | ✓ | | |
+
+### DB Migration Roles template
+
+The **DB Migration Roles** template is designed for database migrations and has two roles
+- a DB specialist who runs the engine tasks, and 
+- a reviewer who signs off on the review steps.
+
+To use it for new migrations by default, select the template and choose **Make default**. You can also select this from the New migration page.
+
+#### Roles assigned to the DB Migration Roles template
+
+Each role is created in every new migration that uses this template.
+
+| Role | Purpose |
+|------|---------|
+| DB Specialist | Performs the database work: runs the migration's engine tasks, plans and starts its waves, and keeps its records current. |
+| Reviewer | Can review the migration and comment, but cannot changing anything in the workflow. |
+
+#### Permissions by role
+
+| Permission | DB Specialist | Reviewer |
+|------------|:---:|:---:|
+| `migration:details.view` | ✓ | ✓ | 
+| `migration:resource.view` | ✓ | ✓ | 
+| `migration:note.view` | ✓ | ✓ |
+| `migration:note.write` | ✓ | ✓ | 
+| `migration:resource.tag` | ✓ | |
+| `migration:wave.plan` | ✓ | |
+| `migration:wave.start` | ✓ | |
+
+## Managing templates
+
+You need the `platform:roleTemplate.*` permission to manage role templates. These permissions are automatically granted for the **Migration Manager** and **System Admin** [system roles](system-level-roles.md).
+
+| Action | Permissions |
+|--------|--------------|
+| **Create template** | Allows you to add a new template. |
+| **Rename** | Can change existing template name. |
+| **Duplicate** | Can copy a template and its roles, and customize this for your use case. |
+| **Make default** | Allows you to set the selected template as `default`. This template is automatically selected when you create a new migration. |
+| **Delete** | Can removes an existing template. **Note**: You cannot delete the `default` template. |
+
+## Managing the roles in a template
+
+To manage roles associated with a template, select a template name, and use the **Roles in** *template name* section.
+
+- To add a role, choose **Create role**, enter a name, and choose its permissions.
+- To change what permissions a role grants, choose **Edit permissions**.
+- To remove a role from the selected template, choose **Delete**.
+
+:::caution
+Any changes you make to template apply to migrations after you make these changes. Existing migrations keep the roles they were created with. 
+To change roles for an existing migration, use the [Access](migration-level-access.md) tab for the corresponding migration.
+:::

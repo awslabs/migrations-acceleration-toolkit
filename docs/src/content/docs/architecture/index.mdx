@@ -3,8 +3,36 @@ title: Architecture overview
 description: Understand Migrations Acceleration Toolkit (MAT) architecture, components, and how they work together to accelerate migrations.
 ---
 
-This section describes the components and AWS services that make up this toolkit and the architecture details on how these components work together.
+This section describes the components and AWS services that make up MAT. It also explains the architecture details on how these components work together.
 
+![Diagram showing MAT components and their connections across the deployment architecture](../assets/mat-arch-diagram.png)
 
-The high-level process flow for the toolkit components deployed with AWS CDK is as follows:
+The high-level process flow for MAT components deployed with AWS CDK is as follows:
 
+1. The user logs into MAT web User Interface (UI) by looking up the domain name from the [Amazon Route 53 (DNS)](https://aws.amazon.com/route53/) web
+   service.
+2. The Amazon Route 53 (DNS) web service, along with an [Application Load Balancer](https://docs.aws.amazon.com/elasticloadbalancing/latest/application/introduction.html), manages your application routing.
+   - The Application Load Balancer runs in a **public subnet** of MAT's Amazon Virtual Private Cloud (Amazon VPC).
+   - If the user does not provide a hosted zone, MAT creates a self-signed certificate, stored as a TLS certificate in [AWS Certificate Manager (ACM)](https://aws.amazon.com/certificate-manager/).
+3. Users authenticate over OpenID Connect (OIDC) through an [Amazon Cognito user pool](https://docs.aws.amazon.com/cognito/latest/developerguide/cognito-user-pools.html).
+   An Amazon Cognito user pool manages federating and storing users from external identity providers (IdPs). By default, users access MAT using the Amazon Cognito user pool authentication.
+   :::tip
+   You can configure Amazon Cognito, or federate your identity with an external Workforce OIDC provider such as Okta or Microsoft Entra ID.
+   :::
+4. MAT is deployed inside an [Amazon Elastic Compute Cloud (Amazon EC2)](https://aws.amazon.com/ec2/) instance that runs in a **private subnet** of the VPC, with Docker containers set up for:
+   - The **React Web UI (Frontend)** hosting MAT web UI.
+   - The **Backend** service that provides a **REST API** to fetch and mutate the inventory, migration, and wave data, and a **WebSocket API** for real-time communication and to launch the migration workflow.
+   - An **AI agent** that orchestrates the migration workflow.
+5. A private [Amazon Elastic Container Registry (Amazon ECR)](https://aws.amazon.com/ecr/) allows you to store, manage, and deploy Docker container images securely and reliably. A developer or build machine builds and pushes the container images to the private ECR repository, and the EC2 instance pulls the container images from it.
+6. The AI agent reasons over the migration workflow by invoking a **Large Language Model (LLM)** and extends its capabilities through MCP (Model Context Protocol):
+   - The on-instance **MCP server** exposes toolkit tools to the AI agent.
+   - **External MCP servers** (for example, AWS Pricing and AWS products) provide additional context from outside the instance.
+   - A **migration knowledge base** supplies reference content that informs the migration workflow.
+7. The backend service integrates with 
+   - [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/) to collect and visualize real-time logs, metrics, and event data. You can use this to monitor MAT's application logs and performance issues. 
+   - [AWS Secrets Manager](https://aws.amazon.com/secrets-manager/) to manage, retrieve, and rotate source control credentials, database credentials, application credentials, OAuth tokens, API keys, and other secrets throughout their lifecycle.
+8. MAT persists system and migration data to two storage services:
+   - [Amazon Elastic Block Store (Amazon EBS)](https://aws.amazon.com/ebs/), which holds the file system and the SQLite database used by MAT.
+   - [Amazon Elastic File System (Amazon EFS)](https://aws.amazon.com/efs/) for additional system and migration data storage.
+9. Developers can connect to MAT using **Kiro**, which interacts with the MCP server, the external MCP servers, and the Migration knowledge base to assist
+   with migration tasks.

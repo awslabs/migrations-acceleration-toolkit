@@ -1,0 +1,63 @@
+---
+title: My Tasks
+description: Monitor and open migration tasks across all your migrations from the My Tasks page
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+The **My Tasks** page lists every task that belongs to you across all of your migrations in one place. 
+
+Use it to check task status, find a task that needs your attention, and open a task to work on it, without opening each migration's [task board](/userguide/manage-migration-tasks) separately.
+
+## What's on the My Tasks page
+
+The page displays a count of your tasks, for example **My Tasks (64)**.
+Tasks are grouped by migration and wave. Each group has a header row that shows the migration name, the workflow and migration details, and a rolled-up status for the group. The group shows the individual tasks.
+
+The task list has the following columns.
+
+| Column | Description |
+|--------|-------------|
+| **Migration** | For a group header, the migration name (a link to that migration), the workflow type, the execution state, and the number of entities in the migration. For example, `Oracle DB Migration · Executing · 1 entity`. |
+| **Task Name** | The name of the task, displayed as a link. |
+| **Status** | The current status of the task, or the rolled-up status for a group. Each status is shown with both an icon and a text label. |
+| **Duration** | How long the task has been running, or how long it took to complete, for example `1m` or `1w 6d`. |
+
+## Managing tasks
+### Expand or collapse task groups
+
+You can expand each migration group to show its tasks or collapse them to show only the group header.
+
+- Choose the arrow beside a group header to expand or collapse that group.
+- Choose **Expand all** or **Collapse all** to open or close every group at once.
+
+A collapsed group still shows its rolled-up status, so you can scan for groups that need attention before you expand them. For example, a group header shows **4 failed** when some of its tasks have failed, or **All tasks completed** when every task in the group is finished.
+
+### Find a specific task
+
+To narrow the list to the tasks you are looking for:
+
+- **Search tasks**: Enter text in the search box to filter the list by task name. The match count beside the box updates as you type, for example **64 matches**.
+- **Filters**: Active filters appear as chips below the search box. Choose the **✕** on a chip to remove that filter, or choose **Clear filters** to remove all filters at once.
+- **Sort**: Choose the sort control in the **Migration**, **Task Name**, or **Status** column header to sort the list by that column.
+- **Refresh**: Choose **Refresh** to reload the list with the latest task statuses.
+
+:::tip
+When a migration has multiple tasks, the list is split across pages. Use the page controls in the upper right of the list to move between pages.
+:::
+
+### Open a task
+
+To open and work on a specific task, choose a task name. Tasks that require your input open the same page you would reach from the migration's Task Board, so you can complete the task from either location.
+
+## Task status reference
+
+The following statuses can appear for an individual task.
+
+| Status | Description |
+|--------|---------|
+| **Started** | The task is in progress. |
+| **Completed** | The task finished successfully. |
+| **Failed** | The task did not finish successfully and may need your attention. |
+
+A group header shows a rolled-up status for its tasks, such as **All tasks completed** when every task in the group has finished, or a count of failures such as **4 failed** when one or more tasks have failed.

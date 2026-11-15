@@ -90,6 +90,9 @@ export default defineConfig({
             { label: 'Logging into the web UI', link: '/userguide/logging/' },
             { label: 'Navigating the web UI', link: '/userguide/about-mat-ux/' },
             { label: 'Managing migrations', link: '/userguide/migration/' },
+            { label: 'Monitoring tasks', link: '/userguide/my-tasks/' },
+            { label: 'Using Metrics', link: '/userguide/metrics/' },
+            { label: 'Working with Dashboards', link: '/userguide/dashboards/' },
             {
               label: 'Database migrations',
               collapsed: true,
@@ -160,15 +163,13 @@ export default defineConfig({
                 }
               ]
             },
-            { label: 'Using Metrics', link: '/userguide/metrics/' },
-            { label: 'Working with Dashboards', link: '/userguide/dashboards/' },
             {
               label: 'Admin settings',
               collapsed: true,
               items: [
                 {
                   label: 'Workflows',
-                  link: '/workflows/',
+                  link: 'userguide/admin/workflows/',
                   translations: {
                     ja: '概要',
                     ko: '개요',
@@ -176,26 +177,26 @@ export default defineConfig({
                 },
                 {
                   label: 'Migration Engines',
-                  link: '/engines/',
+                  link: 'userguide/admin/migration-engine/',
                   translations: {
                     ja: 'UI言語の変更',
                     ko: 'UI 언어 변경',
                   },
                 },
                 {
-                  label: 'System admin',
-                  link: '/userguide/manage-system-admin/',
-                  translations: {
-                    ja: 'システム設定の管理',
-                    ko: '시스템 설정 관리',
-                  },
-                },
-                {
-                  label: 'Roles and permissions',
-                  link: '/userguide/access-control/',
+                  label: 'Migration role templates',
+                  link: 'userguide/admin/manage-migration-role-templates/',
                   translations: {
                     ja: 'ロールと権限',
                     ko: '역할 및 권한',
+                  },
+                },
+                {
+                  label: 'System admin',
+                  link: 'userguide/admin/manage-system-admin/',
+                  translations: {
+                    ja: 'システム設定の管理',
+                    ko: '시스템 설정 관리',
                   },
                 },
               ],
