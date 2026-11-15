@@ -26,5 +26,9 @@ export default defineConfig(() => ({
       provider: 'v8' as const,
     },
     passWithNoTests: true,
+    // generator.spec.ts scaffolds a whole engine in beforeAll. On a CI runner
+    // that is also running the other projects' tests, that took longer than
+    // vitest's default 10 s hook timeout and the whole file was skipped.
+    hookTimeout: 60_000,
   },
 }));
