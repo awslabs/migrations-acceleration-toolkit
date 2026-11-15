@@ -1,0 +1,110 @@
+{
+  "page": {
+    "title": "Metrics",
+    "description": "Build a metric widget from the registry and preview it before saving it to a dashboard."
+  },
+  "tabs": {
+    "available": "Available metrics",
+    "graphed": "Graphed metrics ({{count}})",
+    "json": "JSON"
+  },
+  "available": {
+    "namespaceLabel": "Namespace",
+    "dimension": "Dimension",
+    "unit": "Unit",
+    "numeric": "Numeric",
+    "yes": "yes",
+    "no": "no",
+    "empty": "No dimensions in this namespace"
+  },
+  "graphed": {
+    "metric": "Metric",
+    "resources": "Resources",
+    "statistic": "Statistic",
+    "count": "Count",
+    "breakDownBy": "Break down by",
+    "noBreakdown": "No breakdown",
+    "mode": "Mode",
+    "modeOccupancy": "occupancy (are in state)",
+    "modeTransitions": "transitions (entered state)",
+    "filter": "Filter",
+    "removeMetric": "Remove metric",
+    "empty": "Add metrics from the Available metrics tab."
+  },
+  "controls": {
+    "title": "Title",
+    "titlePlaceholder": "Optional",
+    "scope": "Scope",
+    "scopePlaceholder": "global or an execution_id",
+    "view": "View",
+    "timeRange": "Time range",
+    "timeRangePlaceholder": "Current state (no window)",
+    "bucket": "Bucket"
+  },
+  "preview": {
+    "title": "Preview",
+    "noMetrics": "Select a dimension from the Available Metrics tab to preview.",
+    "evaluateError": "Failed to evaluate metric"
+  },
+  "empty": {
+    "title": "No data available",
+    "description": "There is no data to display for this metric."
+  },
+  "chart": {
+    "group": "Group",
+    "value": "Value",
+    "time": "Time"
+  },
+  "table": {
+    "metric": "Metric",
+    "value": "Value"
+  },
+  "json": {
+    "invalidWidget": "Invalid widget"
+  },
+  "modal": {
+    "title": "Add metric",
+    "cancel": "Cancel",
+    "add": "Add"
+  },
+  "dashboards": {
+    "title": "Dashboards",
+    "subtitle": "View a dashboard.",
+    "sectionTitle": "Dashboard",
+    "selectLabel": "Select a dashboard",
+    "selectPlaceholder": "Choose a dashboard",
+    "savedSuffix": "{{name}} (saved)",
+    "engineSuffix": "{{name}} ({{source}})",
+    "createOption": "Create a new dashboard",
+    "customOption": "Custom (JSON)",
+    "customPlaceholder": "Paste a dashboard JSON definition",
+    "run": "Run",
+    "invalidHeader": "Invalid dashboard",
+    "invalidJson": "Invalid JSON",
+    "widgetsRequired": "Dashboard must have a non-empty \"widgets\" array",
+    "timescaleLabel": "Timescale",
+    "timescalePlaceholder": "Use each widget's own range",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteHeader": "Delete dashboard",
+    "deleteConfirm": "Delete “{{name}}”? This cannot be undone.",
+    "cancel": "Cancel",
+    "savedFlash": "Dashboard “{{name}}” saved.",
+    "deletedFlash": "Dashboard deleted.",
+    "selectLoading": "Loading dashboards"
+  },
+  "builder": {
+    "newTitle": "New dashboard",
+    "editTitle": "Edit dashboard",
+    "namePlaceholder": "Dashboard name",
+    "addMetric": "Add metric",
+    "save": "Save dashboard",
+    "cancel": "Cancel",
+    "saveErrorHeader": "Failed to save dashboard",
+    "unknownError": "Unknown error",
+    "empty": "No metrics yet. Choose “Add metric” to add a metric.",
+    "widgetActions": "Widget actions",
+    "editWidget": "Edit widget",
+    "removeWidget": "Remove widget"
+  }
+}

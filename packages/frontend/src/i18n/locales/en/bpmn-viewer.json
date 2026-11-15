@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "Migration details",
+    "noElementSelected": "No element selected",
+    "noElementDescription": "Select an element in the diagram to view migration details"
+  },
+  "element": {
+    "elementId": "Element ID",
+    "type": "Type",
+    "unknown": "Unknown",
+    "migrationStatus": "Migration Status",
+    "notExecuted": "Not Executed",
+    "description": "Description"
+  },
+  "status": {
+    "completed": "Completed",
+    "running": "Running",
+    "waiting": "Waiting",
+    "failed": "Failed",
+    "terminated": "Terminated"
+  },
+  "tabs": {
+    "details": "Details",
+    "data": "Data"
+  },
+  "details": {
+    "taskName": "Task Name",
+    "status": "Status",
+    "viewTaskDetails": "View Task details \u2192"
+  },
+  "condition": {
+    "title": "Condition",
+    "expression": "Expression"
+  },
+  "serviceTask": {
+    "title": "Service Task Configuration",
+    "implementation": "Implementation",
+    "notConfigured": "Not configured",
+    "inputMappings": "Input mappings",
+    "outputMappings": "Output mappings"
+  },
+  "userTask": {
+    "title": "User Task configuration",
+    "inputMappings": "Input mappings",
+    "outputMappings": "Output mappings",
+    "noMappings": "No mappings configured"
+  },
+  "callActivity": {
+    "title": "Call Activity configuration",
+    "calledWorkflow": "Called workflow",
+    "notConfigured": "Not configured",
+    "inputMappings": "Input mappings",
+    "outputMappings": "Output mappings",
+    "childExecution": "Child execution",
+    "viewExecution": "View nested execution \u2192",
+    "viewWorkflow": "View workflow definition \u2192"
+  },
+  "timing": {
+    "title": "Timing",
+    "started": "Started",
+    "ended": "Ended",
+    "duration": "Duration"
+  },
+  "error": {
+    "title": "Error details",
+    "taskFailedGuidance": "This attempt failed. Fix the cause shown above, then run the step again from the task the workflow returned to; this failed attempt stays on the board as a record. If no task is waiting for you, or the problem persists, contact the engine author."
+  },
+  "data": {
+    "input": "Input",
+    "noInput": "No input data",
+    "output": "Output",
+    "noOutput": "No output data"
+  },
+  "loading": {
+    "diagram": "Loading diagram...",
+    "editor": "Loading editor..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "Start Event",
+    "bpmn:EndEvent": "End Event",
+    "bpmn:ServiceTask": "Service Task",
+    "bpmn:UserTask": "User Task",
+    "bpmn:SendTask": "Send Task",
+    "bpmn:ReceiveTask": "Receive Task",
+    "bpmn:CallActivity": "Nested Workflow",
+    "bpmn:Task": "Task",
+    "bpmn:ExclusiveGateway": "Exclusive Gateway",
+    "bpmn:ParallelGateway": "Parallel Gateway",
+    "bpmn:InclusiveGateway": "Inclusive Gateway",
+    "bpmn:SequenceFlow": "Sequence Flow",
+    "bpmn:BoundaryEvent": "Boundary Event"
+  }
+}

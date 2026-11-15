@@ -1,0 +1,30 @@
+{
+  "title": "Recursos",
+  "description": "Recursos detectados por sus evaluaciones.",
+  "allStatuses": "Todos los estados",
+  "filterByStatus": "Filtrar por estado",
+  "loading": "Cargando recursos...",
+  "noResources": "Sin recursos",
+  "noResourcesDescription": "Ejecute una evaluación para poblar el registro.",
+  "columns": {
+    "resourceId": "ID del Recurso",
+    "name": "Nombre",
+    "type": "Tipo",
+    "status": "Estado",
+    "wave": "Oleada",
+    "userTags": "Etiquetas de usuario",
+    "migration": "Migración",
+    "updated": "Actualizado"
+  },
+  "editTags": {
+    "action": "Editar etiquetas",
+    "heading": "Etiquetas de usuario de {{name}}",
+    "description": "Solo puede editar las etiquetas de usuario (las etiquetas asignadas por el motor son de solo lectura). Puede usar las etiquetas de usuario como dimensiones al crear paneles.",
+    "save": "Guardar etiquetas"
+  },
+  "registryUnavailable": {
+    "heading": "Registro de recursos no disponible",
+    "description": "No se pueden leer los datos de recursos, por lo que las tablas y los paneles estarán vacíos. Consulte los registros del backend para ver el error completo.",
+    "recovery": "Al eliminar {{path}} se reconstruye el registro, pero el historial de recursos y las etiquetas de usuario no se pueden recuperar."
+  }
+}

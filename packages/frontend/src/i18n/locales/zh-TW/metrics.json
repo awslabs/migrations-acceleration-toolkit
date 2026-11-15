@@ -1,0 +1,110 @@
+{
+  "page": {
+    "title": "指標",
+    "description": "依據登錄資料建立指標小工具，並在儲存至儀表板前預覽。"
+  },
+  "tabs": {
+    "available": "可用指標",
+    "graphed": "已繪製指標 ({{count}})",
+    "json": "JSON"
+  },
+  "available": {
+    "namespaceLabel": "命名空間",
+    "dimension": "維度",
+    "unit": "單位",
+    "numeric": "數值",
+    "yes": "是",
+    "no": "否",
+    "empty": "此命名空間中沒有維度"
+  },
+  "graphed": {
+    "metric": "指標",
+    "resources": "資源",
+    "statistic": "統計量",
+    "count": "計數",
+    "breakDownBy": "細分依據",
+    "noBreakdown": "無細分",
+    "mode": "模式",
+    "modeOccupancy": "佔用（處於狀態中）",
+    "modeTransitions": "轉換（進入狀態）",
+    "filter": "篩選",
+    "removeMetric": "移除指標",
+    "empty": "從「可用指標」分頁新增指標。"
+  },
+  "controls": {
+    "title": "標題",
+    "titlePlaceholder": "選填",
+    "scope": "範圍",
+    "scopePlaceholder": "global 或 execution_id",
+    "view": "檢視",
+    "timeRange": "時間範圍",
+    "timeRangePlaceholder": "目前狀態（無時間視窗）",
+    "bucket": "分桶"
+  },
+  "preview": {
+    "title": "預覽",
+    "noMetrics": "尚無指標。",
+    "evaluateError": "指標評估失敗"
+  },
+  "empty": {
+    "title": "無可用資料",
+    "description": "此指標沒有可顯示的資料。"
+  },
+  "chart": {
+    "group": "分組",
+    "value": "值",
+    "time": "時間"
+  },
+  "table": {
+    "metric": "指標",
+    "value": "值"
+  },
+  "json": {
+    "invalidWidget": "無效的小工具"
+  },
+  "modal": {
+    "title": "新增指標",
+    "cancel": "取消",
+    "add": "新增"
+  },
+  "dashboards": {
+    "title": "儀表板",
+    "subtitle": "檢視儀表板。",
+    "sectionTitle": "儀表板",
+    "selectLabel": "選擇儀表板",
+    "selectPlaceholder": "請選擇儀表板",
+    "savedSuffix": "{{name}}（已儲存）",
+    "engineSuffix": "{{name}}（{{source}}）",
+    "createOption": "建立新儀表板",
+    "customOption": "自訂 (JSON)",
+    "customPlaceholder": "貼上儀表板 JSON 定義",
+    "run": "執行",
+    "invalidHeader": "無效的儀表板",
+    "invalidJson": "無效的 JSON",
+    "widgetsRequired": "儀表板必須包含非空的 \"widgets\" 陣列",
+    "timescaleLabel": "時間範圍",
+    "timescalePlaceholder": "使用每個小工具自己的範圍",
+    "edit": "編輯",
+    "delete": "刪除",
+    "deleteHeader": "刪除儀表板",
+    "deleteConfirm": "刪除「{{name}}」？此操作無法復原。",
+    "cancel": "取消",
+    "savedFlash": "儀表板「{{name}}」已儲存。",
+    "deletedFlash": "儀表板已刪除。",
+    "selectLoading": "正在載入儀表板"
+  },
+  "builder": {
+    "newTitle": "新增儀表板",
+    "editTitle": "編輯儀表板",
+    "namePlaceholder": "儀表板名稱",
+    "addMetric": "新增指標",
+    "save": "儲存儀表板",
+    "cancel": "取消",
+    "saveErrorHeader": "儲存儀表板失敗",
+    "unknownError": "未知錯誤",
+    "empty": "尚無指標。選擇「新增指標」即可新增。",
+    "widgetActions": "小工具操作",
+    "editWidget": "編輯小工具",
+    "removeWidget": "移除小工具"
+  }
+}

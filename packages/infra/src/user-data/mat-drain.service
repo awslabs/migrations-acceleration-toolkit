@@ -1,0 +1,11 @@
+[Unit]
+  Description=Drain MAT traffic and stop writers before shutdown
+  After=network-online.target
+[Service]
+  Type=oneshot
+  RemainAfterExit=yes
+  ExecStart=/bin/true
+  ExecStop=/bin/bash /usr/local/bin/mat-drain.sh
+  TimeoutStopSec=180
+[Install]
+  WantedBy=multi-user.target

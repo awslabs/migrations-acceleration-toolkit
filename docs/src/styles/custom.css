@@ -1,0 +1,65 @@
+/* Custom Styles - Basic Theme */
+
+/* Reduced spacing for card grids */
+.card-grid {
+  gap: 1rem !important;
+  margin: 1rem 0 !important;
+}
+
+.card-grid .sl-card {
+  padding: 1rem !important;
+}
+
+.card-grid .sl-card > * {
+  margin-bottom: 0.75rem !important;
+}
+
+.card-grid .sl-card > *:last-child {
+  margin-bottom: 0 !important;
+}
+
+/* Reduce spacing around LinkButton in cards */
+.card-grid .sl-card .sl-link-button {
+  margin-top: 0.75rem !important;
+  margin-bottom: 0 !important;
+}
+
+/* Tighter spacing for card content */
+.card-grid .sl-card p {
+  margin-bottom: 0.75rem !important;
+  line-height: 1.5 !important;
+}
+
+.card-grid .sl-card h3 {
+  margin-bottom: 0.5rem !important;
+  margin-top: 0 !important;
+}
+
+/* Basic rounded corners for elements */
+.feature-card,
+.db-card,
+.next-step-card,
+.pattern-card,
+pre,
+code,
+table,
+.starlight-aside {
+  border-radius: 8px;
+}
+
+
+/* Left sidebar horizontal dividers */
+/* Scoped to left nav only — avoids bleeding into right sidebar (TOC) */
+/* After Deployment (5th item) */
+.sidebar-content > nav > ul > li:nth-of-type(5) {
+  border-bottom: 2px solid var(--sl-color-gray-5) !important;
+  padding-bottom: 1rem !important;
+  margin-bottom: 1rem !important;
+}
+
+/* After Developer guide (8th item) */
+.sidebar-content > nav > ul > li:nth-of-type(8) {
+  border-bottom: 2px solid var(--sl-color-gray-5) !important;
+  padding-bottom: 1rem !important;
+  margin-bottom: 1rem !important;
+}

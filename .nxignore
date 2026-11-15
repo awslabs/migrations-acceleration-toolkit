@@ -1,0 +1,6 @@
+.claude
+# Exclude the database engine — it's a completely independent npm workspace with
+# its own package.json, node_modules and build/test tooling, built in CI with
+# `cd engines/database && npm ci && npm run build`. Leaving it in the graph also
+# let transient tsconfig.json files written by its tests break `nx` entirely.
+engines/database/

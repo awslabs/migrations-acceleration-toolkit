@@ -1,0 +1,28 @@
+{
+  "name": "@mat/frontend",
+  "version": "1.0.0",
+  "app": "index.html",
+  "importmap": {
+    "imports": {},
+    "inherit": [
+      "piral-base",
+      "piral-core",
+      "piral"
+    ]
+  },
+  "dependencies": {
+    "@stoplight/json-schema-viewer": "^4.16.4",
+    "@stoplight/mosaic": "^1.53.5",
+    "piral": "^1.9.2",
+    "piral-base": "^1.9.2",
+    "piral-core": "^1.9.2",
+    "prismjs": "^1.30.0",
+    "xml-formatter": "^3.7.0"
+  },
+  "devDependencies": {
+    "@types/prismjs": "^1.26.6",
+    "piral-cli": "^1.9.2",
+    "piral-cli-vite7": "^1.0.0"
+  },
+  "license": "Apache-2.0"
+}

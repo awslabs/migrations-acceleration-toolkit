@@ -1,0 +1,223 @@
+---
+title: Quotas
+description: AWS service quotas for MAT deployment
+---
+
+This page outlines the AWS service quotas that might affect your MAT deployment. 
+
+Review these quotas before deployment to confirm your AWS account has sufficient capacity.
+
+## Compute resources
+
+### EC2 instances
+
+- **Instance types**: t4g.large, t4g.xlarge, t4g.2xlarge, m7g.large, m7g.xlarge, m7g.2xlarge, m7g.4xlarge, m7g.8xlarge, m7g.12xlarge, m7g.16xlarge (ARM64, Amazon Linux 2023). The default is **t4g.large**.
+- **Required quota**: 1 running instance. In EFS mode, a deploy briefly runs a second instance alongside the first, so allow for 2 instances.
+- **vCPU quota**: Varies by instance type (2-64 vCPUs), doubled for the duration of an EFS-mode deploy.
+- **Default quota**: Check your account's **Running On-Demand Standard (A, C, D, H, I, M, R, T, Z) instances** vCPU quota.
+
+### EBS volumes
+
+- **Volume type**: gp3 (root volume), io2 (data volume, EBS mode only)
+- **Required quota**: 1 volume per instance, plus 1 data volume in EBS mode.
+- **Storage**: 100 GiB root volume + 100 GiB data volume by default (the data volume size is set with `ebsVolumeSize`).
+- **IOPS**: 3,000 provisioned IOPS for the io2 data volume.
+- **Default quota**: Check the "Storage for General Purpose SSD (gp3) volumes" and "Storage for Provisioned IOPS SSD (io2) volumes" quotas, and the "IOPS for Provisioned IOPS SSD (io2) volumes" quota.
+
+### EFS file system (EFS mode only)
+
+- **File systems**: 1 per deployment, with Elastic throughput.
+- **Mount targets**: 1 per Availability Zone.
+- **Default quota**: 1,000 file systems per account per Region.
+
+## Networking
+
+### VPC resources
+
+- **VPCs**: 1 per deployment
+- **Availability Zones**: Up to 3, depending on how many the Region offers.
+- **Subnets**: 1 public and 1 private per Availability Zone (up to 6).
+- **Internet gateways**: 1 per deployment
+- **NAT gateways**: 1 per Availability Zone (up to 3)
+- **Elastic IP addresses**: 1 per NAT gateway (up to 3)
+- **Security groups**: Up to 3 per deployment: 2 for the ALB and instance, plus 1 for the file system in EFS mode
+- **Default quota**: 5 VPCs per Region, 5 Elastic IP addresses per Region (can be increased)
+
+:::note
+A deployment in a 3-AZ Region uses 3 of the default 5 Elastic IP addresses. If the account already uses 3 or more, request an increase before deploying.
+:::
+
+### Application Load Balancer
+
+- **ALBs**: 1 per deployment
+- **Target groups**: 4 per deployment (frontend, backend, chat agent, engine gateway)
+- **Listeners**: 2 per deployment (HTTP redirect + HTTPS)
+- **Listener rules**: 6 per deployment
+- **Default quota**: 50 ALBs per Region, 100 rules per ALB
+
+## Container services
+
+### ECR repositories
+
+- **Repositories**: 5 per deployment
+  - mat
+  - kiro-agent
+  - strands-agent
+  - core-engine
+  - database-engine
+- **Default quota**: 10,000 repositories per Region
+
+### Container images
+
+- **Platform**: ARM64 architecture.
+- **Tags**: Each deploy pushes a version tag and `latest`; earlier versions stay in the repository until you delete them.
+- **Storage**: Varies based on image sizes (typically 1-5 GiB per image).
+
+## Identity and Access Management
+
+### Amazon Cognito user pool
+
+- **User pools**: 1 per deployment, or none if you use an existing user pool
+- **User pool domains**: 1 per deployment (`mat-auth-<account>-<region>`)
+- **User pool clients**: 1 per deployment
+- **User pool groups**: 1 per deployment (`mat-admins`)
+- **Users**: No specific limit (depends on usage)
+- **Default quota**: 1,000 user pools per Region
+
+### IAM resources
+
+- **Roles**: 5 roles per deployment (instance role and Lambda roles for custom resources).
+- **Policies**: Multiple inline and managed policies.
+- **Default quota**: 1,000 roles per account.
+
+## Storage and secrets
+
+### Secrets Manager
+
+- **Secrets**: 1 per deployment (`mat/kiro-cli-credentials`), plus 1 per source database connection you add in MAT.
+- **Default quota**: 500,000 secrets per Region
+
+### CloudWatch Logs
+
+- **Log groups**: 2 per deployment (`mat/mat`, and `mat/kiro-agent` or `mat/strands-agent`)
+- **Log retention**: 7 days.
+- **Default quota**: 1,000,000 log groups per account per Region.
+
+## DNS and certificates
+
+### Route 53 (optional)
+
+- **Hosted Zones**: Uses an existing hosted zone (if configured).
+- **A Records**: 1 per deployment (if using a hosted zone).
+- **Default quota**: 500 hosted zones per account.
+
+### Certificate Manager
+
+- **SSL/TLS certificates**: 1 per deployment, either requested by MAT (with a hosted zone), supplied by you, or self-signed and imported by the deployment script.
+- **Validation**: DNS validation (if using Route 53)
+- **Default quota**: Check the ACM certificate quotas (requested and imported) in the Service Quotas console.
+
+## Lambda functions
+
+### Custom resource functions
+
+- **Functions**: 4 Lambda functions for deployment automation (Cognito callback URLs, the custom resource provider, ECR image copy, and default security group restriction).
+- **Runtime**: Node.js 22.x, and a custom runtime (`provided.al2023`) for the ECR image copy.
+- **Memory**: Default allocation, 512 MB for the ECR image copy.
+- **Default quota**: 1,000 concurrent executions per Region.
+
+## Generative AI services
+
+### Amazon Bedrock (Strands chat agent)
+
+- **Model**: `global.anthropic.claude-sonnet-4-5-20250929-v1:0` by default, or the model or inference profile you set with `chatModel`.
+- **Model access**: Enable access to the model in the Amazon Bedrock console before deploying.
+- **Quotas**: Requests per minute and tokens per minute for the selected model and inference profile. Several users chatting at once can reach the default quota.
+- **Default quota**: Check the tokens-per-minute and requests-per-minute quotas for the model and inference profile type (global, cross-Region or on-demand) in the Service Quotas console.
+
+### Kiro (kiro chat agent)
+
+- **API key**: Requires a Kiro API key, configured in **System Admin > Credentials Management** using the MAT web UI.
+- **Limits**: Usage is subject to your Kiro subscription's limits.
+
+## Regional considerations
+
+### Supported instance types by Region
+
+Not all instance types are available in every Region. Verify availability of:
+
+- **t4g instances**: Available in most Regions.
+- **m7g instances**: Available in most Regions (newer instance family).
+
+### Service availability
+
+Make sure the following services are available in your target Region:
+
+- Amazon Bedrock and the chat model you select (Strands chat agent)
+- Kiro CLI (Kiro chat agent and database engine)
+- All EC2 instance types specified above
+
+## Target account quotas
+
+The migrations you run with MAT deploy resources into the AWS account you migrate into, from the infrastructure as code (IaC) that MAT generates. Depending on the migration, each migrated database can create:
+
+- An RDS DB instance (or RDS Custom instance), and optionally a read replica
+- A DMS replication instance, endpoints and replication task
+- EC2 instances, an ECS cluster and Fargate service, and an EFS file system for data transfer
+- An S3 bucket, a KMS key, Secrets Manager secrets, and a VPC
+- IAM roles, including the `mat-migration-executor-*` role MAT assumes
+
+Check the RDS, DMS, EC2, VPC and Elastic IP address quotas in that account before you start a migration wave, and size them for the number of databases in a wave.
+
+## Monitoring resource usage
+
+To monitor your current quota usage:
+
+1. **Service Quotas console**: Open [Service Quotas](https://console.aws.amazon.com/servicequotas/) in the AWS Management Console.
+2. **AWS CLI**: In a terminal, run `aws service-quotas list-service-quotas --service-code <service>`
+3. **CloudWatch**: Monitor resource utilization through CloudWatch metrics.
+
+## Requesting quota increases
+
+If you need to increase quotas:
+
+1. Open the [Service Quotas console](https://console.aws.amazon.com/servicequotas/).
+2. Select the relevant service.
+3. Choose the quota to increase.
+4. Submit a quota increase request with business justification.
+
+:::note
+Most quota increases are processed automatically, while others might require an AWS review.
+:::
+
+## Application quotas
+
+### Migrations and workflows
+
+- **Migrations**: Unlimited. There is no application-imposed limit on the number of migrations you can create.
+- **Databases per migration**: Unlimited. There is no application-imposed limit on inventory records or waves.
+- **Nested workflows**: A workflow can call other workflows up to 10 levels deep, and the same workflow can appear at most 3 times in one call chain.
+- **Assessment concurrency**: The database engine assesses up to 5 databases in parallel.
+
+### Instance capacity
+
+MAT runs on a single instance. The backend, chat agent, engine gateway and every engine container share it, and each engine container is limited to 2 GiB of memory. Choose a larger instance if you run several engines or many concurrent migrations.
+
+| Instance type | vCPUs | Memory (GiB) |
+| ------------- | ----- | ------------ |
+| t4g.large     | 2     | 8            |
+| t4g.xlarge    | 4     | 16           |
+| t4g.2xlarge   | 8     | 32           |
+| m7g.large     | 2     | 8            |
+| m7g.xlarge    | 4     | 16           |
+| m7g.2xlarge   | 8     | 32           |
+| m7g.4xlarge   | 16    | 64           |
+| m7g.8xlarge   | 32    | 128          |
+| m7g.12xlarge  | 48    | 192          |
+| m7g.16xlarge  | 64    | 256          |
+
+### Storage considerations
+
+- **Data size**: No application limit, but constrained by the data volume size (100 GiB by default) in EBS mode. EFS scales automatically.
+- **Migration history**: Unlimited retention (subject to storage capacity).
+- **Log retention**: 7 days in CloudWatch Logs; you can change it on the log groups.

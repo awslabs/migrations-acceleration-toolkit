@@ -1,0 +1,32 @@
+import { promises as fs } from 'fs';
+import { join } from 'path';
+
+/**
+ * Directory where task state files are persisted between engine invocations.
+ * Set `MAT_TASKS_DIR` in the environment to override; defaults to a per-engine
+ * directory under /tmp. Resolved on every call so tests can override at
+ * runtime.
+ */
+export function getTasksDir(): string {
+  return process.env.MAT_TASKS_DIR ?? '/tmp/<%= enginePrefix %>/tasks';
+}
+
+/**
+ * Make sure the tasks directory exists. Idempotent — recursive mkdir is a
+ * no-op if the directory is already present.
+ */
+export async function ensureTasksDir(): Promise<void> {
+  await fs.mkdir(getTasksDir(), { recursive: true });
+}
+
+/**
+ * Resolve the path of the JSON file backing a single task's state. The
+ * `prefix` argument lets each procedure namespace its files (e.g. `review`,
+ * `discover`) so different task types can coexist in the same directory.
+ *
+ * The token is sanitised to stop callers traversing out of the tasks dir.
+ */
+export function getTaskFilePath(prefix: string, token: string): string {
+  const safeToken = token.replace(/[^a-zA-Z0-9_-]/g, '_');
+  return join(getTasksDir(), `${prefix}-${safeToken}.json`);
+}

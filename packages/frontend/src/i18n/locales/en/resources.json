@@ -1,0 +1,30 @@
+{
+  "title": "Resources",
+  "description": "Resources discovered by your assessments.",
+  "allStatuses": "All statuses",
+  "filterByStatus": "Filter by status",
+  "loading": "Loading resources...",
+  "noResources": "No resources",
+  "noResourcesDescription": "Run an assessment to populate the registry.",
+  "columns": {
+    "resourceId": "Resource ID",
+    "name": "Name",
+    "type": "Type",
+    "status": "Status",
+    "wave": "Wave",
+    "userTags": "User tags",
+    "migration": "Migration",
+    "updated": "Updated"
+  },
+  "editTags": {
+    "action": "Edit tags",
+    "heading": "User tags for {{name}}",
+    "description": "You can only edit user tags (tags assigned by the engine are read-only). You can use user tags as dimensions when building dashboards.",
+    "save": "Save tags"
+  },
+  "registryUnavailable": {
+    "heading": "Resource registry unavailable",
+    "description": "Resource data cannot be read, so tables and dashboards will be empty. Check the backend logs for the full error.",
+    "recovery": "Removing {{path}} rebuilds the registry, but resource history and user tags cannot be recovered."
+  }
+}

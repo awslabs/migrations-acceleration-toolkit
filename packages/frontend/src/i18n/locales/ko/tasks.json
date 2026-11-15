@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "내 작업",
+    "loadingText": "작업 로딩 중...",
+    "noTasks": "작업 없음",
+    "noTasksDescription": "작업을 찾을 수 없습니다. 워크플로 마이그레이션이 실행되면 여기에 작업이 표시됩니다.",
+    "searchPlaceholder": "작업 검색",
+    "filterAriaLabel": "작업 필터",
+    "taskCount_one": "작업 {{count}}개",
+    "taskCount_other": "작업 {{count}}개",
+    "groupStatusFailed_one": "{{count}}개 실패",
+    "groupStatusFailed_other": "{{count}}개 실패",
+    "groupStatusInProgress_one": "{{count}}개 진행 중",
+    "groupStatusInProgress_other": "{{count}}개 진행 중",
+    "groupStatusCompleted": "모든 작업 완료",
+    "entityCount_one": "엔터티 {{count}}개",
+    "entityCount_other": "엔터티 {{count}}개",
+    "phase": {
+      "assessment": "평가",
+      "planning": "계획",
+      "executing": "실행"
+    },
+    "expandMigration": "{{name}}의 작업 펼치기",
+    "collapseMigration": "{{name}}의 작업 접기",
+    "expandAll": "모두 펼치기",
+    "collapseAll": "모두 접기"
+  },
+  "columns": {
+    "taskName": "작업 이름",
+    "status": "상태",
+    "migration": "마이그레이션",
+    "duration": "소요 시간",
+    "started": "시작 시간",
+    "type": "유형"
+  },
+  "filter": {
+    "taskName": "작업 이름",
+    "taskNameValues": "작업 이름",
+    "status": "상태",
+    "statusValues": "상태",
+    "migration": "마이그레이션",
+    "migrationValues": "마이그레이션",
+    "type": "유형",
+    "typeValues": "유형"
+  },
+  "detail": {
+    "loadingTitle": "작업 로딩 중...",
+    "loadingDescription": "작업 상세 정보를 로딩 중...",
+    "notFoundTitle": "작업을 찾을 수 없음",
+    "notFoundMessage": "작업 상세 정보를 불러올 수 없습니다",
+    "taskDetails": "작업 상세 정보",
+    "migrationOverview": "마이그레이션 개요",
+    "engineNotAvailable": "엔진 \"{{engineName}}\"을(를) 사용할 수 없습니다",
+    "engineNotRunning": "이 작업의 마이그레이션 엔진이 현재 실행되고 있지 않습니다. 작업 확장을 보려면 엔진을 시작하세요.",
+    "noExtension": "이 작업에는 UI 확장이 없습니다. 작업 메타데이터는 상세 정보 패널에서 확인할 수 있습니다.",
+    "taskCancelled": "이 작업이 취소되었습니다.",
+    "notPermittedTitle": "이 작업을 수행할 수 없습니다",
+    "notPermittedMessage": "이 마이그레이션에서의 역할에 이 작업이 포함되어 있지 않으므로 작업을 열 수 없습니다. 마이그레이션 소유자에게 해당 작업을 허용하는 역할을 요청하세요.",
+    "taskError": "작업 오류",
+    "taskFailedGuidance": "이 시도는 실패했습니다. 위에 표시된 원인을 해결한 후 워크플로가 되돌아간 작업에서 이 단계를 다시 실행하세요. 실패한 시도는 기록으로 보드에 남습니다. 대기 중인 작업이 없거나 문제가 계속되면 엔진 작성자에게 문의하세요."
+  },
+  "metadata": {
+    "token": "토큰",
+    "type": "유형",
+    "status": "상태",
+    "name": "이름",
+    "taskDefinition": "작업 정의",
+    "migration": "마이그레이션",
+    "engine": "엔진",
+    "started": "시작 시간",
+    "finished": "완료 시간",
+    "extensionSlot": "확장 슬롯",
+    "notes": "메모",
+    "metadata": "메타데이터"
+  }
+}

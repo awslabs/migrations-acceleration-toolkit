@@ -1,0 +1,130 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { TRPCError } from '@trpc/server';
+import {
+  ipv4RangesOverlap,
+  parseIpv4Cidr,
+  type IIpv4Range,
+} from '../utils/ipv4-cidr.js';
+
+const SUGGESTED_SECOND_OCTETS = 255;
+
+export interface IDatabaseVpcCidr {
+  readonly dbIdentifier: string;
+  readonly targetAwsAccountId?: string;
+  readonly targetVpcCidr?: string;
+  /** The range its laptop VPN gives this computer, once MAT has chosen one. */
+  readonly clientVpnCidr?: string;
+  /** Set for a database of another migration. */
+  readonly migrationId?: string;
+}
+
+const CLIENT_VPN_PREFIX_LENGTH = 22;
+// Left alone by Docker's default networks, by Tailscale and the other VPNs in
+// 100.64.0.0/10, and by the ranges MAT suggests for target VPCs. The second is
+// for a target VPC inside the first.
+const CLIENT_VPN_POOL_CIDRS = ['172.16.0.0/16', '10.255.0.0/16'];
+const CLIENT_VPN_POOLS = CLIENT_VPN_POOL_CIDRS.map(
+  (cidr) => parseIpv4Cidr(cidr)!,
+);
+
+/** Set where MAT runs in its own VPC, which the target VPCs are peered with. */
+export function matVpcCidr(): string | undefined {
+  const cidr = process.env.MAT_VPC_CIDR?.trim();
+  if (!cidr) return undefined;
+  if (!parseIpv4Cidr(cidr)) {
+    throw new Error(
+      `MAT_VPC_CIDR is not an IPv4 range written as its first address, such as 10.0.0.0/16: ${cidr}`,
+    );
+  }
+  return cidr;
+}
+
+/** The first 10.N.0.0/16 that overlaps none of the ranges already taken. */
+export function suggestTargetVpcCidr(taken: string[]): string | undefined {
+  const takenRanges = [
+    ...taken.flatMap((cidr) => parseIpv4Cidr(cidr) ?? []),
+    ...CLIENT_VPN_POOLS,
+  ];
+  for (let octet = 1; octet <= SUGGESTED_SECOND_OCTETS; octet++) {
+    const cidr = `10.${octet}.0.0/16`;
+    const range = parseIpv4Cidr(cidr)!;
+    if (!takenRanges.some((taken) => ipv4RangesOverlap(range, taken))) {
+      return cidr;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * The first /22 of the VPN client pools that overlaps none of `taken`, the
+ * VPC and VPN client ranges MAT knows of, so that a laptop can stay connected
+ * to several servers' VPNs. The laptop's own networks are its user's to avoid,
+ * with `-c clientVpnCidr`.
+ */
+export function freeClientVpnCidr(taken: string[]): string {
+  const takenRanges = taken.flatMap((cidr) => parseIpv4Cidr(cidr) ?? []);
+  const size = 2 ** (32 - CLIENT_VPN_PREFIX_LENGTH);
+  for (const pool of CLIENT_VPN_POOLS) {
+    for (let first = pool.first; first + size - 1 <= pool.last; first += size) {
+      const range = {
+        first,
+        last: first + size - 1,
+        prefixLength: CLIENT_VPN_PREFIX_LENGTH,
+      };
+      if (!takenRanges.some((other) => ipv4RangesOverlap(range, other))) {
+        return formatIpv4Cidr(range);
+      }
+    }
+  }
+  throw new TRPCError({
+    code: 'PRECONDITION_FAILED',
+    message: `Every laptop VPN range MAT gives out, a /${CLIENT_VPN_PREFIX_LENGTH} of ${CLIENT_VPN_POOL_CIDRS.join(' or ')}, overlaps a target VPC or another server's VPN on this computer. In Data Migration Settings, give the target VPCs in those ranges others.`,
+  });
+}
+
+function formatIpv4Cidr({ first, prefixLength }: IIpv4Range): string {
+  const octets = [24, 16, 8, 0].map((shift) => (first >>> shift) & 255);
+  return `${octets.join('.')}/${prefixLength}`;
+}
+
+/**
+ * Each of `databases` whose range overlaps MAT's VPC, another of them, or one
+ * of `others`: VPC peering refuses overlapping ranges.
+ */
+export function targetVpcCidrConflicts(
+  databases: IDatabaseVpcCidr[],
+  others: IDatabaseVpcCidr[],
+  matCidr: string | undefined,
+): string[] {
+  const mat = matCidr ? parseIpv4Cidr(matCidr) : undefined;
+  const conflicts: string[] = [];
+  databases.forEach((database, index) => {
+    const range = rangeOf(database);
+    if (!range) return;
+    if (mat && ipv4RangesOverlap(range, mat)) {
+      conflicts.push(
+        `${database.dbIdentifier}'s target VPC range ${database.targetVpcCidr} overlaps MAT's VPC (${matCidr})`,
+      );
+    }
+    for (const other of [...databases.slice(index + 1), ...others]) {
+      const otherRange = rangeOf(other);
+      if (otherRange && ipv4RangesOverlap(range, otherRange)) {
+        conflicts.push(
+          `${database.dbIdentifier}'s target VPC range ${database.targetVpcCidr} overlaps ${other.dbIdentifier}'s (${other.targetVpcCidr})${inMigration(other)}`,
+        );
+      }
+    }
+  });
+  return conflicts;
+}
+
+function rangeOf({ targetVpcCidr }: IDatabaseVpcCidr): IIpv4Range | undefined {
+  return targetVpcCidr ? parseIpv4Cidr(targetVpcCidr) : undefined;
+}
+
+function inMigration({ migrationId }: IDatabaseVpcCidr): string {
+  return migrationId ? ` in migration ${migrationId}` : '';
+}

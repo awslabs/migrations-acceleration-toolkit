@@ -1,0 +1,130 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { describe, it, expect } from 'vitest';
+import {
+  buildFinalLogBackupSql,
+  buildLogBackupJobSql,
+  buildManualFinalLogBackupSql,
+  buildRemoveLogBackupJobSql,
+  buildWriteAfterFinalLogSql,
+  logBackupJobName,
+} from './log-backup-tsql-templates.js';
+import { FINAL_LOG_BACKUP_SUFFIX } from './native-backup-layout.js';
+import type { IServerBackupPlan } from './native-backup-plan.js';
+import {
+  BACKUP_PLAN as plan,
+  S3_BACKUP_PLAN as s3Plan,
+  S3_ENDPOINT as endpoint,
+} from './native-backup-plan.test-support.js';
+
+/** What the log backup job's step for the database runs. */
+function logBackupStep(jobPlan: IServerBackupPlan, databaseName: string) {
+  const step = buildLogBackupJobSql(jobPlan)
+    .split('\n')
+    .find((line) => line.includes(`@step_name = N'${databaseName}'`));
+  return (/@command = N'(.*)';$/.exec(step ?? '')?.[1] ?? '').replaceAll(
+    "''",
+    "'",
+  );
+}
+
+describe('log backups', () => {
+  it('gives each database a step of its own, so one failing does not stop the others, and fails the job at the end', () => {
+    const steps = buildLogBackupJobSql({
+      ...plan,
+      databaseNames: ['Sales', 'Hr'],
+    })
+      .split('\n')
+      .filter((line) => line.includes('sp_add_jobstep'))
+      .map((line) => [
+        line.match(/@step_name = N'([^']*)'/)?.[1],
+        line.match(/@on_fail_action = (\d)/)?.[1],
+      ]);
+
+    // On failure, 3 goes on to the next step and 2 fails the job.
+    expect(steps.slice(0, 2)).toEqual([
+      ['Sales', '3'],
+      ['Hr', '3'],
+    ]);
+    expect(steps.at(-1)?.[1]).toBe('2');
+  });
+
+  it('replaces a job of the same name', () => {
+    const sql = buildLogBackupJobSql(plan);
+
+    expect(sql.indexOf('sp_delete_job')).toBeGreaterThan(-1);
+    expect(sql.indexOf('sp_delete_job')).toBeLessThan(
+      sql.indexOf('sp_add_job @'),
+    );
+  });
+
+  // MAT deletes the job before the final log backups; a run still waiting must not follow them.
+  it('backs up a log only once its chain has started, and only while the job exists', () => {
+    const sql = logBackupStep(plan, 'Sales');
+    const backup = sql.indexOf('BACKUP LOG');
+
+    expect(sql.lastIndexOf(') IS NOT NULL BEGIN', backup)).toBeGreaterThan(-1);
+    expect(sql.lastIndexOf('sysjobs_view', backup)).toBeGreaterThan(-1);
+    expect(sql).not.toContain(FINAL_LOG_BACKUP_SUFFIX);
+  });
+
+  it('takes the final log backup without the job, and names it final', () => {
+    const sql = buildFinalLogBackupSql(plan, 'Sales');
+
+    expect(sql).not.toContain('sysjobs_view');
+    expect(sql).toContain(`${FINAL_LOG_BACKUP_SUFFIX}.trn'`);
+  });
+
+  it("fails your final log backup of a database whose log chain has not started, where the job's step skips it", () => {
+    const withoutLogChain = (sql: string) =>
+      sql.slice(sql.lastIndexOf(' END ELSE '));
+
+    expect(withoutLogChain(buildManualFinalLogBackupSql(plan))).toMatch(
+      /^ END ELSE THROW /,
+    );
+    expect(withoutLogChain(logBackupStep(plan, 'Sales'))).toMatch(
+      /^ END ELSE PRINT /,
+    );
+  });
+
+  it('backs the logs up to the logs folder in S3', () => {
+    const sql = logBackupStep(s3Plan, 'Sales');
+
+    expect(sql).toContain(`N'${endpoint}/Sales/logs/Sales_'`);
+  });
+
+  // A log backup that waited for another would otherwise be named with the LSN that one starts at.
+  it('names each log backup only once no other of its database is running', () => {
+    const sql = logBackupStep(plan, 'Sales');
+    const order = [
+      "@LockMode = 'Exclusive'",
+      'DECLARE @file',
+      'BACKUP LOG',
+      'sp_releaseapplock',
+    ].map((step) => sql.indexOf(step));
+
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('removes its job only if it is there, so the step can run again', () => {
+    const lines = buildRemoveLogBackupJobSql(plan).split('\n');
+    const deletion = lines.findIndex((line) => line.includes('sp_delete_job'));
+
+    expect(lines[deletion - 1]).toMatch(/^IF EXISTS .*sysjobs_view/);
+  });
+
+  it('refuses a job name that would break out of the text or the SQL it goes into', () => {
+    expect(() => logBackupJobName("x`'; DROP")).toThrow('"x`\'; DROP"');
+  });
+
+  it('reports a write from the start of the final log backup on, which it may not hold', () => {
+    expect(
+      buildWriteAfterFinalLogSql('Sales', {
+        device: 'D:\\Backups\\Sales\\logs\\Sales_final.trn',
+      }),
+    ).toContain('w.last_write >= b.backup_start_date');
+  });
+});

@@ -1,0 +1,23 @@
+{
+  "name": "@mat/e2e",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/e2e/src",
+  "projectType": "application",
+  "tags": [],
+  "targets": {
+    "e2e": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "playwright test",
+        "cwd": "packages/e2e"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint src env.ts global-setup.ts playwright.config.ts --max-warnings 0",
+        "cwd": "packages/e2e"
+      }
+    }
+  }
+}

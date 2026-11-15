@@ -1,0 +1,686 @@
+import { Stack, StackProps, CfnOutput<% if (needsVpcWorker) { %>, RemovalPolicy<% } %> } from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+<% if (needsDms) { %>
+import * as dms from 'aws-cdk-lib/aws-dms';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+<% } %>
+<% if (needsVpcWorker) { %>
+import * as ecs from 'aws-cdk-lib/aws-ecs';
+import * as logs from 'aws-cdk-lib/aws-logs';
+<% } %>
+<% if (needsDms && createDmsAccountRoles) { %>
+import * as cr from 'aws-cdk-lib/custom-resources';
+<% } %>
+import { Construct } from 'constructs';
+
+export interface MigrationSyncStackProps extends StackProps {
+  vpc: ec2.IVpc;
+  securityGroup: ec2.ISecurityGroup;
+<% if (needsVpcWorker) { %>
+  /** <%= executorRoleName %>, the MAT worker's task role. */
+  executorRoleArn: string;
+<% } %>
+}
+
+/**
+ * What the migration needs once the database exists. Deleted at Clean up,
+ * before the migration stack.
+ */
+export class MigrationSyncStack extends Stack {
+  constructor(scope: Construct, id: string, props: MigrationSyncStackProps) {
+    super(scope, id, props);
+
+<% if (needsDms) { %>
+    // DMS writes replication task logs by assuming a role with the FIXED name
+    // `dms-cloudwatch-logs-role`. It is not configurable per task, so
+    // EnableLogging (see replicationTaskSettings below) silently produces no
+    // logs at all unless this role exists in the target account. Without it a
+    // FATAL task failure surfaces only as a one-line StopReason such as
+    //   "Last Error  Endpoint initialization failed. Stop Reason FATAL_ERROR"
+    // with no log group anywhere to explain it — which makes any CDC problem
+    // effectively undiagnosable for the customer.
+    //
+    // Trusts the GLOBAL principal `dms.amazonaws.com` (like `dms-vpc-role`),
+    // NOT the regional one the endpoint secret-access roles above require.
+    //
+    // Fixed-name, account-level resource — see the `dms-vpc-role` note below
+    // for how it is ensured rather than owned.
+<% if (createDmsAccountRoles) { %>
+    const dmsCloudWatchLogsRole = ensureDmsAccountRole(
+      this,
+      'DmsCloudWatchLogsRole',
+      'dms-cloudwatch-logs-role',
+      'service-role/AmazonDMSCloudWatchLogsRole',
+    );
+
+    // `dms-vpc-role` is a hard prerequisite for AWS::DMS::ReplicationSubnetGroup,
+    // not an optional hardening step. Without it the subnet group fails to
+    // create and the whole stack rolls back (measured):
+    //   CREATE_FAILED AWS::DMS::ReplicationSubnetGroup DmsSubnetGroup
+    //   "The IAM Role arn:aws:iam::…:role/dms-vpc-role is not configured
+    //    properly. (Status Code: 400; Error Code: AccessDeniedFault)"
+    // The message misleads: "not configured properly" reads as a permissions
+    // problem, but the measured cause was that the role did not exist at all
+    // (`get-role --role-name dms-vpc-role` → NoSuchEntity). DMS's own console
+    // creates it on first use, so accounts that have used DMS interactively
+    // already have it — but CloudFormation/CDK never creates it, so an account
+    // that has only ever used DMS through IaC does not.
+    //
+    // Like `dms-cloudwatch-logs-role`, the name is fixed by AWS and therefore
+    // account-global. Both used to be plain `iam.Role` resources, so the stack
+    // OWNED them: a second DataPump + DMS project in the same account — every
+    // wave migrating two such databases — failed with `already exists`, as did
+    // any account that had used DMS from the console. They are ensured instead:
+    // created when absent, left as they are when present, and kept when this
+    // stack is deleted, since other projects in the account rely on them.
+    const dmsVpcRole = ensureDmsAccountRole(
+      this,
+      'DmsVpcRole',
+      'dms-vpc-role',
+      'service-role/AmazonDMSVPCManagementRole',
+    );
+<% } %>
+
+    const dmsSubnetGroup = new dms.CfnReplicationSubnetGroup(this, 'DmsSubnetGroup', {
+      replicationSubnetGroupDescription: 'DMS subnet group for <%= dbIdentifier %>',
+      subnetIds: props.vpc.selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }).subnetIds,
+    });
+<% if (createDmsAccountRoles) { %>
+    // DMS resolves `dms-vpc-role` by name, so CloudFormation sees no Ref and
+    // cannot infer the ordering — without this the subnet group can be
+    // attempted before the role exists (with its policy) and fails as above.
+    dmsSubnetGroup.node.addDependency(dmsVpcRole);
+<% } %>
+
+    const replicationInstance = new dms.CfnReplicationInstance(this, 'DmsReplicationInstance', {
+      replicationInstanceClass: 'dms.r5.large',
+      allocatedStorage: 100,
+      vpcSecurityGroupIds: [props.securityGroup.securityGroupId],
+      replicationSubnetGroupIdentifier: dmsSubnetGroup.ref,
+      multiAz: false,
+      publiclyAccessible: false,
+    });
+
+    // REGIONAL principal, not the global `dms.amazonaws.com`. A role handed to
+    // an endpoint as SecretsManagerAccessRoleArn must trust
+    // `dms.<region>.amazonaws.com`; DMS rejects CreateEndpoint outright
+    // otherwise (measured):
+    //   CREATE_FAILED AWS::DMS::Endpoint SourceEndpoint
+    //   "Role arn:aws:iam::...:role/...-SourceDbSecretAccessRole... should have
+    //    the DMS Regional Service Principal 'dms.ap-southeast-2.amazonaws.com'
+    //    as trusted entity"
+    // Which form is correct depends on the role's purpose and the two are not
+    // interchangeable: `dms-vpc-role` and `dms-cloudwatch-logs-role` above need
+    // the GLOBAL principal, the secret-access roles need this REGIONAL one.
+    // (dms/latest/userguide/security_iam_secretsmanager.html)
+    const sourceDbSecretAccessRole = new iam.Role(this, 'SourceDbSecretAccessRole', {
+      assumedBy: new iam.ServicePrincipal(`dms.${this.region}.amazonaws.com`),
+    });
+
+    // The DMS source endpoint's own credentials secret. In Hybrid mode this is
+    // deliberately a SECOND secret alongside MAT's own
+    // `<%= sourceDbSecretName %>` (migration stack), even though both describe
+    // the same Oracle database. They cannot be merged, because the two readers
+    // reach that database from opposite sides of the network and so need
+    // different `host` values — measured from inside the engine container
+    // against an RDS source behind an SSM tunnel:
+    //
+    //   reader                          RDS DNS name        tunnel host:port
+    //   MAT worker (out-of-VPC)         ORA-12170 timeout   ORA-01017 (reached)
+    //   DMS replication instance        reached (peering)   unreachable
+    //
+    // Pinning the DNS name to loopback in the worker's /etc/hosts was considered
+    // and does not work: DMS does not read the worker's /etc/hosts.
+    //
+    // Only `host`/`port`/`username` are templated — DMS requires exactly
+    // username/password/port/host and ignores extra JSON members, so this
+    // carries topology only. The customer overwrites `host` (the address the
+    // replication instance can reach) and `password` post-deploy.
+    const dmsSourceSecret = new secretsmanager.Secret(this, 'DmsSourceCredentials', {
+      secretName: `<%= projectName %>-dms-source-credentials`,
+      description: 'Source Oracle credentials for the DMS SOURCE endpoint. Distinct from <%= sourceDbSecretName %>, which carries the host MAT itself reaches the Source at. Populate host/username/password before starting CDC.',
+      generateSecretString: {
+        secretStringTemplate: JSON.stringify({
+          host: 'SOURCE_HOST_PLACEHOLDER',
+          port: 1521,
+          username: 'SOURCE_USER_PLACEHOLDER',
+        }),
+        generateStringKey: 'password',
+        // DMS rejects `;.:+{}*&,%\` in endpoint passwords and says nothing
+        // about the charset when it fails, so even the generated placeholder
+        // avoids them. Excluding all punctuation is the blunt safe superset.
+        excludePunctuation: true,
+      },
+    });
+    dmsSourceSecret.grantRead(sourceDbSecretAccessRole);
+
+    const sourceEndpoint = new dms.CfnEndpoint(this, 'SourceEndpoint', {
+      endpointType: 'source',
+      engineName: '<%= dmsEngineName %>',
+<% if (sourceEngine === 'oracle') { %>
+      // `serverName`/`port`/`username`/`password` are deliberately absent.
+      // AWS allows one of two credential sets, "but not both": clear-text
+      // UserName/Password/ServerName/Port, or SecretsManagerSecretId +
+      // SecretsManagerAccessRoleArn. Emitting `serverName`/`port` alongside the
+      // secret — as this template used to, because they sat outside the
+      // conditional — makes CreateEndpoint fail.
+      // (dms/latest/userguide/security_iam_secretsmanager.html)
+      // `databaseName` is not one of the four and stays. It starts as the
+      // Source's service name as discovered (the record's `sourceServiceName`),
+      // not `dbIdentifier`: that one may be renamed to give the project a
+      // unique name, and the renamed value names no service on the Source. In
+      // Hybrid mode ab3StartDmsCdc still sets it to the Source DB secret's
+      // connectValue before starting CDC when the two differ; in DBA mode it
+      // stays as generated.
+      databaseName: '<%= sourceServiceName %>',
+      oracleSettings: {
+        secretsManagerSecretId: dmsSourceSecret.secretArn,
+        secretsManagerAccessRoleArn: sourceDbSecretAccessRole.roleArn,
+      },
+<% if (sourceIsCdb) { %>
+      // Binary Reader, because the Source is a multitenant CDB (the record's
+      // pdbCount > 0) and DMS needs Binary Reader for CDC from a PDB. With
+      // LogMiner the endpoint test fails with "Log Miner is not supported in
+      // Oracle PDB environment" (measured 2026-10-22 on an XE 21c PDB), and on
+      // 2026-10-01 the test passed but CDC did not run; Binary Reader carried
+      // INSERT/UPDATE/DELETE to the Target both times. Binary Reader needs
+      // CREATE ANY DIRECTORY and EXECUTE on DBMS_FILE_TRANSFER /
+      // DBMS_FILE_GROUP on the Source (UB1 guidance).
+      //
+      // This two-attribute form is the SELF-MANAGED recipe. An Amazon RDS for
+      // Oracle CDB source needs further, per-instance path attributes
+      // (oraclePathPrefix and others — see the LogMiner note below) that MAT
+      // cannot know; add them here by hand.
+      extraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
+<% } else { %>
+      // LogMiner, not Binary Reader (the Source is not a CDB).
+      // `useLogMinerReader=N;useBfile=Y` is the
+      // SELF-MANAGED Oracle recipe and it does not carry over to an
+      // AWS-managed (Amazon RDS for Oracle) source, which is the common case
+      // for a MAT migration's source when it has already been lifted to RDS:
+      //
+      //  - Binary Reader on RDS needs five further attributes
+      //    (replacePathPrefix / usePathPrefix / useAlternateFolderForOnline /
+      //    oraclePathPrefix / accessAlternateDirectly), so the two-attribute
+      //    form fails outright.
+      //  - Even with all seven it can fail, because those attributes hard-code
+      //    a redo-log directory layout that not every RDS instance has. Measured
+      //    on an oracle-se2 19c source: rdsadmin.rdsadmin_master_util.
+      //    create_archivelog_dir / create_onlinelog_dir produced
+      //    /rdsdbdata/db/<DB>_A/{arch,onlinelog}, NOT the /rdsdbdata/log/
+      //    {arch,onlinelog} the AWS Binary-Reader guidance assumes. DMS then
+      //    failed to create its own DMSREP_ directory with
+      //      ORA-20900: Invalid path used for directory: /rdsdbdata/log/arch
+      //    raised by RDSADMIN.RDS_DDL_TRIGGER2, and could not open any redo log.
+      //  - The correct oraclePathPrefix is per-instance (the `_A` suffix is
+      //    RDS-assigned and is not simply the DB name), so it cannot be
+      //    templated from anything MAT knows at generate time.
+      //
+      // LogMiner requires no directories and no path attributes, so it works on
+      // self-managed and RDS sources alike. It mines redo inside the source DB,
+      // costing source CPU that Binary Reader would offload to the replication
+      // instance; AWS suggests Binary Reader above roughly 30 GB/hour of redo,
+      // so revisit this for high-volume sources. The LogMiner privileges
+      // (EXECUTE on DBMS_LOGMNR, LOGMINING, SELECT on V_$LOGMNR_CONTENTS /
+      // V_$LOGMNR_LOGS / V_$ARCHIVED_LOG / V_$LOG / V_$LOGFILE /
+      // V_$DATABASE(_INCARNATION) / V_$TRANSACTION) belong in the UB1 CDC
+      // prerequisite guidance.
+      extraConnectionAttributes: 'useLogMinerReader=Y;useBfile=N',
+<% } %>
+<% } else { %>
+      serverName: 'SOURCE_HOST_PLACEHOLDER',
+      port: <%= dbPort %>,
+      databaseName: 'SOURCE_DB_PLACEHOLDER',
+      username: 'SOURCE_USER_PLACEHOLDER',
+      password: 'SOURCE_PASSWORD_PLACEHOLDER',
+<% if (dmsExtraConnectionAttributes) { %>
+      extraConnectionAttributes: '<%= dmsExtraConnectionAttributes %>',
+<% } %>
+<% } %>
+    });
+
+    // The Target's placeholders could not be filled in by hand even in
+    // principle, which is why this endpoint is secret-based rather than
+    // clear-text: `serverName` is the RDS EndpointAddress and the master
+    // password is generated, so neither value exists until after the RDS
+    // instance is created.
+    //
+    // The RDS-managed secret already carries host/port/username/password/dbname
+    // — exactly the members DMS needs — and RDS keeps `host` current across
+    // failover and endpoint changes, so there is nothing left to template.
+    //
+    // Referenced BY NAME: the name is the one MAT's own migration steps use to
+    // find it, so this is a shared contract rather than a guess. A name carries
+    // no deploy ordering, though, so main.ts declares this stack's dependency
+    // on the RDS stack explicitly — without it the endpoint was created before
+    // the secret existed and the stack failed with `SecretsManagerSecretId is
+    // invalid` (measured).
+    const targetDbSecret = secretsmanager.Secret.fromSecretNameV2(
+      this,
+      'TargetDbCredentialsRef',
+      '<%= targetDbSecretName %>',
+    );
+    // Regional principal, same requirement as SourceDbSecretAccessRole above.
+    const targetDbSecretAccessRole = new iam.Role(this, 'TargetDbSecretAccessRole', {
+      assumedBy: new iam.ServicePrincipal(`dms.${this.region}.amazonaws.com`),
+    });
+    targetDbSecret.grantRead(targetDbSecretAccessRole);
+
+    const targetEndpoint = new dms.CfnEndpoint(this, 'TargetEndpoint', {
+      endpointType: 'target',
+      engineName: '<%= dmsEngineName %>',
+<% if (sourceEngine === 'oracle') { %>
+      // Same one-set-or-the-other rule as the Source: no serverName/port/
+      // username/password alongside the secret.
+      //
+      // rds-stack leaves `databaseName` unset on the instance, so RDS applies
+      // its own default and emits it as the DatabaseName output — this is that
+      // same value, and emphatically not the Source's database/PDB name.
+      databaseName: '<%= targetServiceName %>',
+      oracleSettings: {
+        secretsManagerSecretId: targetDbSecret.secretArn,
+        secretsManagerAccessRoleArn: targetDbSecretAccessRole.roleArn,
+        // `UseDirectPathFullLoad` defaults to TRUE, and direct-path loading
+        // cannot write to two ordinary kinds of table: one carrying a trigger
+        // (ORA-26086) and one with a `GENERATED ALWAYS` identity column
+        // (ORA-02373 / ORA-32795). Both are common in real application schemas,
+        // so this is not an edge case to leave to chance.
+        //
+        // It has to be set here rather than left to a later diagnosis, because
+        // on a cdc-only task the failure is fatal and silent at once. Each
+        // failing table terminates its subtask's target stream component; the
+        // SORTER has already begun collecting cached changes, so with the target
+        // side dead it never resumes reading the source ("Reading from source
+        // paused" indefinitely) and every captured transaction is discarded
+        // ("Sent captured record 0 to internal queue") — while the task still
+        // reports `running` with TablesErrored 0. Measured on an
+        // ap-southeast-2 Oracle 19c target: SOURCE_CAPTURE logged the INSERTs
+        // as `Operation=1 (INSERT (1))` and TARGET_APPLY logged
+        // `No records received`, with not one row applied and nothing in the
+        // task's own status to say so.
+        //
+        // Disabling it costs nothing on this path: direct path only optimises
+        // full load, and this task performs no full load — DataPump does the
+        // initial load (Export at FLASHBACK_SCN, then Import) and DMS replays
+        // changes from that SCN forward. See `migrationType: 'cdc'` below.
+        useDirectPathFullLoad: false,
+      },
+<% } else { %>
+      serverName: 'TARGET_HOST_PLACEHOLDER',
+      port: <%= dbPort %>,
+      databaseName: 'TARGET_DB_PLACEHOLDER',
+      username: 'admin',
+      password: 'TARGET_PASSWORD_PLACEHOLDER',
+<% } %>
+    });
+
+    const replicationTask = new dms.CfnReplicationTask(this, 'ReplicationTask', {
+      // CDC-only, not full-load-and-cdc: on this path DataPump performs the
+      // initial load (B1 exports at FLASHBACK_SCN, B3 imports that dump) and
+      // DMS's only job is to replay changes from that SCN forward. §2.2's
+      // runbook table states it directly — "DMS migration-type | cdc (CDC-only)"
+      // with "CDC start position | Specified via --cdc-start-position using the
+      // SCN at Export time" — and §6.4.1's diagram labels this Task(cdc-only).
+      // (The one full-load-and-cdc in the design doc is the SCT/heterogeneous
+      // stub table, explicitly out of scope: there no dump exists, so DMS must
+      // do the initial load itself.)
+      //
+      // With full-load-and-cdc, DMS re-loads every selected table on top of the
+      // rows the Import just placed, so the CDC deltas this path exists to
+      // deliver become indistinguishable from a second full copy.
+      //
+      // Getting this right at generate time is not merely preferable, it is the
+      // only chance: `MigrationType` cannot be corrected by editing the property
+      // and redeploying. CloudFormation's resource spec marks it "Update
+      // requires: No interruption", so CFN issues ModifyReplicationTask — which
+      // the DMS API forbids outright ("You can't change the migration type of a
+      // task", CHAP_Tasks.Modifying.html). The spec and the service disagree and
+      // the service wins, so the stack update rolls back (measured):
+      //   UPDATE_FAILED AWS::DMS::ReplicationTask "MigrationType cannot be
+      //   modified at this time. (… InvalidParameterValueException …)"
+      migrationType: 'cdc',
+
+      // Set from the outset, and not only for readability. `ResourceIdentifier`
+      // IS "Update requires: Replacement", which makes it the one escape hatch
+      // from the immutability above: changing it forces CFN to delete and
+      // recreate the task rather than modify it. Having it already present means
+      // a future fix to any genuinely immutable property can be delivered by
+      // bumping this value, instead of leaving the stack unfixable.
+      //
+      // Replacement discards the task's CDC checkpoint, so bumping it is safe
+      // only before the task has done work that matters — the new ARN itself
+      // propagates fine, since ab3StartDmsCdc reads it from the
+      // ReplicationTaskArn output below rather than caching it.
+      resourceIdentifier: '<%= dmsTaskResourceIdentifier %>',
+
+      replicationTaskSettings: JSON.stringify({
+        // ControlSchema MUST be set explicitly. Left at its default of "" an
+        // Oracle-target task cannot start at all — it dies FATAL creating its
+        // own control table:
+        //   ORA-00955: name is already used by an existing object
+        //   Cannot create Special table / Cannot create Exception table
+        // The cause is visible only with TARGET_APPLY at DEBUG: DMS probes for
+        // the table with an EMPTY owner but creates it under the schema it
+        // connects as, so the two can never agree —
+        //   select object_id from ALL_OBJECTS where owner = :1 and
+        //     object_name = :2 ... for '.awsdms_apply_exceptions'
+        //   Permanent Table or View '.awsdms_apply_exceptions' was not found
+        //   CREATE  TABLE "ADMIN"."awsdms_apply_exceptions" ( ... ) -> ORA-00955
+        // The first start creates the table and fails; from then on EVERY start
+        // re-issues the same CREATE and fails ~5s in. Dropping the table by hand
+        // does not break the loop, because the next run just recreates it.
+        //
+        // Must match the schema the target endpoint connects as, which is the
+        // RDS master user — rds-stack creates the Target secret with
+        // `rds.Credentials.fromGeneratedSecret('admin', …)`, so 'ADMIN'
+        // (Oracle upper-cases unquoted identifiers). If that username ever
+        // changes, this has to change with it.
+        //
+        // StatusTableEnabled keeps af1FinalCdcWait's gate (below) moving on a
+        // quiet Source. DMS writes "awsdms_txn_state" only when TARGET_APPLY
+        // writes a transaction to the Target, and once the application is
+        // quiesced no change in the migration's scope is left to apply; commits
+        // outside the scope are dropped at SOURCE_CAPTURE ("Replication event is
+        // skipped") and never reach the Target. With the status table on, DMS
+        // writes "awsdms_status" about once a minute. When nothing is left to
+        // apply, each write also moves "awsdms_txn_state" up to the position it
+        // has read. While a transaction is still waiting to be applied, the
+        // position stays below that transaction's commit, so the gate cannot
+        // clear ahead of the data. Measured: with it off, "awsdms_txn_state"
+        // stayed at the last applied commit for 30 minutes past quiesce, so AF1
+        // could only wait out its hour and fail; turned on, the table moved
+        // every minute and AF1 cleared 36 seconds after a retry.
+        ControlTablesSettings: { ControlSchema: 'ADMIN', StatusTableEnabled: true },
+
+        // af1FinalCdcWait's cutover gate reads this. With it on, DMS keeps
+        // "ADMIN"."awsdms_txn_state" on the Target at the SCN it has applied up
+        // to, WHILE the task runs (moved on a quiet Source only by the status
+        // table above); the API's RecoveryCheckpoint is only refreshed when the
+        // task stops (measured). The gate clears once that SCN reaches the
+        // frozen SCN taken at quiesce, which proves every application commit
+        // was applied. Without the table
+        // AF1 falls back to the CloudWatch lag/pending heuristic, which was
+        // seen passing while a committed row was still unapplied.
+        //
+        // Full LOB mode. Left unset, DMS runs limited LOB mode with a 32 KB
+        // limit and cuts every longer LOB that changes during CDC to 32768
+        // bytes — measured on this task: CLOBs and BLOBs of 33 KB, 100 KB and
+        // 1 MB, and an UPDATE touching only the LOB columns, all arrived as
+        // 32768 bytes, while the task stayed running with no table errored and
+        // only a SOURCE_CAPTURE warning (ORA-01406) in the log. A larger
+        // LobMaxSize would only move the cut, and MAT cannot know the largest
+        // LOB that will be written during the migration. Full LOB mode reads
+        // each LOB in pieces of LobChunkSize (64 KB is the AWS recommendation;
+        // larger can fail the task) and never truncates; it is slower, but
+        // DMS here carries only the changes made after the Export, not the
+        // initial load. BatchApplyEnabled, which needs limited LOB mode, is
+        // not used.
+        TargetMetadata: {
+          TaskRecoveryTableEnabled: true,
+          SupportLobs: true,
+          FullLobMode: true,
+          LobChunkSize: 64,
+          LimitedSizeLobMode: false,
+        },
+
+        // Logging on by default — see DmsCloudWatchLogsRole above for why its
+        // absence leaves task failures with no diagnostic trace at all.
+        // SOURCE_CAPTURE and TARGET_APPLY carry the redo-log-access and
+        // control-table errors respectively, and at DEFAULT severity neither
+        // names the object or statement involved; the rest stay at DEFAULT so
+        // the log remains readable.
+        Logging: {
+          EnableLogging: true,
+          LogComponents: [
+            { Id: 'SOURCE_CAPTURE', Severity: 'LOGGER_SEVERITY_DEBUG' },
+            { Id: 'TARGET_APPLY', Severity: 'LOGGER_SEVERITY_DEBUG' },
+            { Id: 'SOURCE_UNLOAD', Severity: 'LOGGER_SEVERITY_DEFAULT' },
+            { Id: 'TARGET_LOAD', Severity: 'LOGGER_SEVERITY_DEFAULT' },
+            { Id: 'TASK_MANAGER', Severity: 'LOGGER_SEVERITY_DEFAULT' },
+          ],
+        },
+      }),
+      replicationInstanceArn: replicationInstance.ref,
+      sourceEndpointArn: sourceEndpoint.ref,
+      targetEndpointArn: targetEndpoint.ref,
+      // One selection rule per migration schema, not `schema-name: '%'`.
+      // The wildcard form matches EVERY schema on the source, so DMS pulls
+      // SYS / SYSTEM / RDSADMIN and the other dictionary schemas into CDC:
+      // wasted replication-instance work, a stream of errors on objects DMS
+      // has no business replicating, and a task that fails outright once an
+      // object without a primary key is swept in (CDC needs one to identify
+      // rows). Naming the schemas keeps the scope to what the inventory
+      // actually declares as in-migration.
+      tableMappings: JSON.stringify({
+        rules: [
+<% migrationSchemas.forEach(function (schemaName, i) { %>
+          {
+            'rule-type': 'selection',
+            'rule-id': '<%= i + 1 %>',
+            'rule-name': 'include-<%= schemaName.toLowerCase() %>',
+            'object-locator': {
+              'schema-name': '<%= schemaName %>',
+              'table-name': '%',
+            },
+            'rule-action': 'include',
+          },
+<% }); %>
+        ],
+      }),
+    });
+
+<% if (createDmsAccountRoles) { %>
+    // The logs role must exist before the task that logs through it. CFN cannot
+    // infer this: the task references the role by its fixed name, not by ARN, so
+    // there is no implicit Ref dependency to order them.
+    replicationTask.node.addDependency(dmsCloudWatchLogsRole);
+<% } %>
+
+    // The DMS ReplicationTask ARN is assigned by AWS at deploy time — MAT's
+    // ab3StartDmsCdc reads it back via cloudformation:DescribeStacks
+    // on this stack (§6.4.1 C2), since it can't be derived from any naming
+    // convention (same pattern as the RDS endpoint).
+    new CfnOutput(this, 'ReplicationTaskArn', {
+      value: replicationTask.ref,
+      description: 'DMS ReplicationTask ARN MAT starts CDC with',
+    });
+<% } %>
+
+<% if (needsVpcWorker) { %>
+    // MAT worker running execution Async Tasks inside the customer VPC
+    // (§6.7.7). Option A: long-running Fargate service. Option B: task
+    // definition only, invoked on-demand via RunTask — no standing service.
+    const workerCluster = new ecs.Cluster(this, 'MatWorkerCluster', { vpc: props.vpc });
+
+    const workerTaskRole = iam.Role.fromRoleArn(this, 'MatWorkerTaskRole', props.executorRoleArn);
+
+    const workerTaskDefinition = new ecs.FargateTaskDefinition(this, 'MatWorkerTaskDefinition', {
+      taskRole: workerTaskRole,
+      cpu: 1024,
+      memoryLimitMiB: 2048,
+    });
+    // The worker image is a deploy-time input, not something MAT can know at
+    // generate time — it is whatever registry/tag the customer has pushed the
+    // MAT worker to. Taken from CDK context so `cdk deploy -c matWorkerImage=…`
+    // supplies it, and missing values fail during synth with a sentence saying
+    // what to pass.
+    //
+    // A literal placeholder string here would not survive deployment: with
+    // `desiredCount: 1` CloudFormation waits for the service to stabilise, so an
+    // unpullable image is not a fast error but a long wait ending in rollback,
+    // and nothing in that failure names the image as the cause.
+    const matWorkerImage = this.node.tryGetContext('matWorkerImage');
+    if (!matWorkerImage) {
+      throw new Error(
+        'Missing required context `matWorkerImage`: pass the MAT worker container image with ' +
+          '`cdk deploy -c matWorkerImage=<registry>/<repo>:<tag>`. ' +
+          'Required because workerPlacement is option-a/option-b, which run the worker on Fargate inside the VPC; ' +
+          'option-c (out-of-VPC worker) generates no ECS resources and needs no image.',
+      );
+    }
+
+    workerTaskDefinition.addContainer('MatWorkerContainer', {
+      image: ecs.ContainerImage.fromRegistry(matWorkerImage),
+      logging: ecs.LogDrivers.awsLogs({
+        streamPrefix: 'mat-worker',
+        logGroup: new logs.LogGroup(this, 'MatWorkerLogGroup', {
+          retention: logs.RetentionDays.ONE_MONTH,
+          removalPolicy: RemovalPolicy.DESTROY,
+        }),
+      }),
+    });
+
+<% if (!workerEphemeral) { %>
+    // Option A: standing service — the worker is always available for
+    // execution Async Tasks with no per-task cold start.
+    new ecs.FargateService(this, 'MatWorkerService', {
+      cluster: workerCluster,
+      taskDefinition: workerTaskDefinition,
+      desiredCount: 1,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      securityGroups: [props.securityGroup],
+    });
+<% } %>
+    // Option B (ephemeral) intentionally defines no FargateService — MAT
+    // invokes RunTask against workerTaskDefinition on demand and the task
+    // terminates at Phase 9 end (cost-sensitive customers, §6.7.7).
+<% } %>
+    // Option C (out-of-VPC): no in-VPC worker resources are
+    // generated. MAT's own worker assumes <%= executorRoleName %>
+    // cross-account via STS.
+
+<% if (needsGoldenGate) { %>
+    const goldenGateRole = new iam.Role(this, 'GoldenGateRole', {
+      assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMManagedInstanceCore'),
+      ],
+    });
+
+    new ec2.Instance(this, 'GoldenGateHub', {
+      vpc: props.vpc,
+      instanceType: new ec2.InstanceType('r5.xlarge'),
+      machineImage: ec2.MachineImage.latestAmazonLinux2023(),
+      role: goldenGateRole,
+      securityGroup: props.securityGroup,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      ssmSessionPermissions: true,
+    });
+<% } %>
+
+<% if (needsStagingEc2) { %>
+    const stagingRole = new iam.Role(this, 'XttsStagingRole', {
+      assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMManagedInstanceCore'),
+      ],
+    });
+
+    new ec2.Instance(this, 'XttsStagingInstance', {
+      vpc: props.vpc,
+      instanceType: new ec2.InstanceType('r5.xlarge'),
+      machineImage: ec2.MachineImage.latestAmazonLinux2023(),
+      role: stagingRole,
+      securityGroup: props.securityGroup,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      ssmSessionPermissions: true,
+      blockDevices: [
+        {
+          deviceName: '/dev/xvda',
+          volume: ec2.BlockDeviceVolume.ebs(100, {
+            volumeType: ec2.EbsDeviceVolumeType.GP3,
+          }),
+        },
+        {
+          deviceName: '/dev/xvdb',
+          volume: ec2.BlockDeviceVolume.ebs(<%= totalStorageGiB %>, {
+            volumeType: ec2.EbsDeviceVolumeType.GP3,
+          }),
+        },
+      ],
+    });
+<% } %>
+  }
+}
+<% if (needsDms && createDmsAccountRoles) { %>
+
+/**
+ * Makes sure the account has the DMS service role `roleName`, trusting the
+ * GLOBAL principal `dms.amazonaws.com` and carrying the AWS managed policy
+ * `managedPolicyName`, without this stack owning the role.
+ *
+ * - CreateRole ignores `EntityAlreadyExists`, so a role created by the DMS
+ *   console, by hand, or by another project's stack is used as it is.
+ * - AttachRolePolicy runs either way and is a no-op when the policy is already
+ *   attached. On a pre-existing role it adds only the policy DMS needs; it never
+ *   detaches anything or touches the trust policy.
+ * - Neither call defines onDelete, so deleting this stack leaves the role, which
+ *   other DMS projects in the account may be using.
+ *
+ * Returns the construct to depend on — the role exists with its policy once
+ * it has completed.
+ */
+function ensureDmsAccountRole(
+  scope: Construct,
+  id: string,
+  roleName: string,
+  managedPolicyName: string,
+): Construct {
+  const roleArn = Stack.of(scope).formatArn({
+    service: 'iam',
+    region: '',
+    resource: 'role',
+    resourceName: roleName,
+  });
+  // The SDK the Lambda runtime already bundles is enough for two IAM calls;
+  // the default would npm-install the latest one at deploy time, which needs
+  // internet access from the Lambda and adds about a minute.
+  const installLatestAwsSdk = false;
+
+  const createRoleCall: cr.AwsSdkCall = {
+    service: '@aws-sdk/client-iam',
+    action: 'CreateRole',
+    parameters: {
+      RoleName: roleName,
+      AssumeRolePolicyDocument: JSON.stringify({
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Effect: 'Allow',
+            Principal: { Service: 'dms.amazonaws.com' },
+            Action: 'sts:AssumeRole',
+          },
+        ],
+      }),
+      Description: `Assumed by DMS (${managedPolicyName}). The role name is fixed by DMS. Ensured by MAT-generated stacks, which never delete it.`,
+    },
+    physicalResourceId: cr.PhysicalResourceId.of(roleName),
+    ignoreErrorCodesMatching: 'EntityAlreadyExists',
+  };
+  const createRole = new cr.AwsCustomResource(scope, `${id}Create`, {
+    onCreate: createRoleCall,
+    onUpdate: createRoleCall,
+    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
+    installLatestAwsSdk,
+  });
+
+  const attachPolicyCall: cr.AwsSdkCall = {
+    service: '@aws-sdk/client-iam',
+    action: 'AttachRolePolicy',
+    parameters: {
+      RoleName: roleName,
+      PolicyArn: `arn:${Stack.of(scope).partition}:iam::aws:policy/${managedPolicyName}`,
+    },
+    physicalResourceId: cr.PhysicalResourceId.of(`${roleName}-${managedPolicyName}`),
+  };
+  const attachPolicy = new cr.AwsCustomResource(scope, `${id}AttachPolicy`, {
+    onCreate: attachPolicyCall,
+    onUpdate: attachPolicyCall,
+    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
+    installLatestAwsSdk,
+  });
+  attachPolicy.node.addDependency(createRole);
+  return attachPolicy;
+}
+<% } %>

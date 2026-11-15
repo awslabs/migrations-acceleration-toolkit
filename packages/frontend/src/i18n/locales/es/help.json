@@ -1,0 +1,120 @@
+{
+  "dashboards": {
+    "title": "Paneles",
+    "description": "Explore los paneles guardados para visualizar las métricas recopiladas en sus migraciones."
+  },
+  "engineDetails": {
+    "title": "Detalles del Motor",
+    "description": "Vea la configuracion, el estado y la actividad del motor. Gestione la configuracion del motor y monitoree su estado."
+  },
+  "engineRegister": {
+    "title": "Registrar Motor",
+    "description": "Registre un nuevo motor proporcionando su configuracion y detalles de conexion."
+  },
+  "engines": {
+    "title": "Motores",
+    "description": "Vea y gestione los motores registrados. Los motores ejecutan los pasos de los flujos de trabajo y procesan las tareas de migracion."
+  },
+  "fallback": {
+    "title": "Ayuda",
+    "description": "Seleccione una pagina desde la navegacion para ver ayuda y orientacion especifica del contexto."
+  },
+  "metrics": {
+    "title": "Métricas",
+    "description": "Cree un widget de métricas a partir de las dimensiones del registro y previsualícelo antes de guardarlo en un panel."
+  },
+  "migrationAccess": {
+    "title": "Acceso",
+    "description": "Los roles aplicables a esta migración y los permisos asociados. El acceso concedido se aplica solo a esta migración.",
+    "roles": "Un rol es un conjunto de permisos con nombre: las tareas que puede ejecutar y las partes de la migración que puede editar. Cree su propio rol para tareas de migración concretas.",
+    "members": "Asigne un rol a un usuario para una migración y revóquelo para quitarlo. El propietario siempre conserva el acceso completo y no puede quedar excluido."
+  },
+  "migrationCreate": {
+    "title": "Iniciar Migracion",
+    "description": "Configure e inicie una nueva migración. Seleccione un flujo de trabajo, proporcione las entradas requeridas e inicie el flujo de trabajo de migración."
+  },
+  "migrationDashboards": {
+    "title": "Paneles",
+    "description": "Gráficos y métricas aplicables a esta migración, a partir de los datos informados por el motor.",
+    "applying": "Aplique un panel guardado para añadirlo aquí. Los paneles aplicados permanecen vinculados al original, por lo que las ediciones del original aparecen aquí automáticamente."
+  },
+  "migrationDetails": {
+    "title": "Detalles de la migración",
+    "description": "Monitoree el progreso de una migracion, revise las salidas de cada paso y gestione las tareas generadas por el flujo de trabajo."
+  },
+  "migrationResources": {
+    "title": "Recursos",
+    "description": "Los recursos detectados por esta migración, incluidas bases de datos, servidores o aplicaciones.",
+    "filtering": "Filtre o busque en la tabla para centrarse en un subconjunto, y abra un recurso para ver las propiedades asociadas que registró la evaluación."
+  },
+  "migrationTaskBoard": {
+    "title": "Panel de tareas",
+    "description": "Todas las tareas generadas por esta migración, organizadas por la fase a la que pertenecen y su estado actual.",
+    "rows": "Cada fila es una fase: la evaluación y una fila por ola. Seleccione un título para plegar la fila y use el control de olas para mostrar u ocultar fases.",
+    "columns": "Cada columna es un estado. «Requiere acción» contiene las tareas que le esperan; abra una tarjeta para trabajar en la tarea."
+  },
+  "migrationWorkflow": {
+    "title": "Fases",
+    "description": "Las fases de esta migración: los detalles de la fase, su diagrama de flujo de trabajo con el estado alcanzado por cada paso y las tareas ejecutadas.",
+    "instances": "La evaluación y cada ola iniciada se ejecutan como instancias separadas. Seleccione la instancia que quiera inspeccionar y elija un paso para ver sus entradas y salidas."
+  },
+  "migrations": {
+    "title": "Migraciones",
+    "description": "Explore todas las migraciones y su estado actual. Inicie una nueva migracion o monitoree las existentes."
+  },
+  "migrationsOverview": {
+    "title": "Resumen",
+    "description": "Un resumen de todas las migraciones de la plataforma, con una tabla de las migraciones actuales.",
+    "counters": "Cada contador indica cuántas migraciones tienen ese estado. Use el icono de filtro junto a un contador para limitar la tabla a esas migraciones, y ordene la tabla por nombre o estado."
+  },
+  "platformDashboard": {
+    "title": "Panel de la plataforma",
+    "description": "Gráficos y métricas recopilados de todas las migraciones, con una vista de toda la plataforma en lugar de por migración."
+  },
+  "resources": {
+    "title": "Recursos",
+    "description": "Explore los recursos detectados por sus evaluaciones. Filtre por estado para centrarse en un subconjunto."
+  },
+  "roleTemplates": {
+    "title": "Plantillas de roles de migración",
+    "description": "Los conjuntos de roles con los que empiezan las nuevas migraciones. Seleccione una plantilla al crear una migración y MAT creará sus roles dentro de esa migración.",
+    "default": "En el formulario de creación de migraciones aparece preseleccionada una plantilla predeterminada. Al crear una nueva migración puede elegir otra plantilla.",
+    "copies": "Los roles se copian, no se vinculan, por lo que editar o eliminar una plantilla no afecta a las migraciones existentes. MAT crea siempre un rol Migration Admin, de modo que toda migración tiene un propietario que puede administrarla."
+  },
+  "systemAdmin": {
+    "title": "Configuración del Sistema",
+    "description": "Gestione la configuración global del sistema, incluidas las credenciales que MAT usa para las funciones de IA."
+  },
+  "taskDetails": {
+    "title": "Detalles de la Tarea",
+    "description": "Revise los detalles de la tarea, actualice el estado y complete los elementos de trabajo asignados."
+  },
+  "tasks": {
+    "title": "Tareas",
+    "description": "Vea y gestione sus tareas asignadas. Use el filtro de estado para encontrar las tareas que requieren su atencion."
+  },
+  "workflowCreate": {
+    "title": "Crear Flujo de Trabajo",
+    "description": "Defina un nuevo flujo de trabajo agregando pasos, configurando entradas y estableciendo asignaciones de tareas."
+  },
+  "workflowEdit": {
+    "title": "Editar Flujo de Trabajo",
+    "description": "Modifique la definicion del flujo de trabajo. Los cambios crean una nueva version al guardar."
+  },
+  "workflowVersion": {
+    "title": "Version del Flujo de Trabajo",
+    "description": "Revise los detalles de una version especifica del flujo de trabajo, incluyendo sus pasos y configuracion."
+  },
+  "workflows": {
+    "title": "Flujos de Trabajo",
+    "description": "Gestione las definiciones de flujos de trabajo que impulsan las migraciones. Cree, edite y versione sus flujos de trabajo."
+  },
+  "agentChat": {
+    "title": "Agente de IA",
+    "selectChat": "Seleccione una sesion de chat",
+    "newChat": "Nuevo Chat",
+    "lastUpdated": "Ultima actualizacion: {{date}}",
+    "inputPlaceholder": "Introduzca su mensaje...",
+    "errorMessage": "No se pudo procesar su mensaje. Inténtelo de nuevo."
+  }
+}

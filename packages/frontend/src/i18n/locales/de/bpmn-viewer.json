@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "Migrationsdetails",
+    "noElementSelected": "Kein Element ausgewählt",
+    "noElementDescription": "Wählen Sie ein Element im Diagramm aus, um die Migrationsdetails anzuzeigen"
+  },
+  "element": {
+    "elementId": "Element-ID",
+    "type": "Typ",
+    "unknown": "Unbekannt",
+    "migrationStatus": "Migrationsstatus",
+    "notExecuted": "Nicht ausgeführt",
+    "description": "Beschreibung"
+  },
+  "status": {
+    "completed": "Abgeschlossen",
+    "running": "Wird ausgeführt",
+    "waiting": "Wartend",
+    "failed": "Fehlgeschlagen",
+    "terminated": "Beendet"
+  },
+  "tabs": {
+    "details": "Details",
+    "data": "Daten"
+  },
+  "details": {
+    "taskName": "Task-Name",
+    "status": "Status",
+    "viewTaskDetails": "Task-Details anzeigen →"
+  },
+  "condition": {
+    "title": "Bedingung",
+    "expression": "Ausdruck"
+  },
+  "serviceTask": {
+    "title": "Service-Task-Konfiguration",
+    "implementation": "Implementierung",
+    "notConfigured": "Nicht konfiguriert",
+    "inputMappings": "Eingabezuordnungen",
+    "outputMappings": "Ausgabezuordnungen"
+  },
+  "userTask": {
+    "title": "User-Task-Konfiguration",
+    "inputMappings": "Eingabezuordnungen",
+    "outputMappings": "Ausgabezuordnungen",
+    "noMappings": "Keine Zuordnungen konfiguriert"
+  },
+  "callActivity": {
+    "title": "Call-Activity-Konfiguration",
+    "calledWorkflow": "Aufgerufener Workflow",
+    "notConfigured": "Nicht konfiguriert",
+    "inputMappings": "Eingabezuordnungen",
+    "outputMappings": "Ausgabezuordnungen",
+    "childExecution": "Child Execution",
+    "viewExecution": "View nested execution →",
+    "viewWorkflow": "View workflow definition →"
+  },
+  "timing": {
+    "title": "Zeiterfassung",
+    "started": "Gestartet",
+    "ended": "Beendet",
+    "duration": "Dauer"
+  },
+  "error": {
+    "title": "Fehlerdetails",
+    "taskFailedGuidance": "Dieser Versuch ist fehlgeschlagen. Beheben Sie die oben angezeigte Ursache und führen Sie den Schritt anschließend erneut aus – über die Aufgabe, zu der der Workflow zurückgekehrt ist. Der fehlgeschlagene Versuch bleibt als Nachweis auf dem Board. Wenn keine Aufgabe auf Sie wartet oder das Problem weiterhin besteht, wenden Sie sich an den Autor der Engine."
+  },
+  "data": {
+    "input": "Eingabe",
+    "noInput": "Keine Eingabedaten",
+    "output": "Ausgabe",
+    "noOutput": "Keine Ausgabedaten"
+  },
+  "loading": {
+    "diagram": "Diagramm wird geladen...",
+    "editor": "Editor wird geladen..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "Startereignis",
+    "bpmn:EndEvent": "Endereignis",
+    "bpmn:ServiceTask": "Service-Task",
+    "bpmn:UserTask": "User-Task",
+    "bpmn:SendTask": "Sende-Task",
+    "bpmn:ReceiveTask": "Empfangs-Task",
+    "bpmn:CallActivity": "Verschachtelter Workflow",
+    "bpmn:Task": "Task",
+    "bpmn:ExclusiveGateway": "Exklusives Gateway",
+    "bpmn:ParallelGateway": "Paralleles Gateway",
+    "bpmn:InclusiveGateway": "Inklusives Gateway",
+    "bpmn:SequenceFlow": "Sequenzfluss",
+    "bpmn:BoundaryEvent": "Grenzereignis"
+  }
+}

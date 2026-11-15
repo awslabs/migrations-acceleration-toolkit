@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "首頁",
+    "myTasks": "我的任務",
+    "migrations": "遷移",
+    "allMigrations": "所有遷移",
+    "admin": "管理",
+    "workflows": "工作流程",
+    "engines": "遷移引擎",
+    "roleTemplates": "遷移角色範本",
+    "versions": "版本",
+    "metrics": "指標",
+    "dashboards": "儀表板",
+    "resources": "資源",
+    "systemAdmin": "系統",
+    "breadcrumbs": "麵包屑導覽"
+  },
+  "actions": {
+    "start": "啟動",
+    "stop": "停止",
+    "reload": "重新載入",
+    "delete": "刪除",
+    "cancel": "取消",
+    "submit": "提交",
+    "back": "返回",
+    "clear": "清除",
+    "refresh": "重新整理",
+    "retry": "重試",
+    "actions": "操作",
+    "viewAll": "檢視全部",
+    "view": "檢視",
+    "create": "建立"
+  },
+  "status": {
+    "ready": "就緒",
+    "updating": "更新中",
+    "stopped": "已停止",
+    "error": "錯誤",
+    "started": "已啟動",
+    "completed": "已完成",
+    "failed": "失敗",
+    "inProgress": "進行中",
+    "running": "執行中",
+    "available": "可用",
+    "loading": "載入中..."
+  },
+  "drawer": {
+    "agentChat": "AI 代理對話",
+    "closeAgentChat": "關閉 AI 代理對話",
+    "openAgentChat": "開啟 AI 代理對話",
+    "resizeAgentChat": "調整 AI 代理對話大小",
+    "help": "說明",
+    "closeHelp": "關閉說明",
+    "openHelp": "開啟說明",
+    "resizeHelp": "調整說明面板大小",
+    "infoFor": "關於{{name}}的資訊"
+  },
+  "filter": {
+    "match": "{{count}} 個符合項目",
+    "match_other": "{{count}} 個符合項目"
+  },
+  "port": {
+    "portNumber": "連接埠 {{port}}",
+    "available": "可用",
+    "notAvailable": "不可用"
+  },
+  "tags": {
+    "keyPlaceholder": "輸入鍵",
+    "valuePlaceholder": "輸入值",
+    "addButton": "新增標籤",
+    "removeButton": "移除",
+    "undoButton": "復原",
+    "undoPrompt": "此標籤將被還原",
+    "loading": "載入中...",
+    "keyHeader": "鍵",
+    "valueHeader": "值",
+    "optional": "選填",
+    "keySuggestion": "自訂標籤鍵",
+    "valueSuggestion": "自訂標籤值",
+    "emptyTags": "尚未新增任何標籤",
+    "tagLimit_one": "您最多可以新增 1 個標籤",
+    "tagLimit_other": "您最多可以新增 {{count}} 個標籤",
+    "tagLimitReached": "您已達到 {{count}} 個標籤的上限。",
+    "tagLimitExceeded": "您已超過 {{count}} 個標籤的上限。",
+    "enteredKeyLabel": "使用「{{key}}」",
+    "enteredValueLabel": "使用「{{value}}」"
+  },
+  "notFound": {
+    "title": "找不到頁面",
+    "header": "找不到該頁面",
+    "description": "連結已過期，或者頁面可能已被移動或刪除。",
+    "goToMigrations": "前往遷移"
+  },
+  "noAccess": {
+    "title": "存取被拒絕",
+    "header": "您無權存取此頁面",
+    "body": "此頁面屬於平台管理。請聯絡 MAT 管理員為您授予權限。"
+  },
+  "permissionStoreUnavailable": {
+    "heading": "角色資料不可用",
+    "description": "無法讀取權限，因此平台會拒絕所有需要權限的操作。完整錯誤請查看後端記錄。",
+    "recovery": "刪除 {{path}} 會重建權限儲存，但自訂角色和角色指派無法復原。"
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "每位登入的使用者都會自動取得此角色。它定義了在授予任何其他角色之前，MAT 中適用的權限。",
+      "system-admin": "超級使用者：可執行所有平台動作，並完全控制所有遷移。",
+      "workflow-manager": "建立、編輯、刪除和執行工作流程。",
+      "migration-manager": "可以建立、啟動、取消和刪除平台上的任何遷移，並檢視全部遷移。",
+      "report-manager": "可以建立、編輯和刪除平台儀表板，並查詢彙總指標。",
+      "migration-admin": "此遷移的超級使用者。可執行所有動作，包括管理其角色。"
+    },
+    "templatePurpose": {
+      "standard": "重現一個標準遷移，將工作分配到已定義的角色上。此範本會作為起點複製到新建的遷移中，您也可以編輯它或新增自己的範本。",
+      "db-migration-roles": "用於資料庫遷移的範本，涵蓋執行引擎工作的專員和簽核審查步驟的審查人。"
+    },
+    "templateRolePurpose": {
+      "migration-operator": "負責執行批次、記錄動作，並保持資源清單為最新。",
+      "reviewer": "只能審查遷移並提供意見。",
+      "read-only": "只能檢視遷移及其進度，不能編輯任何工作。",
+      "db-specialist": "負責執行此遷移的引擎工作、規劃和啟動批次，並維護遷移記錄。"
+    }
+  }
+}

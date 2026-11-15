@@ -1,0 +1,12 @@
+import type { PiletApi } from 'piral';
+import Compute from './compute';
+import Discover from './discover';
+import Process from './process';
+import Review from './review';
+
+export const setup = (app: PiletApi) => {
+  app.registerExtension('<%= enginePrefix %>:compute', Compute);
+  app.registerExtension('<%= enginePrefix %>:discover', Discover);
+  app.registerExtension('<%= enginePrefix %>:processTask', Process);
+  app.registerExtension('<%= enginePrefix %>:review', Review);
+};

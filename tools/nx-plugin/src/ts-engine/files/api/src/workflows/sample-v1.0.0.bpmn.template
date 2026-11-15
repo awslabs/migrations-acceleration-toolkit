@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_1"
+    targetNamespace="http://bpmn.io/schema/bpmn">
+    <bpmn:process id="Process_1" isExecutable="true">
+        <bpmn:startEvent id="StartEvent_1">
+            <bpmn:outgoing>Flow_1</bpmn:outgoing>
+        </bpmn:startEvent>
+        <bpmn:serviceTask id="Task_Compute" name="compute" implementation="<%= enginePrefix %>:compute">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="x">
+                        <camunda:script>data.$input.x</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="y">
+                        <camunda:script>data.$input.y</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:outputParameter name="result" target="result">
+                        <camunda:script>data.Task_Compute.output.result</camunda:script>
+                    </camunda:outputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_1</bpmn:incoming>
+            <bpmn:outgoing>Flow_2</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Task_Compute" />
+        <bpmn:userTask id="Task_Review" name="review result" implementation="<%= enginePrefix %>:review">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="title">Review Computation Result</camunda:inputParameter>
+                    <camunda:inputParameter name="description">
+                        <camunda:script>`The result is ${data.result}`</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_2</bpmn:incoming>
+            <bpmn:outgoing>Flow_3</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Compute" targetRef="Task_Review" />
+        <bpmn:sendTask id="Task_Process" name="process 5s" implementation="<%= enginePrefix %>:processTask"
+            messageRef="Message_<%= enginePrefix %>:processTask_Task_Process">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="durationSeconds">5</camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_3</bpmn:incoming>
+            <bpmn:outgoing>Flow_4</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Review" targetRef="Task_Process" />
+        <bpmn:receiveTask id="Task_ProcessDone" name="processed!" implementation="Task_Process"
+            messageRef="Message_<%= enginePrefix %>:processTask_Task_Process">
+            <bpmn:incoming>Flow_4</bpmn:incoming>
+            <bpmn:outgoing>Flow_5</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_Process" targetRef="Task_ProcessDone" />
+        <bpmn:endEvent id="EndEvent_1">
+            <bpmn:incoming>Flow_5</bpmn:incoming>
+        </bpmn:endEvent>
+        <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_ProcessDone" targetRef="EndEvent_1" />
+    </bpmn:process>
+    <bpmn:message id="Message_<%= enginePrefix %>:processTask_Task_Process"
+        name="Message_<%= enginePrefix %>:processTask_Task_Process" />
+    <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+        <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+            <bpmndi:BPMNShape id="_BPMNShape_StartEvent_1" bpmnElement="StartEvent_1">
+                <dc:Bounds x="179" y="99" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Task_Compute_di" bpmnElement="Task_Compute">
+                <dc:Bounds x="270" y="77" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Task_Review_di" bpmnElement="Task_Review">
+                <dc:Bounds x="430" y="77" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Task_Process_di" bpmnElement="Task_Process">
+                <dc:Bounds x="590" y="77" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Task_ProcessDone_di" bpmnElement="Task_ProcessDone">
+                <dc:Bounds x="750" y="77" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="EndEvent_1_di" bpmnElement="EndEvent_1">
+                <dc:Bounds x="912" y="99" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+                <di:waypoint x="215" y="117" />
+                <di:waypoint x="270" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+                <di:waypoint x="370" y="117" />
+                <di:waypoint x="430" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+                <di:waypoint x="530" y="117" />
+                <di:waypoint x="590" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+                <di:waypoint x="690" y="117" />
+                <di:waypoint x="750" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+                <di:waypoint x="850" y="117" />
+                <di:waypoint x="912" y="117" />
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</bpmn:definitions>

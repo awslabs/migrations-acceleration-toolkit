@@ -1,0 +1,9 @@
+{
+  "generators": {
+    "ts#engine": {
+      "factory": "./src/ts-engine/generator",
+      "schema": "./src/ts-engine/schema.json",
+      "description": "Scaffold a MAT engine with tRPC API, Piral pilet, MCP server, and Docker container"
+    }
+  }
+}

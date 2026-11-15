@@ -1,0 +1,56 @@
+{
+  "pageTitle": "System",
+  "pageDescription": "Manage system administrative tasks and settings",
+  "tabs": {
+    "credentials": "Manage credentials",
+    "systemRoles": "Roles"
+  },
+  "credentials": {
+    "title": "Kiro CLI credentials",
+    "description": "Enter your Kiro API key to enable AI features. Generate an API key at app.kiro.dev.",
+    "noCredentials": "No Kiro API key configured yet.",
+    "apiKeyLabel": "API key",
+    "apiKeyPlaceholder": "Enter your Kiro API key",
+    "apiKeyDescription": "Paste the API key generated from app.kiro.dev",
+    "saveButton": "Save API key",
+    "configured": "API key is configured",
+    "notConfigured": "API key not configured",
+    "validationEmpty": "API key cannot be empty"
+  },
+  "systemRoles": {
+    "title": "System roles",
+    "description": "Platform-wide roles and permissions. All roles other than Users are defined in the code and are non-editable.",
+    "membersTitle": "Role holders",
+    "membersHint": "Grant or revoke a system role to or from a user. A user with no system role can be granted roles inside an individual migration.",
+    "columns": {
+      "role": "Role",
+      "description": "Purpose",
+      "permissions": "Permissions",
+      "holders": "Holders",
+      "user": "User"
+    },
+    "selectRole": "Choose a role",
+    "selectUser": "Choose a user",
+    "grant": "Grant role",
+    "revoke": "Revoke",
+    "noRoles": "No system roles found.",
+    "noMembers": "No user holds a system role yet.",
+    "loadingRoles": "Loading roles",
+    "loadingMembers": "Loading role holders",
+    "directoryPartial": "Cannot read the user directory, so this list shows only users who have signed into MAT before.",
+    "groupMappingsTitle": "Roles from identity-provider groups",
+    "groupMapping": "Members of the {{group}} group hold {{role}}. You cannot revoke roles allocated from a group.",
+    "everyone": "Everyone",
+    "editPermissions": "Edit permissions",
+    "codeOwned": "Defined in code",
+    "editHeader": "Permissions of \"{{role}}\"",
+    "editIntro": "Every signed-in user holds the \"{{role}}\" role, so these permissions apply to all users.",
+    "baselineHint": "Mandatory for every signed-in user to create their own migration. These permissions cannot be removed.",
+    "permissionsPlaceholder": "Choose permissions",
+    "cancel": "Cancel",
+    "save": "Save",
+    "alwaysGranted": "Always granted",
+    "addedPermissions": "Additional permissions",
+    "addedHint": "Selected permissions apply to every signed-in user."
+  }
+}

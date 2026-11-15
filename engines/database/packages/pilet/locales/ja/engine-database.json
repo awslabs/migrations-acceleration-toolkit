@@ -1,0 +1,1707 @@
+{
+  "common": {
+    "actions": "アクション",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "close": "閉じる",
+    "edit": "編集",
+    "submit": "送信",
+    "reset": "リセット",
+    "proceed": "続行",
+    "approve": "承認",
+    "reject": "拒否",
+    "view": "表示",
+    "yes": "はい",
+    "no": "いいえ",
+    "none": "なし",
+    "database": "データベース",
+    "included": "含む",
+    "loading": "読み込み中...",
+    "errorLoadingTask": "タスクの読み込みエラー",
+    "noTaskFound": "タスクが見つかりません",
+    "stepCompleted": "ステップ完了",
+    "reviewSubmitted": "レビュー送信済み",
+    "errorLoadingGuidance": "ガイダンスの読み込みエラー",
+    "noGuidanceAvailable": "利用可能なガイダンスはありません。",
+    "editRecordAriaLabel": "レコードを編集",
+    "viewRecordAriaLabel": "レコードの詳細を表示",
+    "includedInMigrationAriaLabel": "マイグレーションに含まれています",
+    "includeInMigrationAriaLabel": "マイグレーションに含める",
+    "skippedRows": {
+      "header": "{{count}} 行を取り込みませんでした",
+      "body": "ほかの行は取り込みました。CSV で次の行を直して、もう一度アップロードしてください:"
+    },
+    "renamedRows": {
+      "header": "{{count}} 件の Database Identifier を変更しました",
+      "body": "Database Identifier にはスラッシュを使えないため、アンダースコアに置き換えました。DB は新しい名前で一覧に入っています:"
+    },
+    "guidanceCopy": {
+      "copyCode": "コードをコピー",
+      "copyCommand": "コマンドをコピー",
+      "copied": "コピーしました",
+      "copyFailed": "コピーできませんでした"
+    }
+  },
+  "stages": {
+    "discovery": "ディスカバリ",
+    "assessment": "アセスメント",
+    "reviewAssessmentIssues": "課題の対応",
+    "reviewRecommendations": "推奨事項のレビュー",
+    "generateIac": "IaC 生成",
+    "deployInfrastructure": "インフラストラクチャのデプロイ",
+    "migrateData": "データ移行",
+    "testAndValidate": "テストと検証"
+  },
+  "migrationProgress": {
+    "label": "マイグレーション進捗",
+    "description": "データベースマイグレーションワークフローの進捗状況"
+  },
+  "inventoryTable": {
+    "loadingText": "インベントリデータを読み込み中...",
+    "noInventoryData": "インベントリデータがありません",
+    "commaSeparatedValues": "カンマ区切りの値",
+    "enterField": "{{label}}を入力",
+    "selectPlaceholder": "オプションを選択",
+    "tabs": {
+      "generalInfo": "一般情報",
+      "performance": "パフォーマンス",
+      "questionnaire": "ユーザーアンケート",
+      "features": "機能",
+      "compatibility": "互換性",
+      "annotationData": "アノテーションデータ"
+    }
+  },
+  "editModal": {
+    "defaultHeader": "インベントリレコードの編集",
+    "annotations": "アノテーション",
+    "annotationsDescription": "ユーザーが追加したアノテーションフィールドです。",
+    "addAnnotationField": "アノテーションフィールドを追加",
+    "removeAnnotationField": "アノテーションフィールドを削除",
+    "noAnnotationFields": "アノテーションフィールドがありません。「アノテーションフィールドを追加」を選択して作成してください。",
+    "fieldName": "フィールド名",
+    "fieldNamePlaceholder": "フィールド名を入力",
+    "fieldValue": "値",
+    "fieldValuePlaceholder": "値を入力",
+    "validation": {
+      "fieldNameRequired": "フィールド名は必須です",
+      "fieldNameTooLong": "フィールド名は64文字以内にしてください",
+      "fieldNameInvalidChars": "フィールド名には文字、数字、スペース、ハイフン、アンダースコアのみ使用できます",
+      "fieldNameConflictsBuiltIn": "この名前は組み込みフィールドと競合しています",
+      "fieldNameAlreadyInUse": "このフィールド名はすでに使用されています",
+      "commentRequired": "変更を保存するにはコメントが必要です"
+    },
+    "commentLabel": "編集コメント",
+    "commentDescription": "この変更の理由を入力してください。",
+    "commentPlaceholder": "この変更を行う理由を説明してください...",
+    "tabs": {
+      "recommendations": "レコメンデーション"
+    },
+    "saveFailed": "変更を保存できませんでした"
+  },
+  "viewModal": {
+    "defaultHeader": "レコードの表示",
+    "annotations": "アノテーション",
+    "annotationsDescription": "ユーザーが追加したアノテーションフィールドです。"
+  },
+  "tagEditor": {
+    "keyPlaceholder": "タグを入力",
+    "valuePlaceholder": "値を入力（任意）",
+    "addButton": "タグを追加",
+    "removeButton": "削除",
+    "undoButton": "元に戻す",
+    "undoPrompt": "このタグは復元されます",
+    "loading": "読み込み中...",
+    "keyHeader": "タグ",
+    "valueHeader": "値",
+    "optional": "任意",
+    "keySuggestion": "カスタムタグ",
+    "valueSuggestion": "カスタム値",
+    "emptyTags": "タグはまだ追加されていません",
+    "tagLimit": "あと{{count}}個のタグを追加できます。",
+    "tagLimit_one": "あと1個のタグを追加できます。",
+    "tagLimitReached": "タグの上限（{{count}}個）に達しました。",
+    "tagLimitExceeded": "タグは最大 {{count}} 個まで追加できます。別のタグを追加するには、既存のタグを削除してください。",
+    "enteredKeyLabel": "「{{key}}」を使用",
+    "enteredValueLabel": "「{{value}}」を使用"
+  },
+  "discovery": {
+    "noTaskMessage": "このトークンに対応するディスカバリタスクが見つかりません。",
+    "inventorySubmitted": "インベントリ送信済み",
+    "inventorySubmittedMessage": "このインベントリはレビューのために送信されました。リビジョン: {{revision}}",
+    "databaseInventory": "データベースインベントリ",
+    "databaseInventoryReadOnly": "データベースインベントリ（読み取り専用）",
+    "uploadCsv": "CSV アップロード",
+    "submitInventory": "インベントリを送信",
+    "uploadPrompt": "CSV または XLSX スプレッドシートをアップロードして開始してください。",
+    "supportedFormats": "対応フォーマット: .csv, .xlsx",
+    "uploadError": "アップロードに失敗しました: {{message}}",
+    "xlsxNotSupported": "XLSX ファイルはまだサポートされていません。先に CSV に変換してください。",
+    "downloadTemplate": "CSVテンプレートをダウンロード",
+    "formatInstructions": "入力 CSV には、インスタンスレベル、データベースレベル、およびデータベース機能の収集スクリプトからの統合データが含まれている必要があります。下のコレクターを使用してスクリプトを実行し統合ファイルを生成するか、必要な列を含む単一の CSV に手動で結合してください。",
+    "conflictAlertHeader": "未解決の競合",
+    "conflictAlertMessage": "インベントリデータに未解決のフィールド競合があります。琥珀色でハイライトされているフィールドは手動で編集されましたが、その後ファイルアップロードによって上書きされました。ハイライトされたセルを選択して値を決定し、送信前にすべての競合を解決してください。",
+    "uploadCsvComment": "CSV アップロード — コメントを追加",
+    "uploadingFile": "ファイル: {{fileName}}",
+    "uploadCommentLabel": "アップロードコメント",
+    "uploadCommentDescription": "このアップロードの理由を入力してください。",
+    "uploadCommentPlaceholder": "このファイルをアップロードする理由を説明してください...",
+    "uploadCommentRequired": "アップロードするにはコメントが必要です",
+    "fileUpload": {
+      "uploadButtonText": "ファイルを選択",
+      "uploadButtonTextMultiple": "ファイルを選択",
+      "dropzoneText": "ファイルをドロップしてアップロード",
+      "dropzoneTextMultiple": "ファイルをドロップしてアップロード",
+      "removeFileAriaLabel": "ファイル {{index}} を削除",
+      "limitShowFewer": "表示を減らす",
+      "limitShowMore": "もっと表示",
+      "errorIconAriaLabel": "エラー"
+    }
+  },
+  "reviewInventory": {
+    "noTaskMessage": "このトークンに対応するインベントリレビュータスクが見つかりません。",
+    "inventoryApproved": "インベントリ承認済み",
+    "inventoryRejected": "インベントリ拒否済み",
+    "decidedAt": "決定日時: {{date}}",
+    "reviewDatabaseInventory": "データベースインベントリのレビュー",
+    "reviewMessage": "レビューメッセージ",
+    "reviewMessageDescription": "承認または拒否の理由をメッセージで入力してください。拒否の場合、メッセージは必須です。",
+    "reviewMessagePlaceholder": "承認または拒否の理由を入力...",
+    "approveSuccess": "インベントリが正常に承認されました。",
+    "approveFailed": "承認に失敗しました: {{message}}",
+    "rejectSuccess": "インベントリが拒否されました。ディスカバリステップが再実行されます。",
+    "rejectFailed": "拒否に失敗しました: {{message}}",
+    "rejectValidation": "拒否の理由を入力してください。",
+    "defaultApproveMessage": "承認済み"
+  },
+  "assessment": {
+    "progressLabel": "アセスメント進捗",
+    "progressDescription": "データベースインベントリレコードをアセスメント中...",
+    "progressInfo": "{{progress}}% 完了",
+    "completed": "完了",
+    "incomplete": "未完了",
+    "pendingAssessment": "評価待ち",
+    "completeMessage": "アセスメント完了 — {{successCount}}件成功、{{failureCount}}件失敗",
+    "failed": "アセスメント失敗",
+    "resultsHeader": "アセスメント結果",
+    "resultsDescription": "すべてのデータベースのアセスメント結果の読み取り専用ビューです。",
+    "loadingResults": "アセスメント結果を読み込み中...",
+    "noResults": "アセスメント結果がありません",
+    "viewRecordDetails": "レコードの詳細を表示",
+    "assessmentEventTrail": "アセスメントイベント履歴"
+  },
+  "reviewAssessment": {
+    "reportTitle": "データベース移行アセスメントレポート",
+    "noTaskMessage": "このトークンに対応するアセスメントレビュータスクが見つかりません。",
+    "submittedMessage": "このレビューは送信済みです。",
+    "submittedEditedMessage": "インベントリが編集されました — 再アセスメントが実行されます。",
+    "submittedProceedMessage": "アセスメントが完了しました。ウェーブの計画に進むか、タスクボードでウェーブを開始して IaC 生成を開始してください。",
+    "goToPlanWaves": "ウェーブの計画に進む",
+    "goToTaskBoard": "タスクボードへ移動",
+    "generatingReport": "推奨レポートを生成中",
+    "generatingReportDescription": "アセスメント結果を分析し、推奨事項を作成しています。数分かかる場合があります。",
+    "errorLoadingReport": "レポートの読み込みエラー",
+    "noReportAvailable": "レポートはまだ利用できません。",
+    "exportResults": "CSVにエクスポート",
+    "undoEdits": "編集を元に戻す",
+    "reAssess": "再アセスメント",
+    "finalizeAssessment": "アセスメントを確定",
+    "resultsHeader": "アセスメント結果",
+    "resultsHeaderReadOnly": "アセスメント結果（読み取り専用）",
+    "editRecord": "レコードを編集"
+  },
+  "pricingCalculator": {
+    "columnHeader": "AWS Pricing Calculator",
+    "open": "Pricing Calculator で開く",
+    "openAriaLabel": "この推奨事項を AWS Pricing Calculator で開く",
+    "fallbackNotice": "事前入力されたリンクを生成できませんでした。空の AWS Pricing Calculator を開くので、値を手動で入力してください。",
+    "loadingTab": "AWS Pricing Calculator を開いています…"
+  },
+  "reviewAssessmentIssues": {
+    "noTaskMessage": "このトークンに対応するアセスメント課題レビュータスクが見つかりません。",
+    "submittedMessage": "このレビューは送信済みです。リビジョン: {{revision}}",
+    "itemsToResolve": "解決が必要な項目",
+    "itemsToResolveReadOnly": "解決が必要な項目（読み取り専用）",
+    "itemsToResolveDescription": "続行する前に、これらのデータベースアセスメントの問題を解決してください。除外することもできます。",
+    "noItemsToResolve": "解決が必要な項目はありません",
+    "otherResultsHeader": "その他のアセスメント結果",
+    "otherResultsDescription": "このタスクのフィルターに一致しないその他のデータベースのアセスメント結果です。これらは読み取り専用です。",
+    "noOtherResults": "その他のアセスメント結果はありません",
+    "assessmentStatusReason": "アセスメントステータスの理由",
+    "editInventoryRecord": "インベントリレコードを編集",
+    "excludeIncompleteAssessments": "未完了のアセスメントを除外",
+    "confirmReassessHeader": "未完了のアセスメントを除外しますか?",
+    "confirmReassessMessage": "アセスメントが未完了のデータベースが残っています。未完了のすべてのデータベースを今回の再アセスメントから除外しますか?"
+  },
+  "configureExecutionSettings": {
+    "title": "データ移行",
+    "noTaskMessage": "このトークンのデータ移行設定タスクが見つかりません。",
+    "noDatabases": "このウェーブには、評価済みのデータベースがありません。設定することは無いので、そのまま送信してください。",
+    "description": "この設定は、インフラの生成とデータの移行に使われます。",
+    "submittedHeader": "データ移行の設定を送信しました",
+    "columns": {
+      "path": "移行パス",
+      "recommendReason": "推奨理由",
+      "targetRegion": "ターゲットリージョン",
+      "executionMode": "ハイブリッドデータ移行",
+      "cdcLagMax": "最大 CDC ラグ (秒)",
+      "cdcLagSustained": "CDC ラグの継続時間 (分)",
+      "targetAwsAccountId": "ターゲット AWS アカウント ID",
+      "targetVpcCidr": "ターゲット VPC の範囲",
+      "backupTo": "バックアップ先",
+      "sourceBackupFolder": "ソースのバックアップフォルダー",
+      "logBackupInterval": "ログバックアップの間隔 (分)",
+      "wave": "ウェーブ"
+    },
+    "backupTo": {
+      "sourceDisk": "ソースのディスク",
+      "s3": "S3 (SQL Server 2022 以降)"
+    },
+    "path": {
+      "oracleDataPump": "DataPump のみ",
+      "oracleDataPumpAndDmsCdc": "DataPump + DMS",
+      "sqlServerNativeBackupRestore": "ネイティブのバックアップと復元",
+      "sqlServerManual": "手動"
+    },
+    "executionMode": {
+      "hybrid": "はい",
+      "dba": "いいえ"
+    },
+    "notUsedWithoutCdc": "CDC なしでは使いません",
+    "targetAwsAccountIdInvalid": "12 桁の数字で入力してください。",
+    "targetVpcCidrInvalid": "/16 から /21 のプライベート範囲を、先頭アドレスで指定してください (例: 10.1.0.0/16)。",
+    "targetAwsAccountIdRequired": "送信する前に、ハイブリッドデータ移行が「はい」のすべてのデータベースと、ネイティブのバックアップと復元で移行するすべてのデータベースにターゲット AWS アカウント ID を入力してください。",
+    "help": {
+      "executionMode": "Oracle: 「はい」では、MAT がデータベースをエクスポートして RDS にインポートし、CDC を設定して実行します。「いいえ」では、移行の手順はすべて手動で行います。ネイティブのバックアップと復元で移行する SQL Server: 「はい」では、MAT がソースにログインして自らバックアップを取得します。「いいえ」では、MAT が示すコマンドでお客様がバックアップを取得します。どちらの場合も、MAT がサーバーを確認し、バックアップを RDS に復元し、切り替えまでログを復元して、復元を完了します。それ以外の SQL Server の移行方法は手動のため、常に「いいえ」です。",
+      "cdcLagMax": "ソース データベースと RDS のあいだの遅延が、この秒数以下なら追いついているとみなします。「カットオーバー準備状況を評価する」のレポートで確認します (DataPump + DMS CDC のみ)。",
+      "cdcLagSustained": "遅延が最大 CDC ラグ以下の状態がこの時間続くと、レプリケーションを安定と報告します。0 にすると最新の値だけを確認します。",
+      "targetAwsAccountId": "生成された IaC がターゲットの RDS を作成する AWS アカウントです。MAT は IaC が作成するロールを使ってこのアカウントにサインインし、自動の移行手順を実行します。ネイティブのバックアップと復元では、生成されるコマンドがこのアカウントのバケットとロールも指定するため、誰が移行を実行する場合でも必要です。",
+      "targetVpcCidr": "生成された IaC がターゲットデータベース用に作成する VPC のアドレス範囲です (例: 10.1.0.0/16)。MAT が VPC ピアリング経由でデータベースに接続できるよう、MAT の VPC や他のデータベースの VPC と重複してはいけません。また、切り替え後にアプリケーションが接続できるよう、お客様のネットワークとも重複してはいけません。MAT は空いている範囲を提案します。ネットワークで使用中の範囲はネットワークチームが把握しています。IaC のデプロイ後に変更すると、VPC とその中のデータベースが置き換えられます。",
+      "backupTo": "SQL Server のネイティブのバックアップと復元のみ。ソースのディスク: バックアップはソースサーバー上のフォルダーに書き込まれ、MAT が示すアップロードコマンドをスケジュールして S3 にコピーします。S3: SQL Server 2022 以降が、生成された IaC が作成するアクセスキーを使ってバックアップを S3 に直接書き込むため、手動でアップロードするものはありません。セットアップスクリプトでキーを一度貼り付けてください。",
+      "sourceBackupFolder": "SQL Server のネイティブのバックアップと復元のみ。ソースサーバー上でバックアップを書き込むフォルダーです (例: D:\\Backups)。MAT が提示するバックアップとアップロードのコマンドに使われます。",
+      "logBackupInterval": "SQL Server のネイティブバックアップと復元のみ。ソースのログバックアップジョブが各データベースのトランザクションログをバックアップする頻度と、新しいバックアップを S3 にアップロードする頻度です。MAT が各バックアップを RDS に復元します。間隔を短くすると、切り替え時に復元する量が少なくなります。",
+      "wave": "データベースを、まだ始めていない別のウェーブか、最後に作る新しいウェーブに移します。移した先のウェーブは自動では始まりません。設定はそのまま移した先に引き継がれます。"
+    },
+    "recommendReason": {
+      "tablesWithoutPk": "主キーのないテーブルが {{count}} 件あり、DMS CDC では確実にレプリケーションできないため、MAT はこの移行を自動では実行しません。インフラストラクチャのデプロイの後、手動の手順に従ってください。",
+      "sqlServerManual": "MAT が自動化する SQL Server の移行はネイティブのバックアップと復元のみのため、このサーバーはお客様が移行します。",
+      "dmsUnsupportedTypes": "DMS が複製しない型 (BFILE、ROWID、UROWID、ANYDATA、REF、ユーザー定義型) の列を持つテーブルが {{count}} 件あり、DMS CDC ではその列が NULL になるため、MAT はこの移行を自動では実行しません。インフラストラクチャのデプロイの後、手動の手順に従ってください。",
+      "dmsUnsupportedTypesNotCollected": "DMS が複製しない型の列を持つテーブルがあるかを確かめていない (棚卸しがこの確認より前のもの、または数が空欄) ため、MAT はこの移行を自動では実行しません。データを収集し直して確かめるか、インフラストラクチャのデプロイの後、手動の手順に従ってください。"
+    },
+    "mixedExecutionModes": "1 つのウェーブの Oracle データベースで、ハイブリッドデータ移行の「はい」と「いいえ」を混在させることはできません。「ウェーブ」の列で、どちらかの Oracle データベースを別のウェーブに移してください。",
+    "notUsed": "使いません",
+    "notUsedWithS3": "S3 では使いません",
+    "s3LinuxRestartWarning": "Linux では、S3 を使うには SQL Server を 1 回再起動する必要があり、ダウンタイムが発生します。",
+    "sourceBackupFolderRequired": "送信する前に、ソースのディスクにバックアップするすべての SQL Server データベースに、ソースのバックアップフォルダーを入力してください。",
+    "sourceBackupFolderInvalid": "Linux では / で、Windows ではドライブ文字または \\\\ で始めてください (例: /var/opt/mssql/backup、D:\\Backups)。ASCII の英字、数字、スペース、および _ . : ( ) - のみを使用し、フォルダーの区切りには Linux では /、Windows では \\ を使用してください。",
+    "rerun": {
+      "description": "この Wave は以前に実行されています。前回の記録がある DB には、どこで止まったかが出ます。DB ごとに、そこから続けるか、最初からやり直すか、今回の実行から外すかを選んでください。",
+      "columns": {
+        "previous": "前回の結果",
+        "next": "今回の操作"
+      },
+      "notRunYet": "まだ実行していません",
+      "choice": {
+        "continue": "続きから",
+        "restart": "最初から",
+        "exclude": "除外"
+      },
+      "excludesAll": "Wave に DB を 1 つ以上残してください。すべて除外すると、実行するものがありません。",
+      "pathAContinue": "{{dbs}}: 前回の実行の後でソースのアプリケーションを再開した場合は「最初から」を選んでください。そのとき Export したデータは、もうソースと一致しません。",
+      "pathChanged": "{{dbs}} は前回の実行の後で移行戦略または Hybrid データ移行の設定が変わり、移行の経路が変わっています。「最初から」を選ぶか、設定を元に戻して続きから進めてください。",
+      "targetLoaded": "{{dbs}} は前回の実行で、ターゲットの RDS インスタンスにデータが入っています。Import は既存の表の上には取り込まないので、その前にターゲットのスキーマを削除してください。",
+      "cdcRunning": "{{dbs}} は前回の実行の DMS レプリケーションタスクがまだ動いています。DMS コンソールか aws dms stop-replication-task で停止してください。",
+      "sqlServerTargetLoaded": "{{dbs}} には、前回の実行で作られたデータベースが RDS ターゲット上にあります。「RDS への復元」の前に削除してください。既存のデータベースの上には復元しません。",
+      "sqlServerJobRunning": "{{dbs}}: 前回の実行の MAT のログバックアップジョブがソースで動き続けています。「最初から」を選ぶと置き換えられます。除外したサーバーでは、SQL Server エージェントで削除するまで残ります。",
+      "finishedContinue": "{{dbs}} は前回の実行で完了しており、「続きから」ではターゲットはそのままです。その後ソースでアプリケーションを再開した場合は「最初から」を選んでください。その後に書き込まれた内容はターゲットにありません。"
+    },
+    "mixedPaths": "このウェーブには DataPump のみのデータベースと DataPump + DMS のデータベースが混ざっています。DataPump のみのデータベースは、DataPump + DMS のデータベースの切り替えを待ちます。その間、ソースのアプリケーションは止まったままです。どちらかを別のウェーブに移すことを検討してください。",
+    "wave": {
+      "keep": "このウェーブのまま",
+      "newWave": "＋ 新しいウェーブに移す",
+      "newWaveName": "新しいウェーブ",
+      "notStarted": "未開始",
+      "counts": "未開始・ハイブリッド はい {{hybrid}} / いいえ {{manual}} / 未設定 {{unset}}",
+      "cdcRunning": "前回の実行の変更の同期がまだ動いています。代わりに「最初から」か「除外」を選んでください。",
+      "mixesDestination": "{{name}} には、ハイブリッドデータ移行が「{{mode}}」のデータベースがあります。移した先で解消する必要があります。",
+      "moved": "別のウェーブに移しました",
+      "movesAll": "ウェーブにデータベースを 1 つ以上残してください。すべて移すと、実行するものがありません。",
+      "submittedMoves": "移しました: {{moves}}。移した先のウェーブは自動では始まりません。ウェーブ計画から開始してください。",
+      "confirm": {
+        "header": "データベースを別のウェーブに移しますか？",
+        "stay": "このウェーブのまま: {{dbs}}",
+        "move": "移す: {{moves}}",
+        "note": "移したデータベースは、このウェーブでは移行しません。移した先のウェーブは自動では始まりません。",
+        "proceed": "移して送信"
+      },
+      "sqlServerJobRunning": "このサーバーのソースで、前回の実行の MAT のログバックアップジョブが動き続けています。代わりに「最初から」か「除外」を選んでください。"
+    }
+  },
+  "generateIac": {
+    "generatingHeader": "Infrastructure as Code を生成中",
+    "progressLabel": "IaC 生成の進捗",
+    "generationFailed": "生成に失敗しました",
+    "generationComplete": "生成が完了しました",
+    "failedHeader": "生成失敗",
+    "failedMessage": "IaC 生成中にエラーが発生しました。ログを確認してください。",
+    "statusInitializing": "初期化中...",
+    "statusLoadingData": "アセスメントデータを読み込み中...",
+    "statusGeneratingStacks": "CDK スタックを生成中...",
+    "statusCreatingArchive": "アーカイブを作成中...",
+    "statusFinalizing": "最終処理中...",
+    "completeStatus": "IaC 生成完了",
+    "downloadZip": ".zip をダウンロード",
+    "filesGenerated": "{{project}} に {{count}} 個のファイルが生成されました"
+  },
+  "reviewRefineIac": {
+    "agentWorking": "AI エージェント処理中...",
+    "agentComplete": "AI エージェント完了",
+    "agentError": "AI エージェントエラー",
+    "closeAgentPanel": "AI パネルを閉じる",
+    "waitingForAgent": "エージェントの出力を待機中...",
+    "errorLoadingTask": "IaC のレビューと調整タスクの状態を読み込めませんでした。",
+    "submittedMessage": "調整済みの IaC が送信されました。次のステップに進みます。",
+    "tipHeader": "ヒント",
+    "tipMessage": "チャットアシスタントを通じて、AI エージェントに生成された IaC コードの調整を依頼できます。エージェントはファイルの変更、リソースの追加、設定の変更などを行うことができます。",
+    "agentModifyingFiles": "AI エージェントがファイルを変更中 — 編集は無効です",
+    "filesDescription": "{{project}} に {{count}} 個のファイル — 以下のファイルを編集し、準備ができたら送信してください",
+    "resetToOriginal": "オリジナルにリセット",
+    "reviewRefineIac": "IaC のレビューと調整",
+    "resetConfirmHeader": "オリジナルにリセット",
+    "resetConfirmMessage": "すべての編集を破棄し、生成された元の IaC を復元します。この操作は元に戻せません。",
+    "submitConfirmHeader": "IaC を送信",
+    "submitConfirmMessage": "調整済みの IaC を送信して次のステップ（インフラストラクチャのデプロイ）に進みます。生成されたコードを確認し、問題がないことを確認してください。",
+    "tabs": {
+      "code": "コード",
+      "architecture": "アーキテクチャ"
+    }
+  },
+  "deployInfrastructure": {
+    "errorLoadingTask": "インフラストラクチャのデプロイタスクの状態を読み込めませんでした。",
+    "completedMessage": "インフラストラクチャのデプロイが完了しました。次のステップに進みます。",
+    "header": "インフラストラクチャのデプロイ",
+    "check": {
+      "header": "DB ごとのデプロイ状況",
+      "description": "各 DB のターゲットのアカウントで MAT が見つけたもの（RDS のスタックとエンドポイント、Source DB secret が登録済みか）です。後で Export と Import が読むものと同じです。",
+      "checkedAt": "{{time}} に確認しました。デプロイや修正をしたら、もう一度確認してください。",
+      "button": "デプロイ結果を確認する",
+      "failed": "デプロイ状況を確認できませんでした",
+      "problemsHeader": "準備ができていない DB が {{count}} 件あります",
+      "problemsBody": "このまま続行することもできますが、足りないものを使うステップで、その DB は失敗します。今のうちに直すほうが安く済みます。DataPump だけで移行する DB では、エクスポートの前にアプリケーションを止めるためです。",
+      "dbaMode": "DBA モード: MAT は接続しません",
+      "column": {
+        "account": "ターゲットの AWS アカウント",
+        "stack": "スタック",
+        "result": "結果",
+        "endpoint": "エンドポイント",
+        "sourceSecret": "Source DB secret"
+      },
+      "result": {
+        "ready": "準備完了",
+        "problem": "準備ができていません",
+        "notChecked": "確認しません（DBA モード）"
+      },
+      "step": {
+        "account": "ターゲットの AWS アカウント ID がありません",
+        "assumeRole": "MAT がアカウントのロールを引き受けられません",
+        "stack": "スタックが見つかりません",
+        "outputs": "スタックにエンドポイントがありません",
+        "sourceSecret": "Source DB secret が登録されていません"
+      },
+      "secret": {
+        "populated": "登録済み",
+        "placeholders": "placeholder のまま",
+        "missing": "見つかりません",
+        "unreadable": "読めませんでした"
+      }
+    }
+  },
+  "dataMigration": {
+    "errorLoadingTask": "データ移行タスクの状態を読み込めませんでした。",
+    "completedMessage": "データ移行が完了しました。次のステップに進みます。",
+    "header": "データ移行"
+  },
+  "testValidate": {
+    "errorLoadingTask": "テストと検証タスクの状態を読み込めませんでした。",
+    "completedMessage": "テストと検証が完了しました。マイグレーションワークフローが完了しました。",
+    "header": "テストと検証"
+  },
+  "executionTask": {
+    "user": {
+      "autoProceeded": "このステップが始まった時点で対象の DB が無かったため、自動で先へ進みました。",
+      "dbaRunsThis": "このステップはお客様が実施し、完了後に次へ進みます。",
+      "stateMissing": "このタスクの状態が MAT に記録されていないため、この画面から完了させることはできません。以下の手順は引き続き有効です。通常はタスクが開始前に失敗したことを意味します。データベースエンジンのコンテナログを確認してください。",
+      "completedMessage": "このステップは完了しました。移行は次のタスクに進んでいます。",
+      "proceedFailed": "このステップを完了できませんでした",
+      "lastAttemptFailed": "前回の試行は失敗しました",
+      "inputHeader": "入力"
+    },
+    "async": {
+      "matRunsThis": "このステップは MAT が実行します。お客様の操作は不要です。",
+      "runningHeader": "実行中",
+      "runningMessage": "MAT がこのステップを実行しています。状態は自動的に更新されます。このページを開いたままにしても、後で戻ってきても構いません。",
+      "completedHeader": "ステップ完了",
+      "completedMessage": "このステップは完了しました。移行は次のタスクに進んでいます。",
+      "failedHeader": "このステップは失敗しました",
+      "failedNoMessage": "理由が記録されずにタスクが失敗しました。データベースエンジンのコンテナログを確認してください。",
+      "importStartedWarning": "失敗した時点でインポートは開始済みでした。ターゲットのスキーマが部分的にロードされている可能性があります。そのまま再実行せず、下記のリカバリ手順を先に確認してください。",
+      "recoveryHeader": "この失敗で移行が終わるわけではありません。",
+      "recoveryRetry": "MAT はウェーブを破棄せず、修正すべき点を示すステップ（このステップの直前のステップ、または修正して再試行するステップ）に案内します。上のメッセージが示す原因を解消し、そのステップで「続行」をクリックすれば、このステップをもう一度実行できます。",
+      "recoveryRerunWave": "実行インスタンスが終了すると（戻り先の無いステップが失敗した、または Wave のすべての DB が除外された）、移行のタスクボードでウェーブは「失敗」と表示されます。これも復旧可能で、移行を最初からやり直す必要はありません。タスクボードの「ウェーブを再実行」は、ワークフローの先頭から新しい実行インスタンスを開始し、この移行のインベントリ・認証情報・生成済み IaC をそのまま再利用します。DB ごとに完了済みのステップは再実行しません。再実行の最初のタスクに DB ごとの前回の結果が出るので、続きから・最初から・除外を選べます。最初からやり直す前に、下記のこのタスクのガイダンスを読んでください。ターゲットへの書き込みを開始済みのステップは、そのまま再実行して安全とは限りません。",
+      "stateUnavailable": "状態を取得できません",
+      "stateUnavailableDetail": "このタスクの状態はまだ記録されていません。タスク開始直後であれば正常です。解消しない場合は、状態を記録する前にタスクが失敗した可能性があります。データベースエンジンのコンテナログを確認してください。",
+      "status": {
+        "pending": "待機中",
+        "running": "実行中",
+        "completed": "完了",
+        "failed": "失敗"
+      }
+    },
+    "databases": {
+      "header": "この Wave のデータベース",
+      "description": "このステップが対象とするデータベースごとに、次にどうするかを決めてください。Wave は全データベースの判断がそろってから、一緒に先へ進みます。",
+      "descriptionCompleted": "このステップで、データベースごとに決めた内容です。",
+      "asyncHeader": "データベース",
+      "column": {
+        "database": "データベース",
+        "path": "Path",
+        "mode": "モード",
+        "status": "状態",
+        "previous": "直近のエラー",
+        "decision": "判断",
+        "attempts": "試行回数",
+        "elapsed": "経過時間",
+        "message": "メッセージ"
+      },
+      "path": {
+        "A": "DataPump のみ",
+        "B": "DataPump + DMS",
+        "mat-backs-up": "ネイティブバックアップ (MAT)",
+        "you-back-up": "ネイティブバックアップ (お客様)",
+        "other": "別の方法"
+      },
+      "mode": {
+        "hybrid": "Hybrid",
+        "dba": "DBA"
+      },
+      "status": {
+        "applies": "このステップの対象",
+        "retrying": "戻ってきました: {{step}} が失敗",
+        "notOnPath": "このステップの Path ではない",
+        "notDue": "このステップでは作業なし",
+        "excluded": "除外済み",
+        "excludedAt": "{{step}} で除外"
+      },
+      "stepStatus": {
+        "pending": "待機中",
+        "running": "実行中",
+        "succeeded": "成功",
+        "failed": "失敗",
+        "skipped": "スキップ"
+      },
+      "decision": {
+        "completed": "続行",
+        "retry": "再試行",
+        "excluded": "Wave から除外",
+        "refresh": "もう一度 Export する",
+        "waive": "レポートなしで続行"
+      },
+      "refreshNote": "{{dbs}} はもう一度 Export と Import を行います。Import は既存の表の上には取り込まないので、その前にターゲットのスキーマを削除してください。",
+      "refreshWaitNote": "承認した DB は、これらが戻るまでここで待ちます。",
+      "decisionFor": "{{db}} の判断",
+      "importStarted": "Import は開始済みです。再試行の前にターゲットのスキーマを削除してください",
+      "exclude": {
+        "header": "{{db}} をこの Wave から除外しますか?",
+        "body": "この Wave の今回の実行では、以降のステップは {{db}} に対して実行されません。この実行の中では取り消せません。Wave を再実行すると戻せます。",
+        "leftBehindHeader": "AWS 上に作られたものは、MAT は消さずに残します",
+        "targetLoaded": "このデータベースのデータは、すでにターゲットの RDS インスタンスに Import されています。残さない場合は、ターゲットのスキーマを手動で削除してください。",
+        "cdcRunning": "このデータベースの DMS レプリケーションタスクはまだ動いていて、ソースの変更をターゲットに反映し続けます。DMS コンソールか aws dms stop-replication-task で停止してください。",
+        "reasonLabel": "理由",
+        "reasonDescription": "Wave の記録に残り、他の人も理由を確認できます。",
+        "confirm": "除外する",
+        "cancel": "キャンセル",
+        "sqlServerTargetLoaded": "このサーバーのデータベースは RDS ターゲット上にあります (復元中またはオンライン)。残さない場合はご自身で削除してください。RDS は既存のデータベースの上には復元しません。",
+        "sqlServerJobRunning": "MAT のログバックアップジョブがソースで動き続け、ログを S3 にバックアップしています。このサーバーを移行しない場合は、ソースの SQL Server エージェントで削除してください。"
+      },
+      "waveEmpty": {
+        "warningHeader": "Wave に残る最後の DB を除外します",
+        "warning": "すべての DB を除外すると、移行するものが残りません。続行すると、Wave はここで失敗として終わります。どれかを移行するときは、後で Wave を再実行してください。",
+        "endedHeader": "Wave は失敗として終わりました",
+        "ended": "このステップで Wave のすべての DB が除外されたため、Wave はここで終わりました。DB を戻すには、Wave を再実行してください。"
+      },
+      "choose": "選択"
+    },
+    "validation": {
+      "column": {
+        "result": "比較の結果",
+        "name": "対象",
+        "detail": "違い"
+      },
+      "none": "比較していない",
+      "verdict": {
+        "passed": "すべて一致",
+        "unverified": "確かめられなかったものがある",
+        "failed": "一致しない"
+      },
+      "count": {
+        "rowCount": "行数 {{count}}",
+        "checksum": "チェックサム {{count}}",
+        "checksumNotComputed": "確かめられなかった表 {{count}}",
+        "sequenceMissing": "無いシーケンス {{count}}",
+        "sequenceNotRestarted": "進めていないシーケンス {{count}}",
+        "identity": "identity 列 {{count}}",
+        "pk": "主キー {{count}}",
+        "identityRecordMissing": "identity 列の記録が無い"
+      },
+      "kind": {
+        "rowCount": "行数が違う表",
+        "checksum": "チェックサムが違う表",
+        "checksumNotComputed": "チェックサムを計算できなかった表",
+        "sequenceMissing": "Target に無いシーケンス",
+        "sequenceNotRestarted": "進めていないシーケンス",
+        "identity": "identity 列",
+        "pk": "主キー"
+      },
+      "detail": {
+        "sourceTarget": "Source {{source}} / Target {{target}}",
+        "sequenceMissing": "Target にありません。スキーマが最後まで取り込まれていません。",
+        "sequenceNotRestarted": "行数が違う表があるため、進めていません（Source {{source}} / Target {{target}}）。",
+        "identityMissing": "Target では identity 列ではなくなっています。",
+        "identityKind": "種類が {{actual}} です（記録は {{recorded}}）。",
+        "identityNextTaken": "次の番号 {{next}} が、今の最大値 {{max}} を超えていません。",
+        "pkDuplicates": "重複したキーの値が {{count}} 件あります。",
+        "pkUnread": "重複を確かめられませんでした。",
+        "pkDisabled": "制約が有効ではありません。",
+        "pkIndexInvalid": "索引が有効ではありません。"
+      },
+      "matched": "一致: 行数が一致した表 {{tables}}、進めたシーケンス {{sequences}}、identity 列 {{identity}}。",
+      "detailsHeader": "比較の結果",
+      "hazards": {
+        "header": "このまま切り替えると、切り替えの後に INSERT がぶつかることがあります",
+        "sequencesNotRestarted": "{{db}}: 行数が違う表があるため、シーケンスを進めていません — {{names}}。",
+        "identityNextTaken": "{{db}}: 次に出す番号がもう使われている identity 列があります — {{names}}。",
+        "identityRecordMissing": "{{db}}: identity 列の種類の記録が無いため、BY DEFAULT ON NULL のまま残し、番号も進めていません。「もう一度 Export する」を選んでください。"
+      },
+      "confirm": {
+        "header": "比較が一致しないまま {{db}} を続けますか？",
+        "body": "アプリは、Source と一致しなかった Target に切り替わります。下の違いがどれも問題ないとわかっている場合だけ、続けてください。",
+        "confirm": "続ける",
+        "cancel": "キャンセル",
+        "more": "ほか {{count}} 件は「比較の結果」に一覧があります。"
+      }
+    },
+    "sourceHosts": {
+      "header": "ソースホストごとの dump",
+      "description": "次の Export が各ホストの DATA_PUMP_DIR に書く dump と、この Wave の dump のうち Import で消えるまで残っているものです。サイズは各 DB の Storage Used（上限の目安）です。続行する前に、DATA_PUMP_DIR のパスで df を実行して空きを確かめてください。",
+      "column": {
+        "host": "ソースホスト",
+        "export": "次の Export",
+        "leftover": "ディスクに残っている分",
+        "total": "合計",
+        "notes": "備考"
+      },
+      "hostUnknown": "inventory にありません",
+      "otherWaveCdc": "このホストでは別の Wave の DMS CDC が動いています: {{dbs}}",
+      "sizeUnknown": "inventory に Storage Used が無いため数えていません: {{dbs}}"
+    },
+    "stage": {
+      "oraclePathA": "DataPump のみ",
+      "oraclePathB": "DataPump + DMS",
+      "oracleInitialLoad": "初期ロード",
+      "oracleCutover": "カットオーバーとリリース",
+      "sqlServerAutomated": "SQL Server: ネイティブのバックアップと復元",
+      "sqlServerManualBackup": "SQL Server: お客様がバックアップ",
+      "sqlServerManual": "SQL Server: お客様が別の方法で移行",
+      "sqlServerWave": "SQL Server: ウェーブ全体"
+    },
+    "position": {
+      "stageStep": "{{stage}} のステップ {{step}} / {{total}}",
+      "conditional": "いずれかの手順が失敗した場合のみ実行",
+      "internalId": "ID {{id}}"
+    },
+    "glossary": {
+      "title": "タスク ID 早見表（UA1、A1 など）",
+      "description": "タスクボードに表示される短い ID の意味",
+      "scheme": "Oracle の ID の読み方: 1文字目が実行者（U = あなた、A = MAT）、2文字目が段階（A = DataPump のみ、B = DataPump + DMS、Q7 = カットオーバー判断、F = 最終工程、文字なし = 両方式に共通の初期ロード）、続く数字がその段階内での位置です。",
+      "numbering": "数字は移行全体の通し番号ではありません。段階ごとに振り直され、欠番もあります。DataPump のみの移行では、UA1 のあと共通の A1、U2、A2 を実行し、AF3 へ直行します。UA2 は存在しません。UA3 は DataPump のみの ID のままですが、AF3 の後にどちらの方式でも実行されます。実際の位置は下表の「段階」列で確認してください。",
+      "columnId": "ID",
+      "columnAction": "内容",
+      "columnRunner": "実行者",
+      "columnStage": "段階",
+      "columnAlwaysRuns": "常に実行",
+      "runnerYou": "あなた",
+      "runnerMat": "MAT",
+      "conditionalYes": "手順の失敗時のみ",
+      "conditionalNo": "常に実行"
+    },
+    "tasks": {
+      "ua1DbaQuiesce": {
+        "header": "アプリを停止し、ソース DB を準備"
+      },
+      "ub1SourceDdl": {
+        "header": "アプリは止めずにソースの変更を記録"
+      },
+      "a1DataPumpExport": {
+        "header": "ソースのデータをファイルに書き出す"
+      },
+      "u2UploadDmp": {
+        "header": "データファイルを S3 にアップロード"
+      },
+      "a2ImportToRds": {
+        "header": "データをターゲット RDS に取り込む"
+      },
+      "ua3AppTesting": {
+        "header": "結果を確認してカットオーバーを判断",
+        "decisionPrimary": "カットオーバーを承認",
+        "decisionSecondary": "エクスポートからやり直す"
+      },
+      "ub2PauseTargetTriggers": {
+        "header": "ターゲットのトリガーとジョブを一時停止"
+      },
+      "ab3StartDmsCdc": {
+        "header": "ターゲットへの変更の同期を開始"
+      },
+      "aq7ReadinessEval": {
+        "header": "ターゲットの遅れを確認"
+      },
+      "uq7CutoverApproval": {
+        "header": "カットオーバー開始を承認"
+      },
+      "uq7qQuiesceSource": {
+        "header": "アプリを停止（ダウンタイム開始）"
+      },
+      "af1FinalCdcWait": {
+        "header": "残りの変更を同期し、同期を終了"
+      },
+      "f2BringOnline": {
+        "header": "ターゲットデータベースをオンラインにする"
+      },
+      "uf2aReportSourceValidation": {
+        "header": "ソース側の検証値を報告する"
+      },
+      "af3DataValidation": {
+        "header": "ソースとターゲットのデータを照合"
+      },
+      "uf4Release": {
+        "header": "アプリケーションの接続文字列を切り替える"
+      },
+      "sqlServerSetUpServers": {
+        "header": "サーバーをセットアップ"
+      },
+      "sqlServerCheckServers": {
+        "header": "サーバーを確認"
+      },
+      "sqlServerFullBackup": {
+        "header": "完全バックアップを取得"
+      },
+      "sqlServerRestore": {
+        "header": "完全バックアップを RDS に復元"
+      },
+      "sqlServerRestoreLogs": {
+        "header": "ログバックアップを復元"
+      },
+      "sqlServerReadyToCutOver": {
+        "header": "切り替えの準備完了"
+      },
+      "sqlServerRetryStep": {
+        "header": "修正して再試行",
+        "stepHeaders": {
+          "fullBackup": "修正して完全バックアップを再試行",
+          "restore": "修正して復元を再試行",
+          "restoreLogs": "修正してログの復元を再試行",
+          "finalLogBackup": "修正して最後のログバックアップを再試行",
+          "finishRestore": "修正して復元の完了を再試行"
+        }
+      },
+      "sqlServerManualFullBackup": {
+        "header": "完全バックアップを取得する"
+      },
+      "sqlServerMigrateToCutover": {
+        "header": "切り替えまで移行"
+      },
+      "sqlServerStopApplications": {
+        "header": "アプリケーションを停止"
+      },
+      "sqlServerFinalLogBackup": {
+        "header": "最後のログバックアップを取得"
+      },
+      "sqlServerFinishRestore": {
+        "header": "復元を完了"
+      },
+      "sqlServerManualFinalLogBackup": {
+        "header": "最後のログバックアップを取得する"
+      },
+      "sqlServerFinishMigration": {
+        "header": "移行を完了"
+      },
+      "sqlServerSwitchApplications": {
+        "header": "アプリケーションを RDS に切り替え"
+      },
+      "sqlServerCleanUp": {
+        "header": "クリーンアップ"
+      }
+    }
+  },
+  "migrationOverview": {
+    "databaseInventory": "データベースインベントリ",
+    "inventoryDescription": "このマイグレーションのデータベースインベントリ",
+    "version": "バージョン",
+    "storageGb": "ストレージ (GB)",
+    "tables": "テーブル",
+    "assessmentColumn": "アセスメント",
+    "target": "ターゲット",
+    "instance": "インスタンス",
+    "loadingInventory": "インベントリを読み込み中...",
+    "noInventoryYet": "インベントリデータはまだありません",
+    "discoverInventory": "インベントリの検出",
+    "uploadCsvPrompt": "ディスカバリタスクで CSV をアップロードして、このテーブルにデータを反映してください。",
+    "assessmentOutcomes": "アセスメント結果",
+    "assessmentOutcomesDescription": "未完了のアセスメントは赤で表示され、完了したレコードは推奨ターゲットプラットフォーム別にグループ化されます",
+    "noDataAvailable": "データはまだ利用できません",
+    "pieChartAriaLabel": "マイグレーション結果",
+    "pieChartAriaDescription": "マイグレーション結果を示す円グラフ: 未完了のアセスメントは赤、成功したレコードは推奨ターゲットプラットフォーム別に表示"
+  },
+  "pieChart": {
+    "detailsValue": "件数",
+    "detailsPercentage": "割合",
+    "filterLabel": "表示データのフィルター",
+    "filterPlaceholder": "データをフィルター",
+    "filterSelectedAriaLabel": "選択済み",
+    "detailPopoverDismissAriaLabel": "閉じる",
+    "legendAriaLabel": "凡例",
+    "chartAriaRoleDescription": "円グラフ",
+    "segmentAriaRoleDescription": "セグメント"
+  },
+  "codeEditor": {
+    "loadingState": "コードエディタを読み込み中",
+    "errorState": "コードエディタの読み込み中にエラーが発生しました。",
+    "errorStateRecovery": "再試行",
+    "editorGroupAriaLabel": "コードエディタ",
+    "statusBarGroupAriaLabel": "ステータスバー",
+    "cursorPosition": "行 {{row}}, 列 {{column}}",
+    "errorsTab": "エラー",
+    "warningsTab": "警告",
+    "preferencesButtonAriaLabel": "設定",
+    "paneCloseButtonAriaLabel": "閉じる",
+    "preferencesModalHeader": "設定",
+    "preferencesModalCancel": "キャンセル",
+    "preferencesModalConfirm": "確認",
+    "preferencesModalWrapLines": "行の折り返し",
+    "preferencesModalTheme": "テーマ",
+    "preferencesModalLightThemes": "ライトテーマ",
+    "preferencesModalDarkThemes": "ダークテーマ"
+  },
+  "iacCodeViewer": {
+    "fileTreeAriaLabel": "生成された IaC ファイルツリー",
+    "selectFilePrompt": "ツリーからファイルを選択して内容を表示してください。"
+  },
+  "architectureDiagram": {
+    "title": "インフラストラクチャアーキテクチャ",
+    "vpc": "VPC",
+    "publicSubnet": "パブリックサブネット",
+    "privateSubnet": "プライベートサブネット",
+    "isolatedSubnet": "隔離サブネット",
+    "rdsInstance": "RDS Oracle",
+    "rdsCustomInstance": "RDS Custom Oracle",
+    "ec2Instance": "EC2 Oracle",
+    "dmsReplication": "DMS レプリケーション",
+    "dmsSourceEndpoint": "DMS ソースエンドポイント",
+    "dmsTargetEndpoint": "DMS ターゲットエンドポイント",
+    "s3Bucket": "S3 ステージング",
+    "natGateway": "NAT ゲートウェイ",
+    "sourceDatabase": "ソース DB（オンプレミス）",
+    "noStacksDetected": "プロジェクトファイルにインフラストラクチャスタックが検出されませんでした。"
+  },
+  "collector": {
+    "selectDbType": "データベースタイプを選択",
+    "startButton": "DB コレクターを開始",
+    "startButtonExisting": "DB から収集",
+    "startDescription": "データベースに直接接続してデータベースメタデータを自動的に収集します。",
+    "dbTypes": {
+      "oracle": "Oracle Database"
+    }
+  },
+  "oracleCollector": {
+    "wizard": {
+      "title": "Oracle データコレクター",
+      "description": "メタデータを収集するため、お使いの Oracle データベースに接続します。",
+      "stepNumberLabel": "ステップ {{stepNumber}}",
+      "collapsedStepsLabel": "{{stepsCount}} 中 ステップ {{stepNumber}}",
+      "previousButton": "前へ",
+      "nextButton": "次へ",
+      "submitButton": "完了",
+      "optional": "任意"
+    },
+    "steps": {
+      "userSetup": "ユーザー作成",
+      "connection": "接続とテスト",
+      "permissionCheck": "権限の確認",
+      "collection": "データ収集",
+      "reviewImport": "レビューとインポート"
+    },
+    "stepDescriptions": {
+      "userSetup": "コレクターがメタデータを読み取るための専用 Oracle ユーザーを作成します。読み取るのはシステムビューのみで、アプリケーションデータは読み取りません。",
+      "connection": "前の手順で作成したユーザーで、コレクターがソース Oracle データベースに接続できることを確認します。",
+      "permissionCheck": "メタデータ収集に必要なすべてのシステムビューをコレクターユーザーが読み取れることを確認します。",
+      "collection": "ソースデータベースに対して読み取り専用のメタデータ収集を実行します。数分かかる場合があります。",
+      "reviewImport": "収集したインスタンスを確認し、移行インベントリにインポートします。"
+    },
+    "startButton": "Oracle コレクターを開始",
+    "startButtonExisting": "Oracle DB から収集",
+    "separator": "または",
+    "startDescription": "Oracle データベースに直接接続してデータベースメタデータを自動的に収集します。",
+    "userSetup": {
+      "infoAlert": "Oracle データコレクター専用のデータベースユーザーを作成します。このユーザーはメタデータ収集のためにシステムビューへの読み取り専用アクセスが必要です。",
+      "connectionDetailsHeader": "Oracle データベース接続",
+      "connectionDetailsDescription": "コレクターユーザーが作成されるソース Oracle データベースの接続情報を入力してください。",
+      "hostLabel": "ホスト",
+      "hostDescription": "Oracle データベースサーバーのホスト名または IP アドレスです。",
+      "portLabel": "ポート",
+      "portDescription": "Oracle リスナーポート（デフォルト: 1521）。",
+      "connectMethodLabel": "接続方法",
+      "serviceName": "サービス名",
+      "sid": "SID",
+      "serviceNameLabel": "サービス名",
+      "serviceNameDescription": "データベースへの接続に使用する Oracle サービス名です。",
+      "sidLabel": "SID",
+      "sidDescription": "データベースインスタンスの Oracle System Identifier（SID）です。",
+      "creationMethodHeader": "コレクターユーザーのセットアップ",
+      "creationMethodDescription": "メタデータ収集用の読み取り専用権限を持つ専用 Oracle ユーザーを作成します。このユーザーの作成方法を選択してください。",
+      "creationMethodLabel": "作成方法",
+      "creationMethodFieldDescription": "コレクターユーザーの作成方法を選択してください。",
+      "methodScript": "SQL スクリプトを表示（手動）",
+      "methodScriptDescription": "SQL スクリプトを生成します。DBA として SQL*Plus または SQL Developer でコピーして手動実行してください。",
+      "methodAutomatic": "自動実行",
+      "methodAutomaticDescription": "既存の DBA 認証情報を入力してください。ツールが接続してユーザーを自動的に作成します。",
+      "collectorUsernameLabel": "コレクターユーザー名",
+      "collectorUsernameDescription": "データ収集用に作成する新しい Oracle ユーザーです。このユーザーはシステムビューへの読み取り専用アクセスを持ちます。",
+      "collectorPasswordLabel": "コレクターパスワード",
+      "collectorPasswordDescription": "新しいコレクターユーザーのパスワードです。Oracle パスワードポリシーの要件を満たす必要があります。",
+      "generateScript": "スクリプトを生成",
+      "copyScript": "スクリプトをコピー",
+      "scriptCopied": "コピーしました！",
+      "dbaCredentialsHeader": "DBA 認証情報",
+      "dbaCredentialsDescription": "コレクターユーザーを作成するには、DBA 権限を持つ既存の Oracle ユーザー（例: SYS、SYSTEM）が必要です。",
+      "dbaUsernameLabel": "DBA ユーザー名",
+      "dbaUsernameDescription": "CREATE USER および GRANT 権限を持つ既存の Oracle ユーザー（例: SYSTEM）です。",
+      "dbaPasswordLabel": "DBA パスワード",
+      "dbaPasswordDescription": "上記の DBA ユーザーのパスワードです。",
+      "userScopeLabel": "ユーザースコープ",
+      "userScopeDescription": "ローカル PDB ユーザーを作成するか、すべての PDB にアクセスできる CDB 共通ユーザーを作成するかを選択してください。",
+      "scopePdb": "PDB ローカルユーザー",
+      "scopePdbDescription": "単一の PDB にユーザーを作成します。サービス名はターゲット PDB を指定する必要があります。",
+      "scopeCdb": "CDB 共通ユーザー（C## プレフィックス）",
+      "scopeCdbDescription": "すべての PDB にアクセスできる CDB ルートに共通ユーザーを作成します。マルチ PDB 環境に適しています。",
+      "cdbUsernamePreview": "ユーザーは次として作成されます: {{username}}",
+      "cdbWarningPdb": "上記のサービス名は PDB（例: FREEPDB1）を指定する必要があります。CDB ルート（例: FREE）ではありません。CDB ルートにユーザーを作成する場合は、CDB 共通ユーザーモードに切り替えてください。",
+      "cdbInfoCdb": "サービス名は CDB ルート（例: FREE）を指定する必要があります。PDB ではありません。共通ユーザーはすべての PDB からアクセスできます。",
+      "executeProvision": "ユーザーを作成",
+      "provisionSuccess": "ユーザー {{username}} が正常に作成されました。",
+      "provisionFailed": "ユーザー作成に失敗しました",
+      "setupCompleteSuccess": "ユーザーのセットアップが完了しました。「次へ」を選択して続行してください。",
+      "setupIncompleteError": "続行する前にユーザーのセットアップを完了してください。まずスクリプトを生成するかユーザーを作成してください。",
+      "setupIncompleteHint": "次のステップに進むには、SQL スクリプトを生成するかユーザーを自動的に作成してください。",
+      "validationRequired": "このフィールドは必須です。",
+      "validationHostRequired": "ホストは必須です",
+      "validationServiceRequired": "サービス名 / SID は必須です",
+      "validationPasswordRequired": "コレクターパスワードは必須です",
+      "validationDbaUsernameRequired": "DBA ユーザー名は必須です",
+      "validationDbaPasswordRequired": "DBA パスワードは必須です"
+    },
+    "connection": {
+      "detailsHeader": "接続の詳細",
+      "configHeader": "設定",
+      "oracleVersionLabel": "Oracle バージョン",
+      "version12c": "Oracle 12c 以降",
+      "version11g": "Oracle 11g",
+      "usernameLabel": "ユーザー名",
+      "passwordLabel": "パスワード",
+      "skipPdbDiscovery": "PDB ディスカバリをスキップ（非 CDB 環境の場合）",
+      "testConnection": "接続テスト",
+      "testSuccess": "接続に成功しました。次のステップに進めます。",
+      "testFailed": "接続テストに失敗しました",
+      "testFailedGeneric": "Oracle データベースに接続できません。接続情報と認証情報を確認してください。",
+      "setupCompleteSuccess": "接続テストが成功しました。「次へ」を選択して続行してください。",
+      "setupIncompleteError": "続行する前に接続をテストしてください。まず「接続テスト」を選択してください。",
+      "setupIncompleteHint": "次のステップに進む前に接続をテストして設定を確認してください。"
+    },
+    "permissionCheck": {
+      "noConnection": "接続が設定されていません。戻って接続を設定してください。",
+      "checking": "権限を確認中...",
+      "errorHeader": "権限の確認に失敗しました",
+      "environmentHeader": "環境情報",
+      "version": "Oracle バージョン",
+      "instanceName": "インスタンス名",
+      "hostName": "ホスト名",
+      "databaseName": "データベース名",
+      "cdb": "コンテナデータベース（CDB）",
+      "rac": "Real Application Clusters（RAC）",
+      "awr": "Automatic Workload Repository（AWR）",
+      "pdbs": "プラガブルデータベース",
+      "permissionsHeader": "権限",
+      "viewColumn": "ビュー / テーブル",
+      "requiredColumn": "必須",
+      "statusColumn": "ステータス",
+      "allGranted": "すべての権限が付与されています。データ収集に進めます。",
+      "optionalMissing": "{{count}} 件のオプション権限が付与されていません。収集は制限されたデータで続行されます。",
+      "requiredMissing": "必須権限が不足しています",
+      "requiredMissingMessage": "{{count}} 件の必須権限が付与されていません。必須権限を付与して再試行してください。"
+    },
+    "collection": {
+      "progressLabel": "データ収集の進捗",
+      "progressDescription": "{{phase}} — {{target}}",
+      "progressInfo": "{{progress}}% 完了",
+      "completeSuccess": "データ収集が正常に完了しました。",
+      "completeWithWarnings": "警告付きで収集が完了しました",
+      "completeWithWarningsMessage": "収集は完了しましたが、{{errorCount}} 件のエラーが発生しました。",
+      "failed": "収集に失敗しました",
+      "failedMessage": "データ収集で致命的なエラーが発生しました。接続設定を確認して再試行してください。",
+      "errorsHeader": "エラー",
+      "connectionColumn": "接続",
+      "errorCodeColumn": "エラーコード",
+      "errorMessageColumn": "メッセージ"
+    },
+    "review": {
+      "collectedDataHeader": "収集されたデータ",
+      "clusterNameColumn": "クラスター名",
+      "dbIdentifierColumn": "データベース識別子",
+      "versionColumn": "バージョン",
+      "editionColumn": "エディション",
+      "clusterNameTip": "インポート前に各レコードのクラスター名を編集できます。この値はデータベースをホストまたはクラスターでグループ化するために使用されます。",
+      "importSettingsHeader": "インポート設定",
+      "targetRegionLabel": "ターゲット AWS リージョン",
+      "selectRegion": "リージョンを選択",
+      "totalRecords": "総レコード数",
+      "targetRegion": "ターゲットリージョン",
+      "importInfo": "インポートすると、収集したデータが新しい CSV リビジョンとしてディスカバリインベントリにアップロードされます。インポート後にデータを確認および編集できます。",
+      "importButton": "ディスカバリにインポート",
+      "importSuccess": "インポート成功",
+      "importSuccessMessage": "収集したデータがディスカバリインベントリにインポートされました。",
+      "importError": "収集データのインポートに失敗しました",
+      "collectAgain": "再度収集",
+      "downloadCsv": "CSV をダウンロード",
+      "loadingData": "収集データを読み込み中...",
+      "loadError": "収集データの読み込みに失敗しました",
+      "noData": "データが収集されませんでした。"
+    }
+  },
+  "fields": {
+    "dbIdentifier": {
+      "label": "データベース識別子",
+      "description": "データベースの一意の識別子です。データベース名、PDB の場合は CDB 名と PDB 名をアンダースコアでつないだもの（例: ORCLCDB_PDB1）を使います。DataPump のダンプファイル名に使うため、英数字・ドット・アンダースコア・ハイフンだけが使えます。スラッシュ（ORCLCDB/PDB1）は、取り込むときにアンダースコアに置き換えます。"
+    },
+    "clusterName": {
+      "label": "クラスター名",
+      "description": "データベースインスタンスが存在するクラスターまたはホストの名前です。"
+    },
+    "cdbName": {
+      "label": "CDB 名",
+      "description": "コンテナデータベース（CDB）名です。マルチテナントコンテナでない場合は空白のままにしてください。"
+    },
+    "sourceServiceName": {
+      "label": "ソースのサービス名",
+      "description": "生成される DMS のソースエンドポイントが接続する Oracle のサービス名です（コンテナデータベースの場合は PDB 名）。Discovery がデータベース名を入れます。データベース識別子を変更しても変わりません。空白の場合はデータベース識別子を使います。変更しても再評価は不要です。"
+    },
+    "migrationSchemas": {
+      "label": "移行対象スキーマ",
+      "description": "移行するアプリケーションスキーマの所有者です。Discovery が収集します（システムスキーマは除外）。DataPump エクスポートの対象指定と行数・チェックサム検証に使用されるため、データベース識別子で代用することはできません。"
+    },
+    "dbEngineVersion": {
+      "label": "データベースエンジンバージョン",
+      "description": "データベースエンジンの完全なバージョン文字列です（例: 19.0.0.0.0）。"
+    },
+    "dbEngineEdition": {
+      "label": "データベースエンジンエディション",
+      "description": "Enterprise Edition や Standard Edition 2 などのデータベースエンジンのエディションです。"
+    },
+    "isRacCluster": {
+      "label": "RAC クラスター",
+      "description": "このデータベースが Oracle Real Application Clusters（RAC）環境の一部かどうかを示します。"
+    },
+    "nodeCount": {
+      "label": "ノード数",
+      "description": "クラスター内のノードの合計数です。RAC 以外のデータベースでは通常 1 です。"
+    },
+    "pdbCount": {
+      "label": "PDB 合計数",
+      "description": "コンテナデータベース内のプラガブルデータベース（PDB）の数です。"
+    },
+    "sgaPgaTotalGb": {
+      "label": "SGA + PGA 合計 (GB)",
+      "description": "System Global Area と Program Global Area のメモリ割り当て合計（ギガバイト）です。"
+    },
+    "storageAllocatedGb": {
+      "label": "割り当てストレージ (GB)",
+      "description": "データベースに割り当てられたディスクストレージの合計（ギガバイト）です。"
+    },
+    "storageUsedGb": {
+      "label": "使用ストレージ (GB)",
+      "description": "データベースが実際に使用しているディスクストレージ（ギガバイト）です。"
+    },
+    "tableCount": {
+      "label": "テーブル数",
+      "description": "データベース内のテーブルの合計数です。"
+    },
+    "viewCount": {
+      "label": "ビュー数",
+      "description": "データベースに定義されたビューの合計数です。"
+    },
+    "indexCount": {
+      "label": "インデックス数",
+      "description": "すべてのテーブルにおけるインデックスの合計数です。"
+    },
+    "storedProcCount": {
+      "label": "ストアドプロシージャ数",
+      "description": "データベース内のストアドプロシージャの数です。"
+    },
+    "functionCount": {
+      "label": "関数数",
+      "description": "データベース内のユーザー定義関数の数です。"
+    },
+    "triggerCount": {
+      "label": "トリガー数",
+      "description": "データベーストリガーの数です。"
+    },
+    "trustworthyProperty": {
+      "label": "Trustworthy プロパティ",
+      "description": "TRUSTWORTHY データベースプロパティが有効かどうかを示します。未設定の場合は通常「None」です。"
+    },
+    "tablesWithoutPk": {
+      "label": "主キーのないテーブル数",
+      "description": "主キーが定義されていないテーブルの数です。"
+    },
+    "tablesWithoutKeyCount": {
+      "label": "PK / UK の無い表の数",
+      "description": "主キーも、NOT NULL の列の一意索引も無い表の数。空欄は、収集していないことを表します。"
+    },
+    "tablesWithoutKey": {
+      "label": "PK / UK の無い表（一覧）",
+      "description": "上で数えた表（OWNER.TABLE）。"
+    },
+    "dmsUnsupportedTypeTableCount": {
+      "label": "DMS が複製しない型のある表の数",
+      "description": "AWS DMS が複製しない型 (BFILE、ROWID、UROWID、ANYDATA、REF、ユーザー定義型) の列を持つ表の数。空欄は、収集していないことを表します。"
+    },
+    "dmsUnsupportedTypeTables": {
+      "label": "DMS が複製しない型のある表 (一覧)",
+      "description": "上で数えた表 (OWNER.TABLE)。"
+    },
+    "featureUsage": {
+      "label": "機能使用状況",
+      "description": "使用中の Oracle 機能のカンマ区切りリストです（例: Oracle Multitenant, Parallel SQL Query Execution）。"
+    },
+    "dbLinkCount": {
+      "label": "データベースリンク数",
+      "description": "設定されたデータベースリンクの数です。"
+    },
+    "saPrivilegeCount": {
+      "label": "SA 権限数",
+      "description": "SYSDBA / システム管理者権限を持つユーザーまたはロールの数です。"
+    },
+    "jobCount": {
+      "label": "スケジュールジョブ数",
+      "description": "データベース内のスケジュールジョブ（DBMS_SCHEDULER または DBMS_JOB）の数です。"
+    },
+    "biComponents": {
+      "label": "BI コンポーネント",
+      "description": "使用中のビジネスインテリジェンスコンポーネントのカンマ区切りリストです（例: Oracle BI Publisher）。該当しない場合は「None」と入力してください。"
+    },
+    "haSetup": {
+      "label": "HA 構成",
+      "description": "Data Guard や Active Data Guard などの高可用性構成です。未構成の場合は「None」と入力してください。"
+    },
+    "eeFeatureUsage": {
+      "label": "Enterprise Edition 機能使用状況",
+      "description": "使用中の Enterprise Edition 固有機能のカンマ区切りリストです（例: Real Application Clusters, Partitioning）。"
+    },
+    "clusterVcpuCount": {
+      "label": "クラスター vCPU 数",
+      "description": "クラスター内のすべてのノードにおける仮想 CPU の合計数です。"
+    },
+    "clusterTotalMemoryGb": {
+      "label": "クラスター合計メモリ (GB)",
+      "description": "すべてのクラスターノードにおける物理メモリの合計（ギガバイト）です。"
+    },
+    "clusterFreeMemoryGb": {
+      "label": "クラスター空きメモリ (GB)",
+      "description": "すべてのクラスターノードにおける空き（利用可能な）メモリの合計（ギガバイト）です。"
+    },
+    "clusterTotalStorageGb": {
+      "label": "クラスター合計ストレージ (GB)",
+      "description": "すべてのクラスターノードにおけるストレージ容量の合計（ギガバイト）です。"
+    },
+    "clusterCpuAvgP99": {
+      "label": "CPU 平均 — 99パーセンタイル",
+      "description": "クラスターレベルの平均 vCPU 使用量（99パーセンタイル）です。"
+    },
+    "clusterCpuMaxP90": {
+      "label": "CPU 最大 — 90パーセンタイル",
+      "description": "クラスターレベルの最大 vCPU 使用量（90パーセンタイル）です。"
+    },
+    "clusterIopsAvgP99": {
+      "label": "IOPS 平均 — 99パーセンタイル",
+      "description": "クラスターレベルの平均 I/O オペレーション毎秒（99パーセンタイル）です。"
+    },
+    "clusterIopsMaxP50": {
+      "label": "IOPS 最大 — 50パーセンタイル",
+      "description": "クラスターレベルの最大 I/O オペレーション毎秒（50パーセンタイル）です。"
+    },
+    "clusterThroughputAvgP99": {
+      "label": "スループット平均 — 99パーセンタイル (MB/s)",
+      "description": "クラスターレベルの平均データスループット（99パーセンタイル、メガバイト毎秒）です。"
+    },
+    "clusterThroughputMaxP50": {
+      "label": "スループット最大 — 50パーセンタイル (MB/s)",
+      "description": "クラスターレベルの最大データスループット（50パーセンタイル、メガバイト毎秒）です。"
+    },
+    "clusterNetThroughputAvg": {
+      "label": "ネットワークスループット平均 (MB/s)",
+      "description": "クラスターレベルの平均ネットワークスループット（メガバイト毎秒）です。"
+    },
+    "clusterNetThroughputMax": {
+      "label": "ネットワークスループット最大 (MB/s)",
+      "description": "クラスターレベルの最大ネットワークスループット（メガバイト毎秒）です。"
+    },
+    "dbCpuAvgP99": {
+      "label": "CPU 平均 — 99パーセンタイル",
+      "description": "データベースレベルの平均 vCPU 使用量（99パーセンタイル）です。任意項目です。"
+    },
+    "dbCpuMaxP90": {
+      "label": "CPU 最大 — 90パーセンタイル",
+      "description": "データベースレベルの最大 vCPU 使用量（90パーセンタイル）です。任意項目です。"
+    },
+    "dbIopsAvgP99": {
+      "label": "IOPS 平均 — 99パーセンタイル",
+      "description": "データベースレベルの平均 I/O オペレーション毎秒（99パーセンタイル）です。任意項目です。"
+    },
+    "dbIopsMaxP50": {
+      "label": "IOPS 最大 — 50パーセンタイル",
+      "description": "データベースレベルの最大 I/O オペレーション毎秒（50パーセンタイル）です。任意項目です。"
+    },
+    "dbThroughputAvgP99": {
+      "label": "スループット平均 — 99パーセンタイル (MB/s)",
+      "description": "データベースレベルの平均データスループット（99パーセンタイル、メガバイト毎秒）です。任意項目です。"
+    },
+    "dbThroughputMaxP50": {
+      "label": "スループット最大 — 50パーセンタイル (MB/s)",
+      "description": "データベースレベルの最大データスループット（50パーセンタイル、メガバイト毎秒）です。任意項目です。"
+    },
+    "dbRedoRateAvgP99": {
+      "label": "REDO レート平均 — 99パーセンタイル (MB/s)",
+      "description": "REDO ログ生成レートの平均値（99パーセンタイル、メガバイト毎秒）です。"
+    },
+    "dbRedoRateMaxP50": {
+      "label": "REDO レート最大 — 50パーセンタイル (MB/s)",
+      "description": "REDO ログ生成レートの最大値（50パーセンタイル、メガバイト毎秒）です。"
+    },
+    "isIsvCotsApplication": {
+      "label": "ISV / COTS アプリケーション",
+      "description": "このデータベースは独立系ソフトウェアベンダー（ISV）または商用パッケージソフトウェア（COTS）アプリケーションで使用されていますか？"
+    },
+    "isCompatibleWithMinimumVersion": {
+      "label": "最低バージョンとの互換性",
+      "description": "アプリケーションはターゲットプラットフォームでサポートされる最低データベースエンジンバージョンと互換性がありますか？"
+    },
+    "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+      "label": "COTS アプリケーションの最低サポートバージョン互換性",
+      "description": "COTS アプリケーションの場合、ターゲットデータベースエンジンの最低サポートバージョンでの動作が認定されていますか？"
+    },
+    "osLevelAccessRequired": {
+      "label": "OS レベルアクセスの要否",
+      "description": "アプリケーションまたは DBA ワークフローで、データベースホストへの直接的な OS レベルのアクセスが必要ですか？"
+    },
+    "systemAccessRequired": {
+      "label": "SYSTEM アクセスの要否",
+      "description": "アプリケーションに SYSDBA または SYSTEM レベルのデータベース権限が必要ですか？"
+    },
+    "preferLicenseIncluded": {
+      "label": "ライセンス込みモデルの優先",
+      "description": "ターゲットデプロイメントで BYOL ではなくライセンス込み料金モデルを使用しますか？"
+    },
+    "optimiseForLicense": {
+      "label": "ライセンスの最適化",
+      "description": "アセスメントでライセンスコスト削減のためにターゲット推奨を最適化しますか？"
+    },
+    "isReadReplicaRequired": {
+      "label": "リードレプリカの要否",
+      "description": "アプリケーションにターゲットプラットフォームでのリードレプリカ機能が必要ですか？"
+    },
+    "readReplicaCount": {
+      "label": "リードレプリカインスタンス数",
+      "description": "必要なリードレプリカインスタンスの数 (1〜100)。リードレプリカが不要な場合は無効になり 0 に設定されます。"
+    },
+    "preferEnterpriseEdition": {
+      "label": "Enterprise Edition の優先",
+      "description": "ターゲットデプロイメントで Enterprise Edition 相当のサービスティアを使用しますか？"
+    },
+    "minimalCutoverDowntimeRequired": {
+      "label": "最小カットオーバーダウンタイムの要否",
+      "description": "マイグレーション中に最小限のカットオーバーダウンタイムが必要ですか？"
+    },
+    "preferGoldenGate": {
+      "label": "GoldenGate の優先",
+      "description": "Oracle GoldenGate がマイグレーションの推奨レプリケーション方法ですか？"
+    },
+    "requireMultiAZ": {
+      "label": "マルチ AZ 必須",
+      "description": "高可用性のためにマルチ AZ デプロイメントが必要ですか？"
+    },
+    "targetAWSRegion": {
+      "label": "ターゲット AWS リージョン",
+      "description": "データベースの移行先 AWS リージョンです（例: ap-southeast-2, us-east-1）。",
+      "notEnabled": "このアカウントでは有効化されていません（オプトインリージョン）",
+      "unknownRegion": "認識されないリージョンです"
+    },
+    "targetVpcCidr": {
+      "label": "ターゲット VPC CIDR",
+      "description": "生成される IaC が作成するターゲット VPC の CIDR です（例: 10.50.0.0/16）。データ移行設定は、このデータベースを最初に表示するときにこの範囲を使います。ただし、別の移行で同じターゲットにすでに範囲が設定されている場合は、デプロイ済みの VPC が持つその範囲を使います。その後はデータ移行設定で変更してください。空白の場合は、MAT がそこで範囲を提案します。この VPC とつなぐオンプレミスのネットワーク、MAT のネットワーク、他のターゲット VPC と重複しない範囲を選んでください（生成される README を参照）。変更しても再評価は不要です。",
+      "invalid": "ホスト部が 0 のプライベート IPv4 ネットワーク CIDR（/16〜/21）を入力してください（例: 10.50.0.0/16）。"
+    },
+    "environment": {
+      "label": "環境",
+      "description": "このデータベースは本番環境または非本番環境のいずれにデプロイされていますか？（任意）"
+    },
+    "tags": {
+      "label": "タグ",
+      "description": "分類用のカンマ区切りタグです。タグはアセスメントや再アセスメントに影響しません。"
+    },
+    "included": {
+      "label": "含む",
+      "description": "このデータベースをアセスメントおよび IaC 生成に含めるかどうかを示します。オフにすると除外されます。"
+    },
+    "assessmentStatus": {
+      "label": "アセスメントステータス",
+      "description": "マイグレーションアセスメントの現在のステータスです（例: success, failure）。"
+    },
+    "assessmentErrorCode": {
+      "label": "エラーコード",
+      "description": "アセスメントが失敗した理由を識別する機械可読エラーコードです（例: VERSION_UPGRADE_COTS_VERSION_INCOMPATIBLE）。"
+    },
+    "assessmentStatusReason": {
+      "label": "アセスメントステータスの理由",
+      "description": "アセスメントが失敗した理由の人間が読める説明です。"
+    },
+    "assessmentEventTrail": {
+      "label": "アセスメントイベント履歴",
+      "description": "アセスメントプロセス中の判定およびイベントのログです。"
+    },
+    "recTargetPlatform": {
+      "label": "推奨ターゲットプラットフォーム",
+      "description": "推奨される AWS ターゲットプラットフォームです（例: rds-li, rds-byol, rds-custom, ec2）。"
+    },
+    "recTargetVersion": {
+      "label": "推奨ターゲットバージョン",
+      "description": "ターゲットに推奨される Oracle データベースバージョンです。"
+    },
+    "recIsUpgradeRequired": {
+      "label": "アップグレードの要否",
+      "description": "マイグレーションにバージョンアップグレードが必要かどうかを示します。"
+    },
+    "recUpgradeNotes": {
+      "label": "アップグレードに関する注記",
+      "description": "バージョンアップグレードの推奨事項に関する注記です。"
+    },
+    "recEdition": {
+      "label": "推奨エディション",
+      "description": "推奨される Oracle エディションです（enterprise-edition または standard-edition）。"
+    },
+    "recMigrationStrategy": {
+      "label": "マイグレーション戦略",
+      "description": "推奨されるマイグレーション戦略です（例: oracle-data-pump, xtts, oracle-data-pump-and-aws-dms）。"
+    },
+    "recInstanceType": {
+      "label": "推奨インスタンスタイプ",
+      "description": "アセスメントで推奨される AWS RDS インスタンスタイプです。"
+    },
+    "recReadReplicaInstanceType": {
+      "label": "リードレプリカインスタンスタイプ",
+      "description": "リードレプリカインスタンスに推奨されるインスタンスタイプ (マスターのファミリーの xlarge サイズとして導出。特定のクラスを指定するには上書き)。"
+    },
+    "recReadReplicaCount": {
+      "label": "リードレプリカインスタンス数",
+      "description": "コストに含まれるリードレプリカインスタンスの数 (変更する場合は上書き。リードレプリカが不要な場合は 0)。"
+    },
+    "recInstanceVcpu": {
+      "label": "推奨インスタンス vCPU",
+      "description": "推奨インスタンスの vCPU 数です。"
+    },
+    "recInstanceMemoryGib": {
+      "label": "推奨インスタンスメモリ (GiB)",
+      "description": "推奨インスタンスのメモリ（GiB）です。"
+    },
+    "recPricingYearlyUSD": {
+      "label": "オンデマンド年間コスト (USD)",
+      "description": "オンデマンド料金を使用した推奨インスタンスの年間コスト（USD）です。"
+    },
+    "recPricingRi1yrFullUpfrontYearlyUSD": {
+      "label": "RI 1年全額前払い年間コスト (USD)",
+      "description": "1年リザーブドインスタンス全額前払い時の推奨インスタンスの年間コスト（USD）です。"
+    },
+    "recPricingRi3yrFullUpfrontYearlyUSD": {
+      "label": "RI 3年全額前払い年間コスト (USD)",
+      "description": "3年リザーブドインスタンス全額前払い時の推奨インスタンスの年間コスト（USD）です。"
+    },
+    "recPricingRi3yrPartialUpfrontYearlyUSD": {
+      "label": "RI 3年一部前払い年間コスト (USD)",
+      "description": "3年リザーブドインスタンス一部前払い時の推奨インスタンスの年間コスト（USD）です。"
+    },
+    "recPricingRi3yrPartialUpfrontRecurringYearlyUSD": {
+      "label": "RI 3年一部前払い毎月支払い年間コスト (USD)",
+      "description": "3年リザーブドインスタンス一部前払い時に毎月支払う年間コスト（USD）です（前払い金額を除く）。"
+    },
+    "recPricingSavingsPlan1yrYearlyUSD": {
+      "label": "Savings Plan 1年間年間コスト (USD)",
+      "description": "1年間・前払いなしの RDS Database Savings Plan を使用した場合の推奨インスタンスの年間コスト（USD）です。この Savings Plan はインスタンス（コンピューティング）料金のみを割引し、ストレージおよび個別に請求される SQL Server ライセンスはオンデマンド料金で上乗せされます。アンバンドルインスタンスの場合のみ表示されます（ライセンス込みのバンドルインスタンスは対象外です）。"
+    },
+    "recStorageYearlyUSD": {
+      "label": "ストレージ年間コスト (USD)",
+      "description": "プロビジョニングされたIOPSおよびスループット料金を含む推定年間ストレージコスト（USD）です。"
+    },
+    "recLicenseYearlyUSD": {
+      "label": "年間ライセンスコスト（USD）",
+      "description": "アンバンドルされた SQL Server インスタンス（個別に請求される Windows OS および SQL Server ライセンス）の推定年間ライセンスコスト（USD）。各オンデマンド / RI / Savings Plan の年間合計に既に含まれています。"
+    },
+    "recUnbundledLicensing": {
+      "label": "アンバンドルライセンス",
+      "description": "推奨される SQL Server インスタンスがアンバンドルライセンスを使用するかどうか（SQL Server および Windows OS ライセンスがインスタンスの時間料金に含まれず、vCPU 時間ごとに個別に請求されます）。"
+    },
+    "recSourceLaborYearlyUSD": {
+      "label": "ソース年間人件費 (USD)",
+      "description": "DBC マルチソース計算ツールによる、このデータベースを現在のソースプラットフォームで運用するための年間データベース運用人件費の見積り (USD)。MAT が AWS にデプロイされている場合のみ利用できます。"
+    },
+    "recTargetLaborYearlyUSD": {
+      "label": "ターゲット年間人件費 (USD)",
+      "description": "DBC マルチソース計算ツールによる、推奨 AWS ターゲット (最も近い RDS 相当) を運用するための年間データベース運用人件費の見積り (USD)。MAT が AWS にデプロイされている場合のみ利用できます。"
+    },
+    "recStorageType": {
+      "label": "推奨ストレージタイプ",
+      "description": "推奨されるEBSストレージタイプ（gp3、gp2、io1、またはio2）。"
+    },
+    "recStorageSizeGB": {
+      "label": "推奨ストレージサイズ (GB)",
+      "description": "推奨されるストレージサイズ（GB）です。"
+    },
+    "recStorageIOPS": {
+      "label": "推奨IOPS",
+      "description": "ストレージボリュームの推奨プロビジョニングIOPSです。"
+    },
+    "recStorageThroughputMiBps": {
+      "label": "推奨スループット (MiB/s)",
+      "description": "ストレージボリュームの推奨プロビジョニングスループット（MiB/s）です。"
+    },
+    "recStorageVolumeCount": {
+      "label": "推奨ボリューム数",
+      "description": "RDS ストレージボリュームの数です。"
+    },
+    "recStoragePerVolumeGiB": {
+      "label": "推奨ボリュームあたりのサイズ (GiB)",
+      "description": "マルチボリュームレイアウトを使用する場合のボリュームあたりのストレージサイズ（GiB）です。"
+    },
+    "recRequireMultiAZ": {
+      "label": "マルチ AZ 必須",
+      "description": "高可用性のためにマルチ AZ デプロイメントが必要かどうか。"
+    },
+    "recRouteBStrandedGbPerDb": {
+      "label": "ルート B のストランデッド EBS (GB)",
+      "description": "ルート B を使用した場合にデータベースごとに残る想定ストランデッド EBS ストレージ量です。DataPump インポート完了後に残ります。"
+    },
+    "recRouteBProjectedCostUsd": {
+      "label": "ルート B の想定コスト (USD)",
+      "description": "設定された保持期間にわたるルート B のストランデッド EBS ストレージの累積想定コストです。"
+    },
+    "recRouteBExceedsCostThreshold": {
+      "label": "ルート B がコスト閾値を超過",
+      "description": "ルート B のコスト想定額が顧客設定のコスト閾値を超えているかどうか。あくまで参考情報です。"
+    },
+    "sqlserver": {
+      "serverName": {
+        "label": "サーバー名",
+        "description": "SQL Server インスタンスの名前です。"
+      },
+      "currentEdition": {
+        "label": "現在のエディション",
+        "description": "SQL Server の現在のエディション（例: Enterprise、Standard）です。"
+      },
+      "currentVersion": {
+        "label": "現在のバージョン",
+        "description": "SQL Server の完全なバージョン文字列です。"
+      },
+      "editionShort": {
+        "label": "エディション（略称）",
+        "description": "SQL Server エディションの略称コード（SE、EE、EX、DE）です。"
+      },
+      "majorVersion": {
+        "label": "メジャーバージョン",
+        "description": "SQL Server のメジャーバージョン番号です。"
+      },
+      "replication": {
+        "label": "レプリケーション",
+        "description": "SQL Server レプリケーションが有効です。"
+      },
+      "heterogeneousLinkedServer": {
+        "label": "異種リンクサーバー",
+        "description": "異種リンクサーバーが設定されています。"
+      },
+      "databaseLogShipping": {
+        "label": "データベースログシッピング",
+        "description": "データベースログシッピングが有効です。"
+      },
+      "filestream": {
+        "label": "FILESTREAM",
+        "description": "FILESTREAM 機能が有効です。"
+      },
+      "resourceGovernor": {
+        "label": "Resource Governor",
+        "description": "Resource Governor が有効です。"
+      },
+      "serviceBrokerEndpoints": {
+        "label": "Service Broker エンドポイント",
+        "description": "Service Broker エンドポイントが設定されています。"
+      },
+      "polyBase": {
+        "label": "PolyBase",
+        "description": "PolyBase 機能が有効です。"
+      },
+      "fileTable": {
+        "label": "File Table",
+        "description": "File Table 機能が有効です。"
+      },
+      "stretchDb": {
+        "label": "Stretch DB",
+        "description": "Stretch Database 機能が有効です。"
+      },
+      "clrEnabled": {
+        "label": "CLR 有効",
+        "description": "CLR 統合が有効です（バージョン 2016 以降でのみサポート）。"
+      },
+      "rAndMachineLearning": {
+        "label": "R と機械学習",
+        "description": "R および機械学習サービスが有効です。"
+      },
+      "dataQualityServices": {
+        "label": "Data Quality Services",
+        "description": "Data Quality Services が有効です。"
+      },
+      "enterpriseLevelFeatureUsed": {
+        "label": "Enterprise 機能の使用",
+        "description": "Enterprise レベルの機能が使用されています。"
+      },
+      "dbCount": {
+        "label": "データベース数",
+        "description": "このサーバー上のデータベース数です。"
+      },
+      "totalDbSizeGb": {
+        "label": "総データベースサイズ (GB)",
+        "description": "総データベースサイズ（GB）です。"
+      },
+      "totalStorageGb": {
+        "label": "総ストレージ (GB)",
+        "description": "総ストレージ（GB）です。"
+      },
+      "alwaysOnAgEnabled": {
+        "label": "Always On AG 有効",
+        "description": "Always On 可用性グループが有効です。"
+      },
+      "alwaysOnFciEnabled": {
+        "label": "Always On FCI 有効",
+        "description": "Always On フェールオーバークラスターインスタンスが有効です。"
+      },
+      "serverRoleDesc": {
+        "label": "サーバーロール",
+        "description": "サーバーロールの説明です。"
+      },
+      "readOnlyReplica": {
+        "label": "読み取り専用レプリカ",
+        "description": "読み取り専用レプリカが設定されています。"
+      },
+      "rdsCompatible": {
+        "label": "RDS 互換",
+        "description": "Amazon RDS と互換性があります。"
+      },
+      "rdsCustomCompatible": {
+        "label": "RDS Custom 互換",
+        "description": "Amazon RDS Custom と互換性があります。"
+      },
+      "ec2Compatible": {
+        "label": "EC2 互換",
+        "description": "Amazon EC2 と互換性があります。"
+      },
+      "logicalCpuCount": {
+        "label": "論理 CPU 数",
+        "description": "論理 CPU の数です。"
+      },
+      "maxMemorySettingsGb": {
+        "label": "最大メモリ設定 (GB)",
+        "description": "最大メモリ設定（GB）です。"
+      },
+      "cpuPressureUtilization": {
+        "label": "CPU プレッシャー使用率 (%)",
+        "description": "CPU プレッシャー使用率（パーセント）です。"
+      },
+      "cpu95Percentile": {
+        "label": "CPU 95パーセンタイル",
+        "description": "95パーセンタイルの CPU 使用量です。"
+      },
+      "totalCpuUtilization": {
+        "label": "総 CPU 使用率 (%)",
+        "description": "総 CPU 使用率（パーセント）です。"
+      },
+      "serverMemoryUtilization": {
+        "label": "サーバーメモリ使用率 (%)",
+        "description": "サーバーメモリ使用率（パーセント）です。"
+      },
+      "maxTotalIops": {
+        "label": "最大総 IOPS",
+        "description": "最大総 IOPS です。"
+      },
+      "maxThroughputMb": {
+        "label": "最大スループット (MB)",
+        "description": "最大スループット（MB）です。"
+      },
+      "minTotalIops": {
+        "label": "最小総 IOPS",
+        "description": "最小総 IOPS です。"
+      },
+      "avgTotalIops": {
+        "label": "平均総 IOPS",
+        "description": "平均総 IOPS です。"
+      },
+      "avgThroughputMb": {
+        "label": "平均スループット (MB)",
+        "description": "平均スループット（MB）です。"
+      },
+      "isCOTSApplication": {
+        "label": "COTS アプリケーション",
+        "description": "これは商用パッケージソフトウェア（COTS）アプリケーションですか？"
+      },
+      "isCompatibleWithMinimumVersion": {
+        "label": "最低バージョン互換性",
+        "description": "アプリケーションはサポートされる最低 SQL Server バージョンと互換性がありますか？"
+      },
+      "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+        "label": "COTS の最低バージョン互換性",
+        "description": "COTS アプリケーションは最低サポートバージョンと互換性がありますか？"
+      },
+      "osLevelAccessRequired": {
+        "label": "OS レベルアクセスの要否",
+        "description": "アプリケーションに OS レベルのアクセスが必要ですか？"
+      },
+      "systemAccessRequired": {
+        "label": "システムアクセスの要否",
+        "description": "システムレベルのアクセス（sysadmin）が必要ですか？"
+      },
+      "softwareAssuranceAvailable": {
+        "label": "ソフトウェアアシュアランスの利用可否",
+        "description": "このライセンスに対して Microsoft ソフトウェアアシュアランスが利用可能ですか？"
+      },
+      "isReadReplicaRequired": {
+        "label": "リードレプリカの要否",
+        "description": "リードレプリカが必要ですか？"
+      },
+      "isRebuildingIndexesOnlineRequired": {
+        "label": "オンラインインデックス再構築の要否",
+        "description": "オンラインでのインデックス再構築が必要ですか？"
+      },
+      "isUpgradeTo2019OrNewerPlanned": {
+        "label": "2019 以降へのアップグレード計画",
+        "description": "SQL Server 2019 以降へのアップグレードが計画されていますか？"
+      },
+      "minimalCutoverDowntimeRequired": {
+        "label": "最小カットオーバーダウンタイムの要否",
+        "description": "マイグレーション中に最小限のカットオーバーダウンタイムが必要ですか？"
+      },
+      "migrationDatabases": {
+        "label": "移行するデータベース",
+        "description": "このサーバーで移行するユーザーデータベースです。検出ではすべてのユーザーデータベースが一覧表示されるので、移行しないものを削除してください。名前にコンマを含むデータベースは除外されます。この一覧には含められないため、MAT では移行できません。各データベースはこの名前でバックアップおよび復元されます。"
+      }
+    }
+  },
+  "fieldGroups": {
+    "databaseIdentification": {
+      "title": "データベースの識別情報",
+      "description": "データベースとクラスターの基本的な識別情報です。"
+    },
+    "engineClusterConfig": {
+      "title": "エンジンとクラスターの構成",
+      "description": "データベースエンジンの詳細とクラスタートポロジーです。"
+    },
+    "memoryStorage": {
+      "title": "メモリとストレージ",
+      "description": "メモリ割り当てとストレージのメトリクスです。"
+    },
+    "databaseObjects": {
+      "title": "データベースオブジェクト",
+      "description": "データベースオブジェクトおよび構造の数です。"
+    },
+    "databaseFeatures": {
+      "title": "データベースの機能とコンポーネント",
+      "description": "機能の使用状況、リンク、権限、および BI コンポーネントです。"
+    },
+    "clusterResourceMetrics": {
+      "title": "クラスターリソースメトリクス",
+      "description": "クラスターリソース割り当ての集計値です。"
+    },
+    "clusterCpuMetrics": {
+      "title": "クラスター CPU メトリクス",
+      "description": "クラスターレベルの vCPU 使用量パーセンタイルです。"
+    },
+    "clusterIopsMetrics": {
+      "title": "クラスター IOPS メトリクス",
+      "description": "クラスターレベルの I/O オペレーション毎秒パーセンタイルです。"
+    },
+    "clusterThroughputMetrics": {
+      "title": "クラスタースループットメトリクス",
+      "description": "クラスターレベルのデータスループットパーセンタイルです。"
+    },
+    "databaseCpuMetrics": {
+      "title": "データベース CPU メトリクス",
+      "description": "データベースレベルの vCPU 使用量パーセンタイルです。"
+    },
+    "databaseIopsMetrics": {
+      "title": "データベース IOPS メトリクス",
+      "description": "データベースレベルの I/O オペレーション毎秒パーセンタイルです。"
+    },
+    "databaseThroughputMetrics": {
+      "title": "データベーススループットメトリクス",
+      "description": "データベースレベルのデータスループットパーセンタイルです。"
+    },
+    "databaseRedoRateMetrics": {
+      "title": "データベース REDO レートメトリクス",
+      "description": "REDO ログ生成レートのパーセンタイルです。"
+    },
+    "questionnaire": {
+      "title": "アンケート",
+      "description": "アプリケーション互換性とデプロイメント設定に関する質問です。"
+    },
+    "assessmentRecommendation": {
+      "title": "アセスメントと推奨事項",
+      "description": "アセスメントステータスと推奨構成です。"
+    },
+    "tags": {
+      "title": "タグ",
+      "description": "ユーザー定義の分類用タグです。タグはアセスメントや再アセスメントに影響しません。"
+    },
+    "sqlserver": {
+      "serverIdentification": {
+        "title": "サーバー識別情報"
+      },
+      "engineInfo": {
+        "title": "エンジン情報"
+      },
+      "features": {
+        "title": "機能"
+      },
+      "databaseScope": {
+        "title": "データベーススコープ"
+      },
+      "availability": {
+        "title": "高可用性"
+      },
+      "compatibility": {
+        "title": "互換性"
+      },
+      "performance": {
+        "title": "パフォーマンスメトリクス"
+      }
+    }
+  }
+}

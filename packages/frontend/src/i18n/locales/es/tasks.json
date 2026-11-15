@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "Mis Tareas",
+    "loadingText": "Cargando tareas...",
+    "noTasks": "No hay tareas",
+    "noTasksDescription": "No se encontraron tareas. Las tareas apareceran aqui cuando se ejecuten migraciones de flujos de trabajo.",
+    "searchPlaceholder": "Buscar tareas",
+    "filterAriaLabel": "Filtrar tareas",
+    "taskCount_one": "{{count}} tarea",
+    "taskCount_other": "{{count}} tareas",
+    "groupStatusFailed_one": "{{count}} con error",
+    "groupStatusFailed_other": "{{count}} con error",
+    "groupStatusInProgress_one": "{{count}} en curso",
+    "groupStatusInProgress_other": "{{count}} en curso",
+    "groupStatusCompleted": "Todas las tareas completadas",
+    "entityCount_one": "{{count}} entidad",
+    "entityCount_other": "{{count}} entidades",
+    "phase": {
+      "assessment": "Evaluacion",
+      "planning": "Planificacion",
+      "executing": "Ejecucion"
+    },
+    "expandMigration": "Expandir las tareas de {{name}}",
+    "collapseMigration": "Contraer las tareas de {{name}}",
+    "expandAll": "Expandir todo",
+    "collapseAll": "Contraer todo"
+  },
+  "columns": {
+    "taskName": "Nombre de la Tarea",
+    "status": "Estado",
+    "migration": "Migracion",
+    "duration": "Duracion",
+    "started": "Iniciada",
+    "type": "Tipo"
+  },
+  "filter": {
+    "taskName": "Nombre de la Tarea",
+    "taskNameValues": "Nombres de tareas",
+    "status": "Estado",
+    "statusValues": "Estados",
+    "migration": "Migracion",
+    "migrationValues": "Migraciones",
+    "type": "Tipo",
+    "typeValues": "Tipos"
+  },
+  "detail": {
+    "loadingTitle": "Cargando Tarea...",
+    "loadingDescription": "Cargando detalles de la tarea...",
+    "notFoundTitle": "Tarea No Encontrada",
+    "notFoundMessage": "No se pudieron cargar los detalles de la tarea",
+    "taskDetails": "Detalles de la Tarea",
+    "migrationOverview": "Resumen de migración",
+    "engineNotAvailable": "El motor \"{{engineName}}\" no esta disponible",
+    "engineNotRunning": "El motor de migracion para esta tarea no esta en ejecucion actualmente. Inicie el motor para ver la extension de la tarea.",
+    "noExtension": "Esta tarea no tiene una extension de interfaz. Los metadatos de la tarea estan disponibles en el panel de detalles.",
+    "taskCancelled": "Esta tarea fue cancelada.",
+    "notPermittedTitle": "No puede trabajar en esta tarea",
+    "notPermittedMessage": "Su rol en esta migración no incluye esta tarea, por lo que no se puede abrir. Solicite a un propietario de la migración un rol que la conceda.",
+    "taskError": "Error de la Tarea",
+    "taskFailedGuidance": "Este intento falló. Corrija la causa que se muestra arriba y vuelva a ejecutar el paso desde la tarea a la que ha regresado el flujo de trabajo; el intento fallido permanece en el tablero como registro. Si no hay ninguna tarea esperando su acción o el problema persiste, póngase en contacto con el autor del motor."
+  },
+  "metadata": {
+    "token": "Token",
+    "type": "Tipo",
+    "status": "Estado",
+    "name": "Nombre",
+    "taskDefinition": "Definicion de Tarea",
+    "migration": "Migracion",
+    "engine": "Motor",
+    "started": "Iniciada",
+    "finished": "Finalizada",
+    "extensionSlot": "Ranura de Extension",
+    "notes": "Notas",
+    "metadata": "Metadatos"
+  }
+}

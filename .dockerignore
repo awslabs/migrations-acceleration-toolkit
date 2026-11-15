@@ -1,0 +1,10 @@
+.nx
+.git
+.vscode
+*.log
+coverage
+test-output
+.DS_Store
+node_modules/.cache
+cdk.out
+packages/infra/certs

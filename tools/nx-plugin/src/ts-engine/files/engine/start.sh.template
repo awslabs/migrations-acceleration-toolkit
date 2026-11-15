@@ -1,0 +1,8 @@
+#!/bin/sh
+
+node ./api/index.js &
+node ./mcp/index.js &
+
+wait
+
+exit $?

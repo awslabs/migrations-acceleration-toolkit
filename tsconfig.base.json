@@ -1,0 +1,36 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "declarationMap": true,
+    "emitDeclarationOnly": true,
+    "importHelpers": true,
+    "isolatedModules": true,
+    "lib": ["es2022"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmitOnError": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "es2022",
+    "customConditions": ["@mat/source"],
+    "baseUrl": ".",
+    "rootDir": ".",
+    "paths": {
+      ":mat/backend": ["packages/backend/src/index.ts"],
+      ":mat/common": ["packages/common/common/src/index.ts"],
+      ":mat/common-constructs": ["packages/common/constructs/src/index.ts"],
+      ":mat/frontend": ["packages/frontend/src/index.ts"],
+      ":mat/kiro-agent": ["packages/kiro-agent/src/index.ts"],
+      ":mat/infra": ["packages/infra/src/main.ts"],
+      ":mat/mcp-servers": ["packages/mcp-servers/src/index.ts"],
+      ":mat/orchestrator": ["packages/orchestrator/src/index.ts"],
+      ":mat/engine-core-api": ["engines/core/api/src/index.ts"],
+      ":mat/engine-core-mcp-server": ["engines/core/mcp-server/src/index.ts"],
+      ":mat/engine-core-pilet": ["engines/core/pilet/src/main.tsx"]
+    }
+  }
+}

@@ -1,0 +1,94 @@
+---
+title: "Stage 5: Plan Waves"
+description: Organize databases into execution waves for migration in MAT
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+After accepting the assessment, the Task Board updates to show:
+- The **Assessment** stage as **Completed** (green badge, all 6 tasks completed)
+- A new **Wave 1** stage with status **Planned** (grey badge)
+
+_TODO: Insert image_
+
+The Wave 1 stage shows upcoming tasks:
+- Start IaC Generation
+- Complete IaC Generation
+- Review & Refine IaC
+- Deploy Infrastructure
+- Data Migration
+- Test & Validate
+
+A **Start Wave** button appears, but before starting execution you should plan which databases go into which waves.
+
+## Opening the wave planner
+
+Choose **Plan Waves** (button in the top-right of the Task Board) to open the wave planning interface.
+
+_TODO: Insert image_
+
+## Wave planner interface
+
+The Plan Waves page organizes your assessed databases into execution groups:
+
+- **Wave cards** — Each wave shows its number, entity count, and an editable name/description (pencil icon)
+- **Entity table** — Within each wave, a table shows assigned databases with:
+
+| Column | Description |
+|--------|-------------|
+| Checkbox | Select/deselect entities for bulk operations |
+| Drag handle | Reorder entities within the wave |
+| Name | Database identifier (for example, ORCLCDB/PDB1) |
+| Db Engine Edition | Edition (for example, Enterprise Edition) |
+| Db Engine Version | Version (for example, 18c) |
+| Source Engine | Original engine type (for example, oracle) |
+| Environment | Deployment environment (for example, prod, non-prod) |
+| Target AWSRegion | Target AWS Region (for example, ap-southeast-2) |
+| Ha Setup | High availability configuration (for example, None, Multi-AZ) |
+| Is Rac Cluster | RAC status (Yes/No) |
+| Storage Used Gb | Actual storage consumed |
+| Storage Allocated Gb | Total storage provisioned |
+
+- **+ Add Wave** — Create additional waves to distribute databases across multiple execution groups
+- **Save Wave plan** — Save your wave configuration
+- **Cancel** — Discard changes and return to the Task Board
+
+## Wave planning strategies
+
+Consider these factors when organizing waves:
+
+- **Environment** — Migrate non-production databases first to validate the process before touching production
+- **Complexity** — Start with simple standalone databases to build confidence before tackling RAC clusters
+- **Size** — Smaller databases migrate faster, giving quick wins and early validation
+- **Geography** — Group databases by data center location to minimize network considerations
+- **Business unit** — Align waves with organizational change windows and stakeholder availability
+- **Dependencies** — Databases linked via database links or shared schemas should migrate together
+
+## AI-assisted wave planning
+
+Choose **Plan with AI** to get intelligent recommendations from the built-in AI Agent.
+
+_TODO: Insert image_
+
+The AI Agent opens a chat panel on the right side of the screen. It analyzes your migration entities and provides:
+
+**Wave Planning Analysis:**
+- A table summarizing all entities with their environment, edition, version, RAC status, and storage
+- The current wave assignment status
+
+**Recommended Wave Planning Strategies:**
+
+- **Option 1: By Environment (Recommended)** — Separates non-production and production into different waves. Rationale: Migrate non-prod first to test and validate the process before production migration.
+- **Option 2: By Complexity** — Groups simple standalone databases separately from complex RAC clusters. Rationale: Start with easier migrations to build confidence and experience.
+- **Option 3: By Size** — Groups smaller databases together and larger databases separately. Rationale: Smaller databases migrate faster and help validate the process.
+
+The AI also highlights:
+- **Important Notes** — For example, databases with assessment failures that need resolution before they can be included in a wave
+- **Recommended actions** — Such as resolving assessment issues, contacting AWS specialists for RAC guidance, or evaluating alternative migration strategies
+
+**Interactive planning:** You can type messages in the chat to request custom wave configurations, ask follow-up questions, or refine the AI's recommendations. For example:
+- "Draft a wave plan using Option 1"
+- "Create a custom wave plan grouping by data center location"
+- "What's the best approach for my RAC cluster?"
+
+After organizing waves to your satisfaction, choose **Save Wave plan** to persist the configuration, then return to the Task Board to [Start the Wave](/userguide/migration-stage-6).

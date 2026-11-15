@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "遷移詳細資訊",
+    "noElementSelected": "未選取元素",
+    "noElementDescription": "在圖表中選取一個元素以檢視遷移詳細資訊"
+  },
+  "element": {
+    "elementId": "元素 ID",
+    "type": "類型",
+    "unknown": "未知",
+    "migrationStatus": "遷移狀態",
+    "notExecuted": "未執行",
+    "description": "說明"
+  },
+  "status": {
+    "completed": "已完成",
+    "running": "執行中",
+    "waiting": "等待中",
+    "failed": "已失敗",
+    "terminated": "已終止"
+  },
+  "tabs": {
+    "details": "詳細資訊",
+    "data": "資料"
+  },
+  "details": {
+    "taskName": "任務名稱",
+    "status": "狀態",
+    "viewTaskDetails": "檢視任務詳細資訊 →"
+  },
+  "condition": {
+    "title": "條件",
+    "expression": "運算式"
+  },
+  "serviceTask": {
+    "title": "服務任務設定",
+    "implementation": "實作",
+    "notConfigured": "未設定",
+    "inputMappings": "輸入對應",
+    "outputMappings": "輸出對應"
+  },
+  "userTask": {
+    "title": "使用者任務設定",
+    "inputMappings": "輸入對應",
+    "outputMappings": "輸出對應",
+    "noMappings": "未設定對應"
+  },
+  "callActivity": {
+    "title": "呼叫活動設定",
+    "calledWorkflow": "被呼叫的工作流程",
+    "notConfigured": "未設定",
+    "inputMappings": "輸入對應",
+    "outputMappings": "輸出對應",
+    "childExecution": "Child Execution",
+    "viewExecution": "View nested execution →",
+    "viewWorkflow": "View workflow definition →"
+  },
+  "timing": {
+    "title": "時間資訊",
+    "started": "開始時間",
+    "ended": "結束時間",
+    "duration": "持續時間"
+  },
+  "error": {
+    "title": "錯誤詳細資訊",
+    "taskFailedGuidance": "本次嘗試失敗。請先解決上方顯示的原因，然後從工作流程返回的任務重新執行此步驟；失敗的嘗試會作為記錄保留在面板上。如果沒有等待處理的任務，或問題仍然存在，請聯絡引擎作者。"
+  },
+  "data": {
+    "input": "輸入",
+    "noInput": "無輸入資料",
+    "output": "輸出",
+    "noOutput": "無輸出資料"
+  },
+  "loading": {
+    "diagram": "正在載入圖表...",
+    "editor": "正在載入編輯器..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "開始事件",
+    "bpmn:EndEvent": "結束事件",
+    "bpmn:ServiceTask": "服務任務",
+    "bpmn:UserTask": "使用者任務",
+    "bpmn:SendTask": "傳送任務",
+    "bpmn:ReceiveTask": "接收任務",
+    "bpmn:CallActivity": "巢狀工作流程",
+    "bpmn:Task": "任務",
+    "bpmn:ExclusiveGateway": "排他閘道",
+    "bpmn:ParallelGateway": "平行閘道",
+    "bpmn:InclusiveGateway": "包容閘道",
+    "bpmn:SequenceFlow": "順序流程",
+    "bpmn:BoundaryEvent": "邊界事件"
+  }
+}

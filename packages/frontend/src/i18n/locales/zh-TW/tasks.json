@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "我的任務",
+    "loadingText": "正在載入任務...",
+    "noTasks": "沒有任務",
+    "noTasksDescription": "找不到任務。當工作流程遷移執行時，任務將顯示於此。",
+    "searchPlaceholder": "搜尋任務",
+    "filterAriaLabel": "篩選任務",
+    "taskCount_one": "{{count}} 個任務",
+    "taskCount_other": "{{count}} 個任務",
+    "groupStatusFailed_one": "{{count}} 個失敗",
+    "groupStatusFailed_other": "{{count}} 個失敗",
+    "groupStatusInProgress_one": "{{count}} 個進行中",
+    "groupStatusInProgress_other": "{{count}} 個進行中",
+    "groupStatusCompleted": "所有任務已完成",
+    "entityCount_one": "{{count}} 個實體",
+    "entityCount_other": "{{count}} 個實體",
+    "phase": {
+      "assessment": "評估",
+      "planning": "規劃",
+      "executing": "執行"
+    },
+    "expandMigration": "展開 {{name}} 的任務",
+    "collapseMigration": "收合 {{name}} 的任務",
+    "expandAll": "全部展開",
+    "collapseAll": "全部收合"
+  },
+  "columns": {
+    "taskName": "任務名稱",
+    "status": "狀態",
+    "migration": "遷移",
+    "duration": "持續時間",
+    "started": "開始時間",
+    "type": "類型"
+  },
+  "filter": {
+    "taskName": "任務名稱",
+    "taskNameValues": "任務名稱",
+    "status": "狀態",
+    "statusValues": "狀態",
+    "migration": "遷移",
+    "migrationValues": "遷移",
+    "type": "類型",
+    "typeValues": "類型"
+  },
+  "detail": {
+    "loadingTitle": "正在載入任務...",
+    "loadingDescription": "正在載入任務詳細資訊...",
+    "notFoundTitle": "找不到任務",
+    "notFoundMessage": "無法載入任務詳細資訊",
+    "taskDetails": "任務詳細資訊",
+    "migrationOverview": "遷移概覽",
+    "engineNotAvailable": "引擎「{{engineName}}」無法使用",
+    "engineNotRunning": "此任務的遷移引擎目前未執行。請啟動引擎以檢視任務擴充功能。",
+    "noExtension": "此任務沒有 UI 擴充功能。任務中繼資料可在詳細資訊面板中查看。",
+    "taskCancelled": "此任務已被取消。",
+    "notPermittedTitle": "您無法處理此工作",
+    "notPermittedMessage": "您在此遷移中的角色不包含此工作，因此無法開啟。請向遷移擁有者申請授予該工作的角色。",
+    "taskError": "任務錯誤",
+    "taskFailedGuidance": "本次嘗試失敗。請先解決上方顯示的原因，然後從工作流程返回的任務重新執行此步驟；失敗的嘗試會作為記錄保留在面板上。如果沒有等待處理的任務，或問題仍然存在，請聯絡引擎作者。"
+  },
+  "metadata": {
+    "token": "權杖",
+    "type": "類型",
+    "status": "狀態",
+    "name": "名稱",
+    "taskDefinition": "任務定義",
+    "migration": "遷移",
+    "engine": "引擎",
+    "started": "開始時間",
+    "finished": "結束時間",
+    "extensionSlot": "擴充插槽",
+    "notes": "備註",
+    "metadata": "中繼資料"
+  }
+}

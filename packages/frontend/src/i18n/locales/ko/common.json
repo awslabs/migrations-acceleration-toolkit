@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "홈",
+    "myTasks": "내 작업",
+    "migrations": "마이그레이션",
+    "allMigrations": "전체 마이그레이션",
+    "admin": "관리",
+    "workflows": "워크플로",
+    "engines": "마이그레이션 엔진",
+    "roleTemplates": "역할 템플릿",
+    "versions": "버전",
+    "metrics": "지표",
+    "dashboards": "대시보드",
+    "resources": "리소스",
+    "systemAdmin": "시스템",
+    "breadcrumbs": "탐색 경로"
+  },
+  "actions": {
+    "start": "시작",
+    "stop": "중지",
+    "reload": "새로고침",
+    "delete": "삭제",
+    "cancel": "취소",
+    "submit": "제출",
+    "back": "뒤로",
+    "clear": "지우기",
+    "refresh": "새로고침",
+    "retry": "재시도",
+    "actions": "작업",
+    "viewAll": "전체 보기",
+    "view": "보기",
+    "create": "생성"
+  },
+  "status": {
+    "ready": "준비 완료",
+    "updating": "업데이트 중",
+    "stopped": "중지됨",
+    "error": "오류",
+    "started": "시작됨",
+    "completed": "완료됨",
+    "failed": "실패",
+    "inProgress": "진행 중",
+    "running": "실행 중",
+    "available": "사용 가능",
+    "loading": "로딩 중..."
+  },
+  "drawer": {
+    "agentChat": "AI 에이전트 채팅",
+    "closeAgentChat": "AI 에이전트 채팅 닫기",
+    "openAgentChat": "AI 에이전트 채팅 열기",
+    "resizeAgentChat": "AI 에이전트 채팅 크기 조정",
+    "help": "도움말",
+    "closeHelp": "도움말 닫기",
+    "openHelp": "도움말 열기",
+    "resizeHelp": "도움말 크기 조정",
+    "infoFor": "{{name}}에 대한 정보"
+  },
+  "filter": {
+    "match": "{{count}}개 일치",
+    "match_other": "{{count}}개 일치"
+  },
+  "port": {
+    "portNumber": "포트 {{port}}",
+    "available": "사용 가능",
+    "notAvailable": "사용 불가"
+  },
+  "tags": {
+    "keyPlaceholder": "키 입력",
+    "valuePlaceholder": "값 입력",
+    "addButton": "태그 추가",
+    "removeButton": "삭제",
+    "undoButton": "실행 취소",
+    "undoPrompt": "이 태그가 복원됩니다",
+    "loading": "로딩 중...",
+    "keyHeader": "키",
+    "valueHeader": "값",
+    "optional": "선택 사항",
+    "keySuggestion": "사용자 지정 태그 키",
+    "valueSuggestion": "사용자 지정 태그 값",
+    "emptyTags": "추가된 태그가 없습니다",
+    "tagLimit_one": "태그를 1개까지 추가할 수 있습니다",
+    "tagLimit_other": "태그를 {{count}}개까지 추가할 수 있습니다",
+    "tagLimitReached": "태그 한도 {{count}}개에 도달했습니다.",
+    "tagLimitExceeded": "태그 한도 {{count}}개를 초과했습니다.",
+    "enteredKeyLabel": "\"{{key}}\" 사용",
+    "enteredValueLabel": "\"{{value}}\" 사용"
+  },
+  "notFound": {
+    "title": "페이지를 찾을 수 없습니다",
+    "header": "해당 페이지를 찾을 수 없습니다",
+    "description": "링크가 오래되었거나 페이지가 이동 또는 삭제되었을 수 있습니다.",
+    "goToMigrations": "마이그레이션으로 이동"
+  },
+  "noAccess": {
+    "title": "액세스 거부됨",
+    "header": "이 페이지에 대한 액세스 권한이 없습니다",
+    "body": "이 페이지는 플랫폼 관리의 일부입니다. MAT 관리자에게 권한을 요청하십시오."
+  },
+  "permissionStoreUnavailable": {
+    "heading": "역할 데이터를 사용할 수 없습니다",
+    "description": "권한을 읽을 수 없어 권한이 필요한 모든 작업이 거부됩니다. 전체 오류는 백엔드 로그를 확인하십시오.",
+    "recovery": "{{path}}을(를) 삭제하면 권한 저장소가 다시 만들어지지만 사용자 지정 역할과 역할 할당은 복구할 수 없습니다."
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "로그인한 모든 사용자에게 자동으로 할당되는 역할입니다. 다른 역할이 부여되기 전 MAT 전반의 권한을 정의합니다.",
+      "system-admin": "슈퍼 사용자. 모든 플랫폼 작업과 모든 마이그레이션에 대한 전체 제어 권한을 갖습니다.",
+      "workflow-manager": "워크플로를 만들고, 편집하고, 삭제하고, 실행할 수 있습니다.",
+      "migration-manager": "플랫폼의 모든 마이그레이션을 만들고, 시작하고, 취소하고, 삭제할 수 있으며, 전체를 볼 수 있습니다.",
+      "report-manager": "플랫폼 대시보드를 만들고, 편집하고, 삭제할 수 있으며, 집계 지표를 조회할 수 있습니다.",
+      "migration-admin": "이 마이그레이션의 슈퍼 사용자입니다. 역할 관리를 포함해 모든 작업을 수행할 수 있습니다."
+    },
+    "templatePurpose": {
+      "standard": "정의된 역할에 업무를 분담하는 표준 마이그레이션을 재현합니다. 이 템플릿은 시작점으로 새 마이그레이션에 복사되지만, 편집하거나 직접 템플릿을 추가할 수 있습니다.",
+      "db-migration-roles": "데이터베이스 마이그레이션용 템플릿으로, 엔진 작업을 실행하는 전문가와 검토 단계를 승인하는 검토자를 다룹니다."
+    },
+    "templateRolePurpose": {
+      "migration-operator": "웨이브 실행, 작업 기록, 리소스 목록 최신 유지를 담당합니다.",
+      "reviewer": "마이그레이션을 검토하고 의견을 남기는 것만 할 수 있습니다.",
+      "read-only": "마이그레이션과 진행 상황만 볼 수 있고, 작업은 편집할 수 없습니다.",
+      "db-specialist": "마이그레이션의 엔진 작업 실행, 웨이브 계획 및 시작, 마이그레이션 기록 유지를 담당합니다."
+    }
+  }
+}

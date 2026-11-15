@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "我的任务",
+    "loadingText": "正在加载任务...",
+    "noTasks": "没有任务",
+    "noTasksDescription": "未找到任务。当工作流迁移执行时，任务将显示在此处。",
+    "searchPlaceholder": "搜索任务",
+    "filterAriaLabel": "筛选任务",
+    "taskCount_one": "{{count}} 个任务",
+    "taskCount_other": "{{count}} 个任务",
+    "groupStatusFailed_one": "{{count}} 个失败",
+    "groupStatusFailed_other": "{{count}} 个失败",
+    "groupStatusInProgress_one": "{{count}} 个进行中",
+    "groupStatusInProgress_other": "{{count}} 个进行中",
+    "groupStatusCompleted": "所有任务已完成",
+    "entityCount_one": "{{count}} 个实体",
+    "entityCount_other": "{{count}} 个实体",
+    "phase": {
+      "assessment": "评估",
+      "planning": "规划",
+      "executing": "执行"
+    },
+    "expandMigration": "展开 {{name}} 的任务",
+    "collapseMigration": "折叠 {{name}} 的任务",
+    "expandAll": "全部展开",
+    "collapseAll": "全部折叠"
+  },
+  "columns": {
+    "taskName": "任务名称",
+    "status": "状态",
+    "migration": "迁移",
+    "duration": "持续时间",
+    "started": "开始时间",
+    "type": "类型"
+  },
+  "filter": {
+    "taskName": "任务名称",
+    "taskNameValues": "任务名称",
+    "status": "状态",
+    "statusValues": "状态",
+    "migration": "迁移",
+    "migrationValues": "迁移",
+    "type": "类型",
+    "typeValues": "类型"
+  },
+  "detail": {
+    "loadingTitle": "正在加载任务...",
+    "loadingDescription": "正在加载任务详情...",
+    "notFoundTitle": "未找到任务",
+    "notFoundMessage": "无法加载任务详情",
+    "taskDetails": "任务详情",
+    "migrationOverview": "迁移概览",
+    "engineNotAvailable": "引擎 \"{{engineName}}\" 不可用",
+    "engineNotRunning": "此任务的迁移引擎当前未运行。请启动引擎以查看任务扩展。",
+    "noExtension": "此任务没有 UI 扩展。任务元数据可在详情面板中查看。",
+    "taskCancelled": "此任务已被取消。",
+    "notPermittedTitle": "您无法处理此任务",
+    "notPermittedMessage": "您在此迁移中的角色不包含此任务，因此无法打开。请向迁移所有者申请授予该任务的角色。",
+    "taskError": "任务错误",
+    "taskFailedGuidance": "本次尝试失败。请先解决上方显示的原因，然后从工作流返回到的任务重新执行此步骤；失败的尝试会作为记录保留在面板上。如果没有等待处理的任务，或问题仍然存在，请联系引擎作者。"
+  },
+  "metadata": {
+    "token": "令牌",
+    "type": "类型",
+    "status": "状态",
+    "name": "名称",
+    "taskDefinition": "任务定义",
+    "migration": "迁移",
+    "engine": "引擎",
+    "started": "开始时间",
+    "finished": "结束时间",
+    "extensionSlot": "扩展插槽",
+    "notes": "备注",
+    "metadata": "元数据"
+  }
+}

@@ -1,0 +1,5 @@
+kiro-credentials/
+packages/api/src/procedures/oracle-collector.integration.test.ts
+instantclient-*.zip
+data/
+**/test-output/**

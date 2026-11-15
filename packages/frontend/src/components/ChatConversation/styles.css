@@ -1,0 +1,105 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* Markdown rendered inside chat bubbles. Keeps headings/lists compact so
+   they fit the bubble layout, and prevents wide content from overflowing. */
+.mat-chat-markdown {
+  overflow-wrap: break-word;
+}
+
+.mat-chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.mat-chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.mat-chat-markdown h1,
+.mat-chat-markdown h2,
+.mat-chat-markdown h3,
+.mat-chat-markdown h4,
+.mat-chat-markdown h5,
+.mat-chat-markdown h6 {
+  margin: 0.75em 0 0.25em;
+  line-height: 1.3;
+}
+
+.mat-chat-markdown h1 {
+  font-size: 1.25em;
+}
+
+.mat-chat-markdown h2 {
+  font-size: 1.15em;
+}
+
+.mat-chat-markdown h3,
+.mat-chat-markdown h4,
+.mat-chat-markdown h5,
+.mat-chat-markdown h6 {
+  font-size: 1em;
+}
+
+.mat-chat-markdown p {
+  margin: 0.5em 0;
+}
+
+.mat-chat-markdown ul,
+.mat-chat-markdown ol {
+  margin: 0.5em 0;
+  padding-inline-start: 1.5em;
+}
+
+.mat-chat-markdown li {
+  margin: 0.25em 0;
+}
+
+.mat-chat-markdown pre {
+  margin: 0.5em 0;
+  padding: 0.75em;
+  border-radius: 8px;
+  background-color: var(--color-background-code-editor-pane, #f6f6f9);
+  overflow-x: auto;
+  font-size: 0.875em;
+}
+
+.mat-chat-markdown code {
+  font-family: Monaco, Menlo, Consolas, 'Courier New', monospace;
+  font-size: 0.9em;
+}
+
+.mat-chat-markdown :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background-color: var(--color-background-code-editor-pane, #f6f6f9);
+}
+
+.mat-chat-markdown blockquote {
+  margin: 0.5em 0;
+  padding-inline-start: 0.75em;
+  border-inline-start: 3px solid var(--color-border-divider-default, #e9ebed);
+  color: var(--color-text-body-secondary, #5f6b7a);
+}
+
+.mat-chat-markdown table {
+  margin: 0.5em 0;
+  border-collapse: collapse;
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.mat-chat-markdown th,
+.mat-chat-markdown td {
+  padding: 0.35em 0.75em;
+  border: 1px solid var(--color-border-divider-default, #e9ebed);
+  text-align: start;
+}
+
+.mat-chat-markdown hr {
+  margin: 0.75em 0;
+  border: none;
+  border-top: 1px solid var(--color-border-divider-default, #e9ebed);
+}

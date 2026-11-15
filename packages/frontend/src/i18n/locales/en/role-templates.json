@@ -1,0 +1,50 @@
+{
+  "pageTitle": "Migration role templates",
+  "pageDescription": "Specify the roles that new migrations start with. A migration gets its own copy of them when it is created.",
+  "cancel": "Cancel",
+  "save": "Save",
+  "appliesToNewMigrationsNote": "Changes only apply to migrations created after you save them. Existing migrations keep the roles they were created with.",
+  "templates": {
+    "title": "Templates",
+    "description": "A template for each way your migrations are staffed. Select one as the default, and the create-migration form preselects it.",
+    "columns": {
+      "name": "Template",
+      "description": "Purpose",
+      "roles": "Roles"
+    },
+    "create": "Create template",
+    "rename": "Rename",
+    "duplicate": "Duplicate",
+    "makeDefault": "Make default",
+    "delete": "Delete",
+    "defaultBadge": "Default",
+    "empty": "No templates yet. Create a new template to apply roles to new migrations.",
+    "loading": "Loading templates…",
+    "nameLabel": "Name",
+    "descriptionLabel": "Purpose",
+    "renameHeader": "Rename \"{{name}}\"",
+    "duplicateHeader": "Duplicate \"{{name}}\"",
+    "duplicateHint": "Copies the roles and permissions to the new template. The copy does not become the default.",
+    "copyName": "{{name}} (copy)"
+  },
+  "roles": {
+    "title": "Roles",
+    "titleFor": "Roles in \"{{name}}\"",
+    "description": "Roles apply to every new migration that uses this template. MAT creates the Migration Admin role by default and hides it from view.",
+    "columns": {
+      "name": "Role",
+      "description": "Purpose",
+      "permissions": "Permissions"
+    },
+    "create": "Create role",
+    "editPermissions": "Edit permissions",
+    "delete": "Delete",
+    "empty": "This template has no current roles.",
+    "noTemplateSelected": "Select a template to see its roles.",
+    "nameLabel": "Name",
+    "descriptionLabel": "Purpose",
+    "permissionsLabel": "Permissions",
+    "permissionsHint": "What this role can do in migrations created from this template, including the engine tasks it can run. A migration’s own custom permissions are not listed here, because a template belongs to no migration.",
+    "permissionsPlaceholder": "Choose permissions"
+  }
+}

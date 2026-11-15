@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "Home",
+    "myTasks": "My Tasks",
+    "migrations": "Migrations",
+    "allMigrations": "All Migrations",
+    "admin": "Admin",
+    "workflows": "Workflows",
+    "engines": "Migration Engines",
+    "roleTemplates": "Migration Role Templates",
+    "systemAdmin": "System",
+    "versions": "Versions",
+    "metrics": "Metrics",
+    "dashboards": "Dashboards",
+    "resources": "Resources",
+    "breadcrumbs": "Breadcrumbs"
+  },
+  "actions": {
+    "start": "Start",
+    "stop": "Stop",
+    "reload": "Reload",
+    "delete": "Delete",
+    "cancel": "Cancel",
+    "submit": "Submit",
+    "back": "Back",
+    "clear": "Clear",
+    "refresh": "Refresh",
+    "retry": "Retry",
+    "actions": "Actions",
+    "viewAll": "View all",
+    "view": "View",
+    "create": "Create"
+  },
+  "status": {
+    "ready": "Ready",
+    "updating": "Updating",
+    "stopped": "Stopped",
+    "error": "Error",
+    "started": "Started",
+    "completed": "Completed",
+    "failed": "Failed",
+    "inProgress": "In progress",
+    "running": "Running",
+    "available": "Available",
+    "loading": "Loading..."
+  },
+  "drawer": {
+    "agentChat": "Agent Chat",
+    "closeAgentChat": "Close Agent Chat",
+    "openAgentChat": "Open Agent Chat",
+    "resizeAgentChat": "Resize Agent Chat",
+    "help": "Help",
+    "closeHelp": "Close Help",
+    "openHelp": "Open Help",
+    "resizeHelp": "Resize Help",
+    "infoFor": "Information about {{name}}"
+  },
+  "filter": {
+    "match": "{{count}} match",
+    "match_other": "{{count}} matches"
+  },
+  "port": {
+    "portNumber": "Port {{port}}",
+    "available": "Available",
+    "notAvailable": "Not Available"
+  },
+  "tags": {
+    "keyPlaceholder": "Enter key",
+    "valuePlaceholder": "Enter value",
+    "addButton": "Add tag",
+    "removeButton": "Remove",
+    "undoButton": "Undo",
+    "undoPrompt": "This tag will be restored",
+    "loading": "Loading...",
+    "keyHeader": "Key",
+    "valueHeader": "Value",
+    "optional": "optional",
+    "keySuggestion": "Custom tag key",
+    "valueSuggestion": "Custom tag value",
+    "emptyTags": "No tags added yet",
+    "tagLimit_one": "You can add up to 1 tag",
+    "tagLimit_other": "You can add up to {{count}} tags",
+    "tagLimitReached": "You have reached the limit of {{count}} tags.",
+    "tagLimitExceeded": "You have exceeded the limit of {{count}} tags.",
+    "enteredKeyLabel": "Use \"{{key}}\"",
+    "enteredValueLabel": "Use \"{{value}}\""
+  },
+  "notFound": {
+    "title": "Page not found",
+    "header": "We couldn't find that page",
+    "description": "The link is out of date, or the page may have been moved or deleted.",
+    "goToMigrations": "Go to migrations"
+  },
+  "noAccess": {
+    "title": "Access denied",
+    "header": "You do not have access to this page",
+    "body": "This page is part of platform administration. Ask a MAT administrator to grant you permission."
+  },
+  "permissionStoreUnavailable": {
+    "heading": "Role data unavailable",
+    "description": "Permissions cannot be read, so the platform is refusing every action that needs one. Check the backend logs for the full error.",
+    "recovery": "Removing {{path}} rebuilds the permission store, but custom roles and role assignments cannot be recovered."
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "Every signed-in user automatically gets assigned this role. This role defines the permissions across MAT, before any other role is granted.",
+      "system-admin": "Super user: every platform action, and full control of every migration.",
+      "workflow-manager": "Create, edit, delete and run workflows.",
+      "migration-manager": "Can create, start, cancel and delete any migration on the platform, and view them all.",
+      "report-manager": "Can create, edit and delete platform dashboards, and query aggregate metrics.",
+      "migration-admin": "Super user for this migration. Can perform all actions, including managing its roles."
+    },
+    "templatePurpose": {
+      "standard": "Replicates a standard migration with work spread across defined roles. This template is copied into new migrations as a starting point, but you can edit this, or add templates of your own.",
+      "db-migration-roles": "Template for database migrations covering the specialist who runs the engine tasks, and the reviewer who signs off on the review steps."
+    },
+    "templateRolePurpose": {
+      "migration-operator": "Responsible for running the waves, recording actions, and keeping the resource list current.",
+      "reviewer": "Can only review the migration and provide comments.",
+      "read-only": "Can only read migration and its progress, but cannot edit any tasks.",
+      "db-specialist": "Responsible for running the migration’s engine tasks, planning and starting waves, and maintaining migration records."
+    }
+  }
+}

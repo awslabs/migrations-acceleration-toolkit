@@ -1,0 +1,50 @@
+{
+  "pageTitle": "マイグレーションロールテンプレート",
+  "pageDescription": "新しいマイグレーションが最初に持つロールを指定します。マイグレーションは作成時に、そのロールの独自のコピーを受け取ります。",
+  "cancel": "キャンセル",
+  "save": "保存",
+  "appliesToNewMigrationsNote": "変更は、保存した後に作成されるマイグレーションにのみ適用されます。既存のマイグレーションは作成時のロールをそのまま保持します。",
+  "templates": {
+    "title": "テンプレート",
+    "description": "マイグレーションの体制ごとにテンプレートを用意します。1 つを既定として選択すると、マイグレーション作成フォームでそれが最初に選択されます。",
+    "columns": {
+      "name": "テンプレート",
+      "description": "目的",
+      "roles": "ロール"
+    },
+    "create": "テンプレートを作成",
+    "rename": "名前を変更",
+    "duplicate": "複製",
+    "makeDefault": "既定にする",
+    "delete": "削除",
+    "defaultBadge": "既定",
+    "empty": "テンプレートがまだありません。新しいテンプレートを作成すると、新しいマイグレーションにロールを適用できます。",
+    "loading": "テンプレートを読み込み中…",
+    "nameLabel": "名前",
+    "descriptionLabel": "目的",
+    "renameHeader": "「{{name}}」の名前を変更",
+    "duplicateHeader": "「{{name}}」を複製",
+    "duplicateHint": "ロールと権限を新しいテンプレートにコピーします。複製が既定になることはありません。",
+    "copyName": "{{name}}（コピー）"
+  },
+  "roles": {
+    "title": "ロール",
+    "titleFor": "「{{name}}」のロール",
+    "description": "ロールは、このテンプレートを使うすべての新しいマイグレーションに適用されます。MAT は Migration Admin ロールを既定で作成し、表示には含めません。",
+    "columns": {
+      "name": "ロール",
+      "description": "目的",
+      "permissions": "権限"
+    },
+    "create": "ロールを作成",
+    "editPermissions": "権限を編集",
+    "delete": "削除",
+    "empty": "このテンプレートには現在ロールがありません。",
+    "noTemplateSelected": "テンプレートを選択すると、そのロールが表示されます。",
+    "nameLabel": "名前",
+    "descriptionLabel": "目的",
+    "permissionsLabel": "権限",
+    "permissionsHint": "このテンプレートから作成されるマイグレーションで、このロールが実行できる操作です（実行できるエンジンタスクを含みます）。テンプレートは特定のマイグレーションに属さないため、個別のマイグレーションのカスタム権限はここには表示されません。",
+    "permissionsPlaceholder": "権限を選択"
+  }
+}

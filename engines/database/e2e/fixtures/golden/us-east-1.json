@@ -1,0 +1,15 @@
+{
+  "_comment": "Pinned golden dollar values for us-east-1 as a pricing-drift canary. Asserted with WIDE tolerance (relTol ~0.15) — a small drift is expected as AWS prices change; a large swing signals a real regression. Seeded from a live SQL Server assessment on 2026-08-03. Values are yearly USD unless noted. recStorageYearlyUSD depends only on published storage rates (most stable).",
+  "region": "us-east-1",
+  "sqlserver": {
+    "SQL-HAPPY-01": {
+      "recInstanceType": "db.r7i.xlarge",
+      "recStorageType": "gp3",
+      "recStorageSizeGB": 1500,
+      "recPricingYearlyUSD": 12841.01,
+      "recStorageYearlyUSD": 2644.37,
+      "recPricingSavingsPlan1yrYearlyUSD": 11965.01,
+      "licenseYearlyUSD": 5816.64
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "迁移详情",
+    "noElementSelected": "未选择元素",
+    "noElementDescription": "在图表中选择一个元素以查看迁移详情"
+  },
+  "element": {
+    "elementId": "元素 ID",
+    "type": "类型",
+    "unknown": "未知",
+    "migrationStatus": "迁移状态",
+    "notExecuted": "未执行",
+    "description": "描述"
+  },
+  "status": {
+    "completed": "已完成",
+    "running": "运行中",
+    "waiting": "等待中",
+    "failed": "失败",
+    "terminated": "已终止"
+  },
+  "tabs": {
+    "details": "详情",
+    "data": "数据"
+  },
+  "details": {
+    "taskName": "任务名称",
+    "status": "状态",
+    "viewTaskDetails": "查看任务详情 →"
+  },
+  "condition": {
+    "title": "条件",
+    "expression": "表达式"
+  },
+  "serviceTask": {
+    "title": "服务任务配置",
+    "implementation": "实现",
+    "notConfigured": "未配置",
+    "inputMappings": "输入映射",
+    "outputMappings": "输出映射"
+  },
+  "userTask": {
+    "title": "用户任务配置",
+    "inputMappings": "输入映射",
+    "outputMappings": "输出映射",
+    "noMappings": "未配置映射"
+  },
+  "callActivity": {
+    "title": "调用活动配置",
+    "calledWorkflow": "被调用工作流",
+    "notConfigured": "未配置",
+    "inputMappings": "输入映射",
+    "outputMappings": "输出映射",
+    "childExecution": "Child Execution",
+    "viewExecution": "View nested execution →",
+    "viewWorkflow": "View workflow definition →"
+  },
+  "timing": {
+    "title": "时间",
+    "started": "开始时间",
+    "ended": "结束时间",
+    "duration": "持续时间"
+  },
+  "error": {
+    "title": "错误详情",
+    "taskFailedGuidance": "本次尝试失败。请先解决上方显示的原因，然后从工作流返回到的任务重新执行此步骤；失败的尝试会作为记录保留在面板上。如果没有等待处理的任务，或问题仍然存在，请联系引擎作者。"
+  },
+  "data": {
+    "input": "输入",
+    "noInput": "没有输入数据",
+    "output": "输出",
+    "noOutput": "没有输出数据"
+  },
+  "loading": {
+    "diagram": "正在加载图表...",
+    "editor": "正在加载编辑器..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "开始事件",
+    "bpmn:EndEvent": "结束事件",
+    "bpmn:ServiceTask": "服务任务",
+    "bpmn:UserTask": "用户任务",
+    "bpmn:SendTask": "发送任务",
+    "bpmn:ReceiveTask": "接收任务",
+    "bpmn:CallActivity": "嵌套工作流",
+    "bpmn:Task": "任务",
+    "bpmn:ExclusiveGateway": "排他网关",
+    "bpmn:ParallelGateway": "并行网关",
+    "bpmn:InclusiveGateway": "包容网关",
+    "bpmn:SequenceFlow": "顺序流",
+    "bpmn:BoundaryEvent": "边界事件"
+  }
+}

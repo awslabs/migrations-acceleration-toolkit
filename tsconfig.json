@@ -1,0 +1,49 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compileOnSave": false,
+  "files": [],
+  "references": [
+    {
+      "path": "./packages/common/constructs"
+    },
+    {
+      "path": "./packages/backend"
+    },
+    {
+      "path": "./packages/frontend"
+    },
+    {
+      "path": "./packages/infra"
+    },
+    {
+      "path": "./packages/common/common"
+    },
+    {
+      "path": "./packages/mcp-servers"
+    },
+    {
+      "path": "./packages/kiro-agent"
+    },
+    {
+      "path": "./packages/strands-agent"
+    },
+    {
+      "path": "./packages/orchestrator"
+    },
+    {
+      "path": "./engines/core/mcp-server"
+    },
+    {
+      "path": "./engines/core/api"
+    },
+    {
+      "path": "./engines/core/pilet"
+    },
+    {
+      "path": "./tools/nx-plugin"
+    },
+    {
+      "path": "./packages/e2e"
+    }
+  ]
+}

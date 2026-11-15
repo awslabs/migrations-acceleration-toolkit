@@ -1,0 +1,51 @@
+---
+title: Managing migrations
+description: Information on how to use MAT for viewing migrations status, platform dashboard, and creating a new migration
+---
+import { Steps } from '@astrojs/starlight/components';
+
+Using the **Migrations** page, you can monitor and manage all your migration projects, and start a new migration. 
+
+To access this, from the left navigation panel, choose **Migrations**.
+
+![MAT Migrations home](../assets/mat-migrations-home.png)
+
+## Using the Migrations tabs
+The page has two tabs: **Overview** and **Platform dashboard**.
+
+### Overview
+The Overview tab provides a high-level summary of your migration portfolio:
+
+- **Total migrations**: The total number of migrations created across all statuses.
+- **Completed**: Migrations that have finished all stages successfully.
+- **Running**: Migrations currently in progress with active tasks.
+- **Failed**: Migrations that encountered errors and stopped.
+- **Cancelled**: Migrations that have been cancelled.
+
+:::tip
+Choose the filter icon next to a status to only show migrations in that status (**Completed**, **Running**, **Failed**, or **Cancelled**), to allow you to focus on migrations that need attention or review completed work.
+:::
+
+The paginated **Migrations** table lists all migrations with the following columns:
+
+| Column | Description |
+|--------|-------------|
+| **Name** | The migration name. Auto-generated names display the workflow type and timestamp. |
+| **Type** | The workflow type, such as "Oracle DB Migration", or "SQL Server DB Migration", for wave-level executions. |
+| **Tags** | Key-value tags you assigned during creation (for example, `owner:name`, `Tester:name`). Tags help categorize migrations by specific teams, owner, or business unit. |
+| **Status** | Current state showing Completed (green check), Running (circle ellipsis icon), or Failed (red X icon). |
+
+**Search migrations**
+
+You can search for migrations by name, type, tags, or status, using the search bar. The table supports pagination with up to 100 results per page.
+
+### Platform dashboard
+The Platform dashboard tab displays operational visualizations for your overall migration program. This dashboard displays charts and metrics collected from all your migrations, giving you a platform-wide view instead of a per-migration view.
+
+- **Resources by status**: Bar chart showing how many resources are in each state (assessed, cancelled, completed, discovered, in-progress, or skipped).
+- **Resources by engine**: Pie chart showing the distribution of database engines across your portfolio.
+- **Resources by type**: Pie chart categorizing resources (for example, database).
+- **Resource type over time**: Area chart tracking resource counts over time, useful for monitoring growth in your migration inventory.
+- **Status over time**: Line chart showing how resources transition between states over time, helping you track overall migration velocity.
+
+These charts update automatically as migrations progress, giving you a real-time view of your entire platform-wide migration program.

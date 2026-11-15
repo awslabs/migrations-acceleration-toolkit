@@ -1,0 +1,19 @@
+---
+title: Logging into the web UI
+description: How to access and log into the web UI
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+After you deploy the MAT toolkit, the web UI URL is displayed as part of the deployment steps.
+
+To access the web UI URL from the CloudFormation stacks:
+
+1. Open **AWS CloudFormation** console, and from the left, select **Stacks**. The list of stacks deployed as part of the tool deployment display.
+2. On the Stack details page, select the **Outputs** tab. The web UI URL is the value assigned to the `mat-url` key.
+3. Select to open the web UI. The Sign-in page displays.
+4. Log in using an username and password, or through your Identity Provider (IdP) mechanism. You will receive login details via the email address provided during deployment.
+
+:::note
+By default, MAT uses Amazon Cognito for authentication. You can configure your own Identity Provider (IdP) for authentication.
+:::

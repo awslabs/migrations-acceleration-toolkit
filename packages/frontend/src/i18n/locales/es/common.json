@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "Inicio",
+    "myTasks": "Mis Tareas",
+    "migrations": "Migraciones",
+    "allMigrations": "Todas las Migraciones",
+    "admin": "Administrar",
+    "workflows": "Flujos de Trabajo",
+    "engines": "Motores de Migracion",
+    "roleTemplates": "Plantillas de roles",
+    "versions": "Versiones",
+    "metrics": "Métricas",
+    "dashboards": "Paneles",
+    "resources": "Recursos",
+    "systemAdmin": "Sistema",
+    "breadcrumbs": "Ruta de navegación"
+  },
+  "actions": {
+    "start": "Iniciar",
+    "stop": "Detener",
+    "reload": "Recargar",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "submit": "Enviar",
+    "back": "Volver",
+    "clear": "Limpiar",
+    "refresh": "Actualizar",
+    "retry": "Reintentar",
+    "actions": "Acciones",
+    "viewAll": "Ver todo",
+    "view": "Ver",
+    "create": "Crear"
+  },
+  "status": {
+    "ready": "Listo",
+    "updating": "Actualizando",
+    "stopped": "Detenido",
+    "error": "Error",
+    "started": "Iniciado",
+    "completed": "Completado",
+    "failed": "Fallido",
+    "inProgress": "En progreso",
+    "running": "En ejecucion",
+    "available": "Disponible",
+    "loading": "Cargando..."
+  },
+  "drawer": {
+    "agentChat": "Chat del Agente",
+    "closeAgentChat": "Cerrar Chat del Agente",
+    "openAgentChat": "Abrir Chat del Agente",
+    "resizeAgentChat": "Redimensionar Chat del Agente",
+    "help": "Ayuda",
+    "closeHelp": "Cerrar Ayuda",
+    "openHelp": "Abrir Ayuda",
+    "resizeHelp": "Redimensionar Ayuda",
+    "infoFor": "Información sobre {{name}}"
+  },
+  "filter": {
+    "match": "{{count}} coincidencia",
+    "match_other": "{{count}} coincidencias"
+  },
+  "port": {
+    "portNumber": "Puerto {{port}}",
+    "available": "Disponible",
+    "notAvailable": "No disponible"
+  },
+  "tags": {
+    "keyPlaceholder": "Ingrese la clave",
+    "valuePlaceholder": "Ingrese el valor",
+    "addButton": "Agregar etiqueta",
+    "removeButton": "Eliminar",
+    "undoButton": "Deshacer",
+    "undoPrompt": "Esta etiqueta sera restaurada",
+    "loading": "Cargando...",
+    "keyHeader": "Clave",
+    "valueHeader": "Valor",
+    "optional": "opcional",
+    "keySuggestion": "Clave de etiqueta personalizada",
+    "valueSuggestion": "Valor de etiqueta personalizado",
+    "emptyTags": "No se han agregado etiquetas",
+    "tagLimit_one": "Puede agregar hasta 1 etiqueta",
+    "tagLimit_other": "Puede agregar hasta {{count}} etiquetas",
+    "tagLimitReached": "Ha alcanzado el limite de {{count}} etiquetas.",
+    "tagLimitExceeded": "Ha excedido el limite de {{count}} etiquetas.",
+    "enteredKeyLabel": "Usar \"{{key}}\"",
+    "enteredValueLabel": "Usar \"{{value}}\""
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "header": "No se ha encontrado esa página",
+    "description": "El enlace está obsoleto o puede que la página se haya movido o eliminado.",
+    "goToMigrations": "Ir a migraciones"
+  },
+  "noAccess": {
+    "title": "Acceso denegado",
+    "header": "No tiene acceso a esta página",
+    "body": "Esta página forma parte de la administración de la plataforma. Pida a un administrador de MAT que le conceda permiso."
+  },
+  "permissionStoreUnavailable": {
+    "heading": "Datos de roles no disponibles",
+    "description": "No se pueden leer los permisos, por lo que la plataforma rechaza toda acción que requiera uno. Consulte los registros del backend para ver el error completo.",
+    "recovery": "Eliminar {{path}} reconstruye el almacén de permisos, pero los roles personalizados y sus asignaciones no se pueden recuperar."
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "Este rol se asigna automáticamente a todo usuario que inicia sesión. Define los permisos en MAT, antes de conceder cualquier otro rol.",
+      "system-admin": "Superusuario: todas las acciones de la plataforma y control total de todas las migraciones.",
+      "workflow-manager": "Crear, editar, eliminar y ejecutar flujos de trabajo.",
+      "migration-manager": "Puede crear, iniciar, cancelar y eliminar cualquier migración de la plataforma, y verlas todas.",
+      "report-manager": "Puede crear, editar y eliminar paneles de la plataforma, y consultar métricas agregadas.",
+      "migration-admin": "Superusuario de esta migración. Puede realizar todas las acciones, incluida la gestión de sus roles."
+    },
+    "templatePurpose": {
+      "standard": "Reproduce una migración estándar con el trabajo repartido entre roles definidos. Esta plantilla se copia en las nuevas migraciones como punto de partida, pero puede editarla o añadir plantillas propias.",
+      "db-migration-roles": "Plantilla para migraciones de bases de datos que cubre al especialista que ejecuta las tareas de motor y al revisor que aprueba los pasos de revisión."
+    },
+    "templateRolePurpose": {
+      "migration-operator": "Responsable de ejecutar las olas, registrar las acciones y mantener actualizada la lista de recursos.",
+      "reviewer": "Solo puede revisar la migración y aportar comentarios.",
+      "read-only": "Solo puede consultar la migración y su progreso; no puede editar ninguna tarea.",
+      "db-specialist": "Responsable de ejecutar las tareas de motor de la migración, planificar e iniciar las olas y mantener los registros de la migración."
+    }
+  }
+}

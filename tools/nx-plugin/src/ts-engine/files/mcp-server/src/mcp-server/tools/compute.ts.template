@@ -1,0 +1,15 @@
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+
+export const registerComputeTool = (server: McpServer) => {
+  server.registerTool(
+    'compute',
+    {
+      description: 'multiplies two numbers',
+      inputSchema: { x: z.number(), y: z.number() },
+    },
+    async ({ x, y }) => ({
+      content: [{ type: 'text' as const, text: String(x * y) }],
+    }),
+  );
+};

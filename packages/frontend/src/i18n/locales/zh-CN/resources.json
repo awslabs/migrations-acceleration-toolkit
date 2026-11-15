@@ -1,0 +1,30 @@
+{
+  "title": "资源",
+  "description": "评估发现的资源。",
+  "allStatuses": "所有状态",
+  "filterByStatus": "按状态筛选",
+  "loading": "正在加载资源...",
+  "noResources": "无资源",
+  "noResourcesDescription": "运行评估以填充注册表。",
+  "columns": {
+    "resourceId": "资源 ID",
+    "name": "名称",
+    "type": "类型",
+    "status": "状态",
+    "wave": "批次",
+    "userTags": "用户标签",
+    "migration": "迁移",
+    "updated": "更新时间"
+  },
+  "editTags": {
+    "action": "编辑标签",
+    "heading": "{{name}} 的用户标签",
+    "description": "您只能编辑用户标签（引擎分配的标签为只读）。构建仪表板时可以将用户标签用作维度。",
+    "save": "保存标签"
+  },
+  "registryUnavailable": {
+    "heading": "注册表不可用",
+    "description": "无法读取资源数据，因此表格和仪表板将为空。请查看后端日志以获取完整的错误信息。",
+    "recovery": "删除 {{path}} 会重建注册表，但资源历史和用户标签无法恢复。"
+  }
+}

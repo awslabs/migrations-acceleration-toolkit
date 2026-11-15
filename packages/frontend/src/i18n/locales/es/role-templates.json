@@ -1,0 +1,50 @@
+{
+  "pageTitle": "Plantillas de roles de migración",
+  "pageDescription": "Especifique los roles con los que empiezan las nuevas migraciones. Cada migración recibe su propia copia al crearse.",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "appliesToNewMigrationsNote": "Los cambios solo se aplican a las migraciones creadas después de guardarlos. Las migraciones existentes conservan los roles con los que se crearon.",
+  "templates": {
+    "title": "Plantillas",
+    "description": "Una plantilla para cada forma de asignar personas a sus migraciones. Seleccione una como predeterminada y el formulario de creación de migraciones la preseleccionará.",
+    "columns": {
+      "name": "Plantilla",
+      "description": "Propósito",
+      "roles": "Roles"
+    },
+    "create": "Crear plantilla",
+    "rename": "Renombrar",
+    "duplicate": "Duplicar",
+    "makeDefault": "Establecer como predeterminada",
+    "delete": "Eliminar",
+    "defaultBadge": "Predeterminada",
+    "empty": "Aún no hay plantillas. Cree una plantilla nueva para aplicar roles a las nuevas migraciones.",
+    "loading": "Cargando plantillas…",
+    "nameLabel": "Nombre",
+    "descriptionLabel": "Propósito",
+    "renameHeader": "Renombrar «{{name}}»",
+    "duplicateHeader": "Duplicar «{{name}}»",
+    "duplicateHint": "Copia los roles y permisos en la nueva plantilla. La copia no pasa a ser la predeterminada.",
+    "copyName": "{{name}} (copia)"
+  },
+  "roles": {
+    "title": "Roles",
+    "titleFor": "Roles en «{{name}}»",
+    "description": "Los roles se aplican a toda nueva migración que use esta plantilla. MAT crea el rol Migration Admin de forma predeterminada y no lo muestra aquí.",
+    "columns": {
+      "name": "Rol",
+      "description": "Propósito",
+      "permissions": "Permisos"
+    },
+    "create": "Crear rol",
+    "editPermissions": "Editar permisos",
+    "delete": "Eliminar",
+    "empty": "Esta plantilla no tiene roles actualmente.",
+    "noTemplateSelected": "Seleccione una plantilla para ver sus roles.",
+    "nameLabel": "Nombre",
+    "descriptionLabel": "Propósito",
+    "permissionsLabel": "Permisos",
+    "permissionsHint": "Lo que este rol puede hacer en las migraciones creadas a partir de esta plantilla, incluidas las tareas de motor que puede ejecutar. Los permisos propios de una migración concreta no se listan aquí, porque una plantilla no pertenece a ninguna migración.",
+    "permissionsPlaceholder": "Elegir permisos"
+  }
+}

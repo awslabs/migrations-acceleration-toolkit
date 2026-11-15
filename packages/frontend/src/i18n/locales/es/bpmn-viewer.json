@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "Detalles de migración",
+    "noElementSelected": "Ningún elemento seleccionado",
+    "noElementDescription": "Seleccione un elemento en el diagrama para ver los detalles de migración"
+  },
+  "element": {
+    "elementId": "ID del elemento",
+    "type": "Tipo",
+    "unknown": "Desconocido",
+    "migrationStatus": "Estado de migración",
+    "notExecuted": "No ejecutado",
+    "description": "Descripción"
+  },
+  "status": {
+    "completed": "Completado",
+    "running": "En ejecución",
+    "waiting": "En espera",
+    "failed": "Fallido",
+    "terminated": "Terminado"
+  },
+  "tabs": {
+    "details": "Detalles",
+    "data": "Datos"
+  },
+  "details": {
+    "taskName": "Nombre de la tarea",
+    "status": "Estado",
+    "viewTaskDetails": "Ver detalles de la tarea →"
+  },
+  "condition": {
+    "title": "Condición",
+    "expression": "Expresión"
+  },
+  "serviceTask": {
+    "title": "Configuración de tarea de servicio",
+    "implementation": "Implementación",
+    "notConfigured": "No configurado",
+    "inputMappings": "Mapeos de entrada",
+    "outputMappings": "Mapeos de salida"
+  },
+  "userTask": {
+    "title": "Configuración de tarea de usuario",
+    "inputMappings": "Mapeos de entrada",
+    "outputMappings": "Mapeos de salida",
+    "noMappings": "No hay mapeos configurados"
+  },
+  "callActivity": {
+    "title": "Configuración de actividad de llamada",
+    "calledWorkflow": "Flujo de trabajo llamado",
+    "notConfigured": "No configurado",
+    "inputMappings": "Mapeos de entrada",
+    "outputMappings": "Mapeos de salida",
+    "childExecution": "Child Execution",
+    "viewExecution": "View nested execution →",
+    "viewWorkflow": "View workflow definition →"
+  },
+  "timing": {
+    "title": "Tiempos",
+    "started": "Iniciado",
+    "ended": "Finalizado",
+    "duration": "Duración"
+  },
+  "error": {
+    "title": "Detalles del error",
+    "taskFailedGuidance": "Este intento falló. Corrija la causa que se muestra arriba y vuelva a ejecutar el paso desde la tarea a la que ha regresado el flujo de trabajo; el intento fallido permanece en el tablero como registro. Si no hay ninguna tarea esperando su acción o el problema persiste, póngase en contacto con el autor del motor."
+  },
+  "data": {
+    "input": "Entrada",
+    "noInput": "Sin datos de entrada",
+    "output": "Salida",
+    "noOutput": "Sin datos de salida"
+  },
+  "loading": {
+    "diagram": "Cargando diagrama...",
+    "editor": "Cargando editor..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "Evento de inicio",
+    "bpmn:EndEvent": "Evento de fin",
+    "bpmn:ServiceTask": "Tarea de servicio",
+    "bpmn:UserTask": "Tarea de usuario",
+    "bpmn:SendTask": "Tarea de envío",
+    "bpmn:ReceiveTask": "Tarea de recepción",
+    "bpmn:CallActivity": "Flujo de trabajo anidado",
+    "bpmn:Task": "Tarea",
+    "bpmn:ExclusiveGateway": "Compuerta exclusiva",
+    "bpmn:ParallelGateway": "Compuerta paralela",
+    "bpmn:InclusiveGateway": "Compuerta inclusiva",
+    "bpmn:SequenceFlow": "Flujo de secuencia",
+    "bpmn:BoundaryEvent": "Evento de límite"
+  }
+}

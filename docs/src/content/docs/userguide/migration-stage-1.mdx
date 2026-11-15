@@ -1,0 +1,414 @@
+---
+title: Task - Discover inventory
+description: Populate and review your database inventory in MAT
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+When you create a new migration, on the Task board, the **Discover Inventory** task moves to **Requires action** column. 
+Choose the task card to open the Discover Inventory page.
+:::tip
+You can also navigate to your task from the **My Tasks** page, using the left navigation.
+:::
+
+![Discover inventory](../assets/mat-db-discover-inventory.png)
+
+## Providing inventory data
+
+Use these two options to populate the inventory:
+
+- Upload your inventory data using a CSV or XLSX spreadsheet, and/or
+- Automatically collect database metadata by connecting to your database.
+
+### Upload inventory data
+
+Use this option if you have an existing database inventory from a discovery tool or manual cataloging.
+
+1. On the **Discover Inventory** page, choose **Download CSV template** to get a pre-formatted file with all required and optional columns.
+2. Prepare your data using the template. 
+:::note
+Each row represents one database (or pluggable database for Oracle).
+:::
+3. After you have prepared your data using the template, choose **Choose file** and select your CSV (or XLSX) file. An **Upload CSV - Add Comment** dialog box displays.
+4. Enter a reason for this upload, for example "Initial upload", and choose **Upload CSV**. MAT validates and loads the data into an inventory table, and displays this on the Discover inventory page.
+
+:::tip
+For more information about inventory required, choose **Download template description** to download a spreadsheet for reference.
+:::
+
+### Connect directly to your database
+
+Use this option to automatically discover database metadata without manual data preparation.
+
+The **Oracle data collector** connects directly to your source Oracle database, collects its metadata (configuration, object counts, and performance metrics), and imports the results into your
+migration **Discovery inventory**.
+
+#### Prerequisites
+
+Before you begin, make sure you have:
+
+- Network connectivity from MAT to the source Oracle database host and listener port.
+- For automatic user creation: credentials for an existing Oracle user with DBA privileges (for example `SYS` or `SYSTEM`) that has `CREATE USER` and `GRANT`
+  rights. If you cannot share DBA credentials, use the manual SQL-script option instead (see Step 1).
+- The target database's connection details: host, listener port, and either the service name or SID.
+
+#### Using the database collector
+
+1. On the Discover Inventory page, select your database type from the **Choose a database type** dropdown. For example, *Oracle Database*.
+2. Choose **Start DB collector**. The **Database collection workflow** displays.
+3. On the **DB collector** page, complete these steps:
+
+<details>
+<summary>Step 1: Create user</summary>
+Creates a dedicated Oracle user for the collector. This user requires read-only access to system views for metadata collection.
+
+<h5>Oracle database connection</h5>
+Enter the connection details of the source Oracle database where the collector user will be created.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| Host | Hostname or IP address of the Oracle database server. | `10.1.2.32` |
+| Port | Oracle listener port (default: 1521). | `1522` |
+| Oracle version | `Oracle 12c or later` or `Oracle 11g`. | `Oracle 12c or later` |
+| Connection method | `Service Name` or `SID`. | `Service Name` |
+| Service Name | The Oracle service name used to connect to the database. | `XEPDB1` |
+
+<h5>Collector user setup</h5>
+
+Choose how the read-only collector user is created.
+
+**User scope**
+
+- **PDB local user**: creates a user in a single PDB. The service name must point to the target PDB.
+- **CDB common user (C## prefix)**: creates a common user in the CDB root with access to all PDBs. Useful for multi-PDB environments.
+
+**Creation method**
+
+- **Display SQL script (manual)**: Generates a SQL script that you copy and run manually in SQL\*Plus or SQL Developer as a DBA. Use this when you cannot provide
+  DBA credentials to the tool.
+- **Automatic execution**: Enter existing DBA credentials below for the tool to connect and create the user automatically.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| Collector username | The new Oracle user created for data collection; has read-only access to system views. | `mat_collector_demo1` |
+| Collector password | Password for the new collector user. Must meet Oracle password policy requirements. | *(set a password)* |
+| DBA username | *(Automatic execution only)* An existing Oracle user with `CREATE USER` and `GRANT` privileges (e.g. `SYSTEM`). | `system` |
+| DBA password | *(Automatic execution only)* Password for the DBA user above. | *(DBA password)* |
+
+:::tip
+An existing Oracle user with DBA privileges (e.g. `SYS`, `SYSTEM`) is required to create the collector user.
+:::
+
+:::caution
+In **PDB local user** mode, the service name must point to a PDB (e.g. `FREEPDB1`), not the CDB root (e.g. `FREE`). To create a user in the CDB root, switch to **CDB common user** mode.
+:::
+
+Choose **Create User** (automatic) or generate the SQL script (manual) to proceed, then choose **Next**.
+</details>
+
+<details>
+<summary>Step 2: Connect and test</summary>
+Verifies that the collector user can connect before any data is gathered.
+
+<h5>Connection details</h5>
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| Host | Oracle host (same value as Step 1). | `10.1.2.32` |
+| Port | Oracle listener port. | `1522` |
+| Connection method | `Service Name` or `SID`. | `Service Name` |
+| Service Name | Service name of the target database/PDB. | `XEPDB1` |
+
+<h5>Configuration</h5>
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| Oracle version | `Oracle 12c or later` or `Oracle 11g`. | `Oracle 12c or later` |
+| Username | The collector user created in Step 1. | `mat_collector_demo1` |
+| Password | The collector user's password. | *(password)* |
+| Skip PDB discovery (for non-CDB environments) | Checkbox. Enable when the source is a non-CDB database. | *(unchecked)* |
+
+Choose **Test Connection** to verify your settings, then choose **Next**.
+</details>
+
+<details>
+<summary>Step 3: Check permissions</summary>
+Confirms the collector user can read every system view the collection requires.
+
+<h5>Environment information</h5>
+
+The tool reports what it detected about the environment, for example:
+
+| Property | Example |
+|----------|---------|
+| Oracle Version | `21.0.0.0` |
+| Instance Name | `XE` |
+| Host Name | `980a4db2c26b` |
+| Database Name | `XE` |
+| Container Database (CDB) | `Yes` |
+| Real Application Clusters (RAC) | `No` |
+| Automatic Workload Repository (AWR) | `No` |
+| Pluggable Databases | `XEPDB1` |
+
+<h5>Permissions</h5>
+
+A **Permissions** table lists each required view or table with its **Required** flag and the granted **Status** (for example `23/23` granted). Required objects
+include the dynamic performance views (`V$INSTANCE`, `V$DATABASE`, `V$PARAMETER`,`V$OPTION`, `GV$INSTANCE`) and the data-dictionary views (`DBA_TABLES`,
+`DBA_VIEWS`, `DBA_INDEXES`, `DBA_PROCEDURES`, `DBA_TRIGGERS`, `DBA_OBJECTS`, `DBA_DB_LINKS`, `DBA_TABLESPACES`, `DBA_DATA_FILES`, `DBA_SYS_PRIVS`,
+`DBA_FEATURE_USAGE_STATISTICS`, `DBA_REGISTRY`, `DBA_SCHEDULER_JOBS`). 
+
+Some objects (for example `DBA_HIST_*` AWR views) are marked **Required: No** and are used only when available.
+
+When all required permissions show **Granted**, choose **Next**. If any required permission is missing, grant it to the collector user and re-check.
+</details>
+
+<details>
+<summary>Step 4: Collect data</summary>
+Runs the metadata collection. 
+
+A **Data collection progress** bar displays percent complete and the current activity (for example `script_execution—database_level:XEPDB1`).
+
+Choose **Next** to continue.
+</details>
+
+<details>
+<summary>Step 5: Review and import</summary>
+A table lists each collected database record with its **Cluster Name**, **Database Identifier**, **Version**, and **Edition** — for example cluster
+`980a4db2c`, database `XEPDB1`, version `21.0.0.0`, `Unknown Edition`.
+
+Edit the **Cluster Name** for each record before importing. This value groups databases by host or cluster.
+
+<h5>Import settings</h5>
+
+- **Target AWS Region** — the Region to associate the imported data with. Options include US East (N. Virginia), US East (Ohio), US West (N. California), US West
+  (Oregon), Asia Pacific (Singapore / Sydney / Tokyo / Seoul / Mumbai), Europe (Ireland / London / Frankfurt), Canada (Central), and South America (São Paulo).
+- A summary shows the **Total records** and the chosen **Target region**.
+
+Choose **Import to Discovery**. Importing uploads the collected data as a new CSV revision to the Discovery inventory, where you can review and edit it afterward.
+
+Choose **Done** to close the wizard.
+</details>
+
+## Reviewing inventory tabs
+
+After you upload (or collect) the data, the inventory displays across four tabs. 
+
+- **General info**: captures basic database identity, engine and cluster topology, memory and storage sizing, object counts, and feature usage for the database being assessed for migration.
+- **Performance**: captures cluster-and database-level resource and workload metrics (CPU, IOPS, throughput, and redo rate) used to right-size the migration target. Percentile fields record a usage statistic at the stated percentile.
+- **User questionnaire**: collects application-compatibility and deployment-preference answers that guide the migration target recommendation. Most fields are Yes/No choices; a few are numeric or selectable values.
+- **Annotation data**: lets you attach arbitrary user-provided key/value annotations to the inventory record. These are free-form metadata fields beyond the structured fields on the other tabs.
+
+:::caution
+Review each tab carefully before proceeding to the next step (see [editing records](#editing-records) section), as approved inventory will impact all downstream assessment and recommendations.
+:::
+
+## Editing records
+
+To edit individual records before submitting the inventory for review, choose the pencil icon in the **Actions** column. 
+This opens an inline editor for that row, with changes available across all of these tabs:
+
+<details>
+<summary>General info</summary>
+<h4>Database identification</h4>
+
+Basic database and cluster identification information.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Cluster name | Name of the cluster or host where the database instance resides. | `test-cluster-06` |
+| CDB name | Container Database (CDB) name. Leave blank if the database is not a multitenant container. | `TESTCDB` |
+| Migration schemas | Application schema owners to migrate. Discovery collects these (system schemas excluded) to drive the DataPump export filter and the row-count/checksum validation, so a database identifier is not a substitute. | *(comma-separated values)* |
+
+<h4>Engine and cluster configuration</h4>
+
+Database engine details and cluster topology.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Database engine version | Full version string of the database engine (e.g. 19.0.0.0.0). | `19` |
+| Database engine edition | Edition of the database engine, such as Enterprise Edition or Standard Edition 2. | `Enterprise Edition` |
+| Is RAC cluster | Whether this database is part of an Oracle Real Application Clusters (RAC) deployment. | `Yes` |
+| Number of nodes | Total number of nodes in the cluster. For non-RAC databases this is typically 1. | `2` |
+| Total PDB count | Number of Pluggable Databases (PDBs) within the Container Database. | `1` |
+
+<h4>Memory and storage</h4>
+
+Memory allocation and storage metrics.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| SGA + PGA total (GB) | Combined System Global Area and Program Global Area memory allocation in gigabytes. | `28.5` |
+| Storage allocated (GB) | Total disk storage allocated to the database in gigabytes. | `500` |
+| Storage used (GB) | Actual disk storage consumed by the database in gigabytes. | `187.3` |
+
+<h4>Database objects</h4>
+
+Count of database objects and structures.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Table count | Total number of tables in the database. | `20` |
+| View count | Total number of views defined in the database. | `3` |
+| Index count | Total number of indexes across all tables. | `15` |
+| Stored procedure count | Number of stored procedures in the database. | `11` |
+| Function count | Number of user-defined functions in the database. | `8` |
+| Trigger count | Number of database triggers. | `0` |
+| Trustworthy property | Whether the TRUSTWORTHY database property is enabled. Typically "None" when not set. | `None` |
+| Tables without primary key | Number of tables that do not have a primary key defined. | `2` |
+
+<h4>Database features and components</h4>
+
+Feature usage, links, privileges, and BI components.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Feature usage | Comma-separated list of Oracle features in use (e.g. Oracle Multitenant, Parallel SQL Query Execution). | `Oracle Multitenant, Real Application Clusters (RAC), Parallel SQL Query Execution` |
+| Database link count | Number of database links configured. | `0` |
+| SA privilege count | Number of users or roles with SYSDBA / system administrator privileges. | `0` |
+| Scheduled job count | Number of scheduled jobs (DBMS_SCHEDULER or DBMS_JOB) in the database. | `0` |
+| BI components | Comma-separated list of Business Intelligence components in use (e.g. Oracle BI Publisher). Enter "None" if not applicable. | *(comma-separated values)* |
+| HA setup | High Availability configuration such as Data Guard or Active Data Guard. Enter "None" if not configured. | `None` |
+| Enterprise Edition feature usage | Comma-separated list of Enterprise Edition-specific features in use (e.g. Real Application Clusters, Partitioning). | *(comma-separated values)* |
+
+<h4>Edit comment</h4>
+Provide a reason for this change. (Free-text field shown at the bottom of every tab; placeholder: "Describe why you are making this change…")
+
+</details>
+
+<details>
+<summary>Performance tab</summary>
+
+<h4>Cluster resource metrics</h4>
+Aggregated cluster resource allocation.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Cluster vCPU count | Aggregated number of virtual CPUs across all nodes in the cluster. | `32` |
+| Cluster total memory (GB) | Aggregated total physical memory across all cluster nodes in gigabytes. | `512` |
+| Cluster free memory (GB) | Aggregated free (available) memory across all cluster nodes in gigabytes. | `10` |
+| Cluster total storage (GB) | Aggregated total storage capacity across all cluster nodes in gigabytes. | `500` |
+
+<h4>Cluster CPU metrics</h4>
+Cluster-level vCPU usage percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| CPU average — 99th percentile | Cluster-level average vCPU usage at the 99th percentile. | `0.58` |
+| CPU maximum — 90th percentile | Cluster-level maximum vCPU usage at the 90th percentile. | `0.82` |
+
+<h4>Cluster IOPS metrics</h4>
+Cluster-level I/O operations per second percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| IOPS average — 99th percentile | Cluster-level average I/O operations per second at the 99th percentile. | `120` |
+| IOPS maximum — 50th percentile | Cluster-level maximum I/O operations per second at the 50th percentile. | `180` |
+
+<h4>Cluster throughput metrics</h4>
+Cluster-level data throughput percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Throughput average — 99th percentile (MB/s) | Cluster-level average data throughput at the 99th percentile in megabytes per second. | `4.567` |
+| Throughput maximum — 50th percentile (MB/s) | Cluster-level maximum data throughput at the 50th percentile in megabytes per second. | `3.214` |
+| Network throughput average (MB/s) | Cluster-level average network throughput in megabytes per second. | `0` |
+| Network throughput maximum (MB/s) | Cluster-level maximum network throughput in megabytes per second. | `0` |
+
+<h4>Database CPU metrics</h4>
+Database-level vCPU usage percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| CPU average — 99th percentile | Database-level average vCPU usage at the 99th percentile. Optional. | `0.35` |
+| CPU maximum — 90th percentile | Database-level maximum vCPU usage at the 90th percentile. Optional. | `0.62` |
+
+<h4>Database IOPS metrics</h4>
+Database-level I/O operations per second percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| IOPS average — 99th percentile | Database-level average I/O operations per second at the 99th percentile. Optional. | `95` |
+| IOPS maximum — 50th percentile | Database-level maximum I/O operations per second at the 50th percentile. Optional. | `65` |
+
+<h4>Database throughput metrics</h4>
+Database-level data throughput percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Throughput average — 99th percentile (MB/s) | Database-level average data throughput at the 99th percentile in megabytes per second. Optional. | `3.456` |
+| Throughput maximum — 50th percentile (MB/s) | Database-level maximum data throughput at the 50th percentile in megabytes per second. Optional. | `2.134` |
+
+<h4>Database redo rate metrics</h4>
+Redo log generation rate percentiles.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| Redo rate average — 99th percentile (MB/s) | Average redo log generation rate at the 99th percentile in megabytes per second. | `0` |
+| Redo rate maximum — 50th percentile (MB/s) | Maximum redo log generation rate at the 50th percentile in megabytes per second. | `0` |
+
+<h4>Edit comment</h4>
+Provide a reason for this change. (Free-text field shown at the bottom of every tab; placeholder: "Describe why you are making this change…")
+
+</details>
+
+<details>
+<summary>User questionnaire</summary>
+
+<h4>Questionnaire</h4>
+Application compatibility and deployment preference questions.
+
+| Field | Description | Example value |
+|-------|-------------|---------------|
+| ISV / COTS application | Is this database used by an Independent Software Vendor (ISV) or Commercial Off-The-Shelf (COTS) application? | `Yes` |
+| COTS app compatible with minimum supported version | If this is a COTS application, is it certified to run on the minimum supported version of the target database engine? | `Yes` |
+| SYSTEM access required | Does the application require SYSDBA or SYSTEM-level database privileges? | `No` |
+| Optimize for license | Should the assessment optimize the target recommendation for license cost reduction? | `No` |
+| Number of read replica instances | How many read-replica instances are required (1-100). Disabled and set to 0 when read replica is not required. | `0` |
+| Minimal cutover downtime required | Is minimal cutover downtime required during migration? | `Yes` |
+| Require Multi-AZ | Is Multi-AZ deployment required for high availability? | `Yes` |
+| Environment | Is this database deployed in a production or non-production environment? (Optional) | `Non-production` |
+| Compatible with minimum version | Is the application compatible with the minimum supported database engine version on the target platform? | `Yes` |
+| OS-level access required | Does the application or DBA workflow require direct operating system-level access to the database host? | `No` |
+| Prefer License Included model | Should the target deployment use a License Included pricing model rather than Bring Your Own License (BYOL)? | `No` |
+| Read replica required | Does the application require read replica functionality on the target platform? | `Yes` |
+| Prefer Enterprise Edition | Should the target deployment use an Enterprise Edition-equivalent service tier? | `Yes` |
+| Prefer GoldenGate | Is Oracle GoldenGate the preferred replication method for migration? | `Yes` |
+| Target AWS Region | AWS region where the database will be migrated (e.g. ap-southeast-2, us-east-1). | `ap-southeast-2` |
+
+<h4>Edit comment</h4>
+Provide a reason for this change. (Free-text field shown at the bottom of every tab; placeholder: "Describe why you are making this change…")
+
+</details>
+
+<details>
+<summary>Annotation data</summary>
+<h4>Annotations</h4>
+Additional user-provided annotation fields. Each annotation is a **Field name** and its **Value**. 
+Use the **+ Add annotation field** button to append a new empty row, and the trash/delete icon beside a row to remove it.
+
+| Field name | Value |
+|------------|-------|
+| sourceEngine | `oracle` |
+| Data Center Location | `xxx DC-1` |
+| Business Unit | `Engineering` |
+
+<h4>Edit comment</h4>
+Provide a reason for this change. (Free-text field shown at the bottom of every tab; placeholder: "Describe why you are making this change…")
+
+</details>
+
+## Submitting inventory for review
+
+When you've reviewed all tabs and confirmed data accuracy, choose **Submit inventory**. 
+This locks the current dataset and creates a revision that moves to the [Review inventory](/userguide/migration-stage-2) stage for approval.
+
+## Next steps
+
+After the initial upload, these additional inventory actions display in the toolbar
+![Additional actions](../assets/mat-db-actions.png)
+
+- **Choose a database type**, and **Collect from DB**: Use these to add more databases using the direct connection method.
+- **Download templates**: Use this to download the CSV or description template.  
+- **Upload CSV**: Upload additional inventory files using a CSV/XLS file.
+- **Submit inventory**: To finalize and submit the inventory for review, choose **Submit inventory**. MAT submits the inventory data for upload and assessment, and displays the **Approve** and **Reject** options. 

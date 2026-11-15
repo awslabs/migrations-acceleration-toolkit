@@ -1,0 +1,54 @@
+/* XyBpmnEditor styles */
+
+.xy-bpmn-editor-container {
+  display: flex;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* bpmn-js modeler mount; only its bpmn.io watermark is shown (license requirement) */
+.xy-bpmn-editor-modeler {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 80px;
+  height: 50px;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.xy-bpmn-editor-modeler .bjs-powered-by {
+  pointer-events: auto;
+}
+
+.xy-bpmn-editor-modeler .djs-container {
+  visibility: hidden;
+}
+
+.xy-bpmn-editor-canvas {
+  flex: 1;
+  position: relative;
+}
+
+/* Show handles on node hover (overrides inline opacity: 0) */
+.xy-bpmn-editor-canvas .react-flow__node:hover .react-flow__handle {
+  opacity: 1 !important;
+}
+
+/* Show handles on selected nodes */
+.xy-bpmn-editor-canvas .react-flow__node.selected .react-flow__handle {
+  opacity: 1 !important;
+  border-color: #7d2ae8;
+}
+
+/* Edge segment drag highlight: invisible until hovered */
+.editor-edge-drag-highlight {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.editor-edge-segment-group:hover .editor-edge-drag-highlight {
+  opacity: 1;
+}

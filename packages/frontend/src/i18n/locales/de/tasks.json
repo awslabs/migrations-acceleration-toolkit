@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "Meine Aufgaben",
+    "loadingText": "Aufgaben werden geladen...",
+    "noTasks": "Keine Aufgaben",
+    "noTasksDescription": "Keine Aufgaben gefunden. Aufgaben werden hier angezeigt, wenn Workflow-Migrationen ausgeführt werden.",
+    "searchPlaceholder": "Aufgaben durchsuchen",
+    "filterAriaLabel": "Aufgaben filtern",
+    "taskCount_one": "{{count}} Aufgabe",
+    "taskCount_other": "{{count}} Aufgaben",
+    "groupStatusFailed_one": "{{count}} fehlgeschlagen",
+    "groupStatusFailed_other": "{{count}} fehlgeschlagen",
+    "groupStatusInProgress_one": "{{count}} in Bearbeitung",
+    "groupStatusInProgress_other": "{{count}} in Bearbeitung",
+    "groupStatusCompleted": "Alle Aufgaben abgeschlossen",
+    "entityCount_one": "{{count}} Entität",
+    "entityCount_other": "{{count}} Entitäten",
+    "phase": {
+      "assessment": "Bewertung",
+      "planning": "Planung",
+      "executing": "Ausführung"
+    },
+    "expandMigration": "Aufgaben von {{name}} einblenden",
+    "collapseMigration": "Aufgaben von {{name}} ausblenden",
+    "expandAll": "Alle einblenden",
+    "collapseAll": "Alle ausblenden"
+  },
+  "columns": {
+    "taskName": "Aufgabenname",
+    "status": "Status",
+    "migration": "Migration",
+    "duration": "Dauer",
+    "started": "Gestartet",
+    "type": "Typ"
+  },
+  "filter": {
+    "taskName": "Aufgabenname",
+    "taskNameValues": "Aufgabennamen",
+    "status": "Status",
+    "statusValues": "Status",
+    "migration": "Migration",
+    "migrationValues": "Migrationen",
+    "type": "Typ",
+    "typeValues": "Typen"
+  },
+  "detail": {
+    "loadingTitle": "Aufgabe wird geladen...",
+    "loadingDescription": "Aufgabendetails werden geladen...",
+    "notFoundTitle": "Aufgabe nicht gefunden",
+    "notFoundMessage": "Aufgabendetails konnten nicht geladen werden",
+    "taskDetails": "Aufgabendetails",
+    "migrationOverview": "Migrationsübersicht",
+    "engineNotAvailable": "Engine \"{{engineName}}\" ist nicht verfügbar",
+    "engineNotRunning": "Die Migrations-Engine für diese Aufgabe wird derzeit nicht ausgeführt. Starten Sie die Engine, um die Aufgabenerweiterung anzuzeigen.",
+    "noExtension": "Diese Aufgabe verfügt über keine UI-Erweiterung. Aufgabenmetadaten sind im Detailbereich verfügbar.",
+    "taskCancelled": "Diese Aufgabe wurde abgebrochen.",
+    "notPermittedTitle": "Sie können diese Aufgabe nicht bearbeiten",
+    "notPermittedMessage": "Ihre Rolle in dieser Migration umfasst diese Aufgabe nicht, daher kann sie nicht geöffnet werden. Bitten Sie einen Migrationseigentümer um eine Rolle, die sie gewährt.",
+    "taskError": "Aufgabenfehler",
+    "taskFailedGuidance": "Dieser Versuch ist fehlgeschlagen. Beheben Sie die oben angezeigte Ursache und führen Sie den Schritt anschließend erneut aus – über die Aufgabe, zu der der Workflow zurückgekehrt ist. Der fehlgeschlagene Versuch bleibt als Nachweis auf dem Board. Wenn keine Aufgabe auf Sie wartet oder das Problem weiterhin besteht, wenden Sie sich an den Autor der Engine."
+  },
+  "metadata": {
+    "token": "Token",
+    "type": "Typ",
+    "status": "Status",
+    "name": "Name",
+    "taskDefinition": "Aufgabendefinition",
+    "migration": "Migration",
+    "engine": "Engine",
+    "started": "Gestartet",
+    "finished": "Abgeschlossen",
+    "extensionSlot": "Erweiterungsslot",
+    "notes": "Notizen",
+    "metadata": "Metadaten"
+  }
+}

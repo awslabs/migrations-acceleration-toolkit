@@ -1,0 +1,105 @@
+import { Stack, StackProps, CfnOutput } from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import { Construct } from 'constructs';
+
+export interface Ec2StackProps extends StackProps {
+  vpc: ec2.IVpc;
+  securityGroup: ec2.ISecurityGroup;
+}
+
+export class Ec2Stack extends Stack {
+  public readonly instance: ec2.Instance;
+
+  constructor(scope: Construct, id: string, props: Ec2StackProps) {
+    super(scope, id, props);
+
+    const instanceRole = new iam.Role(this, 'OracleEc2Role', {
+      assumedBy: new iam.ServicePrincipal('ec2.amazonaws.com'),
+      managedPolicies: [
+        iam.ManagedPolicy.fromAwsManagedPolicyName('AmazonSSMManagedInstanceCore'),
+      ],
+    });
+
+    // The AMI is a deploy-time input, not a lookup. `MachineImage.lookup({name:
+    // 'OL8.9-x86_64-HVM-*', owners: ['131827586825']})` cannot succeed any more:
+    // lookup excludes deprecated AMIs, and every OL8 image Oracle's public
+    // account publishes is past its deprecation date — measured in
+    // ap-southeast-2, `describe-images --owners 131827586825` returns 0, while
+    // `--include-deprecated` returns 19 (the newest x86_64 match,
+    // OL8.9-x86_64-HVM-2024-02-02 / ami-06f3098d5822d7ec4, is deprecated).
+    // So the lookup finds nothing and synth fails. This is a defect
+    // that arrived with the passage of time rather than a code change.
+    //
+    // Deprecated AMIs still launch when referenced BY ID, which is why an
+    // explicit id works where the name lookup cannot. There is no SSM-parameter
+    // alternative here: Oracle Linux publishes no public parameter equivalent to
+    // Amazon Linux's.
+    const oracleLinuxAmiId = this.node.tryGetContext('oracleLinuxAmiId');
+    if (!oracleLinuxAmiId) {
+      throw new Error(
+        'Missing required context `oracleLinuxAmiId`: pass the Oracle Linux AMI id with ' +
+          '`cdk deploy -c oracleLinuxAmiId=ami-xxxxxxxx`. ' +
+          'It cannot be discovered automatically — every OL8 AMI published by Oracle (owner 131827586825) is deprecated, ' +
+          'and MachineImage.lookup() skips deprecated images, so a name lookup matches nothing. ' +
+          'Find a candidate with: aws ec2 describe-images --include-deprecated --owners 131827586825 ' +
+          "--filters 'Name=name,Values=OL8*x86_64*' --query 'reverse(sort_by(Images,&CreationDate))[:5].[Name,ImageId]'",
+      );
+    }
+    const machineImage = ec2.MachineImage.genericLinux({
+      ['<%= region %>']: oracleLinuxAmiId,
+    });
+
+    this.instance = new ec2.Instance(this, '<%= dbIdentifier %>', {
+      vpc: props.vpc,
+      instanceType: new ec2.InstanceType('<%= ec2InstanceType %>'),
+      machineImage,
+      role: instanceRole,
+      securityGroup: props.securityGroup,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS },
+      ssmSessionPermissions: true,
+      blockDevices: [
+        {
+          deviceName: '/dev/xvda',
+          volume: ec2.BlockDeviceVolume.ebs(100, {
+            volumeType: ec2.EbsDeviceVolumeType.GP3,
+          }),
+        },
+        {
+          deviceName: '/dev/xvdb',
+          volume: ec2.BlockDeviceVolume.ebs(<%= totalStorageGiB %>, {
+            volumeType: ec2.EbsDeviceVolumeType.<%= storageType === 'gp3' ? 'GP3' : 'IO2' %>,
+<% if (storageType === 'io2' && primaryIops) { %>
+            iops: <%= primaryIops %>,
+<% } %>
+<% if (storageType === 'gp3' && primaryThroughputMBps) { %>
+            throughput: <%= primaryThroughputMBps %>,
+<% } %>
+          }),
+        },
+        {
+          deviceName: '/dev/xvdc',
+          volume: ec2.BlockDeviceVolume.ebs(50, {
+            volumeType: ec2.EbsDeviceVolumeType.GP3,
+            throughput: 250,
+          }),
+        },
+        {
+          deviceName: '/dev/xvdd',
+          volume: ec2.BlockDeviceVolume.ebs(100, {
+            volumeType: ec2.EbsDeviceVolumeType.GP3,
+          }),
+        },
+      ],
+    });
+
+    // EC2 targets are out of scope for Stage 6's Import automation
+    // (§6.4.1's rdsadmin_* path assumes RDS-managed rds-li/rds-byol) — this
+    // Output is emitted for consistency with the other targets, not
+    // currently read by any Async Task.
+    new CfnOutput(this, 'PrivateIp', {
+      value: this.instance.instancePrivateIp,
+      description: 'Target EC2 instance private IP',
+    });
+  }
+}

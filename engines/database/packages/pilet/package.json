@@ -1,0 +1,69 @@
+{
+  "name": "@mat/engine-database-ui",
+  "version": "1.0.0",
+  "description": "MAT Database Engine UI pilet",
+  "source": "src/index.tsx",
+  "app": "index.html",
+  "scripts": {
+    "compile": "tsc -p tsconfig.lib.json",
+    "bundle": "pilet build --target ../../dist/pilet/bundle/pilet.js",
+    "copy-locales": "mkdir -p ../../dist/pilet/bundle/locales && cp -r locales/* ../../dist/pilet/bundle/locales/",
+    "build": "npm run compile && npm run test && npm run bundle && npm run copy-locales",
+    "dev": "pilet debug --target ../../dist/pilet/bundle/pilet.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "piral": {
+    "name": "piral-shell",
+    "tooling": "0.15.8",
+    "version": 3
+  },
+  "peerModules": [
+    "react/jsx-runtime",
+    "react/jsx-dev-runtime",
+    "i18next",
+    "react-i18next",
+    "@mat/i18n-instance",
+    "@mat/format-duration"
+  ],
+  "importmap": {
+    "inherit": [
+      "piral-base",
+      "piral-core"
+    ]
+  },
+  "peerDependencies": {
+    "i18next": ">=23",
+    "react": "^18",
+    "react-dom": "^18",
+    "react-i18next": ">=14"
+  },
+  "dependencies": {
+    "@cloudscape-design/code-view": "^3.0.0",
+    "@cloudscape-design/components": "3.0.1107",
+    "@mat/engine-database-api": "*",
+    "@tanstack/react-query": "5.90.2",
+    "@trpc/client": "11.6.0",
+    "@trpc/tanstack-react-query": "11.6.0",
+    "html2canvas-pro": "^2.3.9",
+    "jspdf": "^4.2.1",
+    "piral": "^1.9.2",
+    "piral-shell": "file:./piral-shell-1.0.0.tgz",
+    "react": "^18",
+    "react-dom": "^18",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "fast-check": "^4.6.0",
+    "i18next": "^23.0.0",
+    "piral-cli": "^1.9.2",
+    "piral-cli-vite7": "^1.0.0",
+    "react-i18next": "^14.0.0",
+    "typescript": "^5.3.3",
+    "vitest": "^3.2.6"
+  },
+  "license": "Apache-2.0"
+}

@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "Eigenschaften",
+    "noElementSelected": "Kein Element ausgewählt",
+    "noElementDescription": "Wählen Sie ein Element im Diagramm aus, um seine Eigenschaften anzuzeigen und zu bearbeiten",
+    "noElementShort": "Kein Element ausgewählt"
+  },
+  "tabs": {
+    "general": "Allgemein",
+    "implementation": "Implementierung",
+    "input": "Eingabe",
+    "workflowReference": "Workflow-Referenz",
+    "inputSchema": "Eingabeschema",
+    "outputSchema": "Ausgabeschema",
+    "outputMapping": "Ausgabezuordnung",
+    "conditions": "Bedingungen",
+    "gateway": "Gateway"
+  },
+  "general": {
+    "elementId": "Element-ID",
+    "elementType": "Elementtyp",
+    "name": "Name",
+    "nameDescription": "Ein lesbarer Name für dieses Element",
+    "namePlaceholder": "Elementnamen eingeben",
+    "documentation": "Dokumentation",
+    "documentationDescription": "Zusätzliche Hinweise oder Beschreibung für dieses Element",
+    "documentationPlaceholder": "Dokumentation eingeben"
+  },
+  "implementation": {
+    "title": "Implementierungskonfiguration",
+    "noElementDescription": "Wählen Sie ein Element aus, um seine Implementierung zu konfigurieren",
+    "unsupportedType": "Dieser Elementtyp unterstützt keine Implementierungskonfiguration. Wählen Sie einen Service Task, User Task, Send Task oder Receive Task aus, um die Implementierung zu konfigurieren.",
+    "service": {
+      "label": "Service",
+      "description": "Wählen Sie den synchronen Service aus, der bei Ausführung dieses Tasks ausgeführt werden soll",
+      "placeholder": "Service auswählen",
+      "empty": "Keine synchronen Services verfügbar",
+      "loadError": "Fehler beim Laden der Services: {{error}}"
+    },
+    "userTask": {
+      "label": "User Task",
+      "description": "Wählen Sie den User-Task-Typ für die manuelle Bearbeitung aus",
+      "placeholder": "User Task auswählen",
+      "empty": "Keine User Tasks verfügbar",
+      "loadError": "Fehler beim Laden der User Tasks: {{error}}"
+    },
+    "asyncService": {
+      "label": "Asynchroner Service",
+      "description": "Wählen Sie den asynchronen Service zum Starten aus (erfordert einen zugehörigen Receive Task)",
+      "placeholder": "Asynchronen Service auswählen",
+      "empty": "Keine asynchronen Services verfügbar",
+      "loadError": "Fehler beim Laden der asynchronen Services: {{error}}",
+      "hint": "Dieser Send Task startet eine asynchrone Operation. Fügen Sie einen zugehörigen Receive Task hinzu, um auf das Ergebnis zu warten."
+    },
+    "receiveTask": {
+      "label": "Zugehöriger Send Task",
+      "description": "Wählen Sie den Send Task aus, auf den dieser Receive Task warten soll",
+      "placeholder": "Send Task auswählen",
+      "empty": "Keine Send Tasks verfügbar",
+      "notPredecessor": "Kein Vorgänger",
+      "noSendTasks": "Keine Send Tasks in diesem Workflow gefunden. Fügen Sie zuerst einen Send Task hinzu, um eine asynchrone Operation zu erstellen, auf die dieser Receive Task warten kann.",
+      "hint": "Dieser Receive Task wartet auf den Rückruf vom ausgewählten Send Task. Die Ausgabedaten werden automatisch in nachfolgenden Tasks verfügbar sein."
+    },
+    "serviceDetails": {
+      "loadingSchema": "Schema wird geladen...",
+      "inputSchema": "Eingabeschema",
+      "outputSchema": "Ausgabeschema",
+      "parameters": "{{count}} Parameter",
+      "fields": "{{count}} Felder"
+    }
+  },
+  "conditions": {
+    "infoAlert": "Definieren Sie einen JavaScript-Ausdruck, der bestimmt, ob dieser Fluss genommen werden soll. Der Ausdruck sollte einen booleschen Wert zurückgeben. Sie können auf Workflow-Daten mit der <code>data.*</code>-Syntax zugreifen.",
+    "label": "Bedingungsausdruck",
+    "description": "JavaScript-Ausdruck (z. B. data.amount > 100)",
+    "placeholder": "JavaScript-Ausdruck eingeben...",
+    "examplesTitle": "Ausdrucksbeispiele:",
+    "exampleAmount": "Prüfen, ob der Betrag größer als 100 ist",
+    "exampleStatus": "Prüfen, ob der Status genehmigt ist",
+    "exampleTaskOutput": "Task-Ausgabe prüfen"
+  },
+  "gateway": {
+    "infoAlert": "Wählen Sie einen Standardfluss aus, der genommen wird, wenn keine anderen Bedingungen erfüllt sind. Dies ist nützlich für exklusive Gateways, um sicherzustellen, dass immer mindestens ein Pfad genommen wird.",
+    "defaultFlow": "Standardfluss",
+    "defaultFlowDescription": "Der Fluss, der genommen wird, wenn keine Bedingungen zutreffen",
+    "defaultFlowPlaceholder": "Standardfluss auswählen",
+    "none": "(Keiner)",
+    "noOutgoingFlows": "Dieses Gateway hat keine ausgehenden Flüsse. Fügen Sie Sequenzflüsse von diesem Gateway hinzu, um den Standardfluss zu konfigurieren."
+  },
+  "callActivity": {
+    "infoAlert": "Wählen Sie einen Workflow aus, der von dieser CallActivity aufgerufen werden soll. Der aufgerufene Workflow wird als Unterprozess ausgeführt und gibt seine Ausgaben an den übergeordneten Workflow zurück.",
+    "workflow": "Workflow",
+    "workflowDescription": "Wählen Sie den aufzurufenden Workflow aus",
+    "workflowPlaceholder": "Workflow auswählen",
+    "loadingWorkflows": "Workflows werden geladen...",
+    "version": "Version",
+    "versionDescription": "Wählen Sie die aufzurufende Workflow-Version aus",
+    "versionPlaceholder": "Version auswählen",
+    "loadingVersions": "Versionen werden geladen...",
+    "latest": "neueste",
+    "selectedTitle": "Workflow ausgewählt",
+    "selectedDescription": "Diese CallActivity führt den ausgewählten Workflow als Unterprozess aus.",
+    "selectedHint": "Konfigurieren Sie die Eingabezuordnungen im Eingabe-/Ausgabe-Tab.",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "Eingabekonfiguration",
+    "description": "Eingaben für diesen Task konfigurieren",
+    "noElementDescription": "Wählen Sie ein Element aus, um Eingabezuordnungen zu konfigurieren",
+    "noImplementation": "Bitte wählen Sie zuerst eine Implementierung im Implementierungs-Tab aus.",
+    "infoAlert": "Konfigurieren Sie jeden Eingabeparameter. Sie können entweder einen direkten Wert eingeben oder ihn von der Ausgabe eines vorherigen Tasks oder einer Datenvariable zuordnen.",
+    "loadingSchema": "Schema wird geladen...",
+    "receiveTask": {
+      "title": "Receive-Task-Konfiguration",
+      "description": "Dieser Receive Task wartet auf einen Rückruf vom Send Task: <strong>{{sendTaskName}}</strong>",
+      "outputStorage": "Wenn der Rückruf empfangen wird, werden die Ausgabedaten automatisch gespeichert unter:",
+      "outputReference": "Sie können diese Ausgaben in nachfolgenden Tasks über das Zuordnungs-Dropdown referenzieren."
+    },
+    "workflowInputs": "Workflow-Eingaben",
+    "dataVariables": "Datenvariablen"
+  },
+  "taskOutputMapping": {
+    "title": "Ausgabezuordnung zu Datenvariablen",
+    "description": "Task-Ausgaben auf übergeordnete Datenvariablen zuordnen, zur Verwendung in Schleifen oder nachfolgenden Tasks",
+    "noElementDescription": "Wählen Sie ein Element aus, um Ausgabezuordnungen zu konfigurieren",
+    "noImplementation": "Bitte wählen Sie zuerst eine Implementierung im Implementierungs-Tab aus.",
+    "noOutputSchema": "Dieser Task hat kein definiertes Ausgabeschema. Ausgabezuordnungen sind nur für Tasks mit definierten Ausgabeschemata verfügbar.",
+    "infoAlert": "Ordnen Sie Task-Ausgabefelder übergeordneten Datenschlüsseln zu. Dies ermöglicht Schleifenmuster, bei denen die Ausgabe eines Tasks eine Variable überschreiben kann, die als Eingabe für einen früheren Task verwendet wird. Zum Beispiel bedeutet die Zuordnung von <code>result</code> zu <code>x</code>, dass nach Abschluss dieses Tasks <code>data.x</code> den Wert von <code>output.result</code> enthält.",
+    "outputField": "Ausgabefeld",
+    "outputFieldPlaceholder": "Ausgabefeld auswählen",
+    "targetVariable": "Zielvariable",
+    "targetPlaceholder": "z. B. x, counter, result",
+    "addMapping": "Zuordnung hinzufügen",
+    "removeMapping": "Zuordnung entfernen",
+    "noMappings": "Keine Ausgabezuordnungen konfiguriert",
+    "afterCompletes": "Nach Abschluss des Tasks:"
+  },
+  "inputSchema": {
+    "noElementSelected": "Kein Element ausgewählt",
+    "infoAlert": "Definieren Sie das Eingabeschema für diesen Workflow. Dieses Schema beschreibt die Daten, die beim Starten einer Workflow-Migration bereitgestellt werden müssen.",
+    "schemaEditor": "Schema-Editor",
+    "saving": "Wird gespeichert...",
+    "saved": "Gespeichert",
+    "placeholder": "JSON-Schema eingeben...",
+    "exampleTitle": "Beispielschema"
+  },
+  "outputSchema": {
+    "noElementSelected": "Kein Element ausgewählt",
+    "infoAlert": "Definieren Sie das Ausgabeschema für diesen Workflow. Dieses Schema beschreibt die Daten, die nach Abschluss des Workflows zurückgegeben werden.",
+    "schemaEditor": "Schema-Editor",
+    "saving": "Wird gespeichert...",
+    "saved": "Gespeichert",
+    "placeholder": "JSON-Schema eingeben...",
+    "exampleTitle": "Beispielschema"
+  },
+  "outputMapping": {
+    "title": "Workflow-Ausgabezuordnungen",
+    "description": "Task-Ausgaben auf Workflow-Ausgaben zuordnen",
+    "noElementDescription": "Wählen Sie ein Endereignis aus, um Workflow-Ausgabezuordnungen zu konfigurieren",
+    "noOutputSchema": "Bitte definieren Sie zuerst das Workflow-Ausgabeschema im Ausgabeschema-Tab. Dies bestimmt, welche Ausgaben zugeordnet werden können.",
+    "infoAlert": "Konfigurieren Sie jeden Workflow-Ausgabeparameter. Sie können entweder einen direkten Wert eingeben oder ihn von der Ausgabe eines Tasks zuordnen."
+  }
+}

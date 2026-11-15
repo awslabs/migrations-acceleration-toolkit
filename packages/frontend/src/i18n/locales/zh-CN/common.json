@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "首页",
+    "myTasks": "我的任务",
+    "migrations": "迁移",
+    "allMigrations": "所有迁移",
+    "admin": "管理",
+    "workflows": "工作流",
+    "engines": "迁移引擎",
+    "roleTemplates": "迁移角色模板",
+    "versions": "版本",
+    "metrics": "指标",
+    "dashboards": "仪表板",
+    "resources": "资源",
+    "systemAdmin": "系统",
+    "breadcrumbs": "面包屑导航"
+  },
+  "actions": {
+    "start": "启动",
+    "stop": "停止",
+    "reload": "重新加载",
+    "delete": "删除",
+    "cancel": "取消",
+    "submit": "提交",
+    "back": "返回",
+    "clear": "清除",
+    "refresh": "刷新",
+    "retry": "重试",
+    "actions": "操作",
+    "viewAll": "查看全部",
+    "view": "查看",
+    "create": "创建"
+  },
+  "status": {
+    "ready": "就绪",
+    "updating": "更新中",
+    "stopped": "已停止",
+    "error": "错误",
+    "started": "已启动",
+    "completed": "已完成",
+    "failed": "失败",
+    "inProgress": "进行中",
+    "running": "运行中",
+    "available": "可用",
+    "loading": "加载中..."
+  },
+  "drawer": {
+    "agentChat": "AI 助手对话",
+    "closeAgentChat": "关闭 AI 助手对话",
+    "openAgentChat": "打开 AI 助手对话",
+    "resizeAgentChat": "调整 AI 助手对话窗口大小",
+    "help": "帮助",
+    "closeHelp": "关闭帮助",
+    "openHelp": "打开帮助",
+    "resizeHelp": "调整帮助窗口大小",
+    "infoFor": "关于{{name}}的信息"
+  },
+  "filter": {
+    "match": "{{count}} 个匹配",
+    "match_other": "{{count}} 个匹配"
+  },
+  "port": {
+    "portNumber": "端口 {{port}}",
+    "available": "可用",
+    "notAvailable": "不可用"
+  },
+  "tags": {
+    "keyPlaceholder": "输入键",
+    "valuePlaceholder": "输入值",
+    "addButton": "添加标签",
+    "removeButton": "移除",
+    "undoButton": "撤销",
+    "undoPrompt": "此标签将被恢复",
+    "loading": "加载中...",
+    "keyHeader": "键",
+    "valueHeader": "值",
+    "optional": "可选",
+    "keySuggestion": "自定义标签键",
+    "valueSuggestion": "自定义标签值",
+    "emptyTags": "尚未添加标签",
+    "tagLimit_one": "您最多可以添加 1 个标签",
+    "tagLimit_other": "您最多可以添加 {{count}} 个标签",
+    "tagLimitReached": "您已达到 {{count}} 个标签的上限。",
+    "tagLimitExceeded": "您已超出 {{count}} 个标签的上限。",
+    "enteredKeyLabel": "使用 \"{{key}}\"",
+    "enteredValueLabel": "使用 \"{{value}}\""
+  },
+  "notFound": {
+    "title": "未找到页面",
+    "header": "找不到该页面",
+    "description": "链接已过期，或者页面可能已被移动或删除。",
+    "goToMigrations": "转到迁移"
+  },
+  "noAccess": {
+    "title": "访问被拒绝",
+    "header": "您无权访问此页面",
+    "body": "此页面属于平台管理。请联系 MAT 管理员为您授予权限。"
+  },
+  "permissionStoreUnavailable": {
+    "heading": "角色数据不可用",
+    "description": "无法读取权限，因此平台会拒绝所有需要权限的操作。完整错误请查看后端日志。",
+    "recovery": "删除 {{path}} 会重建权限存储，但自定义角色和角色分配无法恢复。"
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "每位登录用户都会自动获得此角色。它定义了在授予任何其他角色之前，MAT 中适用的权限。",
+      "system-admin": "超级用户：可执行所有平台操作，并完全控制所有迁移。",
+      "workflow-manager": "创建、编辑、删除和运行工作流。",
+      "migration-manager": "可以创建、启动、取消和删除平台上的任何迁移，并查看全部迁移。",
+      "report-manager": "可以创建、编辑和删除平台仪表板，并查询聚合指标。",
+      "migration-admin": "此迁移的超级用户。可执行所有操作，包括管理其角色。"
+    },
+    "templatePurpose": {
+      "standard": "复现一个标准迁移，将工作分配到已定义的角色上。此模板会作为起点复制到新建的迁移中，您也可以编辑它或添加自己的模板。",
+      "db-migration-roles": "用于数据库迁移的模板，涵盖运行引擎任务的专员和签署审核步骤的审核人。"
+    },
+    "templateRolePurpose": {
+      "migration-operator": "负责运行批次、记录操作，并保持资源列表为最新。",
+      "reviewer": "只能审核迁移并提供评论。",
+      "read-only": "只能查看迁移及其进度，不能编辑任何任务。",
+      "db-specialist": "负责运行此迁移的引擎任务、规划和启动批次，并维护迁移记录。"
+    }
+  }
+}

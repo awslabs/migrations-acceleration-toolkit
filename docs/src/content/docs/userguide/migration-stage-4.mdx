@@ -1,0 +1,83 @@
+---
+title: "Stage 4: Review Recommended Migration"
+description: Review the comprehensive migration assessment report in MAT
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Once all assessments are resolved (all databases either Completed or excluded), MAT generates a comprehensive **Database Migration Assessment Report**. This is the most detailed deliverable of the assessment phase.
+
+_TODO: Insert image_
+
+The report is a single scrollable page containing the following sections:
+
+## Report header
+- **Migration ID** and generation timestamp
+- **Owner** information
+
+## Executive Summary
+A high-level overview describing the assessment scope — for example, the number of Oracle database instances, clusters, data centers, environments (production and non-production), and business units analyzed.
+
+## Key Statistics
+
+**Database Inventory Overview:**
+| Metric | Example value |
+|--------|--------------|
+| Total Databases | 2 |
+| Container Databases (CDBs) | 2 |
+| Pluggable Databases (PDBs) | 2 |
+| RAC Clusters | 1 |
+| Standalone Instances | 1 |
+
+**Database Objects** — Counts of schema objects across all databases (tables, views, indexes, stored procedures, functions, triggers, database links, jobs).
+
+**Capacity Overview** — Aggregate resource totals (total managed storage, used storage, storage utilization %, total cluster vCPUs, total cluster memory).
+
+**Environment Distribution** — Breakdown showing production vs. non-production instances with database names.
+
+## Assessment Results
+Per-database recommendations split into categories:
+- **Ready for Migration** — Databases with clear target architecture, recommended instance sizes, storage, annual cost estimates, and upgrade requirements
+- **Requires Specialist Review** — Databases needing architecture decisions (for example, RAC clusters with multiple migration options)
+
+## Notable Findings
+- **Critical Concerns** — Issues requiring immediate attention (for example, Oracle RAC clusters not supported on managed services, tables without primary keys)
+- **Important Observations** — Items to consider (for example, Enterprise Edition features in use, version upgrade requirements, database link dependencies, storage utilization)
+
+## Migration Recommendations
+- **Immediate Actions** — Steps to take before migration (schedule specialist consultation, add primary keys, review database links)
+- **Migration Approach** — Per-database migration strategy organized by phase:
+  - Pre-Migration Phase (testing, validation, configuration)
+  - Migration Strategy (tooling such as Oracle Data Pump, target configuration)
+  - Post-Migration Phase (database link updates, performance tuning)
+
+## Cost Optimization Opportunities
+- Right-sizing recommendations with current vs. recommended instance sizes
+- Reserved Instance savings estimates (1-year and 3-year options with percentage savings)
+- License optimization suggestions
+
+## Risk Mitigation
+- Test environment recommendations
+- Backup and rollback plans
+- Performance baseline guidance
+
+## Timeline Considerations
+Estimated duration per database including pre-migration preparation and specialist review time.
+
+## Cost Summary
+Detailed pricing table per database with On Demand, 1-year full upfront, 1-year partial upfront, 3-year full upfront, and 3-year partial upfront pricing. Includes storage costs.
+
+## Next Steps
+Numbered, prioritized action items to proceed with migration planning.
+
+## Appendix: Database Details
+Full technical specifications for each database including location, business unit, configuration, database size, objects, CPU utilization, and migration status.
+
+## Taking action on the report
+
+At the bottom of the report, review the **Assessment Results** table which shows all databases with their current status. You have two options:
+
+- **Re-assess** — Re-run the assessment if you've made changes or want to update recommendations
+- **Accept assessment** — Confirm you've reviewed the report and are ready to proceed to wave planning
+
+Choosing **Accept assessment** completes the Assessment stage and transitions the migration to [Plan Waves](/userguide/migration-stage-5).

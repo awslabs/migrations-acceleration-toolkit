@@ -1,0 +1,55 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { TRPCError } from '@trpc/server';
+
+let dir: string;
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), '<%= enginePrefix %>-compute-test-'));
+  process.env.MAT_TASKS_DIR = dir;
+});
+
+afterAll(async () => {
+  delete process.env.MAT_TASKS_DIR;
+  await rm(dir, { recursive: true, force: true });
+});
+
+// Imported after MAT_TASKS_DIR is set so the tasks-dir util resolves correctly.
+const { appRouter } = await import('../router.js');
+
+const caller = () =>
+  appRouter.createCaller({
+    logger: undefined,
+    metrics: undefined,
+    tracer: undefined,
+  } as never);
+
+describe('compute procedure', () => {
+  beforeEach(async () => {
+    // Clear any task files between tests so they don't leak.
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('multiplies x and y and persists the task data', async () => {
+    const result = await caller().compute({
+      input: { x: 3, y: 4 },
+      token: 'token-compute-1',
+    });
+    expect(result).toEqual({ result: 12 });
+
+    const stored = await caller().getComputeResult({ token: 'token-compute-1' });
+    expect(stored).toMatchObject({
+      input: { x: 3, y: 4 },
+      output: { result: 12 },
+    });
+    expect(stored.completedAt).toEqual(expect.any(String));
+  });
+
+  it('getComputeResult throws NOT_FOUND for an unknown token', async () => {
+    await expect(
+      caller().getComputeResult({ token: 'never-existed' }),
+    ).rejects.toBeInstanceOf(TRPCError);
+  });
+});

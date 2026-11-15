@@ -1,0 +1,23 @@
+{
+    "name": "@mat/engine-core",
+    "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+    "targets": {
+        "build": {
+            "dependsOn": ["docker"]
+        },
+        "docker": {
+            "executor": "nx:run-commands",
+            "options": {
+                "commands": [
+                    "docker build -t mat-engines-core:latest . --build-context workspace=../../.. --platform linux/arm64"
+                ],
+                "cwd": "{projectRoot}"
+            },
+            "dependsOn": [
+                "@mat/engine-core-api:build",
+                "@mat/engine-core-mcp-server:build",
+                "@mat/engine-core-pilet:build"
+            ]
+        }
+    }
+}

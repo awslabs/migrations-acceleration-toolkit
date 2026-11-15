@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    id="Definitions_AddNumbers"
+    targetNamespace="http://bpmn.io/schema/bpmn">
+    <bpmn:process id="AddNumbers" name="Add Numbers" isExecutable="true">
+
+        <!-- Start -->
+        <bpmn:startEvent id="Start">
+            <bpmn:outgoing>Flow_ToAdd</bpmn:outgoing>
+        </bpmn:startEvent>
+
+        <!-- Add the two numbers using mat-core:add -->
+        <bpmn:serviceTask id="Task_Add" name="Add x + y" implementation="mat-core:add">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <!-- When called as a nested workflow via CallActivity,
+                         bpmn-server passes the mapped input directly as instance data
+                         (not wrapped in $input). So we reference data.x, data.y. -->
+                    <camunda:inputParameter name="x">
+                        <camunda:script>data.$input.x</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="y">
+                        <camunda:script>data.$input.y</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ToAdd</bpmn:incoming>
+            <bpmn:outgoing>Flow_ToEnd</bpmn:outgoing>
+        </bpmn:serviceTask>
+
+        <!-- End — define output mappings to match the outputSchema.
+             The End Event's output mappings extract specific fields from the
+             child's instance data, making them available as the workflow's output.
+             Without these, the parent would see the raw instance data. -->
+        <bpmn:endEvent id="End">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:outputParameter name="sum">
+                        <camunda:script>data.Task_Add.output.sum</camunda:script>
+                    </camunda:outputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ToEnd</bpmn:incoming>
+        </bpmn:endEvent>
+
+        <!-- Flows -->
+        <bpmn:sequenceFlow id="Flow_ToAdd" sourceRef="Start" targetRef="Task_Add" />
+        <bpmn:sequenceFlow id="Flow_ToEnd" sourceRef="Task_Add" targetRef="End" />
+
+    </bpmn:process>
+    <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+        <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="AddNumbers">
+            <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+                <dc:Bounds x="179" y="99" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Task_Add_di" bpmnElement="Task_Add">
+                <dc:Bounds x="270" y="77" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="End_di" bpmnElement="End">
+                <dc:Bounds x="432" y="99" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_ToAdd_di" bpmnElement="Flow_ToAdd">
+                <di:waypoint x="215" y="117" />
+                <di:waypoint x="270" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_ToEnd_di" bpmnElement="Flow_ToEnd">
+                <di:waypoint x="370" y="117" />
+                <di:waypoint x="432" y="117" />
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</bpmn:definitions>

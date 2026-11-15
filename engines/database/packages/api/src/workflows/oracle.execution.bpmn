@@ -1,0 +1,1188 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    xmlns:mat="http://mat.aws.dev/schema/1.0/bpmn"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_1"
+    targetNamespace="http://bpmn.io/schema/bpmn">
+    <bpmn:process id="Process_Execution" name="Oracle DB Migration - Wave Execution" isExecutable="true">
+        <bpmn:startEvent id="StartEvent_1">
+            <bpmn:outgoing>Flow_1</bpmn:outgoing>
+        </bpmn:startEvent>
+        <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Activity_ConfigureExecution" />
+        <!-- The wave's execution settings are decided first: IaC generation reads
+             them (execution mode), and so does
+             every execution step. The migration path is already fixed here — it was
+             decided by the Assessment — so this task has no way back to it. -->
+        <bpmn:userTask id="Activity_ConfigureExecution" name="Data Migration&#10;Settings"
+            implementation="mat-database:configureExecutionSettings">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_1</bpmn:incoming>
+            <bpmn:outgoing>Flow_ConfigureExecution</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_ConfigureExecution" sourceRef="Activity_ConfigureExecution" targetRef="Activity_GenerateIac" />
+        <bpmn:sendTask id="Activity_GenerateIac" name="Start IaC&#10;generation"
+            implementation="mat-database:generateIac"
+            messageRef="Message_mat-database:generateIac_Activity_GenerateIac">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ConfigureExecution</bpmn:incoming>
+            <bpmn:outgoing>Flow_2</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_GenerateIac" targetRef="Activity_CompleteIac" />
+        <bpmn:receiveTask id="Activity_CompleteIac" name="Complete IaC&#10;generation"
+            implementation="Activity_GenerateIac"
+            messageRef="Message_mat-database:generateIac_Activity_GenerateIac">
+            <bpmn:incoming>Flow_2</bpmn:incoming>
+            <bpmn:outgoing>Flow_3</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- Activity_CompleteIac deliberately has NO boundary error event, unlike
+             every other Async Task below. A failure here happens before the wave
+             has done anything: no dump, no import, no DMS task, no AWS resource
+             of any kind. The instance terminating costs nothing to recreate, and
+             re-running the wave (backend `startWave`, which accepts a `failed`
+             wave since I-37) replays IaC generation from the start. The boundary
+             events exist to protect *accumulated* progress; there is none yet.
+             There is also nowhere sound to land one — Review & Refine IaC's
+             Proceed goes on to Deploy Infrastructure, so re-entering it would
+             walk a DBA into deploying IaC that was never generated, and
+             Configure execution settings (upstream) cannot edit the inventory
+             that generation usually fails on (e.g. missing migrationSchemas). -->
+        <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_CompleteIac" targetRef="Activity_ReviewIac" />
+        <bpmn:userTask id="Activity_ReviewIac" name="Review &#38;&#10;refine IaC"
+            implementation="mat-database:reviewRefineIac">
+            <bpmn:incoming>Flow_3</bpmn:incoming>
+            <bpmn:outgoing>Flow_4</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_ReviewIac" targetRef="Activity_Deploy" />
+        <bpmn:userTask id="Activity_Deploy" name="Deploy&#10;infrastructure"
+            implementation="mat-database:deployInfrastructure">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="engine">oracle</camunda:inputParameter>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_4</bpmn:incoming>
+            <bpmn:outgoing>Flow_5</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_Deploy" targetRef="Gateway_Manual" />
+
+        <!-- Manual or Hybrid? Every database of the wave set to Hybrid data
+             migration = No in Data Migration Settings means MAT runs none of
+             the execution steps below, and never assumes a role in the Target
+             account: the customer migrates by hand, through Migrate data and
+             Test & validate. Data Migration Settings refuses a wave that
+             mixes Yes and No, so one branch serves the whole wave. -->
+        <bpmn:exclusiveGateway id="Gateway_Manual" default="Flow_Manual_No">
+            <bpmn:incoming>Flow_5</bpmn:incoming>
+            <bpmn:outgoing>Flow_Manual_Yes</bpmn:outgoing>
+            <bpmn:outgoing>Flow_Manual_No</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_Manual_Yes" name="Manual" sourceRef="Gateway_Manual" targetRef="Activity_Migrate">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">((data.Activity_ConfigureExecution || {}).output || {}).manual === true</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_Manual_No" name="Hybrid" sourceRef="Gateway_Manual" targetRef="Activity_R1" />
+        <bpmn:userTask id="Activity_Migrate" name="Migrate data"
+            implementation="mat-database:dataMigration">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="engine">oracle</camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_Manual_Yes</bpmn:incoming>
+            <bpmn:outgoing>Flow_Migrate</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_Migrate" sourceRef="Activity_Migrate" targetRef="Activity_Test" />
+        <bpmn:userTask id="Activity_Test" name="Test &#38;&#10;validate"
+            implementation="mat-database:testValidate">
+            <bpmn:incoming>Flow_Migrate</bpmn:incoming>
+            <bpmn:outgoing>Flow_Test</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_Test" sourceRef="Activity_Test" targetRef="EndEvent_Manual" />
+        <bpmn:endEvent id="EndEvent_Manual">
+            <bpmn:incoming>Flow_Test</bpmn:incoming>
+        </bpmn:endEvent>
+
+        <!-- R1: which entries does the wave need? A wave may hold both Paths, so the
+             entry is no longer one Path for the whole wave: R1 counts, from the wave
+             roster, the databases that still need UB1 (Path B, Source DDL for CDC)
+             and UA1 (Path A, stop the application), and the wave goes through each
+             entry that any database needs (06 D-1 / 03 §2.1). UB1 comes first, so
+             Path A's downtime, which starts at UA1, does not also cover UB1's work.
+
+             A failed A1 comes back here too, and is counted again: only the Paths of
+             the databases that failed are offered, and a database already exported
+             is not asked to quiesce or run its DDL a second time. So does a failed
+             AB3, which offers UB1 to the databases it failed for and nothing else. -->
+        <bpmn:serviceTask id="Activity_R1" mat:boardHidden="true" name="Check which databases need each entry (R1)" implementation="mat-database:waveRosterSummary">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_Manual_No</bpmn:incoming>
+            <bpmn:incoming>Flow_Retry_A1</bpmn:incoming>
+            <bpmn:incoming>Flow_Retry_AB3</bpmn:incoming>
+            <bpmn:outgoing>Flow_R1</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="Flow_R1" sourceRef="Activity_R1" targetRef="Gateway_R1" />
+        <bpmn:exclusiveGateway id="Gateway_R1" default="Flow_R1_NoPathB">
+            <bpmn:incoming>Flow_R1</bpmn:incoming>
+            <bpmn:outgoing>Flow_R1_PathB</bpmn:outgoing>
+            <bpmn:outgoing>Flow_R1_NoPathB</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_R1_PathB" name="DataPump + DMS" sourceRef="Gateway_R1" targetRef="Activity_UB1">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">((((data.Activity_R1 || {}).output || {}).eligible || {}).UB1 || 0) &gt; 0</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_R1_NoPathB" name="No DataPump + DMS database" sourceRef="Gateway_R1" targetRef="Gateway_R1a" />
+        <!-- R1a: the second half of R1's answer. UB1 cannot change how many Path A
+             databases need UA1, so this reads R1's count rather than counting again. -->
+        <bpmn:exclusiveGateway id="Gateway_R1a" default="Flow_R1a_NoPathA">
+            <bpmn:incoming>Flow_R1_NoPathB</bpmn:incoming>
+            <bpmn:incoming>Flow_UB1</bpmn:incoming>
+            <bpmn:outgoing>Flow_R1a_PathA</bpmn:outgoing>
+            <bpmn:outgoing>Flow_R1a_NoPathA</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_R1a_PathA" name="DataPump only" sourceRef="Gateway_R1a" targetRef="Activity_UA1">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">((((data.Activity_R1 || {}).output || {}).eligible || {}).UA1 || 0) &gt; 0</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_R1a_NoPathA" name="No DataPump only database" sourceRef="Gateway_R1a" targetRef="Activity_A1" />
+
+        <!-- ══════════════ Path entry: one task per path, then a shared spine ══════════════ -->
+        <!-- R1 above chooses the entry tasks; R2 below chooses the tail. Everything
+             between the two is common to both paths. -->
+
+
+        <!-- ─── Async Task failure recovery (I-36) ───────────────────────────
+             Every Async Task below is a sendTask/receiveTask pair: MAT does the
+             work and POSTs the result to the receiveTask's callback. A failure
+             POST becomes `orchestrator.raiseMessageError`, which raises a BPMN
+             error on the *waiting receiveTask*, and `token.processError` then
+             "routes to boundary error events or terminates the execution if no
+             handler is found". There were no handlers, so any one Async Task
+             failing terminated the whole wave instance — measured on a real Path
+             B run, where AT1 (the test-snapshot task, since removed) failing on an
+             IAM permission destroyed the recorded
+             state of UB1 → UB2 → AB1 → AB2 → AB3 while every AWS resource those
+             steps created stayed behind. The recovery required hand-editing the
+             migration JSON, because a `failed` wave had no product path back
+             (I-37).
+
+             So each `*c` receiveTask carries a catch-all boundary error event,
+             built exactly like `oracle.assessment.bpmn`'s Event_0asmretry: the
+             event routes straight to an existing **User Task**, with nothing in
+             between. No retry node is added to the process — the retry affordance
+             is the landing task's own Proceed, the same one the operator used on
+             the way down.
+
+             Never straight back to the failed Async Task, for the reason
+             Event_0asmretry gives: these failures are mostly external (expired
+             credentials, an IAM policy, a Source-side prerequisite), so an
+             automatic retry would just loop. Landing on a User Task gives the
+             operator the decision point — fix the cause and Proceed, or leave the
+             wave parked and cancel the migration.
+
+             The failed attempt itself stays on the board as a failed card and
+             carries its error message (the UI shows it on the card's own panel),
+             which is what tells the operator *which* step to fix; the landing task
+             going active again is what lets them retry it.
+
+             Which User Task each one lands on is chosen per task; see the comment
+             on each boundary event. The choice is not always the nearest one
+             upstream: what matters is that the target's guidance covers the cause,
+             and that its Proceed replays only work that can safely be replayed —
+             via R1 to UB1/UA1 a *fresh* SCN, U2 the .dmp upload, UQ7Q a fresh
+             frozen SCN, UF2A the Source-side validation values. -->
+
+        <!-- Path A's entry: quiesce the Source. Path A has no CDC to carry changes
+             made after the Export starts, so the application has to be off first
+             (§5.2). -->
+        <bpmn:userTask id="Activity_UA1" mat:entityFilter="recMigrationStrategy!=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump" name="Stop the app and prepare the source DB (UA1)" mat:labelKey="engine-database:executionTask.tasks.ua1DbaQuiesce.header" implementation="mat-database:ua1DbaQuiesce">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_R1a_PathA</bpmn:incoming>
+            <bpmn:outgoing>Flow_UA1</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UA1" sourceRef="Activity_UA1" targetRef="Activity_A1" />
+
+        <!-- Path B's entry: the Source-side DDL that CDC needs in place *before* the
+             Export fixes the SCN replication will start from (§5.3). The Source keeps
+             serving the application throughout — that is the point of Path B. -->
+        <bpmn:userTask id="Activity_UB1" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Keep the app up and log source changes (UB1)" mat:labelKey="engine-database:executionTask.tasks.ub1SourceDdl.header" implementation="mat-database:ub1SourceDdl">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_R1_PathB</bpmn:incoming>
+            <bpmn:outgoing>Flow_UB1</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UB1" sourceRef="Activity_UB1" targetRef="Gateway_R1a" />
+
+        <!-- ══════════════ Shared initial load: Export → upload → Import (§6.4.1 B1-B3) ══════════════ -->
+        <!-- A1 → U2 → A2 used to exist twice, once per path (AA1/UA2/AA2 and
+             AB1/UB2/AB2): six elements doing three things. The two Import tasks
+             already shared one runner and one set of labels, and the two Export
+             tasks differed only in whether the Export is pinned to FLASHBACK_SCN —
+             which the runner now decides for itself from recMigrationStrategy
+             (data-pump-export.ts). So the paths split at R1 for their entry task,
+             run this spine in common, and split again at R2 for their tails. -->
+
+        <bpmn:sendTask id="Activity_A1" mat:boardHidden="true" name="Copy the source data to a file (A1)" mat:labelKey="engine-database:executionTask.tasks.a1DataPumpExport.header" implementation="mat-database:a1DataPumpExport"
+            messageRef="Message_mat-database:a1DataPumpExport_Activity_A1">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="maxConcurrentEntities">
+                        <camunda:script>(data.$input.config || {}).maxConcurrentEntities</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_UA1</bpmn:incoming>
+            <bpmn:incoming>Flow_R1a_NoPathA</bpmn:incoming>
+            <bpmn:incoming>Flow_Q2A_Refresh</bpmn:incoming>
+            <bpmn:outgoing>Flow_A1</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_A1" sourceRef="Activity_A1" targetRef="Activity_A1c" />
+        <bpmn:receiveTask id="Activity_A1c" name="Copy the source data to a file (A1)" mat:labelKey="engine-database:executionTask.tasks.a1DataPumpExport.header" implementation="Activity_A1"
+            messageRef="Message_mat-database:a1DataPumpExport_Activity_A1">
+            <bpmn:incoming>Flow_A1</bpmn:incoming>
+            <bpmn:outgoing>Flow_A1c</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- Export failed → back through R1 to the entry task of each database that
+             failed. This is the only recovery that does not target a User Task
+             directly: A1 is shared by both paths, so there is no single entry task
+             to return to. R1 counts again from the roster, which now has only the
+             failed databases left to export, so UB1 comes back if a Path B database
+             failed and UA1 if a Path A one did — and both gateways' branches land on
+             a User Task; R1 is a pass-through, not a place the wave waits.
+             Path A lands on UA1 (quiesce the source). UA1's Proceed flows straight
+             into A1, so a fixed cause is retried by proceeding, and the DBA gets to
+             re-confirm the source is still quiesced first — an Export that failed may
+             have taken long enough for the application to have been let back on.
+             Path B lands on UB1 (source DDL for CDC), because Path B's Export
+             failures are mostly Source-side and are precisely what UB1's guidance
+             covers: supplemental logging not enabled, the DMS user missing a grant,
+             archived-log retention too low. UB1's Proceed also leads into A1, and the
+             Export is where Path B's SCN comes from, so the retry produces a *fresh*
+             SCN rather than reusing a stale one. -->
+        <bpmn:boundaryEvent id="Event_Retry_A1" attachedToRef="Activity_A1c">
+            <bpmn:outgoing>Flow_Retry_A1</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_A1" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_Retry_A1" sourceRef="Event_Retry_A1" targetRef="Activity_R1" />
+        <bpmn:sequenceFlow id="Flow_A1c" sourceRef="Activity_A1c" targetRef="Activity_U2" />
+
+        <bpmn:userTask id="Activity_U2" name="Upload the data file to S3 (U2)" mat:labelKey="engine-database:executionTask.tasks.u2UploadDmp.header" implementation="mat-database:u2UploadDmp">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_A1c</bpmn:incoming>
+            <bpmn:incoming>Flow_Retry_A2</bpmn:incoming>
+            <bpmn:outgoing>Flow_U2</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_U2" sourceRef="Activity_U2" targetRef="Activity_A2" />
+
+        <bpmn:sendTask id="Activity_A2" mat:boardHidden="true" name="Load the data into the target RDS (A2)" mat:labelKey="engine-database:executionTask.tasks.a2ImportToRds.header" implementation="mat-database:a2ImportToRds"
+            messageRef="Message_mat-database:a2ImportToRds_Activity_A2">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="maxConcurrentEntities">
+                        <camunda:script>(data.$input.config || {}).maxConcurrentEntities</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_U2</bpmn:incoming>
+            <bpmn:outgoing>Flow_A2</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_A2" sourceRef="Activity_A2" targetRef="Activity_A2c" />
+        <bpmn:receiveTask id="Activity_A2c" name="Load the data into the target RDS (A2)" mat:labelKey="engine-database:executionTask.tasks.a2ImportToRds.header" implementation="Activity_A2"
+            messageRef="Message_mat-database:a2ImportToRds_Activity_A2">
+            <bpmn:incoming>Flow_A2</bpmn:incoming>
+            <bpmn:outgoing>Flow_A2c</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- Import failed → back to U2 (upload the .dmp to S3). Not back through R1
+             to the entry task: the .dmp is already exported and re-exporting is the
+             expensive step — and on Path B it would move the SCN this dump belongs
+             to. So the DBA lands where they can re-check the upload and proceed
+             straight back into A2.
+             Import is the one step in this spine that is NOT idempotent — a partial
+             Import leaves objects on the Target, which is why the task state records
+             `importStarted` (schema/execution-tasks.ts). Proceeding here re-runs A2
+             as-is; a run that got as far as writing to the Target needs the schema
+             dropped first, and A2's own guidance says so. That is a decision only the
+             DBA can make, which is exactly why this lands on a User Task rather than
+             retrying by itself. -->
+        <bpmn:boundaryEvent id="Event_Retry_A2" attachedToRef="Activity_A2c">
+            <bpmn:outgoing>Flow_Retry_A2</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_A2" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_Retry_A2" sourceRef="Event_Retry_A2" targetRef="Activity_U2" />
+        <bpmn:sequenceFlow id="Flow_A2c" sourceRef="Activity_A2c" targetRef="Activity_R2" />
+
+        <!-- R2: does the wave still need the CDC section? Path B's tail (UB2 → AB3 →
+             AQ7 → UQ7 → UQ7Q → AF1) runs when any database of the wave is Path B and not
+             through it yet; the tasks in it act on the Path B databases only.
+
+             A wave holding both Paths keeps one line rather than splitting here:
+             its Path A databases wait at AF3 until Path B is
+             through AF1, with their Sources stopped since UA1 — so Path A's downtime
+             includes Path B's whole tail, UQ7's approval among it. A Path A database
+             whose downtime matters belongs in a wave of its own.
+
+             Path A's tail has no AQ7 / UQ7 / UQ7Q / AF1. All four exist for CDC — a
+             readiness report on it, a second quiesce, a drain gate — and Path A has
+             none: its Source has been quiesced since UA1, so the data in the Target is
+             final the moment A2 completes. What Path A does need before F2 is a reason
+             to switch, so it validates first and decides on the result (UA3), while F2
+             is still the point of no return: up to it, rolling back is restarting the
+             Source application. -->
+        <bpmn:serviceTask id="Activity_R2" mat:boardHidden="true" name="Check whether any database needs change sync (R2)" implementation="mat-database:waveRosterSummary">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_A2c</bpmn:incoming>
+            <bpmn:outgoing>Flow_R2</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="Flow_R2" sourceRef="Activity_R2" targetRef="Gateway_R2" />
+        <bpmn:exclusiveGateway id="Gateway_R2" default="Flow_R2_NoPathB">
+            <bpmn:incoming>Flow_R2</bpmn:incoming>
+            <bpmn:outgoing>Flow_R2_PathB</bpmn:outgoing>
+            <bpmn:outgoing>Flow_R2_NoPathB</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_R2_PathB" name="DataPump + DMS" sourceRef="Gateway_R2" targetRef="Activity_UB2">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">((((data.Activity_R2 || {}).output || {}).eligible || {}).AB3 || 0) &gt; 0</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_R2_NoPathB" name="No DataPump + DMS database" sourceRef="Gateway_R2" targetRef="Activity_AF3" />
+
+        <!-- ══════════════ Path B after the Import: start DMS CDC (§5.3) ══════════════ -->
+
+        <!-- UB2: the Import has just created the migrated schemas' triggers and
+             scheduler jobs on the Target, enabled as they were on the Source. CDC
+             would fire those triggers on every row it applies, and the jobs would
+             run their batches against the Target, both writing what CDC also
+             brings from the Source. MAT does not disable them itself: they are the
+             customer's application logic, and one MAT disabled and then failed to
+             turn back on would be missing after cutover with nothing to show it.
+             The DBA disables them here and re-enables them at F2.
+
+             Asked again whenever AB3 is next for the database: on the way back
+             from a failed AB3, and after an "Export and import again", whose
+             Import re-creates them enabled. -->
+        <bpmn:userTask id="Activity_UB2" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Pause triggers and jobs on the target (UB2)" mat:labelKey="engine-database:executionTask.tasks.ub2PauseTargetTriggers.header" implementation="mat-database:ub2PauseTargetTriggers">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_R2_PathB</bpmn:incoming>
+            <bpmn:outgoing>Flow_UB2</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UB2" sourceRef="Activity_UB2" targetRef="Activity_AB3" />
+
+        <bpmn:sendTask id="Activity_AB3" mat:boardHidden="true" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Start syncing changes to the target (AB3)" mat:labelKey="engine-database:executionTask.tasks.ab3StartDmsCdc.header" implementation="mat-database:ab3StartDmsCdc"
+            messageRef="Message_mat-database:ab3StartDmsCdc_Activity_AB3">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="maxConcurrentEntities">
+                        <camunda:script>(data.$input.config || {}).maxConcurrentEntities</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_UB2</bpmn:incoming>
+            <bpmn:outgoing>Flow_AB3</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_AB3" sourceRef="Activity_AB3" targetRef="Activity_AB3c" />
+        <bpmn:receiveTask id="Activity_AB3c" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Start syncing changes to the target (AB3)" mat:labelKey="engine-database:executionTask.tasks.ab3StartDmsCdc.header" implementation="Activity_AB3"
+            messageRef="Message_mat-database:ab3StartDmsCdc_Activity_AB3">
+            <bpmn:incoming>Flow_AB3</bpmn:incoming>
+            <bpmn:outgoing>Flow_AB3c</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- CDC start failed → back through R1 to UB1 (source DDL for CDC), for
+             the databases it failed for. AB3's dominant failure is the start
+             position no longer being readable on the Source — `Failed to add the
+             REDO sequence 'xxxx' … [1022318]`, the redo for the Export's SCN having
+             aged out of the archived logs (RDS for Oracle keeps 24h by default).
+             Nothing at U2 or A2 fixes that: the fix is to raise the retention (UB1's
+             guidance) and take a *newer* SCN, which only re-running A1 → U2 → A2 →
+             AB3 can do, and which ab3StartDmsCdc then detects and honours by taking
+             `start-replication` at the fresh SCN rather than resuming from the
+             dead checkpoint (I-34, dms-cdc.ts).
+             But not every failure needs that: a missing grant or a wrong DMS
+             secret is fixed in place and AB3 can simply run again. The wave keeps
+             each database's finished tasks, so A1 and A2 would not run again on
+             their own; UB1 asks per database — Retry AB3, or Export and import
+             again, which clears its results so A1 → U2 → A2 run for it (the
+             Target schemas have to be dropped first; UB1's guidance says so).
+             Through R1 rather than straight to UB1 so the entry counts are taken
+             now: R1a after UB1 reads R1's, and the ones from the wave's start
+             would take a mixed wave through a UA1 no database needs. -->
+        <bpmn:boundaryEvent id="Event_Retry_AB3" attachedToRef="Activity_AB3c">
+            <bpmn:outgoing>Flow_Retry_AB3</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_AB3" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_Retry_AB3" sourceRef="Event_Retry_AB3" targetRef="Activity_R1" />
+        <bpmn:sequenceFlow id="Flow_AB3c" sourceRef="Activity_AB3c" targetRef="Activity_AQ7" />
+
+        <!-- ══════════════ Path B cutover: Q7 Readiness + F1 (§5.5) ══════════════ -->
+        <!-- Path B only. A wave with no Path B database goes from R2 straight to
+             AF3, and from AF3 on both paths share the same tail: AF3 → UA3 → F2 →
+             UF4. -->
+
+        <bpmn:sendTask id="Activity_AQ7" mat:boardHidden="true" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Check how far the target is behind (AQ7)" mat:labelKey="engine-database:executionTask.tasks.aq7ReadinessEval.header" implementation="mat-database:aq7ReadinessEval"
+            messageRef="Message_mat-database:aq7ReadinessEval_Activity_AQ7">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="maxConcurrentEntities">
+                        <camunda:script>(data.$input.config || {}).maxConcurrentEntities</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_AB3c</bpmn:incoming>
+            <bpmn:incoming>Flow_R3_Again</bpmn:incoming>
+            <bpmn:outgoing>Flow_AQ7</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_AQ7" sourceRef="Activity_AQ7" targetRef="Activity_AQ7c" />
+        <bpmn:receiveTask id="Activity_AQ7c" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Check how far the target is behind (AQ7)" mat:labelKey="engine-database:executionTask.tasks.aq7ReadinessEval.header" implementation="Activity_AQ7"
+            messageRef="Message_mat-database:aq7ReadinessEval_Activity_AQ7">
+            <bpmn:incoming>Flow_AQ7</bpmn:incoming>
+            <bpmn:outgoing>Flow_AQ7c</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- The one boundary event here that routes FORWARD rather than back, and
+             the only one that can: the task in front of AQ7 is AB3, an Async Task,
+             so there is no upstream User Task to return to — and it needs none, because AQ7 produces no state
+             anything downstream depends on. It is advisory by design
+             (ReadinessOutputSchema: "no pass/fail threshold, just a report DBA
+             reads before approving cutover"), and the actual cutover gate is AF1,
+             which re-measures CDC lag and pending changes itself against the
+             frozen SCN.
+             So a failed readiness evaluation must not strand a wave that is
+             otherwise ready. It lands on UQ7 — Approve starting the cutover — which is already
+             the decision point for exactly this question: the DBA sees the AQ7
+             card marked failed with its error, and decides whether to cut over
+             without the advisory report or leave the wave parked. Proceeding does
+             not skip a safety check; it skips a status page.
+             UQ7 decides each database it failed for: check again (R3 sends the
+             wave back to AQ7 for those), go on without the report, or exclude. -->
+        <bpmn:boundaryEvent id="Event_Retry_AQ7" attachedToRef="Activity_AQ7c">
+            <bpmn:outgoing>Flow_Retry_AQ7</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_AQ7" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_Retry_AQ7" sourceRef="Event_Retry_AQ7" targetRef="Activity_UQ7" />
+        <bpmn:sequenceFlow id="Flow_AQ7c" sourceRef="Activity_AQ7c" targetRef="Activity_UQ7" />
+
+        <bpmn:userTask id="Activity_UQ7" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Approve starting the cutover (UQ7)" mat:labelKey="engine-database:executionTask.tasks.uq7CutoverApproval.header" implementation="mat-database:uq7CutoverApproval">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_AQ7c</bpmn:incoming>
+            <bpmn:incoming>Flow_Retry_AQ7</bpmn:incoming>
+            <bpmn:outgoing>Flow_UQ7</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UQ7" sourceRef="Activity_UQ7" targetRef="Activity_R3" />
+        <!-- R3: UQ7 decides each database. One whose AQ7 failed is checked again
+             (`retry`, which leaves AQ7 failed for it), gone on without its report
+             (`waive`, which records AQ7 as done), or excluded; this counts the ones
+             checked again. AQ7 runs only for them, and the wave comes back to UQ7,
+             where the ones already approved are not asked again. -->
+        <bpmn:serviceTask id="Activity_R3" mat:boardHidden="true" name="Check whether any readiness report is taken again (R3)" implementation="mat-database:waveRosterSummary">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_UQ7</bpmn:incoming>
+            <bpmn:outgoing>Flow_R3</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="Flow_R3" sourceRef="Activity_R3" targetRef="Gateway_R3" />
+        <bpmn:exclusiveGateway id="Gateway_R3" default="Flow_R3_On">
+            <bpmn:incoming>Flow_R3</bpmn:incoming>
+            <bpmn:outgoing>Flow_R3_Again</bpmn:outgoing>
+            <bpmn:outgoing>Flow_R3_On</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_R3_Again" name="Check again" sourceRef="Gateway_R3" targetRef="Activity_AQ7">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">((((data.Activity_R3 || {}).output || {}).eligible || {}).AQ7 || 0) &gt; 0</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_R3_On" sourceRef="Gateway_R3" targetRef="Activity_UQ7Q" />
+
+        <bpmn:userTask id="Activity_UQ7Q" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Stop the application (downtime starts) (UQ7Q)" mat:labelKey="engine-database:executionTask.tasks.uq7qQuiesceSource.header" implementation="mat-database:uq7qQuiesceSource">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_R3_On</bpmn:incoming>
+            <bpmn:incoming>Flow_Retry_AF1</bpmn:incoming>
+            <bpmn:outgoing>Flow_UQ7Q</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UQ7Q" sourceRef="Activity_UQ7Q" targetRef="Activity_AF1" />
+
+        <bpmn:sendTask id="Activity_AF1" mat:boardHidden="true" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Sync the last changes, then stop syncing (AF1)" mat:labelKey="engine-database:executionTask.tasks.af1FinalCdcWait.header" implementation="mat-database:af1FinalCdcWait"
+            messageRef="Message_mat-database:af1FinalCdcWait_Activity_AF1">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="maxConcurrentEntities">
+                        <camunda:script>(data.$input.config || {}).maxConcurrentEntities</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_UQ7Q</bpmn:incoming>
+            <bpmn:outgoing>Flow_AF1</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_AF1" sourceRef="Activity_AF1" targetRef="Activity_AF1c" />
+        <bpmn:receiveTask id="Activity_AF1c" mat:entityFilter="recMigrationStrategy=oracle-data-pump-and-aws-dms" mat:entityFilterLabel="DataPump + DMS" name="Sync the last changes, then stop syncing (AF1)" mat:labelKey="engine-database:executionTask.tasks.af1FinalCdcWait.header" implementation="Activity_AF1"
+            messageRef="Message_mat-database:af1FinalCdcWait_Activity_AF1">
+            <bpmn:incoming>Flow_AF1</bpmn:incoming>
+            <bpmn:outgoing>Flow_AF1c</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- The final CDC gate failed → back to UQ7Q (quiesce the source for
+             cutover). This is the most consequential recovery in the workflow and
+             the one most in need of a human: the source is quiesced, the
+             application is down, and the gate that says "CDC has caught up to the
+             frozen SCN" did not clear. Terminating the instance here left an
+             operator mid-cutover with no way forward at all.
+             UQ7Q is the right landing point because it forgets the frozen SCN
+             as it starts, and AF1 gates against the one it freezes after it.
+             Whatever the DBA does about the failure — wait longer, restart CDC,
+             let the application back on and cut over later — the frozen SCN has
+             to be re-taken, and going back through UQ7Q is what re-takes it.
+             AF1 stops the replication task once the gate clears, so it is
+             idempotent in the direction that matters: a re-run on a task already
+             stopped finds no pending changes and clears immediately. -->
+        <bpmn:boundaryEvent id="Event_Retry_AF1" attachedToRef="Activity_AF1c">
+            <bpmn:outgoing>Flow_Retry_AF1</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_AF1" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_Retry_AF1" sourceRef="Event_Retry_AF1" targetRef="Activity_UQ7Q" />
+        <bpmn:sequenceFlow id="Flow_AF1c" sourceRef="Activity_AF1c" targetRef="Activity_AF3" />
+
+        <!-- ══════════════ Phase 9: Test & Validate / Release (§5.5) ══════════════ -->
+        <!-- Flat continuation in the same process — replaces the former single
+             Activity_Test User Task. See implementation-plan Stage 5 notes.
+             Both paths enter it before F2: a wave with no Path B database from R2,
+             right after the Import; any other wave from AF1, once CDC has drained
+             and stopped — its Path A databases waiting there with it. Either way the Source
+             is quiesced (since UA1 on Path A, since UQ7Q on Path B) and nothing is
+             writing to the Target, so the values AF3 compares are stable.
+
+             Both paths go straight to AF3. Only Hybrid waves reach Path A or B — a
+             wave with Hybrid data migration = No leaves at Gateway_Manual — and in
+             Hybrid mode AF3 reads the Source itself, so there is nothing for anyone
+             to hand over first. -->
+
+        <!-- UF2A: no longer on either path. It is only where a failed AF3 lands
+             (Event_Retry_AF3): the operator fixes the cause and Proceed re-runs AF3.
+             It stays a User Task because the recovery has to stop for a human, and
+             no other task upstream of AF3 can be re-entered safely — U2's Proceed
+             would re-run the Import, and F2's would walk past the failure. -->
+        <bpmn:userTask id="Activity_UF2A" name="Report the source validation figures (UF2A)" mat:labelKey="engine-database:executionTask.tasks.uf2aReportSourceValidation.header" implementation="mat-database:uf2aReportSourceValidation">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_Retry_AF3</bpmn:incoming>
+            <bpmn:outgoing>Flow_UF2A</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UF2A" sourceRef="Activity_UF2A" targetRef="Activity_AF3" />
+
+        <bpmn:sendTask id="Activity_AF3" mat:boardHidden="true" name="Compare source and target data (AF3)" mat:labelKey="engine-database:executionTask.tasks.af3DataValidation.header" implementation="mat-database:af3DataValidation"
+            messageRef="Message_mat-database:af3DataValidation_Activity_AF3">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="maxConcurrentEntities">
+                        <camunda:script>(data.$input.config || {}).maxConcurrentEntities</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_R2_NoPathB</bpmn:incoming>
+            <bpmn:incoming>Flow_AF1c</bpmn:incoming>
+            <bpmn:incoming>Flow_UF2A</bpmn:incoming>
+            <bpmn:outgoing>Flow_AF3</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_AF3" sourceRef="Activity_AF3" targetRef="Activity_AF3c" />
+        <bpmn:receiveTask id="Activity_AF3c" name="Compare source and target data (AF3)" mat:labelKey="engine-database:executionTask.tasks.af3DataValidation.header" implementation="Activity_AF3"
+            messageRef="Message_mat-database:af3DataValidation_Activity_AF3">
+            <bpmn:incoming>Flow_AF3</bpmn:incoming>
+            <bpmn:outgoing>Flow_AF3c</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <!-- Validation failed to RUN → UF2A, then AF3 again.
+             This catches the task erroring, not the data failing to match: a
+             mismatch is a successful run reporting `overallPassed: false`
+             (DataValidationOutputSchema), which flows on normally and is the
+             DBA's to judge — in UA3, before the switch, on both paths. What lands here is the task itself failing — a Source or
+             Target connection lost, or a credential that no longer works.
+             AF3 only reads, plus the sequence `last_number` advance, which is
+             monotonic — re-running it is safe. -->
+        <bpmn:boundaryEvent id="Event_Retry_AF3" attachedToRef="Activity_AF3c">
+            <bpmn:outgoing>Flow_Retry_AF3</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_AF3" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_Retry_AF3" sourceRef="Event_Retry_AF3" targetRef="Activity_UF2A" />
+        <bpmn:sequenceFlow id="Flow_AF3c" sourceRef="Activity_AF3c" targetRef="Activity_UA3" />
+
+        <!-- UA3: the cutover decision on both paths, on AF3's comparison report and,
+             if the DBA wants one, an application test against the Target. Always
+             runs — it is the only place either path decides to switch. Path B's UQ7
+             is a different decision: it approves starting the downtime on AQ7's CDC
+             numbers, before anything has been compared. -->
+        <bpmn:userTask id="Activity_UA3" name="Review the results and decide on cutover (UA3)" mat:labelKey="engine-database:executionTask.tasks.ua3AppTesting.header" implementation="mat-database:ua3AppTesting">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_AF3c</bpmn:incoming>
+            <bpmn:outgoing>Flow_UA3</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UA3" sourceRef="Activity_UA3" targetRef="Activity_R4" />
+        <!-- R4: UA3 decides each database (03 §2.4). A database sent back to
+             export again has its task results cleared, so its A1 is not done;
+             this counts them. The ones UA3 approved wait at UA3 meanwhile. -->
+        <bpmn:serviceTask id="Activity_R4" mat:boardHidden="true" name="Check whether any database goes back to export again (R4)" implementation="mat-database:waveRosterSummary">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_UA3</bpmn:incoming>
+            <bpmn:outgoing>Flow_R4</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="Flow_R4" sourceRef="Activity_R4" targetRef="Gateway_Q2A" />
+
+        <!-- Q2A: switch, or export again? Read from R4's count of the databases
+             UA3 sent back; any at all loops the wave.
+             The refresh loop re-runs the whole initial load and comes back through
+             AF3, so the next decision is made on a fresh validation report.
+             It goes to A1 on both paths, not through R1 to the entry tasks: UA1's
+             quiesce and UB1's source DDL are both still in place. On Path B the new
+             Export takes a newer SCN, and AB3 then starts CDC at it with
+             `start-replication` instead of resuming the task AF1 stopped (dms-cdc.ts).
+             The refresh has never been run end to end on Path B. -->
+        <bpmn:exclusiveGateway id="Gateway_Q2A" default="Flow_Q2A_Pass">
+            <bpmn:incoming>Flow_R4</bpmn:incoming>
+            <bpmn:outgoing>Flow_Q2A_Refresh</bpmn:outgoing>
+            <bpmn:outgoing>Flow_Q2A_Pass</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_Q2A_Refresh" name="No: refresh" sourceRef="Gateway_Q2A" targetRef="Activity_A1">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">((((data.Activity_R4 || {}).output || {}).eligible || {}).A1 || 0) &gt; 0</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_Q2A_Pass" name="Yes" sourceRef="Gateway_Q2A" targetRef="Activity_F2" />
+
+        <!-- F2: the point of no return, on both paths. Up to here, rolling back is
+             restarting the Source application; from here the Target is the system of
+             record. -->
+        <bpmn:userTask id="Activity_F2" name="Bring the target database online (F2)" mat:labelKey="engine-database:executionTask.tasks.f2BringOnline.header" implementation="mat-database:f2BringOnline">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_Q2A_Pass</bpmn:incoming>
+            <bpmn:outgoing>Flow_F2</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_F2" sourceRef="Activity_F2" targetRef="Activity_UF4" />
+
+        <bpmn:userTask id="Activity_UF4" name="Switch the application connection string (UF4)" mat:labelKey="engine-database:executionTask.tasks.uf4Release.header" implementation="mat-database:uf4Release">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_F2</bpmn:incoming>
+            <bpmn:outgoing>Flow_UF4</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_UF4" sourceRef="Activity_UF4" targetRef="EndEvent_1" />
+
+        <bpmn:endEvent id="EndEvent_1">
+            <bpmn:incoming>Flow_UF4</bpmn:incoming>
+        </bpmn:endEvent>
+    </bpmn:process>
+    <bpmn:message id="Message_mat-database:generateIac_Activity_GenerateIac"
+        name="Message_mat-database:generateIac_Activity_GenerateIac" />
+    <bpmn:message id="Message_mat-database:a1DataPumpExport_Activity_A1"
+        name="Message_mat-database:a1DataPumpExport_Activity_A1" />
+    <bpmn:message id="Message_mat-database:a2ImportToRds_Activity_A2"
+        name="Message_mat-database:a2ImportToRds_Activity_A2" />
+    <bpmn:message id="Message_mat-database:ab3StartDmsCdc_Activity_AB3"
+        name="Message_mat-database:ab3StartDmsCdc_Activity_AB3" />
+    <bpmn:message id="Message_mat-database:aq7ReadinessEval_Activity_AQ7"
+        name="Message_mat-database:aq7ReadinessEval_Activity_AQ7" />
+    <bpmn:message id="Message_mat-database:af1FinalCdcWait_Activity_AF1"
+        name="Message_mat-database:af1FinalCdcWait_Activity_AF1" />
+    <bpmn:message id="Message_mat-database:af3DataValidation_Activity_AF3"
+        name="Message_mat-database:af3DataValidation_Activity_AF3" />
+    <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+        <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_Execution">
+            <bpmndi:BPMNShape id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1">
+                <dc:Bounds x="139" y="159" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_ConfigureExecution_di" bpmnElement="Activity_ConfigureExecution">
+                <dc:Bounds x="230" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_GenerateIac_di" bpmnElement="Activity_GenerateIac">
+                <dc:Bounds x="380" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_CompleteIac_di" bpmnElement="Activity_CompleteIac">
+                <dc:Bounds x="530" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_ReviewIac_di" bpmnElement="Activity_ReviewIac">
+                <dc:Bounds x="680" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_Deploy_di" bpmnElement="Activity_Deploy">
+                <dc:Bounds x="830" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Gateway_Manual_di" bpmnElement="Gateway_Manual" isMarkerVisible="true">
+                <dc:Bounds x="985" y="152" width="50" height="50" />
+            </bpmndi:BPMNShape>
+
+            <!-- Manual lane (y ~760), below the recovery-edge corridors: Gateway_Manual
+                 drops a Hybrid = No wave straight down into it. -->
+            <bpmndi:BPMNShape id="Activity_Migrate_di" bpmnElement="Activity_Migrate">
+                <dc:Bounds x="1490" y="720" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_Test_di" bpmnElement="Activity_Test">
+                <dc:Bounds x="1640" y="720" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="EndEvent_Manual_di" bpmnElement="EndEvent_Manual">
+                <dc:Bounds x="1792" y="742" width="36" height="36" />
+            </bpmndi:BPMNShape>
+
+            <!-- Upper row (y ~137): Deploy → Manual? → R1 → R1a → UA1 → shared spine A1 … A2c → R2, then
+                 the shared tail (AF3 → UA3 → Q2A → F2 → UF4), left to right with no
+                 backtracking. UB1 dips to the lower row between R1 and R1a. Path B's
+                 tail runs on the lower row (y ~300) from AB3 through
+                 AF1 and rises into AF3 from below, so both paths join the tail at the
+                 same task. UF2A sits above AF3, off both paths: only a failed AF3
+                 reaches it. -->
+            <bpmndi:BPMNShape id="Activity_A1_di" bpmnElement="Activity_A1">
+                <dc:Bounds x="1740" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_A1c_di" bpmnElement="Activity_A1c">
+                <dc:Bounds x="1890" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+
+            <!-- Boundary events straddle the top edge of the task they attach to
+                 (36×36 at x+32, y−18), matching how oracle.assessment.bpmn places
+                 Event_0asmretry. The ones on the lower row straddle the bottom edge
+                 instead, so their recovery edges leave downwards, away from the row
+                 they sit on. -->
+            <bpmndi:BPMNShape id="Event_Retry_A1_di" bpmnElement="Event_Retry_A1">
+                <dc:Bounds x="1922" y="79" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_U2_di" bpmnElement="Activity_U2">
+                <dc:Bounds x="2040" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_A2_di" bpmnElement="Activity_A2">
+                <dc:Bounds x="2190" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_A2c_di" bpmnElement="Activity_A2c">
+                <dc:Bounds x="2340" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_Retry_A2_di" bpmnElement="Event_Retry_A2">
+                <dc:Bounds x="2372" y="79" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AB3_di" bpmnElement="Activity_AB3">
+                <dc:Bounds x="2770" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AB3c_di" bpmnElement="Activity_AB3c">
+                <dc:Bounds x="2920" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_Retry_AB3_di" bpmnElement="Event_Retry_AB3">
+                <dc:Bounds x="2952" y="322" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AQ7_di" bpmnElement="Activity_AQ7">
+                <dc:Bounds x="3070" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AQ7c_di" bpmnElement="Activity_AQ7c">
+                <dc:Bounds x="3220" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_Retry_AQ7_di" bpmnElement="Event_Retry_AQ7">
+                <dc:Bounds x="3252" y="322" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UQ7_di" bpmnElement="Activity_UQ7">
+                <dc:Bounds x="3370" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UQ7Q_di" bpmnElement="Activity_UQ7Q">
+                <dc:Bounds x="3520" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AF1_di" bpmnElement="Activity_AF1">
+                <dc:Bounds x="3670" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AF1c_di" bpmnElement="Activity_AF1c">
+                <dc:Bounds x="3820" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_Retry_AF1_di" bpmnElement="Event_Retry_AF1">
+                <dc:Bounds x="3852" y="322" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_F2_di" bpmnElement="Activity_F2">
+                <dc:Bounds x="4530" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UF2A_di" bpmnElement="Activity_UF2A">
+                <dc:Bounds x="3970" y="-120" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AF3_di" bpmnElement="Activity_AF3">
+                <dc:Bounds x="3970" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_AF3c_di" bpmnElement="Activity_AF3c">
+                <dc:Bounds x="4120" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_Retry_AF3_di" bpmnElement="Event_Retry_AF3">
+                <dc:Bounds x="4152" y="79" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UA3_di" bpmnElement="Activity_UA3">
+                <dc:Bounds x="4270" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Gateway_Q2A_di" bpmnElement="Gateway_Q2A" isMarkerVisible="true">
+                <dc:Bounds x="4425" y="112" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UF4_di" bpmnElement="Activity_UF4">
+                <dc:Bounds x="4680" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="EndEvent_1_di" bpmnElement="EndEvent_1">
+                <dc:Bounds x="4832" y="119" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+                <di:waypoint x="175" y="177" />
+                <di:waypoint x="230" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_ConfigureExecution_di" bpmnElement="Flow_ConfigureExecution">
+                <di:waypoint x="330" y="177" />
+                <di:waypoint x="380" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+                <di:waypoint x="480" y="177" />
+                <di:waypoint x="530" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+                <di:waypoint x="630" y="177" />
+                <di:waypoint x="680" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+                <di:waypoint x="780" y="177" />
+                <di:waypoint x="830" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+                <di:waypoint x="930" y="177" />
+                <di:waypoint x="985" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Manual_Yes_di" bpmnElement="Flow_Manual_Yes">
+                <di:waypoint x="1010" y="202" />
+                <di:waypoint x="1010" y="760" />
+                <di:waypoint x="1490" y="760" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Migrate_di" bpmnElement="Flow_Migrate">
+                <di:waypoint x="1590" y="760" />
+                <di:waypoint x="1640" y="760" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Test_di" bpmnElement="Flow_Test">
+                <di:waypoint x="1740" y="760" />
+                <di:waypoint x="1792" y="760" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_A1_di" bpmnElement="Flow_A1">
+                <di:waypoint x="1840" y="137" />
+                <di:waypoint x="1890" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_A1c_di" bpmnElement="Flow_A1c">
+                <di:waypoint x="1990" y="137" />
+                <di:waypoint x="2040" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_U2_di" bpmnElement="Flow_U2">
+                <di:waypoint x="2140" y="137" />
+                <di:waypoint x="2190" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_A2_di" bpmnElement="Flow_A2">
+                <di:waypoint x="2290" y="137" />
+                <di:waypoint x="2340" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AB3_di" bpmnElement="Flow_AB3">
+                <di:waypoint x="2870" y="300" />
+                <di:waypoint x="2920" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AB3c_di" bpmnElement="Flow_AB3c">
+                <di:waypoint x="3020" y="300" />
+                <di:waypoint x="3070" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AQ7_di" bpmnElement="Flow_AQ7">
+                <di:waypoint x="3170" y="300" />
+                <di:waypoint x="3220" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AQ7c_di" bpmnElement="Flow_AQ7c">
+                <di:waypoint x="3320" y="300" />
+                <di:waypoint x="3370" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UQ7_di" bpmnElement="Flow_UQ7">
+                <di:waypoint x="3420" y="340" />
+                <di:waypoint x="3420" y="400" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNShape id="Activity_R3_di" bpmnElement="Activity_R3">
+                <dc:Bounds x="3370" y="400" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_R3_di" bpmnElement="Flow_R3">
+                <di:waypoint x="3470" y="440" />
+                <di:waypoint x="3545" y="440" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNShape id="Gateway_R3_di" bpmnElement="Gateway_R3" isMarkerVisible="true">
+                <dc:Bounds x="3545" y="415" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_R3_On_di" bpmnElement="Flow_R3_On">
+                <di:waypoint x="3570" y="415" />
+                <di:waypoint x="3570" y="340" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R3_Again_di" bpmnElement="Flow_R3_Again">
+                <di:waypoint x="3570" y="465" />
+                <di:waypoint x="3570" y="500" />
+                <di:waypoint x="3120" y="500" />
+                <di:waypoint x="3120" y="340" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UQ7Q_di" bpmnElement="Flow_UQ7Q">
+                <di:waypoint x="3620" y="300" />
+                <di:waypoint x="3670" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AF1_di" bpmnElement="Flow_AF1">
+                <di:waypoint x="3770" y="300" />
+                <di:waypoint x="3820" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AF1c_di" bpmnElement="Flow_AF1c">
+                <di:waypoint x="3920" y="300" />
+                <di:waypoint x="4020" y="300" />
+                <di:waypoint x="4020" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_F2_di" bpmnElement="Flow_F2">
+                <di:waypoint x="4630" y="137" />
+                <di:waypoint x="4680" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UF2A_di" bpmnElement="Flow_UF2A">
+                <di:waypoint x="4020" y="-40" />
+                <di:waypoint x="4020" y="97" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AF3_di" bpmnElement="Flow_AF3">
+                <di:waypoint x="4070" y="137" />
+                <di:waypoint x="4120" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_AF3c_di" bpmnElement="Flow_AF3c">
+                <di:waypoint x="4220" y="137" />
+                <di:waypoint x="4270" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UA3_di" bpmnElement="Flow_UA3">
+                <di:waypoint x="4320" y="177" />
+                <di:waypoint x="4320" y="230" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNShape id="Activity_R4_di" bpmnElement="Activity_R4">
+                <dc:Bounds x="4270" y="230" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_R4_di" bpmnElement="Flow_R4">
+                <di:waypoint x="4370" y="270" />
+                <di:waypoint x="4450" y="270" />
+                <di:waypoint x="4450" y="162" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Q2A_Refresh_di" bpmnElement="Flow_Q2A_Refresh">
+                <di:waypoint x="4450" y="112" />
+                <di:waypoint x="4450" y="30" />
+                <di:waypoint x="1790" y="30" />
+                <di:waypoint x="1790" y="97" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Q2A_Pass_di" bpmnElement="Flow_Q2A_Pass">
+                <di:waypoint x="4475" y="137" />
+                <di:waypoint x="4530" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UF4_di" bpmnElement="Flow_UF4">
+                <di:waypoint x="4780" y="137" />
+                <di:waypoint x="4832" y="137" />
+            </bpmndi:BPMNEdge>
+
+            <!-- Recovery edges (I-36), one per failure: each leaves its boundary
+                 event, runs back along a corridor clear of every task row — y=20
+                 above the upper row, y=420 (AQ7, AF1) and y=520 (AB3) below the
+                 lower row — and drops into the task it lands on. -->
+            <bpmndi:BPMNEdge id="Flow_Retry_A2_di" bpmnElement="Flow_Retry_A2">
+                <di:waypoint x="2390" y="79" />
+                <di:waypoint x="2390" y="20" />
+                <di:waypoint x="2090" y="20" />
+                <di:waypoint x="2090" y="97" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Retry_AQ7_di" bpmnElement="Flow_Retry_AQ7">
+                <di:waypoint x="3270" y="358" />
+                <di:waypoint x="3270" y="420" />
+                <di:waypoint x="3420" y="420" />
+                <di:waypoint x="3420" y="340" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Retry_AF1_di" bpmnElement="Flow_Retry_AF1">
+                <di:waypoint x="3870" y="358" />
+                <di:waypoint x="3870" y="420" />
+                <di:waypoint x="3570" y="420" />
+                <di:waypoint x="3570" y="340" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Retry_AF3_di" bpmnElement="Flow_Retry_AF3">
+                <di:waypoint x="4170" y="79" />
+                <di:waypoint x="4170" y="-80" />
+                <di:waypoint x="4070" y="-80" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNShape id="Activity_R1_di" bpmnElement="Activity_R1">
+                <dc:Bounds x="1085" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Gateway_R1_di" bpmnElement="Gateway_R1" isMarkerVisible="true">
+                <dc:Bounds x="1215" y="152" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UB1_di" bpmnElement="Activity_UB1">
+                <dc:Bounds x="1290" y="260" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Gateway_R1a_di" bpmnElement="Gateway_R1a" isMarkerVisible="true">
+                <dc:Bounds x="1415" y="152" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_UA1_di" bpmnElement="Activity_UA1">
+                <dc:Bounds x="1520" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_R2_di" bpmnElement="Activity_R2">
+                <dc:Bounds x="2485" y="97" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Gateway_R2_di" bpmnElement="Gateway_R2" isMarkerVisible="true">
+                <dc:Bounds x="2615" y="112" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_Manual_No_di" bpmnElement="Flow_Manual_No">
+                <di:waypoint x="1035" y="177" />
+                <di:waypoint x="1085" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R1_di" bpmnElement="Flow_R1">
+                <di:waypoint x="1185" y="177" />
+                <di:waypoint x="1215" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R1_PathB_di" bpmnElement="Flow_R1_PathB">
+                <di:waypoint x="1240" y="202" />
+                <di:waypoint x="1240" y="300" />
+                <di:waypoint x="1290" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UB1_di" bpmnElement="Flow_UB1">
+                <di:waypoint x="1390" y="300" />
+                <di:waypoint x="1440" y="300" />
+                <di:waypoint x="1440" y="202" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R1_NoPathB_di" bpmnElement="Flow_R1_NoPathB">
+                <di:waypoint x="1265" y="177" />
+                <di:waypoint x="1415" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R1a_PathA_di" bpmnElement="Flow_R1a_PathA">
+                <di:waypoint x="1440" y="152" />
+                <di:waypoint x="1440" y="137" />
+                <di:waypoint x="1520" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_UA1_di" bpmnElement="Flow_UA1">
+                <di:waypoint x="1620" y="137" />
+                <di:waypoint x="1740" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R1a_NoPathA_di" bpmnElement="Flow_R1a_NoPathA">
+                <di:waypoint x="1465" y="177" />
+                <di:waypoint x="1690" y="177" />
+                <di:waypoint x="1690" y="137" />
+                <di:waypoint x="1740" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Retry_A1_di" bpmnElement="Flow_Retry_A1">
+                <di:waypoint x="1940" y="79" />
+                <di:waypoint x="1940" y="20" />
+                <di:waypoint x="1135" y="20" />
+                <di:waypoint x="1135" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_A2c_di" bpmnElement="Flow_A2c">
+                <di:waypoint x="2440" y="137" />
+                <di:waypoint x="2485" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R2_di" bpmnElement="Flow_R2">
+                <di:waypoint x="2585" y="137" />
+                <di:waypoint x="2615" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R2_PathB_di" bpmnElement="Flow_R2_PathB">
+                <di:waypoint x="2640" y="162" />
+                <di:waypoint x="2640" y="190" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNShape id="Activity_UB2_di" bpmnElement="Activity_UB2">
+                <dc:Bounds x="2590" y="190" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_UB2_di" bpmnElement="Flow_UB2">
+                <di:waypoint x="2690" y="230" />
+                <di:waypoint x="2720" y="230" />
+                <di:waypoint x="2720" y="300" />
+                <di:waypoint x="2770" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_R2_NoPathB_di" bpmnElement="Flow_R2_NoPathB">
+                <di:waypoint x="2665" y="137" />
+                <di:waypoint x="3970" y="137" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_Retry_AB3_di" bpmnElement="Flow_Retry_AB3">
+                <di:waypoint x="2970" y="358" />
+                <di:waypoint x="2970" y="520" />
+                <di:waypoint x="1110" y="520" />
+                <di:waypoint x="1110" y="217" />
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</bpmn:definitions>

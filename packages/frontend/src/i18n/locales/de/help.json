@@ -1,0 +1,120 @@
+{
+  "dashboards": {
+    "title": "Dashboards",
+    "description": "Durchsuchen Sie gespeicherte Dashboards, um die über Ihre Migrationen hinweg erfassten Metriken zu visualisieren."
+  },
+  "engineDetails": {
+    "title": "Engine-Details",
+    "description": "Zeigen Sie Konfiguration, Status und Aktivität der Engine an. Verwalten Sie Engine-Einstellungen und überwachen Sie den Zustand."
+  },
+  "engineRegister": {
+    "title": "Engine registrieren",
+    "description": "Registrieren Sie eine neue Engine, indem Sie ihre Konfiguration und Verbindungsdetails angeben."
+  },
+  "engines": {
+    "title": "Engines",
+    "description": "Zeigen Sie registrierte Engines an und verwalten Sie diese. Engines führen Workflow-Schritte aus und verarbeiten Migrationsaufgaben."
+  },
+  "fallback": {
+    "title": "Hilfe",
+    "description": "Wählen Sie eine Seite aus der Navigation, um kontextspezifische Hilfe und Anleitungen zu erhalten."
+  },
+  "metrics": {
+    "title": "Metriken",
+    "description": "Erstellen Sie ein Metrik-Widget aus den Dimensionen der Registry und zeigen Sie eine Vorschau an, bevor Sie es in einem Dashboard speichern."
+  },
+  "migrationAccess": {
+    "title": "Zugriff",
+    "description": "Die Rollen, die für diese Migration gelten, und die damit verbundenen Berechtigungen. Der gewährte Zugriff gilt nur für diese Migration.",
+    "roles": "Eine Rolle ist eine benannte Menge von Berechtigungen: die Aufgaben, die sie ausführen kann, und die Teile der Migration, die sie bearbeiten kann. Erstellen Sie eine eigene Rolle für bestimmte Migrationsaufgaben.",
+    "members": "Weisen Sie einem Benutzer eine Rolle für eine Migration zu, und entziehen Sie sie, um den Benutzer zu entfernen. Der Eigentümer hat immer vollen Zugriff und kann nicht ausgesperrt werden."
+  },
+  "migrationCreate": {
+    "title": "Migration starten",
+    "description": "Konfigurieren und starten Sie eine neue Migration. Wählen Sie einen Workflow aus, geben Sie die erforderlichen Eingaben an und starten Sie den Migrations-Workflow."
+  },
+  "migrationDashboards": {
+    "title": "Dashboards",
+    "description": "Diagramme und Metriken, die für diese Migration gelten, basierend auf den von der Engine gemeldeten Daten.",
+    "applying": "Wenden Sie ein gespeichertes Dashboard an, um es hier hinzuzufügen. Angewendete Dashboards bleiben mit dem Original verknüpft, sodass Änderungen am Original hier automatisch erscheinen."
+  },
+  "migrationDetails": {
+    "title": "Migrationsdetails",
+    "description": "Überwachen Sie den Fortschritt einer Migration, prüfen Sie Schrittergebnisse und verwalten Sie die vom Workflow generierten Aufgaben."
+  },
+  "migrationResources": {
+    "title": "Ressourcen",
+    "description": "Die von dieser Migration erkannten Ressourcen, einschließlich Datenbanken, Servern und Anwendungen.",
+    "filtering": "Filtern oder durchsuchen Sie die Tabelle, um eine Teilmenge anzuzeigen, und öffnen Sie eine Ressource, um die zugehörigen, von der Bewertung erfassten Eigenschaften zu sehen."
+  },
+  "migrationTaskBoard": {
+    "title": "Aufgabenboard",
+    "description": "Alle von dieser Migration erzeugten Aufgaben, geordnet nach zugehöriger Phase und aktuellem Status.",
+    "rows": "Jede Zeile ist eine Phase: die Bewertung und eine Zeile pro Welle. Klicken Sie auf einen Titel, um die Zeile einzuklappen, und blenden Sie Phasen mit dem Wellen-Steuerelement ein oder aus.",
+    "columns": "Jede Spalte ist ein Status. „Aktion erforderlich“ enthält die Aufgaben, die auf Sie warten; öffnen Sie eine Karte, um die Aufgabe zu bearbeiten."
+  },
+  "migrationWorkflow": {
+    "title": "Phasen",
+    "description": "Die Phasen dieser Migration: die Details der Phase, ihr Workflow-Diagramm mit dem Status jedes Schritts und die ausgeführten Aufgaben.",
+    "instances": "Die Bewertung und jede gestartete Welle laufen als eigene Instanzen. Wählen Sie die Instanz aus, die Sie prüfen möchten, und klicken Sie auf einen Schritt, um dessen Ein- und Ausgaben zu sehen."
+  },
+  "migrations": {
+    "title": "Migrationen",
+    "description": "Durchsuchen Sie alle Migrationen und ihren aktuellen Status. Starten Sie eine neue Migration oder überwachen Sie bestehende."
+  },
+  "migrationsOverview": {
+    "title": "Übersicht",
+    "description": "Eine Zusammenfassung aller Migrationen auf der Plattform, mit einer Tabelle der aktuellen Migrationen.",
+    "counters": "Jeder Zähler zeigt, wie viele Migrationen diesen Status haben. Mit dem Filtersymbol neben einem Zähler schränken Sie die Tabelle auf diese Migrationen ein; die Tabelle lässt sich nach Name oder Status sortieren."
+  },
+  "platformDashboard": {
+    "title": "Plattform-Dashboard",
+    "description": "Diagramme und Metriken über alle Migrationen hinweg — eine plattformweite Sicht statt einer pro Migration."
+  },
+  "resources": {
+    "title": "Ressourcen",
+    "description": "Durchsuchen Sie die von Ihren Bewertungen erkannten Ressourcen. Filtern Sie nach Status, um sich auf eine Teilmenge zu konzentrieren."
+  },
+  "roleTemplates": {
+    "title": "Vorlagen für Migrationsrollen",
+    "description": "Die Rollensätze, mit denen neue Migrationen starten. Wählen Sie beim Erstellen einer Migration eine Vorlage aus, und MAT erstellt deren Rollen in dieser Migration.",
+    "default": "Im Formular zum Erstellen einer Migration ist eine Standardvorlage vorausgewählt. Beim Erstellen einer neuen Migration können Sie eine andere Vorlage wählen.",
+    "copies": "Die Rollen werden kopiert, nicht verknüpft. Das Bearbeiten oder Löschen einer Vorlage wirkt sich daher nicht auf bestehende Migrationen aus. MAT erstellt immer eine Rolle „Migration Admin“, sodass jede Migration einen Eigentümer mit Verwaltungsrechten hat."
+  },
+  "systemAdmin": {
+    "title": "Systemeinstellungen",
+    "description": "Verwalten Sie systemweite Einstellungen, einschließlich der Anmeldeinformationen, die MAT für KI-Funktionen verwendet."
+  },
+  "taskDetails": {
+    "title": "Aufgabendetails",
+    "description": "Prüfen Sie Aufgabendetails, aktualisieren Sie den Status und erledigen Sie zugewiesene Arbeitsaufträge."
+  },
+  "tasks": {
+    "title": "Aufgaben",
+    "description": "Zeigen Sie Ihre zugewiesenen Aufgaben an und verwalten Sie diese. Verwenden Sie den Statusfilter, um Aufgaben zu finden, die Ihre Aufmerksamkeit erfordern."
+  },
+  "workflowCreate": {
+    "title": "Workflow erstellen",
+    "description": "Definieren Sie einen neuen Workflow, indem Sie Schritte hinzufügen, Eingaben konfigurieren und Aufgabenzuweisungen einrichten."
+  },
+  "workflowEdit": {
+    "title": "Workflow bearbeiten",
+    "description": "Ändern Sie die Workflow-Definition. Änderungen erzeugen beim Speichern eine neue Version."
+  },
+  "workflowVersion": {
+    "title": "Workflow-Version",
+    "description": "Prüfen Sie die Details einer bestimmten Workflow-Version, einschließlich ihrer Schritte und Konfiguration."
+  },
+  "workflows": {
+    "title": "Workflows",
+    "description": "Verwalten Sie Workflow-Definitionen, die Migrationen steuern. Erstellen, bearbeiten und versionieren Sie Ihre Workflows."
+  },
+  "agentChat": {
+    "title": "KI-Agent",
+    "selectChat": "Chat-Sitzung auswählen",
+    "newChat": "Neuer Chat",
+    "lastUpdated": "Zuletzt aktualisiert: {{date}}",
+    "inputPlaceholder": "Ihre Nachricht eingeben...",
+    "errorMessage": "Ihre Nachricht konnte nicht verarbeitet werden. Versuchen Sie es erneut."
+  }
+}

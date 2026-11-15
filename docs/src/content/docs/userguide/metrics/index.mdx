@@ -1,0 +1,88 @@
+---
+title: Using the Metrics page
+description: Build and explore individual metric widgets in MAT using the Metrics page.
+---
+
+The **Metrics** page is a temporary metric playground: it lets you build a single widget and run it against the metric registry, so you can explore your migration data before deciding whether it's worth pinning to a dashboard. For the conceptual difference between metrics and dashboards, see [Metrics vs. dashboards](./metrics-vs-dashboards.md).
+
+## Opening the Metrics page
+
+In the MAT navigation pane, choose **Metrics**.
+
+The page has two main areas:
+
+- A **Preview** panel at the top, which renders your widget as you build it. It shows "No metrics yet" until you've added at least one metric.
+- A configuration area below, where you set the widget's properties and choose which data to plot.
+
+## Building a metric widget
+
+1. **Set the widget's properties.**
+   - **Title** — an optional label for the widget.
+   - **Scope** — the scope the metric applies to (for example, `global`).
+   - **View** — the chart type used to render the widget, such as `bar`.
+   - **Time range** — defaults to **Current state (no window)**, which renders a point-in-time snapshot. Choose a time range instead if you want to see how the metric has changed over time.
+2. **Choose a dimension to plot.** In the **Available metrics** tab, use the **Resources/Platform** / **Resources/Engine** toggle to choose which group of dimensions to browse (see [Dimension reference](#dimension-reference) below), then select the checkbox next to the dimension you want. It's added to the **Graphed metrics** tab and appears in the Preview panel.
+3. **(Optional) Add a breakdown.** Next to a graphed metric, use the **No breakdown** dropdown to pick a second dimension to sub-group the results by. For example, you can break resource counts down by `status`, and then further break each status down by `Resources/Engine: metadata.targetAWSRegion`. The chart becomes a stacked bar, with one color per breakdown value.
+   > **Note:** If you add enough dimensions that a bar or stacked-bar chart can no longer render them clearly, the widget automatically falls back to a table view. Table view is generally the more natural way to display data with many dimensions.
+4. **(Optional) Filter a graphed metric.** Use the filter/search control next to a graphed metric to narrow down its results.
+5. **Remove a graphed metric** using the trash icon next to it.
+
+## Viewing and editing the JSON definition
+
+Choose the **JSON** tab to see the widget's underlying definition. The syntax is intentionally modeled on [CloudWatch's metric JSON syntax](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Metric-Widget-Structure.html). An empty widget looks like this:
+
+```json
+{
+  "view": "bar",
+  "scope": "global",
+  "metrics": []
+}
+```
+
+As you add graphed metrics and breakdowns through the UI, they're reflected here — and you can edit this JSON directly instead of using the UI controls.
+
+## Dimension reference
+
+Dimensions are organized into two groups, selected using the toggle above the dimension table:
+
+- **Resources/Platform** — built-in dimensions available for every resource, regardless of which engine manages it:
+
+  | Dimension | Numeric |
+  |---|---|
+  | `execution_id` | no |
+  | `engine_name` | no |
+  | `resource_type` | no |
+  | `status` | no |
+  | `wave_id` | no |
+
+- **Resources/Engine** — dimensions that a specific engine exposes as metadata. These vary by which engines are installed in your environment. For example, the `mat-database` engine exposes:
+
+  | Dimension | Unit | Numeric |
+  |---|---|---|
+  | `metadata.dbEngineEdition` | — | no |
+  | `metadata.dbEngineVersion` | — | no |
+  | `metadata.sourceEngine` | — | no |
+  | `metadata.environment` | — | no |
+  | `metadata.targetAWSRegion` | — | no |
+  | `metadata.haSetup` | — | no |
+  | `metadata.isRacCluster` | — | no |
+  | `metadata.storageUsedGb` | GB | yes |
+  | `metadata.storageAllocatedGb` | GB | yes |
+  | `metadata.tableCount` | — | yes |
+  | `metadata.clusterVcpuCount` | — | yes |
+  | `metadata.assessmentStatus` | — | no |
+  | `metadata.assessmentErrorCode` | — | no |
+  | `metadata.recTargetPlatform` | — | no |
+  | `metadata.recEdition` | — | no |
+  | `metadata.recInstanceType` | — | no |
+  | `metadata.recMigrationStrategy` | — | no |
+  | `metadata.recIsUpgradeRequired` | — | no |
+  | `metadata.recInstanceVcpu` | — | yes |
+  | `metadata.recInstanceMemoryGib` | GiB | yes |
+
+  Other engines can expose their own set of `metadata.*` dimensions. Check the **Resources/Engine** tab for the engines active in your migration to see what's available.
+
+## Things to know
+
+- The Metrics page does not save your widget — it's a scratch space for exploring data, not a persistent artifact. If you want a widget you can come back to, add it to a dashboard (see [Using the Dashboards page](./dashboards.md)). Note that pulling a widget you built on this page directly into a dashboard is a planned capability that isn't fully available yet — see [Roadmap and known limitations](./metrics-vs-dashboards.md#roadmap-and-known-limitations).
+- The Preview panel is empty until you select at least one dimension — this is expected, not an error.

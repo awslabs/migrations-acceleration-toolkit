@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "屬性",
+    "noElementSelected": "未選取元素",
+    "noElementDescription": "在圖表中選取一個元素以檢視和編輯其屬性",
+    "noElementShort": "未選取元素"
+  },
+  "tabs": {
+    "general": "一般",
+    "implementation": "實作",
+    "input": "輸入",
+    "workflowReference": "工作流程參照",
+    "inputSchema": "輸入結構描述",
+    "outputSchema": "輸出結構描述",
+    "outputMapping": "輸出對應",
+    "conditions": "條件",
+    "gateway": "閘道"
+  },
+  "general": {
+    "elementId": "元素 ID",
+    "elementType": "元素類型",
+    "name": "名稱",
+    "nameDescription": "此元素的可讀名稱",
+    "namePlaceholder": "輸入元素名稱",
+    "documentation": "說明文件",
+    "documentationDescription": "此元素的附加備註或說明",
+    "documentationPlaceholder": "輸入說明文件"
+  },
+  "implementation": {
+    "title": "實作設定",
+    "noElementDescription": "選取一個元素以設定其實作方式",
+    "unsupportedType": "此元素類型不支援實作設定。請選取服務任務、使用者任務、傳送任務或接收任務以設定其實作方式。",
+    "service": {
+      "label": "服務",
+      "description": "選取此任務執行時要使用的同步服務",
+      "placeholder": "選擇服務",
+      "empty": "沒有可用的同步服務",
+      "loadError": "無法載入服務：{{error}}"
+    },
+    "userTask": {
+      "label": "使用者任務",
+      "description": "選取需手動完成的使用者任務類型",
+      "placeholder": "選擇使用者任務",
+      "empty": "沒有可用的使用者任務",
+      "loadError": "無法載入使用者任務：{{error}}"
+    },
+    "asyncService": {
+      "label": "非同步服務",
+      "description": "選取要啟動的非同步服務（需要對應的接收任務）",
+      "placeholder": "選擇非同步服務",
+      "empty": "沒有可用的非同步服務",
+      "loadError": "無法載入非同步服務：{{error}}",
+      "hint": "此傳送任務將啟動一個非同步操作。請新增對應的接收任務以等待結果。"
+    },
+    "receiveTask": {
+      "label": "對應的傳送任務",
+      "description": "選取此接收任務應等待的傳送任務",
+      "placeholder": "選擇傳送任務",
+      "empty": "沒有可用的傳送任務",
+      "notPredecessor": "非前置任務",
+      "noSendTasks": "此工作流程中找不到傳送任務。請先新增一個傳送任務，以建立此接收任務可等待的非同步操作。",
+      "hint": "此接收任務將等待所選傳送任務的回呼。輸出資料將自動在後續任務中可供使用。"
+    },
+    "serviceDetails": {
+      "loadingSchema": "正在載入結構描述...",
+      "inputSchema": "輸入結構描述",
+      "outputSchema": "輸出結構描述",
+      "parameters": "{{count}} 個參數",
+      "fields": "{{count}} 個欄位"
+    }
+  },
+  "conditions": {
+    "infoAlert": "定義一個 JavaScript 運算式來決定是否應採用此流程。運算式應回傳布林值。您可以使用 <code>data.*</code> 語法來參照工作流程資料。",
+    "label": "條件運算式",
+    "description": "JavaScript 運算式（例如：data.amount > 100）",
+    "placeholder": "輸入 JavaScript 運算式...",
+    "examplesTitle": "運算式範例：",
+    "exampleAmount": "檢查金額是否大於 100",
+    "exampleStatus": "檢查狀態是否已核准",
+    "exampleTaskOutput": "檢查任務輸出"
+  },
+  "gateway": {
+    "infoAlert": "選取當沒有其他條件符合時要採用的預設流程。這對於排他閘道非常有用，可確保至少有一條路徑會被執行。",
+    "defaultFlow": "預設流程",
+    "defaultFlowDescription": "當沒有條件符合時要採用的流程",
+    "defaultFlowPlaceholder": "選取預設流程",
+    "none": "（無）",
+    "noOutgoingFlows": "此閘道沒有外出流程。請從此閘道新增順序流程以設定預設流程。"
+  },
+  "callActivity": {
+    "infoAlert": "選取要從此呼叫活動執行的工作流程。被呼叫的工作流程將作為子流程執行，並將其輸出回傳給父工作流程。",
+    "workflow": "工作流程",
+    "workflowDescription": "選取要呼叫的工作流程",
+    "workflowPlaceholder": "選取工作流程",
+    "loadingWorkflows": "正在載入工作流程...",
+    "version": "版本",
+    "versionDescription": "選取要呼叫的工作流程版本",
+    "versionPlaceholder": "選取版本",
+    "loadingVersions": "正在載入版本...",
+    "latest": "最新",
+    "selectedTitle": "已選取工作流程",
+    "selectedDescription": "此呼叫活動將執行所選的工作流程作為子流程。",
+    "selectedHint": "請在輸入/輸出分頁中設定輸入對應。",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "輸入設定",
+    "description": "設定此任務的輸入",
+    "noElementDescription": "選取一個元素以設定輸入對應",
+    "noImplementation": "請先在實作分頁中選取一個實作方式。",
+    "infoAlert": "設定每個輸入參數。您可以直接輸入值，或從前一個任務的輸出或資料變數中進行對應。",
+    "loadingSchema": "正在載入結構描述...",
+    "receiveTask": {
+      "title": "接收任務設定",
+      "description": "此接收任務正在等待傳送任務的回呼：<strong>{{sendTaskName}}</strong>",
+      "outputStorage": "當收到回呼時，輸出資料將自動儲存於：",
+      "outputReference": "您可以使用對應下拉選單在後續任務中參照這些輸出。"
+    },
+    "workflowInputs": "工作流程輸入",
+    "dataVariables": "資料變數"
+  },
+  "taskOutputMapping": {
+    "title": "輸出對應至資料變數",
+    "description": "將任務輸出對應到頂層資料變數，以用於迴圈或後續任務",
+    "noElementDescription": "選取一個元素以設定輸出對應",
+    "noImplementation": "請先在實作分頁中選取一個實作方式。",
+    "noOutputSchema": "此任務未定義輸出結構描述。輸出對應僅適用於已定義輸出結構描述的任務。",
+    "infoAlert": "將任務輸出欄位對應到頂層資料鍵。這可實現迴圈模式，讓任務的輸出覆寫用於較早任務輸入的變數。例如，將 <code>result</code> 對應到 <code>x</code> 表示此任務完成後，<code>data.x</code> 將包含 <code>output.result</code> 的值。",
+    "outputField": "輸出欄位",
+    "outputFieldPlaceholder": "選取輸出欄位",
+    "targetVariable": "目標變數",
+    "targetPlaceholder": "例如：x、counter、result",
+    "addMapping": "新增對應",
+    "removeMapping": "移除對應",
+    "noMappings": "未設定輸出對應",
+    "afterCompletes": "任務完成後："
+  },
+  "inputSchema": {
+    "noElementSelected": "未選取元素",
+    "infoAlert": "定義此工作流程的輸入結構描述。此結構描述說明啟動工作流程遷移時必須提供的資料。",
+    "schemaEditor": "結構描述編輯器",
+    "saving": "儲存中...",
+    "saved": "已儲存",
+    "placeholder": "輸入 JSON Schema...",
+    "exampleTitle": "範例結構描述"
+  },
+  "outputSchema": {
+    "noElementSelected": "未選取元素",
+    "infoAlert": "定義此工作流程的輸出結構描述。此結構描述說明工作流程完成時將回傳的資料。",
+    "schemaEditor": "結構描述編輯器",
+    "saving": "儲存中...",
+    "saved": "已儲存",
+    "placeholder": "輸入 JSON Schema...",
+    "exampleTitle": "範例結構描述"
+  },
+  "outputMapping": {
+    "title": "工作流程輸出對應",
+    "description": "將任務輸出對應到工作流程輸出",
+    "noElementDescription": "選取一個結束事件以設定工作流程輸出對應",
+    "noOutputSchema": "請先在輸出結構描述分頁中定義工作流程輸出結構描述。這將決定可以對應的輸出內容。",
+    "infoAlert": "設定每個工作流程輸出參數。您可以直接輸入值，或從任務的輸出中進行對應。"
+  }
+}

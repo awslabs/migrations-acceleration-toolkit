@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "マイタスク",
+    "loadingText": "タスクを読み込み中...",
+    "noTasks": "タスクがありません",
+    "noTasksDescription": "タスクが見つかりませんでした。ワークフローマイグレーションが実行されるとタスクがここに表示されます。",
+    "searchPlaceholder": "タスクを検索",
+    "filterAriaLabel": "タスクをフィルター",
+    "taskCount_one": "{{count}} 件のタスク",
+    "taskCount_other": "{{count}} 件のタスク",
+    "groupStatusFailed_one": "{{count}} 件失敗",
+    "groupStatusFailed_other": "{{count}} 件失敗",
+    "groupStatusInProgress_one": "{{count}} 件進行中",
+    "groupStatusInProgress_other": "{{count}} 件進行中",
+    "groupStatusCompleted": "すべてのタスクが完了",
+    "entityCount_one": "{{count}} 件のエンティティ",
+    "entityCount_other": "{{count}} 件のエンティティ",
+    "phase": {
+      "assessment": "評価",
+      "planning": "計画",
+      "executing": "実行"
+    },
+    "expandMigration": "{{name}} のタスクを展開",
+    "collapseMigration": "{{name}} のタスクを折りたたむ",
+    "expandAll": "すべて展開",
+    "collapseAll": "すべて折りたたむ"
+  },
+  "columns": {
+    "taskName": "タスク名",
+    "status": "ステータス",
+    "migration": "マイグレーション",
+    "duration": "所要時間",
+    "started": "開始日時",
+    "type": "タイプ"
+  },
+  "filter": {
+    "taskName": "タスク名",
+    "taskNameValues": "タスク名",
+    "status": "ステータス",
+    "statusValues": "ステータス",
+    "migration": "マイグレーション",
+    "migrationValues": "マイグレーション",
+    "type": "タイプ",
+    "typeValues": "タイプ"
+  },
+  "detail": {
+    "loadingTitle": "タスクを読み込み中...",
+    "loadingDescription": "タスクの詳細を読み込み中...",
+    "notFoundTitle": "タスクが見つかりません",
+    "notFoundMessage": "タスクの詳細を読み込めませんでした",
+    "taskDetails": "タスクの詳細",
+    "migrationOverview": "マイグレーション概要",
+    "engineNotAvailable": "エンジン \"{{engineName}}\" は利用できません",
+    "engineNotRunning": "このタスクのマイグレーションエンジンは現在実行されていません。タスク拡張機能を表示するにはエンジンを起動してください。",
+    "noExtension": "このタスクには UI 拡張機能がありません。タスクのメタデータは詳細パネルで確認できます。",
+    "taskCancelled": "このタスクはキャンセルされました。",
+    "notPermittedTitle": "このタスクを実行する権限がありません",
+    "notPermittedMessage": "このマイグレーションでのロールにこのタスクが含まれていないため、タスクを開けません。マイグレーションの所有者にこのタスクを許可するロールを依頼してください。",
+    "taskError": "タスクエラー",
+    "taskFailedGuidance": "この試行は失敗しました。上に表示された原因を解消したうえで、ワークフローが戻ったタスクからこのステップを再実行してください。失敗した試行は記録としてボードに残ります。対応待ちのタスクがない場合や、問題が解決しない場合は、エンジンの作成者にお問い合わせください。"
+  },
+  "metadata": {
+    "token": "トークン",
+    "type": "タイプ",
+    "status": "ステータス",
+    "name": "名前",
+    "taskDefinition": "タスク定義",
+    "migration": "マイグレーション",
+    "engine": "エンジン",
+    "started": "開始日時",
+    "finished": "終了日時",
+    "extensionSlot": "拡張スロット",
+    "notes": "メモ",
+    "metadata": "メタデータ"
+  }
+}

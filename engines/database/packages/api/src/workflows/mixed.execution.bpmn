@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_1"
+    targetNamespace="http://bpmn.io/schema/bpmn">
+    <bpmn:process id="Process_Execution" name="Mixed Oracle &#38; SQL Server DB Migration - Wave Execution" isExecutable="true">
+        <bpmn:startEvent id="StartEvent_1">
+            <bpmn:outgoing>Flow_1</bpmn:outgoing>
+        </bpmn:startEvent>
+        <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Activity_ConfigureExecution" />
+        <!-- The wave's execution settings are decided first: IaC generation reads
+             them (execution mode), and so does
+             every execution step. The migration path is already fixed here — it was
+             decided by the Assessment — so this task has no way back to it. -->
+        <bpmn:userTask id="Activity_ConfigureExecution" name="Data Migration&#10;Settings"
+            implementation="mat-database:configureExecutionSettings">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_1</bpmn:incoming>
+            <bpmn:outgoing>Flow_ConfigureExecution</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_ConfigureExecution" sourceRef="Activity_ConfigureExecution" targetRef="Activity_GenerateIac" />
+        <bpmn:sendTask id="Activity_GenerateIac" name="Start IaC&#10;generation"
+            implementation="mat-database:generateIac"
+            messageRef="Message_mat-database:generateIac_Activity_GenerateIac">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(data.$input.entities || []).map(function(e) { return e.id; })</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ConfigureExecution</bpmn:incoming>
+            <bpmn:outgoing>Flow_2</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:sequenceFlow id="Flow_2" sourceRef="Activity_GenerateIac" targetRef="Activity_CompleteIac" />
+        <bpmn:receiveTask id="Activity_CompleteIac" name="Complete IaC&#10;generation"
+            implementation="Activity_GenerateIac"
+            messageRef="Message_mat-database:generateIac_Activity_GenerateIac">
+            <bpmn:incoming>Flow_2</bpmn:incoming>
+            <bpmn:outgoing>Flow_3</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_CompleteIac" targetRef="Activity_ReviewIac" />
+        <bpmn:userTask id="Activity_ReviewIac" name="Review &#38;&#10;refine IaC"
+            implementation="mat-database:reviewRefineIac">
+            <bpmn:incoming>Flow_3</bpmn:incoming>
+            <bpmn:outgoing>Flow_4</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_ReviewIac" targetRef="Activity_Deploy" />
+        <bpmn:userTask id="Activity_Deploy" name="Deploy&#10;infrastructure"
+            implementation="mat-database:deployInfrastructure">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <!-- TODO: engine hardcoded to oracle; split the mixed execution workflow per source engine. -->
+                    <camunda:inputParameter name="engine">oracle</camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_4</bpmn:incoming>
+            <bpmn:outgoing>Flow_5</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_Deploy" targetRef="Activity_Migrate" />
+        <bpmn:userTask id="Activity_Migrate" name="Migrate data"
+            implementation="mat-database:dataMigration">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <!-- TODO: engine hardcoded to oracle; split the mixed execution workflow per source engine. -->
+                    <camunda:inputParameter name="engine">oracle</camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_5</bpmn:incoming>
+            <bpmn:outgoing>Flow_6</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_6" sourceRef="Activity_Migrate" targetRef="Activity_Test" />
+        <bpmn:userTask id="Activity_Test" name="Test &#38;&#10;validate"
+            implementation="mat-database:testValidate">
+            <bpmn:incoming>Flow_6</bpmn:incoming>
+            <bpmn:outgoing>Flow_7</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:sequenceFlow id="Flow_7" sourceRef="Activity_Test" targetRef="EndEvent_1" />
+        <bpmn:endEvent id="EndEvent_1">
+            <bpmn:incoming>Flow_7</bpmn:incoming>
+        </bpmn:endEvent>
+    </bpmn:process>
+    <bpmn:message id="Message_mat-database:generateIac_Activity_GenerateIac"
+        name="Message_mat-database:generateIac_Activity_GenerateIac" />
+    <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+        <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_Execution">
+            <bpmndi:BPMNShape id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1">
+                <dc:Bounds x="139" y="159" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_ConfigureExecution_di" bpmnElement="Activity_ConfigureExecution">
+                <dc:Bounds x="230" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_GenerateIac_di" bpmnElement="Activity_GenerateIac">
+                <dc:Bounds x="380" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_CompleteIac_di" bpmnElement="Activity_CompleteIac">
+                <dc:Bounds x="530" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_ReviewIac_di" bpmnElement="Activity_ReviewIac">
+                <dc:Bounds x="680" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_Deploy_di" bpmnElement="Activity_Deploy">
+                <dc:Bounds x="830" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_Migrate_di" bpmnElement="Activity_Migrate">
+                <dc:Bounds x="980" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_Test_di" bpmnElement="Activity_Test">
+                <dc:Bounds x="1130" y="137" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="EndEvent_1_di" bpmnElement="EndEvent_1">
+                <dc:Bounds x="1282" y="159" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_ConfigureExecution_di" bpmnElement="Flow_ConfigureExecution">
+                <di:waypoint x="330" y="177" />
+                <di:waypoint x="380" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+                <di:waypoint x="175" y="177" />
+                <di:waypoint x="230" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+                <di:waypoint x="480" y="177" />
+                <di:waypoint x="530" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+                <di:waypoint x="630" y="177" />
+                <di:waypoint x="680" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+                <di:waypoint x="780" y="177" />
+                <di:waypoint x="830" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+                <di:waypoint x="930" y="177" />
+                <di:waypoint x="980" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+                <di:waypoint x="1080" y="177" />
+                <di:waypoint x="1130" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+                <di:waypoint x="1230" y="177" />
+                <di:waypoint x="1282" y="177" />
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</bpmn:definitions>

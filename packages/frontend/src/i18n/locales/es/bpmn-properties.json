@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "Propiedades",
+    "noElementSelected": "Ningún elemento seleccionado",
+    "noElementDescription": "Seleccione un elemento en el diagrama para ver y editar sus propiedades",
+    "noElementShort": "Ningún elemento seleccionado"
+  },
+  "tabs": {
+    "general": "General",
+    "implementation": "Implementación",
+    "input": "Entrada",
+    "workflowReference": "Referencia de flujo de trabajo",
+    "inputSchema": "Esquema de entrada",
+    "outputSchema": "Esquema de salida",
+    "outputMapping": "Mapeo de salida",
+    "conditions": "Condiciones",
+    "gateway": "Compuerta"
+  },
+  "general": {
+    "elementId": "ID del elemento",
+    "elementType": "Tipo de elemento",
+    "name": "Nombre",
+    "nameDescription": "Un nombre legible para este elemento",
+    "namePlaceholder": "Ingrese el nombre del elemento",
+    "documentation": "Documentación",
+    "documentationDescription": "Notas adicionales o descripción para este elemento",
+    "documentationPlaceholder": "Ingrese la documentación"
+  },
+  "implementation": {
+    "title": "Configuración de implementación",
+    "noElementDescription": "Seleccione un elemento para configurar su implementación",
+    "unsupportedType": "Este tipo de elemento no admite configuración de implementación. Seleccione una tarea de servicio, tarea de usuario, tarea de envío o tarea de recepción para configurar su implementación.",
+    "service": {
+      "label": "Servicio",
+      "description": "Seleccione el servicio sincrónico a ejecutar cuando se ejecute esta tarea",
+      "placeholder": "Elija un servicio",
+      "empty": "No hay servicios sincronicos disponibles",
+      "loadError": "Error al cargar los servicios: {{error}}"
+    },
+    "userTask": {
+      "label": "Tarea de usuario",
+      "description": "Seleccione el tipo de tarea de usuario para completar manualmente",
+      "placeholder": "Elija una tarea de usuario",
+      "empty": "No hay tareas de usuario disponibles",
+      "loadError": "Error al cargar las tareas de usuario: {{error}}"
+    },
+    "asyncService": {
+      "label": "Servicio asincrónico",
+      "description": "Seleccione el servicio asincrónico a iniciar (requiere una tarea de recepción correspondiente)",
+      "placeholder": "Elija un servicio asincrónico",
+      "empty": "No hay servicios asincrónicos disponibles",
+      "loadError": "Error al cargar los servicios asincrónicos: {{error}}",
+      "hint": "Esta tarea de envío iniciará una operación asincrónica. Agregue una tarea de recepción correspondiente para esperar el resultado."
+    },
+    "receiveTask": {
+      "label": "Tarea de envío correspondiente",
+      "description": "Seleccione la tarea de envío que esta tarea de recepción debe esperar",
+      "placeholder": "Elija una tarea de envío",
+      "empty": "No hay tareas de envío disponibles",
+      "notPredecessor": "No es un predecesor",
+      "noSendTasks": "No se encontraron tareas de envío en este flujo de trabajo. Agregue primero una tarea de envío para crear una operación asincrónica que esta tarea de recepción pueda esperar.",
+      "hint": "Esta tarea de recepción esperará la respuesta de la tarea de envío seleccionada. Los datos de salida estarán disponibles automáticamente en las tareas posteriores."
+    },
+    "serviceDetails": {
+      "loadingSchema": "Cargando esquema...",
+      "inputSchema": "Esquema de entrada",
+      "outputSchema": "Esquema de salida",
+      "parameters": "{{count}} parámetros",
+      "fields": "{{count}} campos"
+    }
+  },
+  "conditions": {
+    "infoAlert": "Defina una expresión JavaScript que determine si este flujo debe tomarse. La expresión debe devolver un valor booleano. Puede hacer referencia a los datos del flujo de trabajo utilizando la sintaxis <code>data.*</code>.",
+    "label": "Expresión de condición",
+    "description": "Expresión JavaScript (ej., data.amount > 100)",
+    "placeholder": "Ingrese una expresión JavaScript...",
+    "examplesTitle": "Ejemplos de expresiones:",
+    "exampleAmount": "Verificar si el monto es mayor a 100",
+    "exampleStatus": "Verificar si el estado es aprobado",
+    "exampleTaskOutput": "Verificar la salida de la tarea"
+  },
+  "gateway": {
+    "infoAlert": "Seleccione un flujo predeterminado que se tomará si no se cumplen otras condiciones. Esto es útil para compuertas exclusivas para garantizar que siempre se tome al menos un camino.",
+    "defaultFlow": "Flujo predeterminado",
+    "defaultFlowDescription": "El flujo a tomar si ninguna condición coincide",
+    "defaultFlowPlaceholder": "Seleccione el flujo predeterminado",
+    "none": "(Ninguno)",
+    "noOutgoingFlows": "Esta compuerta no tiene flujos de salida. Agregue flujos de secuencia desde esta compuerta para configurar el flujo predeterminado."
+  },
+  "callActivity": {
+    "infoAlert": "Seleccione un flujo de trabajo para llamar desde esta actividad de llamada. El flujo de trabajo llamado se ejecutará como un subproceso y devolverá sus salidas al flujo de trabajo principal.",
+    "workflow": "Flujo de trabajo",
+    "workflowDescription": "Seleccione el flujo de trabajo a llamar",
+    "workflowPlaceholder": "Seleccione un flujo de trabajo",
+    "loadingWorkflows": "Cargando flujos de trabajo...",
+    "version": "Versión",
+    "versionDescription": "Seleccione la versión del flujo de trabajo a llamar",
+    "versionPlaceholder": "Seleccione una versión",
+    "loadingVersions": "Cargando versiones...",
+    "latest": "última",
+    "selectedTitle": "Flujo de trabajo seleccionado",
+    "selectedDescription": "Esta actividad de llamada ejecutará el flujo de trabajo seleccionado como un subproceso.",
+    "selectedHint": "Configure los mapeos de entrada en la pestaña de Entrada/Salida.",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "Configuración de entrada",
+    "description": "Configure las entradas para esta tarea",
+    "noElementDescription": "Seleccione un elemento para configurar los mapeos de entrada",
+    "noImplementation": "Primero seleccione una implementación en la pestaña de Implementación.",
+    "infoAlert": "Configure cada parámetro de entrada. Puede ingresar un valor directo o mapearlo desde la salida de una tarea anterior o una variable de datos.",
+    "loadingSchema": "Cargando esquema...",
+    "receiveTask": {
+      "title": "Configuración de tarea de recepción",
+      "description": "Esta tarea de recepción está esperando una respuesta de la tarea de envío: <strong>{{sendTaskName}}</strong>",
+      "outputStorage": "Cuando se reciba la respuesta, los datos de salida se almacenarán automáticamente en:",
+      "outputReference": "Puede hacer referencia a estas salidas en tareas posteriores utilizando el menú desplegable de mapeo."
+    },
+    "workflowInputs": "Entradas del flujo de trabajo",
+    "dataVariables": "Variables de datos"
+  },
+  "taskOutputMapping": {
+    "title": "Mapeo de salida a variables de datos",
+    "description": "Mapee las salidas de la tarea a variables de datos de nivel superior para uso en bucles o tareas posteriores",
+    "noElementDescription": "Seleccione un elemento para configurar los mapeos de salida",
+    "noImplementation": "Primero seleccione una implementación en la pestaña de Implementación.",
+    "noOutputSchema": "Esta tarea no tiene un esquema de salida definido. Los mapeos de salida solo están disponibles para tareas con esquemas de salida definidos.",
+    "infoAlert": "Mapee los campos de salida de la tarea a claves de datos de nivel superior. Esto habilita patrones de bucle donde la salida de una tarea puede sobrescribir una variable que se usa como entrada de una tarea anterior. Por ejemplo, mapear <code>result</code> a <code>x</code> significa que después de completarse esta tarea, <code>data.x</code> contendrá el valor de <code>output.result</code>.",
+    "outputField": "Campo de salida",
+    "outputFieldPlaceholder": "Seleccione un campo de salida",
+    "targetVariable": "Variable destino",
+    "targetPlaceholder": "ej., x, counter, result",
+    "addMapping": "Agregar mapeo",
+    "removeMapping": "Eliminar mapeo",
+    "noMappings": "No hay mapeos de salida configurados",
+    "afterCompletes": "Después de completar la tarea:"
+  },
+  "inputSchema": {
+    "noElementSelected": "Ningún elemento seleccionado",
+    "infoAlert": "Defina el esquema de entrada para este flujo de trabajo. Este esquema describe los datos que deben proporcionarse al iniciar una migración de flujo de trabajo.",
+    "schemaEditor": "Editor de esquema",
+    "saving": "Guardando...",
+    "saved": "Guardado",
+    "placeholder": "Ingrese el esquema JSON...",
+    "exampleTitle": "Esquema de ejemplo"
+  },
+  "outputSchema": {
+    "noElementSelected": "Ningún elemento seleccionado",
+    "infoAlert": "Defina el esquema de salida para este flujo de trabajo. Este esquema describe los datos que se devolverán cuando el flujo de trabajo se complete.",
+    "schemaEditor": "Editor de esquema",
+    "saving": "Guardando...",
+    "saved": "Guardado",
+    "placeholder": "Ingrese el esquema JSON...",
+    "exampleTitle": "Esquema de ejemplo"
+  },
+  "outputMapping": {
+    "title": "Mapeos de salida del flujo de trabajo",
+    "description": "Mapee las salidas de las tareas a las salidas del flujo de trabajo",
+    "noElementDescription": "Seleccione un evento de fin para configurar los mapeos de salida del flujo de trabajo",
+    "noOutputSchema": "Primero defina el esquema de salida del flujo de trabajo en la pestaña de Esquema de salida. Esto determinará qué salidas se pueden mapear.",
+    "infoAlert": "Configure cada parámetro de salida del flujo de trabajo. Puede ingresar un valor directo o mapearlo desde la salida de una tarea."
+  }
+}

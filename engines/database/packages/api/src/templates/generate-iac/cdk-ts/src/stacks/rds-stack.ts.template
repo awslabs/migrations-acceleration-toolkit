@@ -1,0 +1,176 @@
+import { Stack, StackProps, RemovalPolicy, Duration, CfnOutput } from 'aws-cdk-lib';
+import * as rds from 'aws-cdk-lib/aws-rds';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import { Construct } from 'constructs';
+
+export interface RdsStackProps extends StackProps {
+  vpc: ec2.IVpc;
+  securityGroup: ec2.ISecurityGroup;
+}
+
+export class RdsStack extends Stack {
+  public readonly dbInstance: rds.DatabaseInstance;
+
+  constructor(scope: Construct, id: string, props: RdsStackProps) {
+    super(scope, id, props);
+
+    // Deterministic secret name so MAT's migration steps can look it up at
+    // runtime without any additional plumbing — same pattern as the Source DB
+    // secret (migration-stack.ts).
+    //
+    // This is a stack-owned secret, NOT an RDS-managed one
+    // (`manageMasterUserPassword`), and deliberately so: RDS names a managed
+    // secret `rds!db-<resource-id>-<suffix>`, which is only discoverable via
+    // describe-db-instances, and three things resolve this credential by the
+    // name above — MAT's getTargetDbSecret, the migration stack's
+    // TargetDbSecretReadOnly resource ARN, and the migration-sync stack's DMS
+    // Target endpoint (which must reference it by name to avoid a circular
+    // stack dependency). Managed passwords also forbid `excludeCharacters`
+    // below, whose exclusions are load-bearing for the DMS endpoint, and RDS's
+    // own generator does not exclude DMS's forbidden set.
+    //
+    // The cost of that choice: nothing keeps this secret and the instance's
+    // master password in step after the create below seeds one from the other.
+    // Changing either alone succeeds silently, and the split only surfaces at
+    // the next connect. MAT probes for it at the start of every Target-side task
+    // and explains it there (see target-auth-failure.ts); the README says which
+    // two commands have to be run together.
+    //
+    // `excludeCharacters` covers three separate consumers, so it is the union of
+    // their forbidden sets rather than RDS's alone:
+    //   RDS  : / @ " ' and space
+    //   DMS  : ; . : + { } * & , % \  — used verbatim as the Target endpoint's
+    //          password (see migration-sync-stack's TargetEndpoint, which references
+    //          this very secret). Measured: a generated password containing
+    //          `,` and `.` cannot connect, and nothing in the failure names the
+    //          password's charset as the cause.
+    //   shell: ` $ ! # ( ) | < > ^ ~ [ ] ? = — this password is passed to
+    //          sqlplus via stdin by MAT, but a DBA following the runbook by hand
+    //          will paste it into a shell, and these are the characters that
+    //          silently change meaning there.
+    // The residue (- _ + is excluded above, so: letters, digits, - and _) is
+    // still ample for the 30-character default length.
+    const credentials = rds.Credentials.fromGeneratedSecret('admin', {
+      secretName: '<%= targetDbSecretName %>',
+      excludeCharacters: '/@"\' ;.:+{}*&,%\\`$!#()|<>^~[]?=',
+    });
+
+    // Created by the migration stack, which is deployed first. Named rather
+    // than imported, so that the migration stack can be deleted after the
+    // migration.
+    const rdsS3Role = iam.Role.fromRoleName(this, 'RdsS3IntegrationRole', '<%= rdsS3RoleName %>');
+
+<% if (rdsIntegration === 'sqlserver-backup-restore') { %>
+    // SQL Server reads the bucket through IAM_ROLE_ARN, not an instance role association.
+    const optionGroup = new rds.OptionGroup(this, 'BackupRestoreOptionGroup', {
+      engine: <%- cdkEngine %>,
+      configurations: [
+        {
+          name: 'SQLSERVER_BACKUP_RESTORE',
+          settings: { IAM_ROLE_ARN: rdsS3Role.roleArn },
+        },
+      ],
+    });
+<% } else { %>
+    // S3_INTEGRATION enables the rdsadmin_s3_tasks.download_from_s3 path used
+    // to load the .dmp into DATA_PUMP_DIR (EBS) — see the migration stack's
+    // RdsS3IntegrationRole.
+    const optionGroup = new rds.OptionGroup(this, 'S3OptionGroup', {
+      engine: <%- cdkEngine %>,
+      configurations: [{ name: 'S3_INTEGRATION' }],
+    });
+<% } %>
+
+    this.dbInstance = new rds.DatabaseInstance(this, '<%= dbIdentifier %>', {
+      engine: <%- cdkEngine %>,
+      instanceType: ec2.InstanceType.of(
+        ec2.InstanceClass.<%= instanceClass %>,
+        ec2.InstanceSize.<%= instanceSize %>,
+      ),
+      credentials,
+      vpc: props.vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [props.securityGroup],
+      allocatedStorage: <%= primaryStorageGiB %>,
+      storageType: rds.StorageType.<%= storageType === 'gp3' ? 'GP3' : 'IO2' %>,
+<% if (storageType === 'gp3' && primaryThroughputMBps) { %>
+      iops: <%= primaryIops %>,
+      storageThroughput: <%= primaryThroughputMBps %>,
+<% } %>
+<% if (storageType === 'io2' && primaryIops) { %>
+      iops: <%= primaryIops %>,
+<% } %>
+      multiAz: <%= multiAz %>,
+      licenseModel: rds.LicenseModel.<%= licenseModel %>,
+      storageEncrypted: true,
+      removalPolicy: RemovalPolicy.SNAPSHOT,
+      deletionProtection: true,
+      backupRetention: Duration.days(7),
+      optionGroup,
+    });
+
+    // Endpoint host/port are assigned by AWS at deploy time — MAT's execution
+    // Async Tasks read them back via cloudformation:DescribeStacks on this
+    // stack (§6.7.3), since they can't be derived from any naming convention.
+    new CfnOutput(this, 'EndpointAddress', {
+      value: this.dbInstance.dbInstanceEndpointAddress,
+      description: 'Target RDS endpoint hostname MAT connects to',
+    });
+    new CfnOutput(this, 'EndpointPort', {
+      value: this.dbInstance.dbInstanceEndpointPort,
+      description: 'Target RDS endpoint port MAT connects to',
+    });
+    // The service name the execution tasks' connect strings need. `databaseName` is left
+    // unset above (changing DBName replaces the instance), so RDS for Oracle
+    // applies its own default — MAT must not guess it, and it is emphatically
+    // NOT the Source database/PDB name from the inventory record.
+    new CfnOutput(this, 'DatabaseName', {
+      value: '<%= targetServiceName %>',
+      description: "Target RDS service name (DBName) for MAT's connect strings",
+    });
+<% if (rdsIntegration === 'oracle-s3') { %>
+
+    // Associate the S3-integration role with the DB instance. The
+    // S3_INTEGRATION option group above only *enables* the feature — without
+    // this association RDS has no credential to read the landing bucket and
+    // `rdsadmin_s3_tasks.download_from_s3` fails at Import time (§6.4.1 B3-B).
+    // Both are required: docs.aws.amazon.com/AmazonRDS/latest/UserGuide/oracle-s3-integration.preparing.html
+    const cfnDbInstanceS3 = this.dbInstance.node.defaultChild as rds.CfnDBInstance;
+    cfnDbInstanceS3.associatedRoles = [
+      { featureName: 'S3_INTEGRATION', roleArn: rdsS3Role.roleArn },
+    ];
+<% } %>
+<% if (additionalVolumes && additionalVolumes.length > 0) { %>
+
+    // Additional storage volumes (RDS for Oracle / SQL Server can attach up
+    // to 3 additional volumes for a total of 256 TiB)
+    const cfnDbInstance = this.dbInstance.node.defaultChild as rds.CfnDBInstance;
+    cfnDbInstance.additionalStorageVolumes = [
+<% additionalVolumes.forEach(function(volume) { %>
+      {
+        volumeName: '<%= volume.volumeName.toUpperCase() %>',
+        storageType: '<%= volume.storageType.toUpperCase() %>',
+        allocatedStorage: '<%= volume.allocatedGiB %>',
+<% if (volume.iops) { %>        iops: <%= volume.iops %>,
+<% } %><% if (volume.storageThroughput) { %>        storageThroughput: <%= volume.storageThroughput %>,
+<% } %>      },
+<% }); %>
+    ];
+<% } %>
+<% if (readReplica) { %>
+
+    new rds.DatabaseInstanceReadReplica(this, '<%= dbIdentifier %>-replica', {
+      sourceDatabaseInstance: this.dbInstance,
+      instanceType: ec2.InstanceType.of(
+        ec2.InstanceClass.<%= instanceClass %>,
+        ec2.InstanceSize.<%= instanceSize %>,
+      ),
+      vpc: props.vpc,
+      vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
+      securityGroups: [props.securityGroup],
+      storageEncrypted: true,
+    });
+<% } %>
+  }
+}

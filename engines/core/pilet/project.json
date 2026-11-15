@@ -1,0 +1,50 @@
+{
+  "name": "@mat/engine-core-pilet",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "engines/core/pilet/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "build": {
+      "dependsOn": ["lint", "compile", "test", "bundle"]
+    },
+    "bundle": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "pilet build {projectRoot} --target ../../../dist/{projectRoot}/bundle/pilet.js"
+        ]
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "commands": [
+          "pilet debug {projectRoot} --target ../../../dist/{projectRoot}/bundle/pilet.js"
+        ],
+        "env": {
+          "VITE_MODE": "development"
+        }
+      }
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/engines/core/pilet/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.lib.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../../coverage/engines/core/pilet"
+      }
+    }
+  },
+  "metadata": {
+    "generator": "ts#project"
+  }
+}

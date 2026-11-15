@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    id="Definitions_NestedSample"
+    targetNamespace="http://bpmn.io/schema/bpmn">
+    <bpmn:process id="NestedSample" name="Nested Workflow Sample" isExecutable="true">
+
+        <!-- Start -->
+        <bpmn:startEvent id="Start">
+            <bpmn:outgoing>Flow_ToCallActivity</bpmn:outgoing>
+        </bpmn:startEvent>
+
+        <!--
+            CallActivity: calls the "Add Numbers" child workflow.
+            - Passes input.number as x, and 5 as y
+            - The child workflow adds them and returns { sum }
+            - Output is stored under data.CallActivity_AddFive.output.sum
+
+            NOTE: The workflowId and version in mat:calledWorkflow will be
+            resolved at runtime by the orchestrator. These placeholder values
+            will be replaced with actual UUIDs when the workflow is registered
+            via the /.mat/workflows endpoint and saved to the workflow store.
+            For testing, the backend's engine registration process will
+            populate these with the correct values.
+        -->
+        <bpmn:callActivity id="CallActivity_AddFive"
+                           name="Add 5 (nested)"
+                           calledElement="mat-core:add-numbers:1.0.0">
+            <bpmn:extensionElements>
+                <!-- Input mappings: parent data → child input -->
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="x">
+                        <camunda:script>data.$input.number</camunda:script>
+                    </camunda:inputParameter>
+                    <!-- Use a script expression to ensure y is a number, not a string -->
+                    <camunda:inputParameter name="y">
+                        <camunda:script>5</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ToCallActivity</bpmn:incoming>
+            <bpmn:outgoing>Flow_ToAdd100</bpmn:outgoing>
+        </bpmn:callActivity>
+
+        <!-- Service task: add 100 to the nested workflow's result -->
+        <bpmn:serviceTask id="Task_Add100" name="Add 100" implementation="mat-core:add">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <!-- Reference the nested workflow's output.
+                         The child's instance data becomes the CallActivity output.
+                         The child's Task_Add produced { sum: N }, so we access it via:
+                         data.CallActivity_AddFive.output.Task_Add.output.sum -->
+                    <camunda:inputParameter name="x">
+                        <camunda:script>data.CallActivity_AddFive.output.Task_Add.output.sum</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="y">
+                        <camunda:script>100</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ToAdd100</bpmn:incoming>
+            <bpmn:outgoing>Flow_ToEnd</bpmn:outgoing>
+        </bpmn:serviceTask>
+
+        <!-- End — output the final result -->
+        <bpmn:endEvent id="End">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:outputParameter name="result">
+                        <camunda:script>data.Task_Add100 ? data.Task_Add100.output.sum : null</camunda:script>
+                    </camunda:outputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ToEnd</bpmn:incoming>
+        </bpmn:endEvent>
+
+        <!-- Flows -->
+        <bpmn:sequenceFlow id="Flow_ToCallActivity" sourceRef="Start" targetRef="CallActivity_AddFive" />
+        <bpmn:sequenceFlow id="Flow_ToAdd100" sourceRef="CallActivity_AddFive" targetRef="Task_Add100" />
+        <bpmn:sequenceFlow id="Flow_ToEnd" sourceRef="Task_Add100" targetRef="End" />
+
+    </bpmn:process>
+    <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+        <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="NestedSample">
+            <bpmndi:BPMNShape id="Start_di" bpmnElement="Start">
+                <dc:Bounds x="179" y="99" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="CallActivity_AddFive_di" bpmnElement="CallActivity_AddFive">
+                <dc:Bounds x="270" y="77" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Task_Add100_di" bpmnElement="Task_Add100">
+                <dc:Bounds x="430" y="77" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="End_di" bpmnElement="End">
+                <dc:Bounds x="592" y="99" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_ToCallActivity_di" bpmnElement="Flow_ToCallActivity">
+                <di:waypoint x="215" y="117" />
+                <di:waypoint x="270" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_ToAdd100_di" bpmnElement="Flow_ToAdd100">
+                <di:waypoint x="370" y="117" />
+                <di:waypoint x="430" y="117" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_ToEnd_di" bpmnElement="Flow_ToEnd">
+                <di:waypoint x="530" y="117" />
+                <di:waypoint x="592" y="117" />
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</bpmn:definitions>

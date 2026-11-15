@@ -1,0 +1,500 @@
+import {
+  ArnFormat,
+  CfnOutput,
+  Duration,
+  RemovalPolicy,
+<% if (backupToS3) { %>
+  SecretValue,
+<% } %>
+  Stack,
+  StackProps,
+} from 'aws-cdk-lib';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as kms from 'aws-cdk-lib/aws-kms';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+<% if (needsSourceDbSecret || backupToS3) { %>
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+<% } %>
+import { Construct } from 'constructs';
+
+export interface MigrationStackProps extends StackProps {
+  vpc: ec2.IVpc;
+  securityGroup: ec2.ISecurityGroup;
+}
+
+/**
+ * What MAT migrates the database with, deployed before it and deleted at
+ * Clean up.
+ */
+export class MigrationStack extends Stack {
+  public readonly executorRole: iam.Role;
+
+  constructor(scope: Construct, id: string, props: MigrationStackProps) {
+    super(scope, id, props);
+
+    // The landing bucket's key. Its policy is the default, which leaves its use
+    // to IAM: whoever reads or writes the bucket needs it granted as well as the
+    // S3 actions.
+    const landingKey = new kms.Key(this, 'LandingBucketKey', {
+      alias: '<%= landingBucketKeyAlias %>',
+      description: 'Encrypts the landing bucket of <%= projectName %>',
+      enableKeyRotation: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      pendingWindow: Duration.days(7),
+    });
+    // Writing takes a data key; reading, and finishing an upload in parts,
+    // decrypt it.
+    const grantLandingKeyUse = (grantee: iam.IGrantable) =>
+      landingKey.grant(grantee, 'kms:GenerateDataKey', 'kms:Decrypt');
+
+    // <%= executorRoleName %>: the role MAT assumes cross-account to run the
+    // migration steps.
+    //
+    // The role name carries the project name because IAM role names are global
+    // to an AWS account (a role ARN has no region field). A fixed literal name
+    // meant the second migration deployed into this account failed with
+    // EntityAlreadyExists, and re-deploying the same database overwrote the
+    // first role's trust policy. MAT computes this name with the same function
+    // it uses to build the AssumeRole ARN at runtime, so do not hand-edit it
+    // here.
+    this.executorRole = new iam.Role(this, 'MatMigrationExecutorRole', {
+      roleName: '<%= executorRoleName %>',
+      description: 'Assumed by MAT to run the data migration steps',
+      // ExternalId defeats the confused-deputy problem — MAT's own AWS
+      // account is the principal, scoped by a nonce unique to this project.
+      assumedBy: new iam.AccountPrincipal('<%= matAwsAccountId %>'),
+      externalIds: ['<%= externalId %>'],
+    });
+
+<% if (sourceEngine === 'oracle') { %>
+    // Scoping for the resources MAT's execution tasks touch. NOTE the tag key:
+    // `aws:cloudformation:stack-name`, NOT `mat:migration-id`.
+    //
+    // An earlier revision scoped on `aws:ResourceTag/mat:migration-id`, on the
+    // stated assumption that "resources this role creates at runtime are tagged
+    // mat:migration-id". NOTHING IN MAT EVER APPLIES THAT TAG — grepped across
+    // the whole engine, the string appeared only in this template, and no
+    // runtime code calls rds:AddTagsToResource or passes a `Tags:` parameter on
+    // any create/restore call. The condition was therefore unsatisfiable, and
+    // every statement carrying it denied outright. Measured twice, in two
+    // different services:
+    //   dms:DescribeReplicationTasks (ab3StartDmsCdc) and
+    //   rds:CreateDBSnapshot (at1TestSnapshot), both failing as
+    //   "not authorized to perform: <action> … because no identity-based policy
+    //    allows the <action> action"
+    // — the misleading "no policy allows this action" wording IAM uses when a
+    // statement exists but its condition cannot match.
+    //
+    // The CloudFormation stack tag, by contrast, is genuinely present: CDK
+    // applies aws:cloudformation:stack-name/stack-id/logical-id to every
+    // resource it creates. Scoping on it keeps §6.7.2's least-privilege intent
+    // (these statements stay confined to this project's own stacks) instead of
+    // silently degrading to allow-everything.
+    const stackScopedCondition = (stackName: string) => ({
+      StringEquals: { 'aws:ResourceTag/aws:cloudformation:stack-name': stackName },
+    });
+
+    // The describe-style DMS actions are deliberately NOT under any resource-tag
+    // condition. Two reasons, either fatal on its own:
+    //
+    // (1) DescribeReplicationTasks, DescribeReplicationInstances and
+    //     DescribeEndpoints are account/region-wide list operations — the
+    //     service authorization reference gives them an EMPTY resource-types
+    //     column, so they support no aws:ResourceTag condition at all. A
+    //     condition on them is unsatisfiable, not merely unmatched: no amount of
+    //     tagging makes it pass.
+    // (2) They are created by the migration-sync stack, not by this role at runtime,
+    //     so any per-migration tag the role might have applied never exists on
+    //     them anyway.
+    //
+    // Measured consequence when they were conditioned: ab3StartDmsCdc failed at
+    // its first API call with "not authorized to perform:
+    // dms:DescribeReplicationTasks … because no identity-based policy allows the
+    // dms:DescribeReplicationTasks action".
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DmsDescribeReadOnly',
+        actions: [
+          'dms:DescribeReplicationTasks',
+          'dms:DescribeReplicationInstances',
+          'dms:DescribeEndpoints',
+          // ab3StartDmsCdc waits for the connection test DMS runs after its
+          // ModifyEndpoint before starting the task (dms-cdc.ts).
+          'dms:DescribeConnections',
+          // Per-table inserts/updates/deletes — what makes CDC progress
+          // observable (§6.5.1) rather than just "running".
+          'dms:DescribeTableStatistics',
+        ],
+        resources: ['*'],
+      }),
+    );
+
+    // The four mutating actions DO act on a ReplicationTask/Endpoint and so do
+    // support a resource-tag condition — scoped by the CloudFormation stack tag
+    // that is actually present on them, which keeps §6.7.2's scoping intent
+    // instead of silently dropping it.
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'DmsTaskControl',
+        actions: [
+          'dms:StartReplicationTask',
+          'dms:StopReplicationTask',
+          'dms:TestConnection',
+          // ab3StartDmsCdc points the Source endpoint's database name at the
+          // Source DB secret's connectValue before starting CDC (dms-cdc.ts).
+          'dms:ModifyEndpoint',
+        ],
+        resources: ['*'],
+        conditions: stackScopedCondition('<%= migrationSyncStackName %>'),
+      }),
+    );
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'RdsDescribeReadOnly',
+        actions: ['rds:DescribeDBInstances'],
+        resources: ['*'],
+      }),
+    );
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'S3DataPumpLandingBucket',
+        actions: [
+          's3:GetObject',
+          's3:PutObject',
+          's3:DeleteObject',
+          's3:ListBucket',
+          's3:GetObjectAttributes',
+        ],
+        // This project's landing bucket only, which this stack creates.
+        resources: [
+          `arn:aws:s3:::<%- landingBucketName %>`,
+          `arn:aws:s3:::<%- landingBucketName %>/*`,
+        ],
+      }),
+    );
+
+    // MAT writes the dump's checksum file to the bucket and reads it back.
+    grantLandingKeyUse(this.executorRole);
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'CloudWatchReadinessAndLogs',
+        actions: [
+          'cloudwatch:GetMetricStatistics',
+          'cloudwatch:GetMetricData',
+          'logs:FilterLogEvents',
+          'logs:GetLogEvents',
+          'logs:DescribeLogStreams',
+        ],
+        resources: ['*'],
+      }),
+    );
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'WorkerSelfLogging',
+        actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
+        resources: [`arn:aws:logs:*:*:log-group:/mat/<%= projectName %>/*`],
+      }),
+    );
+
+<% } else { %>
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'S3ListBackups',
+        // Restore into RDS waits for a backup still being uploaded.
+        actions: ['s3:ListBucket', 's3:ListBucketMultipartUploads'],
+        // This project's landing bucket only, which RDS restores from.
+        resources: [`arn:aws:s3:::<%- landingBucketName %>`],
+      }),
+    );
+<% } %>
+
+<% if (needsSourceDbSecret) { %>
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'SourceDbSecretReadOnly',
+        actions: ['secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'],
+        // This migration's Source DB credential secret only, which this
+        // stack creates. Secrets Manager suffixes the name.
+        resources: [
+          `arn:aws:secretsmanager:*:*:secret:<%= sourceDbSecretName %>-*`,
+        ],
+      }),
+    );
+<% } %>
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'TargetDbSecretReadOnly',
+        actions: ['secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'],
+        // Target DB master credentials, which every strategy's restore or
+        // import needs. The RDS stack creates the secret.
+        resources: [
+          `arn:aws:secretsmanager:*:*:secret:<%= targetDbSecretName %>-*`,
+        ],
+      }),
+    );
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'CfnDescribeStacksForOutputs',
+        actions: ['cloudformation:DescribeStacks'],
+        // Execution Async Tasks resolve deploy-time-only physical resource ids
+        // (e.g. the RDS endpoint) by reading this
+        // project's own stack Outputs at runtime — no other way to learn
+        // values CDK assigns during deployment (§6.7.3).
+        resources: ['*'],
+      }),
+    );
+
+    this.executorRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'StsCallerIdentity',
+        actions: ['sts:GetCallerIdentity'],
+        resources: ['*'],
+      }),
+    );
+
+    // MAT builds the same name at runtime, so it is never read from this
+    // stack's Outputs. Deleting this stack deletes the bucket and every
+    // object in it.
+    const landingBucket = new s3.Bucket(this, 'LandingBucket', {
+      bucketName: `<%- landingBucketName %>`,
+      encryption: s3.BucketEncryption.KMS,
+      encryptionKey: landingKey,
+      bucketKeyEnabled: true,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      versioned: true,
+      lifecycleRules: [
+        {
+          // Each object is a full copy of the database or one of its logs.
+          // Versioning keeps the overwritten and deleted ones as a week's
+          // undo, not for good.
+          noncurrentVersionExpiration: Duration.days(7),
+          expiredObjectDeleteMarker: true,
+          // An upload abandoned part way leaves its parts behind.
+          abortIncompleteMultipartUploadAfter: Duration.days(1),
+        },
+      ],
+    });
+    new CfnOutput(this, 'LandingBucketKeyArn', {
+      value: landingKey.keyArn,
+      description: 'Key the landing bucket is encrypted with. Uploading to the bucket from outside these stacks needs kms:GenerateDataKey and kms:Decrypt on it.',
+    });
+
+    // The role RDS reads the landing bucket with. The database stack names it
+<%_ if (rdsIntegration === 'sqlserver-backup-restore') { _%>
+    // as the SQLSERVER_BACKUP_RESTORE option's IAM_ROLE_ARN.
+<%_ } else { _%>
+    // as the DB instance's S3_INTEGRATION role: the option group alone grants
+    // no bucket access.
+<%_ } _%>
+    // Only RDS acting for a DB instance or option group of this account.
+    const rdsS3Role = new iam.Role(this, 'RdsS3IntegrationRole', {
+      roleName: '<%= rdsS3RoleName %>',
+      assumedBy: new iam.ServicePrincipal('rds.amazonaws.com', {
+        conditions: {
+          StringEquals: { 'aws:SourceAccount': this.account },
+          ArnLike: {
+            'aws:SourceArn': ['db', 'og'].map((resource) =>
+              this.formatArn({
+                service: 'rds',
+                resource,
+                resourceName: '*',
+                arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+              }),
+            ),
+          },
+        },
+      }),
+    });
+
+    // These also grant the use of the bucket's key that reading or writing needs.
+<% if (rdsIntegration === 'sqlserver-backup-restore') { %>
+    landingBucket.grantRead(rdsS3Role);
+<% } else { %>
+    landingBucket.grantReadWrite(rdsS3Role);
+<% } %>
+
+    // Also an Output, so a hand-deployed or pre-existing RDS instance can be
+    // wired up manually.
+    new CfnOutput(this, 'RdsS3IntegrationRoleArn', {
+      value: rdsS3Role.roleArn,
+      description: <%- JSON.stringify(rdsIntegration === 'sqlserver-backup-restore'
+        ? "Role RDS reads the backups in the landing bucket with. Set it as IAM_ROLE_ARN of the SQLSERVER_BACKUP_RESTORE option in the DB instance's option group."
+        : 'Role RDS reads the landing bucket with, for rdsadmin_s3_tasks.download_from_s3. Associate it with the DB instance under featureName S3_INTEGRATION.') %>,
+    });
+<% if (needsBackupUploadRole) { %>
+
+    const backupUploadRole = new iam.Role(this, 'BackupUploadRole', {
+      roleName: '<%= backupUploadRoleName %>',
+      description: 'Assumed by whoever uploads the SQL Server backups. Grant sts:AssumeRole on it to the DBA or the source server.',
+      assumedBy: new iam.AccountPrincipal(this.account),
+    });
+    backupUploadRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [landingBucket.bucketArn],
+      }),
+    );
+    backupUploadRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:PutObject', 's3:DeleteObject', 's3:AbortMultipartUpload'],
+        resources: [landingBucket.arnForObjects('*/full/*')],
+      }),
+    );
+    backupUploadRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:PutObject', 's3:AbortMultipartUpload'],
+        resources: [landingBucket.arnForObjects('*/logs/*')],
+      }),
+    );
+    grantLandingKeyUse(backupUploadRole);
+    new CfnOutput(this, 'BackupUploadRoleArn', {
+      value: backupUploadRole.roleArn,
+      description: 'Role to assume when uploading the SQL Server backups to the bucket',
+    });
+<% } %>
+<% if (backupToS3) { %>
+
+    // SQL Server cannot assume a role to back up to S3, only use an access key.
+    // This one can only write the backups, and goes when this stack is deleted.
+    const backupWriter = new iam.User(this, 'BackupWriter', {
+      userName: '<%= backupWriterUserName %>',
+    });
+    backupWriter.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [landingBucket.bucketArn],
+      }),
+    );
+    backupWriter.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['s3:PutObject', 's3:AbortMultipartUpload'],
+        resources: [
+          landingBucket.arnForObjects('*/full/*'),
+          landingBucket.arnForObjects('*/logs/*'),
+          landingBucket.arnForObjects('mat-check/*'),
+        ],
+      }),
+    );
+    grantLandingKeyUse(backupWriter);
+    const backupWriterKey = new iam.AccessKey(this, 'BackupWriterKey', {
+      user: backupWriter,
+    });
+    new secretsmanager.Secret(this, 'BackupWriterKeySecret', {
+      secretName: '<%= s3BackupKeySecretName %>',
+      description: 'Access key SQL Server backs up to the bucket with. Paste it into the CREATE CREDENTIAL statement of the setup script.',
+      secretObjectValue: {
+        accessKeyId: SecretValue.unsafePlainText(backupWriterKey.accessKeyId),
+        secretAccessKey: backupWriterKey.secretAccessKey,
+      },
+    });
+<% } %>
+
+<% if (needsSourceDbSecret) { %>
+    // MAT connects to the Source DB with this secret. The placeholders
+    // are the connection details the customer fills in post-deploy (MAT has no
+    // way to discover the Source DB's network location); only the password is
+    // generated.
+    //
+    // CloudFormation evaluates generateSecretString only when the secret is
+    // CREATED. Values the customer populates therefore survive a redeploy, which
+    // is the intent — but so do stale ones: regenerating this stack with
+    // different Source details changes the template here and `cdk deploy` will
+    // not apply it, while reporting success. MAT recognises the *_PLACEHOLDER
+    // literals below, which catches the never-populated case; a
+    // populated-but-stale one is only fixable by hand — see the README.
+    const sourceDbSecret = new secretsmanager.Secret(this, 'SourceDbCredentials', {
+      secretName: '<%= sourceDbSecretName %>',
+      description: <%- JSON.stringify(sourceDbSecret.description) %>,
+      generateSecretString: {
+        secretStringTemplate: JSON.stringify(<%- JSON.stringify(sourceDbSecret.placeholders) %>),
+        generateStringKey: 'password',
+        excludePunctuation: true,
+      },
+    });
+
+    // Hosted rotation requires the Lambda to reach the Source DB —
+    // confirm VPC/network connectivity from Source to this rotation function
+    // before enabling; disabled by default since the Source DB is often
+    // outside MAT's managed network.
+    // sourceDbSecret.addRotationSchedule('Rotation', {
+    //   hostedRotation: secretsmanager.HostedRotation.<%= sourceDbSecret.hostedRotation %>(),
+    //   automaticallyAfter: Duration.days(30),
+    // });
+<% } %>
+
+<% if (matVpcCidr) { %>
+    // A rule of its own on the network stack's security group, so that it goes
+    // with this stack.
+    new ec2.CfnSecurityGroupIngress(this, 'MatIngress', {
+      groupId: props.securityGroup.securityGroupId,
+      ipProtocol: 'tcp',
+      fromPort: <%= dbPort %>,
+      toPort: <%= dbPort %>,
+      cidrIp: '<%= matVpcCidr %>',
+      description: 'MAT, over VPC peering',
+    });
+<% } %>
+
+    // For MAT running on a laptop: deployed with `-c clientVpnCertificateArn=…`,
+    // the VPC gets a VPN endpoint that laptop connects to, which reaches the
+    // database's port and nothing else. Its clients' range must not overlap
+    // this VPC's, another VPC the laptop connects to, or a network the laptop
+    // is on: `-c clientVpnCidr=…` replaces the default.
+    const clientVpnCertificateArn = this.node.tryGetContext('clientVpnCertificateArn');
+    if (clientVpnCertificateArn) {
+      const clientVpnSecurityGroup = new ec2.SecurityGroup(this, 'ClientVpnSecurityGroup', {
+        vpc: props.vpc,
+        description: 'VPN clients of <%= projectName %>: the <%= engineLabel %> listener port only',
+        allowAllOutbound: false,
+      });
+      // Inline, so that it replaces EC2's default allow-all rule: CDK writes a
+      // rule to another security group as a resource of its own, beside it.
+      (clientVpnSecurityGroup.node.defaultChild as ec2.CfnSecurityGroup).securityGroupEgress = [
+        {
+          ipProtocol: 'tcp',
+          fromPort: <%= dbPort %>,
+          toPort: <%= dbPort %>,
+          destinationSecurityGroupId: props.securityGroup.securityGroupId,
+          description: '<%= engineLabel %> listener port',
+        },
+      ];
+      const databaseSubnets = props.vpc.selectSubnets({
+        subnetType: ec2.SubnetType.<%= target === 'ec2' ? 'PRIVATE_WITH_EGRESS' : 'PRIVATE_ISOLATED' %>,
+      });
+      const clientVpn = new ec2.ClientVpnEndpoint(this, 'ClientVpn', {
+        vpc: props.vpc,
+        cidr: this.node.tryGetContext('clientVpnCidr') ?? '<%= clientVpnCidr %>',
+        serverCertificateArn: clientVpnCertificateArn,
+        clientCertificateArn: clientVpnCertificateArn,
+        splitTunnel: true,
+        vpcSubnets: { subnets: [databaseSubnets.subnets[0]] },
+        securityGroups: [clientVpnSecurityGroup],
+        authorizeAllUsersToVpcCidr: false,
+        logGroup: new logs.LogGroup(this, 'ClientVpnLogGroup', {
+          retention: logs.RetentionDays.ONE_MONTH,
+          removalPolicy: RemovalPolicy.DESTROY,
+        }),
+      });
+      databaseSubnets.subnets.forEach((subnet, index) => {
+        clientVpn.addAuthorizationRule(`DatabaseSubnet${index + 1}`, {
+          cidr: subnet.ipv4CidrBlock,
+        });
+      });
+      new CfnOutput(this, 'ClientVpnEndpointId', {
+        value: clientVpn.endpointId,
+        description: 'The VPN endpoint MAT on a laptop reaches the database through',
+      });
+    }
+  }
+}

@@ -1,0 +1,142 @@
+import { publicProcedure } from '../init.js';
+import { ensureTasksDir, getTaskFilePath } from '../utils/tasks-dir.js';
+import fs from 'fs/promises';
+import { z } from 'zod';
+
+export const ReviewInputSchema = z.object({
+  input: z.object({
+    title: z.string().describe('Title of the item to review'),
+    description: z.string().optional().describe('Description of the item'),
+  }),
+  token: z.string().describe('Unique token identifying this task instance'),
+  callback: z.url().describe('Callback URL to call when task completes'),
+});
+
+export type IReviewInput = z.TypeOf<typeof ReviewInputSchema>;
+
+export const ReviewOutputSchema = z.object({
+  approved: z.boolean().describe('Whether the item was approved'),
+  message: z.string().describe('Review message from the user'),
+  decidedAt: z.iso
+    .datetime()
+    .describe('ISO timestamp when the decision was made'),
+});
+
+export type IReviewOutput = z.TypeOf<typeof ReviewOutputSchema>;
+
+export const GetReviewStateInputSchema = z.object({
+  token: z.string().describe('Unique token identifying the task instance'),
+});
+
+export type IGetReviewStateInput = z.TypeOf<typeof GetReviewStateInputSchema>;
+
+export const SubmitReviewInputSchema = z.object({
+  token: z.string().describe('Unique token identifying the task instance'),
+  approved: z.boolean().describe('Whether the item is approved'),
+  message: z.string().describe('Review message'),
+});
+
+export type ISubmitReviewInput = z.TypeOf<typeof SubmitReviewInputSchema>;
+
+export const ReviewTaskStateSchema = z.object({
+  title: z.string(),
+  description: z.string().optional(),
+  callback: z.string(),
+  createdAt: z.iso.datetime(),
+  status: z.enum(['pending', 'approved', 'rejected']),
+  message: z.string().optional(),
+  decidedAt: z.iso.datetime().optional(),
+});
+
+export type IReviewTaskState = z.TypeOf<typeof ReviewTaskStateSchema>;
+
+export const review = publicProcedure
+  .input(ReviewInputSchema)
+  .mutation(async (opts) => {
+    const { input, token, callback } = opts.input;
+    const { title, description } = input;
+
+    await ensureTasksDir();
+
+    const taskState: IReviewTaskState = {
+      title,
+      description,
+      callback,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+    };
+
+    const filePath = getTaskFilePath('review', token);
+    await fs.writeFile(filePath, JSON.stringify(taskState, null, 2), 'utf-8');
+
+    console.log(`[ReviewTask] Created review task ${token}: "${title}"`);
+
+    return {};
+  });
+
+export const getReviewState = publicProcedure
+  .input(GetReviewStateInputSchema)
+  .query(async (opts) => {
+    const { token } = opts.input;
+    const filePath = getTaskFilePath('review', token);
+
+    const content = await fs.readFile(filePath, 'utf-8');
+    return JSON.parse(content) as IReviewTaskState;
+  });
+
+export const submitReview = publicProcedure
+  .input(SubmitReviewInputSchema)
+  .mutation(async (opts) => {
+    const { token, approved, message } = opts.input;
+    const filePath = getTaskFilePath('review', token);
+
+    const content = await fs.readFile(filePath, 'utf-8');
+    const taskState = JSON.parse(content) as IReviewTaskState;
+
+    if (taskState.status !== 'pending') {
+      throw new Error(
+        `Task already completed with status: ${taskState.status}`,
+      );
+    }
+
+    const decidedAt = new Date().toISOString();
+
+    taskState.status = approved ? 'approved' : 'rejected';
+    taskState.message = message;
+    taskState.decidedAt = decidedAt;
+    await fs.writeFile(filePath, JSON.stringify(taskState, null, 2), 'utf-8');
+
+    console.log(
+      `[ReviewTask] Decision for ${token}: ${approved ? 'APPROVED' : 'REJECTED'}`,
+    );
+
+    const callbackBody = approved
+      ? {
+          token,
+          status: 'success' as const,
+          output: { approved, message, decidedAt },
+        }
+      : {
+          token,
+          status: 'failure' as const,
+          error: { code: 'REJECTED', message },
+        };
+
+    try {
+      const response = await fetch(taskState.callback, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(callbackBody),
+      });
+
+      if (!response.ok) {
+        console.error(
+          `[ReviewTask] Callback failed for token ${token}: ${response.status}`,
+        );
+      }
+    } catch (error) {
+      console.error(`[ReviewTask] Callback error for token ${token}:`, error);
+    }
+
+    return { status: taskState.status };
+  });

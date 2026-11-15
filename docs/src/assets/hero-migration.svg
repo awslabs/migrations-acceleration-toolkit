@@ -1,0 +1,74 @@
+<svg viewBox="0 0 800 300" xmlns="http://www.w3.org/2000/svg">
+  <!-- On-Premises Side -->
+  <g opacity="0.8">
+    <!-- Server Racks -->
+    <rect x="40" y="120" width="60" height="100" fill="#545b64" rx="4"/>
+    <rect x="45" y="130" width="50" height="8" fill="#879596" rx="2"/>
+    <rect x="45" y="145" width="50" height="8" fill="#879596" rx="2"/>
+    <rect x="45" y="160" width="50" height="8" fill="#879596" rx="2"/>
+    <rect x="45" y="175" width="50" height="8" fill="#879596" rx="2"/>
+    
+    <rect x="110" y="120" width="60" height="100" fill="#545b64" rx="4"/>
+    <rect x="115" y="130" width="50" height="8" fill="#879596" rx="2"/>
+    <rect x="115" y="145" width="50" height="8" fill="#879596" rx="2"/>
+    <rect x="115" y="160" width="50" height="8" fill="#879596" rx="2"/>
+    
+    <!-- Database Icon -->
+    <ellipse cx="70" cy="80" rx="25" ry="10" fill="#0073bb" opacity="0.8"/>
+    <rect x="45" y="80" width="50" height="30" fill="#0073bb" opacity="0.8"/>
+    <ellipse cx="70" cy="110" rx="25" ry="10" fill="#0073bb" opacity="0.8"/>
+    
+    <!-- Label -->
+    <text x="105" y="250" font-family="Arial" font-size="14" fill="#24292f" text-anchor="middle">On-Premises</text>
+  </g>
+  
+  <!-- Migration Arrow -->
+  <g>
+    <defs>
+      <linearGradient id="arrowGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+        <stop offset="0%" style="stop-color:#0073bb;stop-opacity:0.6" />
+        <stop offset="100%" style="stop-color:#ff9900;stop-opacity:1" />
+      </linearGradient>
+    </defs>
+    
+    <!-- Arrow Line -->
+    <path d="M 200 170 Q 400 120 580 170" stroke="url(#arrowGradient)" stroke-width="4" fill="none" stroke-dasharray="8,4"/>
+    
+    <!-- Arrow Head -->
+    <polygon points="580,170 565,163 565,177" fill="#ff9900"/>
+    
+    <!-- Migration Icons -->
+    <circle cx="300" cy="140" r="20" fill="#ffffff" stroke="#ff9900" stroke-width="2"/>
+    <text x="300" y="148" font-family="Arial" font-size="20" fill="#ff9900" text-anchor="middle">⚡</text>
+    
+    <circle cx="400" cy="120" r="20" fill="#ffffff" stroke="#ff9900" stroke-width="2"/>
+    <text x="400" y="128" font-family="Arial" font-size="20" fill="#ff9900" text-anchor="middle">🔄</text>
+    
+    <circle cx="500" cy="140" r="20" fill="#ffffff" stroke="#ff9900" stroke-width="2"/>
+    <text x="500" y="148" font-family="Arial" font-size="20" fill="#ff9900" text-anchor="middle">📦</text>
+  </g>
+  
+  <!-- AWS Cloud Side -->
+  <g opacity="0.9">
+    <!-- Cloud Shape -->
+    <ellipse cx="680" cy="100" rx="80" ry="50" fill="#ff9900" opacity="0.2"/>
+    <path d="M 620 100 Q 620 70 650 70 Q 660 50 690 50 Q 720 50 730 70 Q 760 70 760 100 Q 760 130 730 130 Q 720 150 690 150 Q 660 150 650 130 Q 620 130 620 100" 
+          fill="#ff9900" opacity="0.3" stroke="#ff9900" stroke-width="2"/>
+    
+    <!-- AWS Services Icons -->
+    <rect x="640" y="160" width="40" height="35" fill="#232f3e" rx="4"/>
+    <text x="660" y="182" font-family="Arial" font-size="18" fill="#ff9900" text-anchor="middle">☁️</text>
+    
+    <rect x="690" y="160" width="40" height="35" fill="#232f3e" rx="4"/>
+    <text x="710" y="182" font-family="Arial" font-size="18" fill="#ff9900" text-anchor="middle">🗄️</text>
+    
+    <rect x="665" y="205" width="40" height="35" fill="#232f3e" rx="4"/>
+    <text x="685" y="227" font-family="Arial" font-size="18" fill="#ff9900" text-anchor="middle">⚙️</text>
+    
+    <!-- AWS Text -->
+    <text x="690" y="85" font-family="Arial" font-size="20" font-weight="bold" fill="#ff9900" text-anchor="middle">AWS</text>
+    
+    <!-- Label -->
+    <text x="690" y="270" font-family="Arial" font-size="14" fill="#24292f" text-anchor="middle">Cloud</text>
+  </g>
+</svg>

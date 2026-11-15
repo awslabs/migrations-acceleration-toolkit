@@ -1,0 +1,12 @@
+{
+  "name": "@mat/e2e",
+  "version": "0.0.1",
+  "description": "Playwright end-to-end tests for MAT platform access control (multi-user RBAC).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "report": "playwright show-report"
+  },
+  "license": "Apache-2.0"
+}

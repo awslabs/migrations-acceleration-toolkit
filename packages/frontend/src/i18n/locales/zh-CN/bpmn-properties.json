@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "属性",
+    "noElementSelected": "未选择元素",
+    "noElementDescription": "在图表中选择一个元素以查看和编辑其属性",
+    "noElementShort": "未选择元素"
+  },
+  "tabs": {
+    "general": "常规",
+    "implementation": "实现",
+    "input": "输入",
+    "workflowReference": "工作流引用",
+    "inputSchema": "输入模式",
+    "outputSchema": "输出模式",
+    "outputMapping": "输出映射",
+    "conditions": "条件",
+    "gateway": "网关"
+  },
+  "general": {
+    "elementId": "元素 ID",
+    "elementType": "元素类型",
+    "name": "名称",
+    "nameDescription": "此元素的可读名称",
+    "namePlaceholder": "输入元素名称",
+    "documentation": "文档",
+    "documentationDescription": "此元素的附加说明或描述",
+    "documentationPlaceholder": "输入文档"
+  },
+  "implementation": {
+    "title": "实现配置",
+    "noElementDescription": "选择一个元素以配置其实现",
+    "unsupportedType": "此元素类型不支持实现配置。请选择服务任务、用户任务、发送任务或接收任务来配置其实现。",
+    "service": {
+      "label": "服务",
+      "description": "选择此任务运行时要执行的同步服务",
+      "placeholder": "选择服务",
+      "empty": "没有可用的同步服务",
+      "loadError": "加载服务失败：{{error}}"
+    },
+    "userTask": {
+      "label": "用户任务",
+      "description": "选择需要手动完成的用户任务类型",
+      "placeholder": "选择用户任务",
+      "empty": "没有可用的用户任务",
+      "loadError": "加载用户任务失败：{{error}}"
+    },
+    "asyncService": {
+      "label": "异步服务",
+      "description": "选择要启动的异步服务（需要匹配的接收任务）",
+      "placeholder": "选择异步服务",
+      "empty": "没有可用的异步服务",
+      "loadError": "加载异步服务失败：{{error}}",
+      "hint": "此发送任务将启动一个异步操作。添加匹配的接收任务以等待结果。"
+    },
+    "receiveTask": {
+      "label": "对应的发送任务",
+      "description": "选择此接收任务应等待的发送任务",
+      "placeholder": "选择发送任务",
+      "empty": "没有可用的发送任务",
+      "notPredecessor": "非前置任务",
+      "noSendTasks": "此工作流中未找到发送任务。请先添加一个发送任务，以创建此接收任务可以等待的异步操作。",
+      "hint": "此接收任务将等待所选发送任务的回调。输出数据将自动在后续任务中可用。"
+    },
+    "serviceDetails": {
+      "loadingSchema": "正在加载模式...",
+      "inputSchema": "输入模式",
+      "outputSchema": "输出模式",
+      "parameters": "{{count}} 个参数",
+      "fields": "{{count}} 个字段"
+    }
+  },
+  "conditions": {
+    "infoAlert": "定义一个 JavaScript 表达式来决定是否执行此流程。表达式应返回布尔值。您可以使用 <code>data.*</code> 语法引用工作流数据。",
+    "label": "条件表达式",
+    "description": "JavaScript 表达式（例如 data.amount > 100）",
+    "placeholder": "输入 JavaScript 表达式...",
+    "examplesTitle": "表达式示例：",
+    "exampleAmount": "检查金额是否大于 100",
+    "exampleStatus": "检查状态是否为已批准",
+    "exampleTaskOutput": "检查任务输出"
+  },
+  "gateway": {
+    "infoAlert": "选择一个默认流程，当没有其他条件满足时将执行该流程。这对于排他网关很有用，可确保始终至少执行一条路径。",
+    "defaultFlow": "默认流程",
+    "defaultFlowDescription": "没有条件匹配时执行的流程",
+    "defaultFlowPlaceholder": "选择默认流程",
+    "none": "（无）",
+    "noOutgoingFlows": "此网关没有传出流程。请从此网关添加顺序流以配置默认流程。"
+  },
+  "callActivity": {
+    "infoAlert": "选择要从此调用活动调用的工作流。被调用的工作流将作为子流程执行，并将其输出返回给父工作流。",
+    "workflow": "工作流",
+    "workflowDescription": "选择要调用的工作流",
+    "workflowPlaceholder": "选择工作流",
+    "loadingWorkflows": "正在加载工作流...",
+    "version": "版本",
+    "versionDescription": "选择要调用的工作流版本",
+    "versionPlaceholder": "选择版本",
+    "loadingVersions": "正在加载版本...",
+    "latest": "最新",
+    "selectedTitle": "已选择工作流",
+    "selectedDescription": "此调用活动将作为子流程执行所选工作流。",
+    "selectedHint": "在输入/输出选项卡中配置输入映射。",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "输入配置",
+    "description": "为此任务配置输入",
+    "noElementDescription": "选择一个元素以配置输入映射",
+    "noImplementation": "请先在实现选项卡中选择一个实现。",
+    "infoAlert": "配置每个输入参数。您可以输入直接值或从先前任务的输出或数据变量中映射。",
+    "loadingSchema": "正在加载模式...",
+    "receiveTask": {
+      "title": "接收任务配置",
+      "description": "此接收任务正在等待发送任务的回调：<strong>{{sendTaskName}}</strong>",
+      "outputStorage": "收到回调后，输出数据将自动存储在：",
+      "outputReference": "您可以使用映射下拉菜单在后续任务中引用这些输出。"
+    },
+    "workflowInputs": "工作流输入",
+    "dataVariables": "数据变量"
+  },
+  "taskOutputMapping": {
+    "title": "输出映射到数据变量",
+    "description": "将任务输出映射到顶级数据变量，以便在循环或后续任务中使用",
+    "noElementDescription": "选择一个元素以配置输出映射",
+    "noImplementation": "请先在实现选项卡中选择一个实现。",
+    "noOutputSchema": "此任务未定义输出模式。输出映射仅适用于已定义输出模式的任务。",
+    "infoAlert": "将任务输出字段映射到顶级数据键。这支持循环模式，使任务的输出可以覆盖用作前面任务输入的变量。例如，将 <code>result</code> 映射到 <code>x</code> 意味着此任务完成后，<code>data.x</code> 将包含 <code>output.result</code> 的值。",
+    "outputField": "输出字段",
+    "outputFieldPlaceholder": "选择输出字段",
+    "targetVariable": "目标变量",
+    "targetPlaceholder": "例如 x、counter、result",
+    "addMapping": "添加映射",
+    "removeMapping": "删除映射",
+    "noMappings": "未配置输出映射",
+    "afterCompletes": "任务完成后："
+  },
+  "inputSchema": {
+    "noElementSelected": "未选择元素",
+    "infoAlert": "定义此工作流的输入模式。此模式描述启动工作流迁移时必须提供的数据。",
+    "schemaEditor": "模式编辑器",
+    "saving": "正在保存...",
+    "saved": "已保存",
+    "placeholder": "输入 JSON Schema...",
+    "exampleTitle": "示例模式"
+  },
+  "outputSchema": {
+    "noElementSelected": "未选择元素",
+    "infoAlert": "定义此工作流的输出模式。此模式描述工作流完成后将返回的数据。",
+    "schemaEditor": "模式编辑器",
+    "saving": "正在保存...",
+    "saved": "已保存",
+    "placeholder": "输入 JSON Schema...",
+    "exampleTitle": "示例模式"
+  },
+  "outputMapping": {
+    "title": "工作流输出映射",
+    "description": "将任务输出映射到工作流输出",
+    "noElementDescription": "选择结束事件以配置工作流输出映射",
+    "noOutputSchema": "请先在输出模式选项卡中定义工作流输出模式。这将决定可以映射哪些输出。",
+    "infoAlert": "配置每个工作流输出参数。您可以输入直接值或从任务输出中映射。"
+  }
+}

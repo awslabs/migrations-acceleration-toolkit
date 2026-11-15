@@ -1,0 +1,50 @@
+{
+  "pageTitle": "Vorlagen für Migrationsrollen",
+  "pageDescription": "Legen Sie die Rollen fest, mit denen neue Migrationen starten. Jede Migration erhält beim Erstellen ihre eigene Kopie davon.",
+  "cancel": "Abbrechen",
+  "save": "Speichern",
+  "appliesToNewMigrationsNote": "Änderungen gelten nur für Migrationen, die nach dem Speichern erstellt werden. Bestehende Migrationen behalten die Rollen, mit denen sie erstellt wurden.",
+  "templates": {
+    "title": "Vorlagen",
+    "description": "Eine Vorlage für jede Art, wie Ihre Migrationen besetzt werden. Wählen Sie eine als Standard aus; das Formular zum Erstellen einer Migration wählt sie dann vor.",
+    "columns": {
+      "name": "Vorlage",
+      "description": "Zweck",
+      "roles": "Rollen"
+    },
+    "create": "Vorlage erstellen",
+    "rename": "Umbenennen",
+    "duplicate": "Duplizieren",
+    "makeDefault": "Als Standard festlegen",
+    "delete": "Löschen",
+    "defaultBadge": "Standard",
+    "empty": "Noch keine Vorlagen. Erstellen Sie eine neue Vorlage, um neuen Migrationen Rollen zuzuweisen.",
+    "loading": "Vorlagen werden geladen…",
+    "nameLabel": "Name",
+    "descriptionLabel": "Zweck",
+    "renameHeader": "„{{name}}\" umbenennen",
+    "duplicateHeader": "„{{name}}\" duplizieren",
+    "duplicateHint": "Kopiert die Rollen und Berechtigungen in die neue Vorlage. Die Kopie wird nicht zur Standardvorlage.",
+    "copyName": "{{name}} (Kopie)"
+  },
+  "roles": {
+    "title": "Rollen",
+    "titleFor": "Rollen in „{{name}}\"",
+    "description": "Die Rollen gelten für jede neue Migration, die diese Vorlage verwendet. MAT erstellt die Rolle „Migration Admin“ standardmäßig und zeigt sie hier nicht an.",
+    "columns": {
+      "name": "Rolle",
+      "description": "Zweck",
+      "permissions": "Berechtigungen"
+    },
+    "create": "Rolle erstellen",
+    "editPermissions": "Berechtigungen bearbeiten",
+    "delete": "Löschen",
+    "empty": "Diese Vorlage enthält derzeit keine Rollen.",
+    "noTemplateSelected": "Wählen Sie eine Vorlage, um ihre Rollen zu sehen.",
+    "nameLabel": "Name",
+    "descriptionLabel": "Zweck",
+    "permissionsLabel": "Berechtigungen",
+    "permissionsHint": "Was diese Rolle in Migrationen darf, die aus dieser Vorlage erstellt werden, einschließlich der Engine-Aufgaben, die sie ausführen kann. Eigene Berechtigungen einer einzelnen Migration werden hier nicht aufgeführt, da eine Vorlage zu keiner Migration gehört.",
+    "permissionsPlaceholder": "Berechtigungen auswählen"
+  }
+}

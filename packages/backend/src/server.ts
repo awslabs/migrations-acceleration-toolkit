@@ -1,0 +1,170 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import * as fs from 'fs';
+
+import { AppRouter, appRouter } from './router.js';
+import {
+  BACKEND_PORT,
+  IS_AWS_DEPLOYMENT,
+  MAT_PROXY_MODE,
+  matDataPath,
+} from ':mat/common';
+import {
+  CreateHTTPContextOptions,
+  createHTTPServer,
+} from '@trpc/server/adapters/standalone';
+import {
+  CreateWSSContextFnOptions,
+  applyWSSHandler,
+} from '@trpc/server/adapters/ws';
+import {
+  discoverEngineTasks,
+  rehydrateRegistryDimensions,
+} from './procedures/engines.js';
+import {
+  reconcileManagedEngineVersions,
+  relaunchRegisteredEngines,
+} from './services/container-manager.js';
+import {
+  startProxyProcess,
+  writeDynamicConfig,
+} from './services/proxy-process.js';
+
+import { IMiddlewareContext } from './middleware/index.js';
+import { WebSocketServer } from 'ws';
+import cors from 'cors';
+import { ensureCoreEngineRegistered } from './services/core-engine.js';
+import { ensureStarterRoleTemplates, ensureSystemRoles } from './authz/seed.js';
+import { taskManager } from './procedures/task-definitions/task-definitions.js';
+import { startTraefik } from './services/docker-client.js';
+import {
+  ENGINE_AUTHZ_PATH,
+  handleEngineAuthz,
+} from './middleware/engine-authz.js';
+
+if (!IS_AWS_DEPLOYMENT && !process.env.KIRO_API_KEY) {
+  try {
+    const key = fs.readFileSync(matDataPath('kiro-api-key'), 'utf-8').trim();
+    if (key) {
+      process.env.KIRO_API_KEY = key;
+    }
+  } catch {
+    // Credentials file may not exist — ignore
+  }
+}
+
+const createContext = (
+  opts: CreateHTTPContextOptions | CreateWSSContextFnOptions,
+): IMiddlewareContext => {
+  return {
+    logger: undefined,
+    metrics: undefined,
+    tracer: undefined,
+    request: 'req' in opts ? opts.req : undefined,
+    response: 'res' in opts ? opts.res : undefined,
+    authenticatedUser: undefined,
+  } as IMiddlewareContext;
+};
+
+/**
+ * The gateway's authorization endpoint sits in front of tRPC rather than inside it: Traefik
+ * calls it with the *original* request's headers, and it answers with a status rather than a
+ * tRPC payload. See middleware/engine-authz.ts for why browser→engine traffic needs it.
+ */
+const withEngineAuthz = (
+  req: Parameters<ReturnType<typeof cors>>[0] & { url?: string },
+  res: Parameters<ReturnType<typeof cors>>[1],
+  next: () => void,
+) => {
+  if ((req.url ?? '').startsWith(ENGINE_AUTHZ_PATH)) {
+    void handleEngineAuthz(req as never, res as never);
+    return;
+  }
+  cors()(req, res, next);
+};
+
+const server = createHTTPServer({
+  router: appRouter,
+  middleware: withEngineAuthz as never,
+  createContext,
+  basePath: '/api/',
+});
+
+const wss = new WebSocketServer({
+  server,
+  path: '/wss',
+});
+applyWSSHandler<AppRouter>({
+  wss,
+  router: appRouter,
+  createContext,
+});
+
+if (MAT_PROXY_MODE === 'traefik-host') {
+  startTraefik()
+    .then(() => console.log('Traefik reverse proxy is ready'))
+    .catch((e) => console.error('Failed to start Traefik reverse proxy', e));
+} else if (MAT_PROXY_MODE === 'traefik-process') {
+  startProxyProcess()
+    .then(() => console.log('In-container Traefik reverse proxy is ready'))
+    .catch((e) =>
+      console.error('Failed to start in-container reverse proxy', e),
+    );
+}
+
+server.listen(BACKEND_PORT);
+
+console.log(`TRPC server listening on port ${BACKEND_PORT}`);
+
+// Reload declared registry dimensions from persisted engine records so they
+// survive a backend restart ahead of any re-discovery.
+rehydrateRegistryDimensions();
+
+// Reconcile the code-owned predefined system roles into the permission database,
+// so a release that adds a role or a permission upgrades in place (R8).
+ensureSystemRoles();
+
+// Give an installation with no migration role templates the starter ones, so the
+// create-migration form has something to offer and a new migration gets more than
+// its owner's role. Once they exist they are the operator's to curate — unlike the
+// roles above, they are never restored or overwritten.
+//
+// Deferred while no engine task has been discovered: the database starter template is
+// built around the database engine's tasks, and at this point in boot the engines are
+// usually not up. The first read of the templates seeds them instead.
+void ensureStarterRoleTemplates({
+  deferWhileNoTasksKnown: true,
+  listTaskDefinitions: () => taskManager.listTasks(),
+});
+
+// Repoint deploy-managed engines at the images this deployment ships before
+// relaunching, so the relaunch below pulls the current build rather than the
+// build-specific tag the engine was first registered against.
+reconcileManagedEngineVersions();
+
+relaunchRegisteredEngines()
+  .then((engineIds) => {
+    for (const engineId of engineIds) {
+      discoverEngineTasks(engineId).catch((error) => {
+        console.error(
+          `[TaskDiscovery] Background task discovery failed for engine ${engineId}:`,
+          error,
+        );
+      });
+    }
+  })
+  .catch((error) => {
+    console.error('[Engine] Failed to relaunch registered engines:', error);
+  })
+  .finally(() => {
+    ensureCoreEngineRegistered();
+    // Engines get fresh host ports on each relaunch — regenerate the proxy's
+    // dynamic config so its routes point at the new ports.
+    if (MAT_PROXY_MODE === 'traefik-process') {
+      writeDynamicConfig().catch((e) =>
+        console.error('Failed to regenerate proxy dynamic config', e),
+      );
+    }
+  });

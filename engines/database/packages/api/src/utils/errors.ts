@@ -1,0 +1,13 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+export function formatSqlErrors(
+  errors: ReadonlyArray<{ readonly code: string; readonly message: string }>,
+): string {
+  return errors.map((e) => `${e.code}: ${e.message}`).join('; ');
+}

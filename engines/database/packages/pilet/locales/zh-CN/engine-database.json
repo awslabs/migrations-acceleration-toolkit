@@ -1,0 +1,1672 @@
+{
+  "common": {
+    "actions": "操作",
+    "cancel": "取消",
+    "save": "保存",
+    "close": "关闭",
+    "edit": "编辑",
+    "submit": "提交",
+    "reset": "重置",
+    "proceed": "继续",
+    "approve": "批准",
+    "reject": "拒绝",
+    "view": "查看",
+    "yes": "是",
+    "no": "否",
+    "none": "无",
+    "database": "数据库",
+    "included": "已包含",
+    "loading": "加载中...",
+    "errorLoadingTask": "加载任务时出错",
+    "noTaskFound": "未找到任务",
+    "stepCompleted": "步骤已完成",
+    "reviewSubmitted": "审核已提交",
+    "errorLoadingGuidance": "加载指引时出错",
+    "noGuidanceAvailable": "暂无可用指引。",
+    "editRecordAriaLabel": "编辑记录",
+    "viewRecordAriaLabel": "查看记录详情",
+    "includedInMigrationAriaLabel": "已包含在迁移中",
+    "includeInMigrationAriaLabel": "包含在迁移中",
+    "skippedRows": {
+      "header": "有 {{count}} 行未导入",
+      "body": "其他行已导入。请在 CSV 中修正以下行后重新上传："
+    },
+    "renamedRows": {
+      "header": "已更改 {{count}} 个 Database Identifier",
+      "body": "Database Identifier 中不能包含斜杠，因此已替换为下划线。数据库以新名称列出："
+    },
+    "guidanceCopy": {
+      "copyCode": "复制代码",
+      "copyCommand": "复制命令",
+      "copied": "已复制",
+      "copyFailed": "无法复制"
+    }
+  },
+  "stages": {
+    "discovery": "发现",
+    "assessment": "评估",
+    "reviewAssessmentIssues": "处理问题",
+    "reviewRecommendations": "审核建议",
+    "generateIac": "生成 IaC",
+    "deployInfrastructure": "部署基础设施",
+    "migrateData": "迁移数据",
+    "testAndValidate": "测试与验证"
+  },
+  "migrationProgress": {
+    "label": "迁移进度",
+    "description": "数据库迁移工作流进度"
+  },
+  "inventoryTable": {
+    "loadingText": "正在加载清单数据...",
+    "noInventoryData": "暂无清单数据",
+    "commaSeparatedValues": "以逗号分隔的值",
+    "enterField": "输入{{label}}",
+    "selectPlaceholder": "选择一个选项",
+    "tabs": {
+      "generalInfo": "基本信息",
+      "performance": "性能",
+      "questionnaire": "用户问卷",
+      "features": "功能特性",
+      "compatibility": "兼容性",
+      "annotationData": "注释数据"
+    }
+  },
+  "editModal": {
+    "defaultHeader": "编辑清单记录",
+    "annotations": "注释",
+    "annotationsDescription": "用户提供的附加注释字段。",
+    "addAnnotationField": "添加注释字段",
+    "removeAnnotationField": "移除注释字段",
+    "noAnnotationFields": "暂无注释字段。选择\"添加注释字段\"以创建。",
+    "fieldName": "字段名称",
+    "fieldNamePlaceholder": "输入字段名称",
+    "fieldValue": "值",
+    "fieldValuePlaceholder": "输入值",
+    "validation": {
+      "fieldNameRequired": "字段名称为必填项",
+      "fieldNameTooLong": "字段名称不得超过 64 个字符",
+      "fieldNameInvalidChars": "字段名称只能包含字母、数字、空格、连字符和下划线",
+      "fieldNameConflictsBuiltIn": "此名称与内置字段冲突",
+      "fieldNameAlreadyInUse": "此字段名称已被使用",
+      "commentRequired": "保存更改需要提供注释"
+    },
+    "commentLabel": "编辑备注",
+    "commentDescription": "请提供此次更改的原因。",
+    "commentPlaceholder": "描述您进行此更改的原因...",
+    "tabs": {
+      "recommendations": "推荐"
+    },
+    "saveFailed": "更改未保存"
+  },
+  "viewModal": {
+    "defaultHeader": "查看记录",
+    "annotations": "注释",
+    "annotationsDescription": "用户提供的附加注释字段。"
+  },
+  "tagEditor": {
+    "keyPlaceholder": "输入标签",
+    "valuePlaceholder": "输入值（可选）",
+    "addButton": "添加标签",
+    "removeButton": "移除",
+    "undoButton": "撤销",
+    "undoPrompt": "此标签将被恢复",
+    "loading": "加载中...",
+    "keyHeader": "标签",
+    "valueHeader": "值",
+    "optional": "可选",
+    "keySuggestion": "自定义标签",
+    "valueSuggestion": "自定义值",
+    "emptyTags": "尚未添加标签",
+    "tagLimit": "您还可以添加最多 {{count}} 个标签。",
+    "tagLimit_one": "您还可以添加 1 个标签。",
+    "tagLimitReached": "您已达到 {{count}} 个标签的上限。",
+    "tagLimitExceeded": "最多可以添加 {{count}} 个标签。要添加新标签，请先移除一个现有标签。",
+    "enteredKeyLabel": "使用 \"{{key}}\"",
+    "enteredValueLabel": "使用 \"{{value}}\""
+  },
+  "discovery": {
+    "noTaskMessage": "未找到此令牌对应的发现任务。",
+    "inventorySubmitted": "清单已提交",
+    "inventorySubmittedMessage": "此清单已提交审核。修订版本：{{revision}}",
+    "databaseInventory": "数据库清单",
+    "databaseInventoryReadOnly": "数据库清单（只读）",
+    "uploadCsv": "上传 CSV",
+    "submitInventory": "提交清单",
+    "uploadPrompt": "上传 CSV 或 XLSX 电子表格以开始。",
+    "supportedFormats": "支持的格式：.csv、.xlsx",
+    "uploadError": "上传失败：{{message}}",
+    "xlsxNotSupported": "尚不支持 XLSX 文件。先转换为 CSV。",
+    "downloadTemplate": "下载 CSV 模板",
+    "formatInstructions": "输入 CSV 必须包含来自实例级、数据库级和数据库功能收集脚本的合并数据。使用下方的收集器运行脚本并生成合并文件，或手动将它们合并为包含所需列的单个 CSV。",
+    "conflictAlertHeader": "未解决的冲突",
+    "conflictAlertMessage": "清单数据中存在未解决的字段冲突。以琥珀色高亮显示的字段已被手动编辑，但随后被文件上传覆盖。在提交前选择高亮单元格并选定一个值来解决所有冲突。",
+    "uploadCsvComment": "上传 CSV — 添加备注",
+    "uploadingFile": "文件：{{fileName}}",
+    "uploadCommentLabel": "上传备注",
+    "uploadCommentDescription": "请提供此次上传的原因。",
+    "uploadCommentPlaceholder": "描述您上传此文件的原因...",
+    "uploadCommentRequired": "上传时需要提供备注",
+    "fileUpload": {
+      "uploadButtonText": "选择文件",
+      "uploadButtonTextMultiple": "选择文件",
+      "dropzoneText": "拖放文件以上传",
+      "dropzoneTextMultiple": "拖放文件以上传",
+      "removeFileAriaLabel": "移除文件 {{index}}",
+      "limitShowFewer": "显示更少文件",
+      "limitShowMore": "显示更多文件",
+      "errorIconAriaLabel": "错误"
+    }
+  },
+  "reviewInventory": {
+    "noTaskMessage": "未找到此令牌对应的审核清单任务。",
+    "inventoryApproved": "清单已批准",
+    "inventoryRejected": "清单已拒绝",
+    "decidedAt": "决定时间：{{date}}",
+    "reviewDatabaseInventory": "审核数据库清单",
+    "reviewMessage": "审核消息",
+    "reviewMessageDescription": "为您的批准或拒绝决定提供消息。拒绝时必须提供消息。",
+    "reviewMessagePlaceholder": "输入批准或拒绝原因...",
+    "approveSuccess": "清单已成功批准",
+    "approveFailed": "批准失败：{{message}}",
+    "rejectSuccess": "清单已拒绝。发现步骤将重新执行。",
+    "rejectFailed": "拒绝失败：{{message}}",
+    "rejectValidation": "提供拒绝原因。",
+    "defaultApproveMessage": "已批准"
+  },
+  "assessment": {
+    "progressLabel": "评估进度",
+    "progressDescription": "正在评估数据库清单记录...",
+    "progressInfo": "已完成 {{progress}}%",
+    "completed": "已完成",
+    "incomplete": "未完成",
+    "pendingAssessment": "待评估",
+    "completeMessage": "评估完成 — {{successCount}} 个通过，{{failureCount}} 个失败",
+    "failed": "评估失败",
+    "resultsHeader": "评估结果",
+    "resultsDescription": "所有数据库评估结果的只读视图。",
+    "loadingResults": "正在加载评估结果...",
+    "noResults": "暂无评估结果",
+    "viewRecordDetails": "查看记录详情",
+    "assessmentEventTrail": "评估事件追踪"
+  },
+  "reviewAssessment": {
+    "reportTitle": "数据库迁移评估报告",
+    "noTaskMessage": "未找到此令牌对应的审核评估任务。",
+    "submittedMessage": "此审核已提交。",
+    "submittedEditedMessage": "清单已编辑 — 将触发重新评估。",
+    "submittedProceedMessage": "评估已完成。请继续进行批次规划，或在任务看板中启动批次以开始生成 IaC。",
+    "goToPlanWaves": "继续进行批次规划",
+    "goToTaskBoard": "前往任务看板",
+    "generatingReport": "正在生成建议报告",
+    "generatingReportDescription": "正在分析评估结果并撰写建议。这可能需要几分钟。",
+    "errorLoadingReport": "加载报告时出错",
+    "noReportAvailable": "暂无可用报告。",
+    "exportResults": "导出为 CSV",
+    "undoEdits": "撤销编辑",
+    "reAssess": "重新评估",
+    "finalizeAssessment": "确定评估",
+    "resultsHeader": "评估结果",
+    "resultsHeaderReadOnly": "评估结果（只读）",
+    "editRecord": "编辑记录"
+  },
+  "pricingCalculator": {
+    "columnHeader": "AWS Pricing Calculator",
+    "open": "在 Pricing Calculator 中打开",
+    "openAriaLabel": "在 AWS Pricing Calculator 中打开此建议",
+    "fallbackNotice": "无法生成预填充链接；将打开一个空白的 AWS Pricing Calculator，以便您手动输入值。",
+    "loadingTab": "正在打开 AWS Pricing Calculator…"
+  },
+  "reviewAssessmentIssues": {
+    "noTaskMessage": "未找到此令牌对应的审核评估问题任务。",
+    "submittedMessage": "此审核已提交。修订版本：{{revision}}",
+    "itemsToResolve": "待解决项",
+    "itemsToResolveReadOnly": "待解决项（只读）",
+    "itemsToResolveDescription": "在继续之前解决这些数据库评估问题，或者将其排除。",
+    "noItemsToResolve": "没有待解决项",
+    "otherResultsHeader": "其他评估结果",
+    "otherResultsDescription": "不符合此任务筛选条件的其他数据库的评估结果。这些结果为只读。",
+    "noOtherResults": "暂无其他评估结果",
+    "assessmentStatusReason": "评估状态原因",
+    "editInventoryRecord": "编辑清单记录",
+    "excludeIncompleteAssessments": "排除未完成的评估",
+    "confirmReassessHeader": "是否排除未完成的评估？",
+    "confirmReassessMessage": "仍有数据库的评估未完成。是否要将所有未完成的数据库从本次重新评估中排除？"
+  },
+  "configureExecutionSettings": {
+    "title": "数据迁移",
+    "noTaskMessage": "未找到此令牌对应的数据迁移设置任务。",
+    "noDatabases": "此批次中没有已评估的数据库。无需配置，请提交以继续。",
+    "description": "这些设置将用于生成基础设施和迁移数据。",
+    "submittedHeader": "数据迁移设置已提交",
+    "columns": {
+      "path": "迁移路径",
+      "recommendReason": "推荐原因",
+      "targetRegion": "目标区域",
+      "executionMode": "混合数据迁移",
+      "cdcLagMax": "最大 CDC 延迟（秒）",
+      "cdcLagSustained": "CDC 延迟持续时间（分钟）",
+      "targetAwsAccountId": "目标 AWS 账户 ID",
+      "targetVpcCidr": "目标 VPC 地址范围",
+      "backupTo": "备份到",
+      "sourceBackupFolder": "源备份文件夹",
+      "logBackupInterval": "日志备份间隔（分钟）"
+    },
+    "backupTo": {
+      "sourceDisk": "源磁盘",
+      "s3": "S3（SQL Server 2022 或更高版本）"
+    },
+    "path": {
+      "oracleDataPump": "仅 DataPump",
+      "oracleDataPumpAndDmsCdc": "DataPump + DMS",
+      "sqlServerNativeBackupRestore": "本机备份和还原",
+      "sqlServerManual": "手动"
+    },
+    "executionMode": {
+      "hybrid": "是",
+      "dba": "否"
+    },
+    "notUsedWithoutCdc": "不使用 CDC 时不适用",
+    "targetAwsAccountIdInvalid": "必须正好是 12 位数字。",
+    "targetVpcCidrInvalid": "必须是 /16 到 /21 的私有范围，并以其第一个地址表示，例如 10.1.0.0/16。",
+    "targetAwsAccountIdRequired": "提交前，请为混合数据迁移设置为“是”的每个数据库，以及通过本机备份和还原迁移的每个数据库输入目标 AWS 账户 ID。",
+    "help": {
+      "executionMode": "Oracle：“是”表示 MAT 导出数据库、将其导入 RDS，并配置和运行 CDC；“否”表示所有迁移步骤均手动执行。通过本机备份和还原迁移的 SQL Server：“是”表示 MAT 登录源服务器并自行备份；“否”表示您使用 MAT 提供的命令进行备份。无论哪种情况，MAT 都会检查服务器、将备份还原到 RDS、在切换前持续还原日志，并完成还原。其他所有 SQL Server 迁移方式均为手动，因此始终为“否”。",
+      "cdcLagMax": "源数据库与 RDS 之间的延迟不超过此秒数时，视为已追上。在“评估切换就绪情况”报告中检查（仅 DataPump + DMS CDC）。",
+      "cdcLagSustained": "延迟需在此时长内保持在最大 CDC 延迟或以下，复制才会报告为稳定。设为 0 时只检查最新值。",
+      "targetAwsAccountId": "生成的 IaC 在其中创建目标 RDS 的 AWS 账户。MAT 通过 IaC 创建的角色登录此账户，以运行自动迁移步骤。对于本机备份和还原，生成的命令还会指明此账户中的存储桶和角色，因此无论由谁执行迁移都需要填写。",
+      "targetVpcCidr": "生成的 IaC 为目标数据库创建的 VPC 的地址范围，例如 10.1.0.0/16。它不能与 MAT 的 VPC 或其他数据库的 VPC 重叠，以便 MAT 通过 VPC 对等连接访问数据库；也不能与您自己的网络重叠，以便切换后您的应用程序能够访问它。MAT 会建议一个空闲范围；您的网络团队了解您的网络使用了哪些范围。部署 IaC 后更改它会替换 VPC 及其中的数据库。",
+      "backupTo": "仅适用于 SQL Server 本机备份和还原。源磁盘：备份写入源服务器上的文件夹，您计划运行 MAT 提供的上传命令，将其复制到 S3。S3：SQL Server 2022 或更高版本使用生成的 IaC 创建的访问密钥，将备份直接写入 S3，无需手动上传；设置脚本会请您粘贴一次密钥。",
+      "sourceBackupFolder": "仅适用于 SQL Server 本机备份和还原。源服务器上写入备份的文件夹，例如 D:\\Backups。MAT 会将其填入提供给您的备份和上传命令中。",
+      "logBackupInterval": "仅适用于 SQL Server 本机备份和还原。源上的日志备份作业备份每个数据库事务日志的频率，以及将新备份上传到 S3 的频率。MAT 会将每个备份还原到 RDS。间隔越短，切换时需要还原的内容越少。"
+    },
+    "recommendReason": {
+      "tablesWithoutPk": "有 {{count}} 个表没有主键，DMS CDC 无法可靠地复制这些表，因此 MAT 不会自动执行此迁移。请在部署基础设施之后按照手动步骤操作。",
+      "sqlServerManual": "MAT 仅自动执行通过本机备份和还原进行的 SQL Server 迁移，因此此服务器需由您自行迁移。",
+      "dmsUnsupportedTypes": "有 {{count}} 个表含有 DMS 不复制的类型（BFILE、ROWID、UROWID、ANYDATA、REF 或用户定义类型）的列，DMS CDC 会将该列写为 NULL，因此 MAT 不会自动执行此迁移。请在部署基础设施之后按照手动步骤操作。",
+      "dmsUnsupportedTypesNotCollected": "MAT 尚未检查是否有表含有 DMS 不复制的类型的列（清单早于此检查，或该数量为空），因此不会自动执行此迁移。请重新收集数据进行检查，或在部署基础设施之后按照手动步骤操作。"
+    },
+    "mixedExecutionModes": "一个波次中的 Oracle 数据库不能同时包含混合数据迁移为“是”和“否”的数据库。请使用“波次”列将其中一类 Oracle 数据库移到其他波次。",
+    "notUsed": "不适用",
+    "notUsedWithS3": "使用 S3 时不适用",
+    "s3LinuxRestartWarning": "在 Linux 上，使用 S3 需要重启一次 SQL Server，这会造成停机。",
+    "sourceBackupFolderRequired": "提交前，请为每个备份到源磁盘的 SQL Server 数据库输入源备份文件夹。",
+    "sourceBackupFolderInvalid": "Linux 路径须以 / 开头，Windows 路径须以驱动器号或 \\\\ 开头，例如 /var/opt/mssql/backup 或 D:\\Backups。只能使用 ASCII 字母、数字、空格和 _ . : ( ) -，Linux 的文件夹之间须使用 /，Windows 的须使用 \\",
+    "rerun": {
+      "description": "此 Wave 之前运行过。有上次运行记录的数据库会显示其停止的位置：请选择从该处继续、从头重新开始，或不参加本次运行。",
+      "columns": {
+        "previous": "上次运行",
+        "next": "本次运行"
+      },
+      "notRunYet": "尚未运行",
+      "choice": {
+        "continue": "从停止处继续",
+        "restart": "重新开始",
+        "exclude": "排除"
+      },
+      "excludesAll": "请在此 Wave 上至少保留一个数据库。排除所有数据库后将没有可运行的内容。",
+      "pathAContinue": "{{dbs}}：如果上次运行后在源端重新启动了应用程序，请选择“重新开始”——当时导出的数据已与源端不一致。",
+      "pathChanged": "自上次运行以来，{{dbs}} 的迁移策略或 Hybrid 数据迁移设置已更改，迁移路径随之改变。请为其选择“重新开始”，或改回原设置以从停止处继续。",
+      "targetLoaded": "{{dbs}} 在上次运行中已有数据导入目标 RDS 实例。Import 不会覆盖已有的表，请在 Import 之前删除其目标架构。",
+      "cdcRunning": "{{dbs}} 上次运行的 DMS 复制任务仍在运行。请在 DMS 控制台中或使用 aws dms stop-replication-task 将其停止。",
+      "sqlServerTargetLoaded": "{{dbs}} 在 RDS 目标上已有上次运行留下的数据库。请在“还原到 RDS”之前删除它们，该步骤不会在已有的数据库上还原。",
+      "sqlServerJobRunning": "{{dbs}}：上次运行的 MAT 日志备份作业仍在源上运行。“重新开始”会替换它；被排除的服务器会保留它，直到您在 SQL Server 代理中删除。",
+      "finishedContinue": "{{dbs}} 已在上次运行中完成，继续将保持其目标不变。如果此后在源端重新启动了应用程序，请选择“重新开始”：此后写入的内容不在目标上。"
+    }
+  },
+  "generateIac": {
+    "generatingHeader": "正在生成基础设施即代码",
+    "progressLabel": "IaC 生成进度",
+    "generationFailed": "生成失败",
+    "generationComplete": "生成完成",
+    "failedHeader": "生成失败",
+    "failedMessage": "IaC 生成过程中发生错误。请查看日志了解详情。",
+    "statusInitializing": "正在初始化...",
+    "statusLoadingData": "正在加载评估数据...",
+    "statusGeneratingStacks": "正在生成 CDK 堆栈...",
+    "statusCreatingArchive": "正在创建归档...",
+    "statusFinalizing": "正在完成...",
+    "completeStatus": "IaC 生成完成",
+    "downloadZip": "下载 .zip",
+    "filesGenerated": "在 {{project}} 中生成了 {{count}} 个文件"
+  },
+  "reviewRefineIac": {
+    "agentWorking": "AI 代理正在处理...",
+    "agentComplete": "AI 代理已完成",
+    "agentError": "AI 代理错误",
+    "closeAgentPanel": "关闭 AI 面板",
+    "waitingForAgent": "等待代理输出...",
+    "errorLoadingTask": "无法加载审核与优化 IaC 任务状态。",
+    "submittedMessage": "优化后的 IaC 已提交。正在进入下一步。",
+    "tipHeader": "提示",
+    "tipMessage": "您可以通过聊天助手要求 AI 代理优化生成的 IaC 代码。代理可以修改文件、添加资源、更改配置等。",
+    "agentModifyingFiles": "AI 代理正在修改文件 — 编辑已禁用",
+    "filesDescription": "{{project}} 中有 {{count}} 个文件 — 在下方编辑文件，准备好后提交",
+    "resetToOriginal": "重置为原始版本",
+    "reviewRefineIac": "审核与优化 IaC",
+    "resetConfirmHeader": "重置为原始版本",
+    "resetConfirmMessage": "这将丢弃您的所有编辑并恢复原始生成的 IaC。此操作无法撤销。",
+    "submitConfirmHeader": "提交 IaC",
+    "submitConfirmMessage": "提交优化后的 IaC 以进入下一步（部署基础设施）。请确保您已审核并对生成的代码满意。",
+    "tabs": {
+      "code": "代码",
+      "architecture": "架构"
+    }
+  },
+  "architectureDiagram": {
+    "title": "基础设施架构",
+    "vpc": "VPC",
+    "publicSubnet": "公有子网",
+    "privateSubnet": "私有子网",
+    "isolatedSubnet": "隔离子网",
+    "rdsInstance": "RDS Oracle",
+    "rdsCustomInstance": "RDS Custom Oracle",
+    "ec2Instance": "EC2 Oracle",
+    "dmsReplication": "DMS 复制",
+    "dmsSourceEndpoint": "DMS 源端点",
+    "dmsTargetEndpoint": "DMS 目标端点",
+    "s3Bucket": "S3 暂存",
+    "natGateway": "NAT 网关",
+    "sourceDatabase": "源数据库（本地部署）",
+    "noStacksDetected": "在项目文件中未检测到基础设施堆栈。"
+  },
+  "deployInfrastructure": {
+    "errorLoadingTask": "无法加载部署基础设施任务状态。",
+    "completedMessage": "基础设施部署已完成。正在进入下一步。",
+    "header": "部署基础设施",
+    "check": {
+      "header": "各数据库的部署情况",
+      "description": "MAT 在各数据库的目标账户中找到的内容：RDS 堆栈及其终端节点，以及 Source DB secret 是否已填写。与之后 Export 和 Import 读取的内容相同。",
+      "checkedAt": "已于 {{time}} 检查。部署或修正后，请再次检查。",
+      "button": "检查部署结果",
+      "failed": "无法检查部署情况",
+      "problemsHeader": "有 {{count}} 个数据库尚未就绪",
+      "problemsBody": "仍可继续，但需要缺失内容的步骤会对该数据库失败。现在修正代价更小：仅用 DataPump 迁移的数据库，会在导出之前停止应用程序。",
+      "dbaMode": "DBA 模式：MAT 不连接",
+      "column": {
+        "account": "目标 AWS 账户",
+        "stack": "堆栈",
+        "result": "结果",
+        "endpoint": "终端节点",
+        "sourceSecret": "Source DB secret"
+      },
+      "result": {
+        "ready": "就绪",
+        "problem": "未就绪",
+        "notChecked": "不检查（DBA 模式）"
+      },
+      "step": {
+        "account": "没有目标 AWS 账户 ID",
+        "assumeRole": "MAT 无法代入该账户中的角色",
+        "stack": "未找到堆栈",
+        "outputs": "堆栈没有终端节点",
+        "sourceSecret": "Source DB secret 未填写"
+      },
+      "secret": {
+        "populated": "已填写",
+        "placeholders": "仍为占位符",
+        "missing": "未找到",
+        "unreadable": "无法读取"
+      }
+    }
+  },
+  "dataMigration": {
+    "errorLoadingTask": "无法加载数据迁移任务状态。",
+    "completedMessage": "数据迁移已完成。正在进入下一步。",
+    "header": "数据迁移"
+  },
+  "testValidate": {
+    "errorLoadingTask": "无法加载测试与验证任务状态。",
+    "completedMessage": "测试与验证已完成。迁移工作流现已结束。",
+    "header": "测试与验证"
+  },
+  "executionTask": {
+    "user": {
+      "autoProceeded": "此步骤开始时没有需要它的数据库，因此已自动继续。",
+      "dbaRunsThis": "此步骤由您执行，完成后继续。",
+      "stateMissing": "MAT 未记录此任务的状态，因此无法在此处完成。下面的说明仍然适用。这通常表示任务在启动前就已失败，请检查数据库引擎容器日志。",
+      "completedMessage": "此步骤已完成。迁移已进入下一个任务。",
+      "proceedFailed": "无法完成此步骤",
+      "lastAttemptFailed": "上次尝试失败",
+      "inputHeader": "您的输入"
+    },
+    "async": {
+      "matRunsThis": "此步骤由 MAT 执行，无需您操作。",
+      "runningHeader": "进行中",
+      "runningMessage": "MAT 正在执行此步骤。状态会自动更新，您可以保持此页面打开，也可以稍后再回来查看。",
+      "completedHeader": "步骤已完成",
+      "completedMessage": "此步骤已完成。迁移已进入下一个任务。",
+      "failedHeader": "此步骤失败",
+      "failedNoMessage": "任务失败但未记录原因。请检查数据库引擎容器日志。",
+      "importStartedWarning": "失败时导入已经开始，目标架构可能已部分加载。请勿直接重试，先阅读下面的恢复步骤。",
+      "recoveryHeader": "此次失败并不意味着迁移结束。",
+      "recoveryRetry": "MAT 不会丢弃该批次，而是带您前往说明需修复内容的步骤：此步骤之前的步骤，或修复并重试的步骤。请先解决上面消息指出的原因，然后在该步骤中选择「继续」，即可重新运行此步骤。",
+      "recoveryRerunWave": "执行实例结束时（没有返回点的步骤失败，或此 Wave 的所有数据库都被排除），该批次会在迁移的任务板上显示为「失败」。这仍然可以恢复，并不意味着要从头开始迁移：任务板上的「重新运行批次」会从工作流开头启动一个新的执行实例，并沿用此迁移的清单、凭证和已生成的 IaC。数据库已完成的步骤不会再次运行：重新运行的第一个任务会列出每个数据库的上次结果，可选择从停止处继续、重新开始或排除。重新开始之前请先阅读下面此任务的指南——已经开始向目标写入的步骤，直接重放并不总是安全的。",
+      "stateUnavailable": "状态不可用",
+      "stateUnavailableDetail": "MAT 尚未记录此任务的状态。任务刚启动时这是正常现象；如果持续如此，任务可能在记录状态之前就已失败，请检查数据库引擎容器日志。",
+      "status": {
+        "pending": "待处理",
+        "running": "运行中",
+        "completed": "已完成",
+        "failed": "失败"
+      }
+    },
+    "databases": {
+      "header": "此波次中的数据库",
+      "description": "请为此步骤所涉及的每个数据库决定下一步操作。所有数据库都做出决定后，波次将一起继续。",
+      "descriptionCompleted": "此步骤中为每个数据库做出的决定。",
+      "asyncHeader": "数据库",
+      "column": {
+        "database": "数据库",
+        "path": "路径",
+        "mode": "模式",
+        "status": "状态",
+        "previous": "最近的错误",
+        "decision": "决定",
+        "attempts": "尝试次数",
+        "elapsed": "已用时间",
+        "message": "消息"
+      },
+      "path": {
+        "A": "仅 DataPump",
+        "B": "DataPump + DMS",
+        "mat-backs-up": "由 MAT 原生备份",
+        "you-back-up": "由您原生备份",
+        "other": "其他方式"
+      },
+      "mode": {
+        "hybrid": "Hybrid",
+        "dba": "DBA"
+      },
+      "status": {
+        "applies": "属于此步骤",
+        "retrying": "已返回此处：{{step}} 失败",
+        "notOnPath": "不在此步骤的路径上",
+        "notDue": "此步骤无需操作",
+        "excluded": "已排除",
+        "excludedAt": "在 {{step}} 排除"
+      },
+      "stepStatus": {
+        "pending": "等待中",
+        "running": "运行中",
+        "succeeded": "成功",
+        "failed": "失败",
+        "skipped": "已跳过"
+      },
+      "decision": {
+        "completed": "继续",
+        "retry": "重试",
+        "excluded": "从波次中排除",
+        "refresh": "重新导出并导入",
+        "waive": "不使用报告继续"
+      },
+      "refreshNote": "将重新导出并导入 {{dbs}}。Import 不会覆盖已有的表，请在 Import 之前删除其目标架构。",
+      "refreshWaitNote": "已批准的数据库会在此等待，直到这些数据库返回。",
+      "decisionFor": "{{db}} 的决定",
+      "importStarted": "导入已经开始：重试前请删除目标架构",
+      "exclude": {
+        "header": "要将 {{db}} 从此波次中排除吗？",
+        "body": "此波次本次运行的后续步骤都不会再对 {{db}} 运行，且在本次运行中无法撤销。重新运行此波次时可以将其加回。",
+        "leftBehindHeader": "MAT 会保留已在 AWS 上创建的内容",
+        "targetLoaded": "其数据已导入目标 RDS 实例。如果不想保留，请自行删除目标架构。",
+        "cdcRunning": "其 DMS 复制任务仍在运行，并会继续将源端的更改应用到目标。请在 DMS 控制台中或使用 aws dms stop-replication-task 将其停止。",
+        "reasonLabel": "原因",
+        "reasonDescription": "会保存在波次记录中，便于他人了解原因。",
+        "confirm": "排除",
+        "cancel": "取消",
+        "sqlServerTargetLoaded": "其数据库已在 RDS 目标上，处于还原中或联机状态。如果不想保留，请自行删除：RDS 不会在已有的数据库上还原。",
+        "sqlServerJobRunning": "MAT 的日志备份作业仍在其源上运行，将日志备份到 S3。如果不再迁移该服务器，请在源的 SQL Server 代理中删除它。"
+      },
+      "waveEmpty": {
+        "warningHeader": "这将排除此 Wave 上剩余的最后一批数据库",
+        "warning": "排除所有数据库后将没有可迁移的内容：继续操作会让此 Wave 在此处以失败结束。如需迁移其中任何数据库，请之后重新运行此 Wave。",
+        "endedHeader": "此 Wave 已以失败结束",
+        "ended": "此 Wave 的所有数据库都在此步骤被排除，因此 Wave 在此结束。重新运行此 Wave 可将数据库加回。"
+      },
+      "choose": "选择"
+    },
+    "validation": {
+      "column": {
+        "result": "比较结果",
+        "name": "对象",
+        "detail": "差异"
+      },
+      "none": "未比较",
+      "verdict": {
+        "passed": "全部一致",
+        "unverified": "有未能验证的项",
+        "failed": "不一致"
+      },
+      "count": {
+        "rowCount": "行数 {{count}}",
+        "checksum": "校验和 {{count}}",
+        "checksumNotComputed": "未能验证的表 {{count}}",
+        "sequenceMissing": "缺少的序列 {{count}}",
+        "sequenceNotRestarted": "未推进的序列 {{count}}",
+        "identity": "identity 列 {{count}}",
+        "pk": "主键 {{count}}",
+        "identityRecordMissing": "没有 identity 列的记录"
+      },
+      "kind": {
+        "rowCount": "行数不同的表",
+        "checksum": "校验和不同的表",
+        "checksumNotComputed": "无法计算校验和的表",
+        "sequenceMissing": "目标上缺少的序列",
+        "sequenceNotRestarted": "未推进的序列",
+        "identity": "identity 列",
+        "pk": "主键"
+      },
+      "detail": {
+        "sourceTarget": "源 {{source}} / 目标 {{target}}",
+        "sequenceMissing": "目标上不存在：架构未完整导入。",
+        "sequenceNotRestarted": "由于部分表行数不同，未推进（源 {{source}} / 目标 {{target}}）。",
+        "identityMissing": "在目标上已不再是 identity 列。",
+        "identityKind": "类型为 {{actual}}（记录为 {{recorded}}）。",
+        "identityNextTaken": "下一个编号 {{next}} 未超过当前最大值 {{max}}。",
+        "pkDuplicates": "有 {{count}} 个重复的键值。",
+        "pkUnread": "无法检查重复。",
+        "pkDisabled": "约束未启用。",
+        "pkIndexInvalid": "索引无效。"
+      },
+      "matched": "一致：行数一致的表 {{tables}}，已推进的序列 {{sequences}}，identity 列 {{identity}}。",
+      "detailsHeader": "比较结果",
+      "hazards": {
+        "header": "现在切换可能导致切换后的 INSERT 冲突",
+        "sequencesNotRestarted": "{{db}}：由于部分表行数不同，未推进序列 — {{names}}。",
+        "identityNextTaken": "{{db}}：这些 identity 列将发出已存在的编号 — {{names}}。",
+        "identityRecordMissing": "{{db}}：未记录 identity 列的类型，因此保留为 BY DEFAULT ON NULL 且未推进编号。请选择“重新导出并导入”。"
+      },
+      "confirm": {
+        "header": "比较未通过，仍要继续 {{db}} 吗？",
+        "body": "应用将切换到与源不一致的目标。仅当您确定下列每项差异都无害时才继续。",
+        "confirm": "继续",
+        "cancel": "取消",
+        "more": "… 另有 {{count}} 项，列在“比较结果”中。"
+      }
+    },
+    "sourceHosts": {
+      "header": "各源主机上的转储",
+      "description": "下一次 Export 将写入各主机 DATA_PUMP_DIR 的转储，以及此 Wave 中在 Import 删除之前仍保留的转储。大小为各数据库的 Storage Used（上限估计）。继续之前，请在 DATA_PUMP_DIR 路径上运行 df 检查可用空间。",
+      "column": {
+        "host": "源主机",
+        "export": "下一次 Export",
+        "leftover": "已在磁盘上",
+        "total": "合计",
+        "notes": "备注"
+      },
+      "hostUnknown": "清单中没有",
+      "otherWaveCdc": "此主机上正在运行其他 Wave 的 DMS CDC：{{dbs}}",
+      "sizeUnknown": "清单中没有 Storage Used，未计入：{{dbs}}"
+    },
+    "stage": {
+      "oraclePathA": "仅 DataPump",
+      "oraclePathB": "DataPump + DMS",
+      "oracleInitialLoad": "初始加载",
+      "oracleCutover": "切换与发布",
+      "sqlServerAutomated": "SQL Server：本机备份和还原",
+      "sqlServerManualBackup": "SQL Server：您备份",
+      "sqlServerManual": "SQL Server：您以其他方式迁移",
+      "sqlServerWave": "SQL Server：整个波次"
+    },
+    "position": {
+      "stageStep": "{{stage}} 第 {{step}} 步，共 {{total}} 步",
+      "conditional": "仅在某个步骤失败时执行",
+      "internalId": "ID {{id}}"
+    },
+    "glossary": {
+      "title": "任务 ID 速查（UA1、A1 等）",
+      "description": "任务板上简短 ID 的含义",
+      "scheme": "Oracle 的 ID 读法为：首字母表示执行者（U = 您，A = MAT），其后是阶段（A = 仅 DataPump，B = DataPump + DMS，Q7 = 切换审批，F = 收尾步骤，无字母 = 两种方式共用的初始加载），最后的数字是它在该阶段中的位置。",
+      "numbering": "这些数字不是贯穿整个迁移的连续编号——它们在每个阶段重新开始，并且有些数字从不出现。仅 DataPump 方式先执行 UA1，接着是共用的 A1、U2、A2，之后直接进入 AF3，并不存在 UA2。UA3 保留仅 DataPump 方式的 ID，但两种方式都会在 AF3 之后执行它。实际位置请查看下表的\"阶段\"列。",
+      "columnId": "ID",
+      "columnAction": "作用",
+      "columnRunner": "执行者",
+      "columnStage": "阶段",
+      "columnAlwaysRuns": "是否总是执行",
+      "runnerYou": "您",
+      "runnerMat": "MAT",
+      "conditionalYes": "仅在步骤失败时",
+      "conditionalNo": "总是执行"
+    },
+    "tasks": {
+      "ua1DbaQuiesce": {
+        "header": "停止应用程序并准备源数据库"
+      },
+      "ub1SourceDdl": {
+        "header": "不停止应用程序，记录源端变更"
+      },
+      "a1DataPumpExport": {
+        "header": "将源数据写入文件"
+      },
+      "u2UploadDmp": {
+        "header": "将数据文件上传到 S3"
+      },
+      "a2ImportToRds": {
+        "header": "将数据载入目标 RDS"
+      },
+      "ua3AppTesting": {
+        "header": "查看结果并决定是否切换",
+        "decisionPrimary": "批准切换",
+        "decisionSecondary": "重新执行导出和导入"
+      },
+      "ub2PauseTargetTriggers": {
+        "header": "暂停目标端的触发器和作业"
+      },
+      "ab3StartDmsCdc": {
+        "header": "开始向目标同步变更"
+      },
+      "aq7ReadinessEval": {
+        "header": "检查目标落后多少"
+      },
+      "uq7CutoverApproval": {
+        "header": "批准开始切换"
+      },
+      "uq7qQuiesceSource": {
+        "header": "停止应用程序（停机开始）"
+      },
+      "af1FinalCdcWait": {
+        "header": "同步剩余变更，然后停止同步"
+      },
+      "f2BringOnline": {
+        "header": "将目标数据库上线"
+      },
+      "uf2aReportSourceValidation": {
+        "header": "报告源端校验数值"
+      },
+      "af3DataValidation": {
+        "header": "比对源与目标数据"
+      },
+      "uf4Release": {
+        "header": "切换应用程序连接字符串"
+      },
+      "sqlServerSetUpServers": {
+        "header": "设置服务器"
+      },
+      "sqlServerCheckServers": {
+        "header": "检查服务器"
+      },
+      "sqlServerFullBackup": {
+        "header": "执行完整备份"
+      },
+      "sqlServerRestore": {
+        "header": "将完整备份还原到 RDS"
+      },
+      "sqlServerRestoreLogs": {
+        "header": "还原日志备份"
+      },
+      "sqlServerReadyToCutOver": {
+        "header": "准备切换"
+      },
+      "sqlServerRetryStep": {
+        "header": "修复并重试",
+        "stepHeaders": {
+          "fullBackup": "修复并重试完整备份",
+          "restore": "修复并重试还原",
+          "restoreLogs": "修复并重试日志还原",
+          "finalLogBackup": "修复并重试最后的日志备份",
+          "finishRestore": "修复并重试完成还原"
+        }
+      },
+      "sqlServerManualFullBackup": {
+        "header": "执行您的完整备份"
+      },
+      "sqlServerMigrateToCutover": {
+        "header": "迁移到切换前"
+      },
+      "sqlServerStopApplications": {
+        "header": "停止应用程序"
+      },
+      "sqlServerFinalLogBackup": {
+        "header": "执行最后的日志备份"
+      },
+      "sqlServerFinishRestore": {
+        "header": "完成还原"
+      },
+      "sqlServerManualFinalLogBackup": {
+        "header": "执行您的最后一次日志备份"
+      },
+      "sqlServerFinishMigration": {
+        "header": "完成迁移"
+      },
+      "sqlServerSwitchApplications": {
+        "header": "将应用程序切换到 RDS"
+      },
+      "sqlServerCleanUp": {
+        "header": "清理"
+      }
+    }
+  },
+  "migrationOverview": {
+    "databaseInventory": "数据库清单",
+    "inventoryDescription": "此迁移的数据库清单",
+    "version": "版本",
+    "storageGb": "存储 (GB)",
+    "tables": "表",
+    "assessmentColumn": "评估",
+    "target": "目标",
+    "instance": "实例",
+    "loadingInventory": "正在加载清单...",
+    "noInventoryYet": "暂无清单数据",
+    "discoverInventory": "发现清单",
+    "uploadCsvPrompt": "在发现任务中上传 CSV 以填充此表。",
+    "assessmentOutcomes": "评估结果",
+    "assessmentOutcomesDescription": "未完成的评估以红色显示；已完成的记录按推荐的目标平台分组",
+    "noDataAvailable": "暂无可用数据",
+    "pieChartAriaLabel": "迁移结果",
+    "pieChartAriaDescription": "饼图显示迁移结果：未完成的评估以红色显示，成功的记录按推荐的目标平台分组"
+  },
+  "pieChart": {
+    "detailsValue": "数量",
+    "detailsPercentage": "百分比",
+    "filterLabel": "筛选显示数据",
+    "filterPlaceholder": "筛选数据",
+    "filterSelectedAriaLabel": "已选择",
+    "detailPopoverDismissAriaLabel": "关闭",
+    "legendAriaLabel": "图例",
+    "chartAriaRoleDescription": "饼图",
+    "segmentAriaRoleDescription": "扇区"
+  },
+  "codeEditor": {
+    "loadingState": "正在加载代码编辑器",
+    "errorState": "加载代码编辑器时出错。",
+    "errorStateRecovery": "重试",
+    "editorGroupAriaLabel": "代码编辑器",
+    "statusBarGroupAriaLabel": "状态栏",
+    "cursorPosition": "行 {{row}}，列 {{column}}",
+    "errorsTab": "错误",
+    "warningsTab": "警告",
+    "preferencesButtonAriaLabel": "偏好设置",
+    "paneCloseButtonAriaLabel": "关闭",
+    "preferencesModalHeader": "偏好设置",
+    "preferencesModalCancel": "取消",
+    "preferencesModalConfirm": "确认",
+    "preferencesModalWrapLines": "自动换行",
+    "preferencesModalTheme": "主题",
+    "preferencesModalLightThemes": "浅色主题",
+    "preferencesModalDarkThemes": "深色主题"
+  },
+  "iacCodeViewer": {
+    "fileTreeAriaLabel": "生成的 IaC 文件树",
+    "selectFilePrompt": "从文件树中选择一个文件以查看其内容。"
+  },
+  "collector": {
+    "selectDbType": "选择数据库类型",
+    "startButton": "启动数据库收集器",
+    "startButtonExisting": "从数据库收集",
+    "startDescription": "通过直接连接到您的数据库，自动收集数据库元数据。",
+    "dbTypes": {
+      "oracle": "Oracle 数据库"
+    }
+  },
+  "oracleCollector": {
+    "wizard": {
+      "title": "Oracle 数据收集器",
+      "description": "连接到您的 Oracle 数据库，以收集元数据。",
+      "stepNumberLabel": "第 {{stepNumber}} 步",
+      "collapsedStepsLabel": "第 {{stepNumber}} 步，共 {{stepsCount}} 步",
+      "previousButton": "上一步",
+      "nextButton": "下一步",
+      "submitButton": "完成",
+      "optional": "可选"
+    },
+    "steps": {
+      "userSetup": "创建用户",
+      "connection": "连接与测试",
+      "permissionCheck": "检查权限",
+      "collection": "收集数据",
+      "reviewImport": "审核与导入"
+    },
+    "stepDescriptions": {
+      "userSetup": "创建收集器用于读取元数据的专用 Oracle 用户。仅读取系统视图，绝不读取应用程序数据。",
+      "connection": "验证收集器能否使用上一步创建的用户连接到源 Oracle 数据库。",
+      "permissionCheck": "确认收集器用户可以读取元数据收集所需的所有系统视图。",
+      "collection": "对源数据库运行只读元数据收集。这可能需要几分钟。",
+      "reviewImport": "查看收集到的实例并将其导入迁移清单。"
+    },
+    "startButton": "启动 Oracle 收集器",
+    "startButtonExisting": "从 Oracle 数据库收集",
+    "separator": "或",
+    "startDescription": "通过直接连接到您的 Oracle 数据库，自动收集数据库元数据。",
+    "userSetup": {
+      "infoAlert": "为 Oracle 数据收集器创建专用数据库用户。此用户需要对系统视图具有只读访问权限以进行元数据收集。",
+      "connectionDetailsHeader": "Oracle 数据库连接",
+      "connectionDetailsDescription": "输入将创建收集器用户的源 Oracle 数据库的连接详情。",
+      "hostLabel": "主机",
+      "hostDescription": "Oracle 数据库服务器的主机名或 IP 地址。",
+      "portLabel": "端口",
+      "portDescription": "Oracle 监听器端口（默认：1521）。",
+      "connectMethodLabel": "连接方式",
+      "serviceName": "服务名称",
+      "sid": "SID",
+      "serviceNameLabel": "服务名称",
+      "serviceNameDescription": "用于连接数据库的 Oracle 服务名称。",
+      "sidLabel": "SID",
+      "sidDescription": "数据库实例的 Oracle 系统标识符 (SID)。",
+      "creationMethodHeader": "收集器用户设置",
+      "creationMethodDescription": "将创建一个具有只读权限的专用 Oracle 用户用于元数据收集。请选择创建此用户的方式。",
+      "creationMethodLabel": "创建方式",
+      "creationMethodFieldDescription": "选择创建收集器用户的方式。",
+      "methodScript": "显示 SQL 脚本（手动）",
+      "methodScriptDescription": "生成一个 SQL 脚本。将其复制并以 DBA 身份在 SQL*Plus 或 SQL Developer 中手动执行。",
+      "methodAutomatic": "自动执行",
+      "methodAutomaticDescription": "在下方提供现有 DBA 凭据，工具将自动连接并创建用户。",
+      "collectorUsernameLabel": "收集器用户名",
+      "collectorUsernameDescription": "将为数据收集创建的新 Oracle 用户。此用户将拥有对系统视图的只读访问权限。",
+      "collectorPasswordLabel": "收集器密码",
+      "collectorPasswordDescription": "新收集器用户的密码。必须满足 Oracle 密码策略要求。",
+      "generateScript": "生成脚本",
+      "copyScript": "复制脚本",
+      "scriptCopied": "已复制！",
+      "dbaCredentialsHeader": "DBA 凭据",
+      "dbaCredentialsDescription": "需要具有 DBA 权限的现有 Oracle 用户（如 SYS、SYSTEM）来创建收集器用户。",
+      "dbaUsernameLabel": "DBA 用户名",
+      "dbaUsernameDescription": "具有 CREATE USER 和 GRANT 权限的现有 Oracle 用户（如 SYSTEM）。",
+      "dbaPasswordLabel": "DBA 密码",
+      "dbaPasswordDescription": "上述 DBA 用户的密码。",
+      "userScopeLabel": "用户范围",
+      "userScopeDescription": "选择创建本地 PDB 用户还是可访问所有 PDB 的 CDB 公共用户。",
+      "scopePdb": "PDB 本地用户",
+      "scopePdbDescription": "在单个 PDB 中创建用户。服务名称必须指向目标 PDB。",
+      "scopeCdb": "CDB 公共用户（C## 前缀）",
+      "scopeCdbDescription": "在 CDB 根中创建公共用户，可访问所有 PDB。适用于多 PDB 环境。",
+      "cdbUsernamePreview": "用户将创建为：{{username}}",
+      "cdbWarningPdb": "上方的服务名称必须指向 PDB（如 FREEPDB1），而非 CDB 根（如 FREE）。如需在 CDB 根中创建用户，请切换到 CDB 公共用户模式。",
+      "cdbInfoCdb": "服务名称必须指向 CDB 根（如 FREE），而非 PDB。公共用户将可从所有 PDB 访问。",
+      "executeProvision": "创建用户",
+      "provisionSuccess": "用户 {{username}} 创建成功。",
+      "provisionFailed": "用户创建失败",
+      "setupCompleteSuccess": "用户设置完成。选择「下一步」继续。",
+      "setupIncompleteError": "请在继续之前完成用户设置。请先生成脚本或创建用户。",
+      "setupIncompleteHint": "请生成 SQL 脚本或自动创建用户后再进行下一步。",
+      "validationRequired": "此字段为必填项。",
+      "validationHostRequired": "主机为必填项",
+      "validationServiceRequired": "服务名称 / SID 为必填项",
+      "validationPasswordRequired": "收集器密码为必填项",
+      "validationDbaUsernameRequired": "DBA 用户名为必填项",
+      "validationDbaPasswordRequired": "DBA 密码为必填项"
+    },
+    "connection": {
+      "detailsHeader": "连接详情",
+      "configHeader": "配置",
+      "oracleVersionLabel": "Oracle 版本",
+      "version12c": "Oracle 12c 或更高版本",
+      "version11g": "Oracle 11g",
+      "usernameLabel": "用户名",
+      "passwordLabel": "密码",
+      "skipPdbDiscovery": "跳过 PDB 发现（适用于非 CDB 环境）",
+      "testConnection": "测试连接",
+      "testSuccess": "连接成功。您可以继续下一步。",
+      "testFailed": "连接测试失败",
+      "testFailedGeneric": "无法连接到 Oracle 数据库。请检查您的连接详情和凭据。",
+      "setupCompleteSuccess": "连接测试通过。选择「下一步」继续。",
+      "setupIncompleteError": "在继续之前测试连接。先选择「测试连接」。",
+      "setupIncompleteHint": "请测试连接以验证您的设置后再进行下一步。"
+    },
+    "permissionCheck": {
+      "noConnection": "未配置连接。返回并配置连接。",
+      "checking": "正在检查权限...",
+      "errorHeader": "权限检查失败",
+      "environmentHeader": "环境信息",
+      "version": "Oracle 版本",
+      "instanceName": "实例名称",
+      "hostName": "主机名",
+      "databaseName": "数据库名称",
+      "cdb": "容器数据库 (CDB)",
+      "rac": "Real Application Clusters (RAC)",
+      "awr": "自动工作负载存储库 (AWR)",
+      "pdbs": "可插拔数据库",
+      "permissionsHeader": "权限",
+      "viewColumn": "视图 / 表",
+      "requiredColumn": "必需",
+      "statusColumn": "状态",
+      "allGranted": "所有权限均已授予。您可以继续数据收集。",
+      "optionalMissing": "{{count}} 个可选权限未授予。收集将继续但数据有限。",
+      "requiredMissing": "缺少必要权限",
+      "requiredMissingMessage": "{{count}} 个必要权限未授予。请授予所需权限后重试。"
+    },
+    "collection": {
+      "progressLabel": "数据收集进度",
+      "progressDescription": "{{phase}} — {{target}}",
+      "progressInfo": "已完成 {{progress}}%",
+      "completeSuccess": "数据收集已成功完成。",
+      "completeWithWarnings": "收集完成但有警告",
+      "completeWithWarningsMessage": "收集完成，但遇到了 {{errorCount}} 个错误。",
+      "failed": "收集失败",
+      "failedMessage": "数据收集遇到致命错误。请检查连接设置并重试。",
+      "errorsHeader": "错误",
+      "connectionColumn": "连接",
+      "errorCodeColumn": "错误代码",
+      "errorMessageColumn": "消息"
+    },
+    "review": {
+      "collectedDataHeader": "已收集数据",
+      "clusterNameColumn": "集群名称",
+      "dbIdentifierColumn": "数据库标识符",
+      "versionColumn": "版本",
+      "editionColumn": "版本类型",
+      "clusterNameTip": "您可以在导入前编辑每条记录的集群名称。此值用于按主机或集群对数据库进行分组。",
+      "importSettingsHeader": "导入设置",
+      "targetRegionLabel": "目标 AWS 区域",
+      "selectRegion": "选择区域",
+      "totalRecords": "总记录数",
+      "targetRegion": "目标区域",
+      "importInfo": "导入操作将把收集的数据作为新的 CSV 修订版本上传到发现清单。导入后您可以查看和编辑数据。",
+      "importButton": "导入到发现清单",
+      "importSuccess": "导入成功",
+      "importSuccessMessage": "收集的数据已成功导入到发现清单。",
+      "importError": "导入收集数据失败",
+      "collectAgain": "重新收集",
+      "downloadCsv": "下载 CSV",
+      "loadingData": "正在加载收集数据...",
+      "loadError": "加载收集数据失败",
+      "noData": "未收集到任何数据。"
+    }
+  },
+  "fields": {
+    "dbIdentifier": {
+      "label": "数据库标识符",
+      "description": "数据库的唯一标识符：数据库名称；对于 PDB，使用下划线连接 CDB 名称和 PDB 名称（例如 ORCLCDB_PDB1）。由于 DataPump 转储文件以其命名，只能使用字母、数字、点、下划线和连字符；斜杠（ORCLCDB/PDB1）会在导入时替换为下划线。"
+    },
+    "clusterName": {
+      "label": "集群名称",
+      "description": "数据库实例所在的集群或主机名称。"
+    },
+    "cdbName": {
+      "label": "CDB 名称",
+      "description": "容器数据库 (CDB) 名称。如果数据库不是多租户容器，请留空。"
+    },
+    "sourceServiceName": {
+      "label": "源服务名称",
+      "description": "生成的 DMS 源终端节点所连接的 Oracle 服务名称（容器数据库时为 PDB 名称）。Discovery 会填入数据库名称；重命名数据库标识符时不会改变。留空则使用数据库标识符。更改后无需重新评估。"
+    },
+    "migrationSchemas": {
+      "label": "迁移架构",
+      "description": "要迁移的应用程序架构所有者。由发现流程收集（不含系统架构）。它们决定 DataPump 导出的筛选范围以及行数和校验和验证，因此不能用数据库标识符代替。"
+    },
+    "dbEngineVersion": {
+      "label": "数据库引擎版本",
+      "description": "数据库引擎的完整版本字符串（例如 19.0.0.0.0）。"
+    },
+    "dbEngineEdition": {
+      "label": "数据库引擎版本类型",
+      "description": "数据库引擎的版本类型，例如企业版或标准版 2。"
+    },
+    "isRacCluster": {
+      "label": "是否为 RAC 集群",
+      "description": "此数据库是否属于 Oracle Real Application Clusters (RAC) 部署。"
+    },
+    "nodeCount": {
+      "label": "节点数量",
+      "description": "集群中的节点总数。对于非 RAC 数据库，通常为 1。"
+    },
+    "pdbCount": {
+      "label": "PDB 总数",
+      "description": "容器数据库中的可插拔数据库 (PDB) 数量。"
+    },
+    "sgaPgaTotalGb": {
+      "label": "SGA + PGA 总计 (GB)",
+      "description": "系统全局区域和程序全局区域的内存分配总和，单位为 GB。"
+    },
+    "storageAllocatedGb": {
+      "label": "已分配存储 (GB)",
+      "description": "分配给数据库的磁盘存储总量，单位为 GB。"
+    },
+    "storageUsedGb": {
+      "label": "已使用存储 (GB)",
+      "description": "数据库实际使用的磁盘存储量，单位为 GB。"
+    },
+    "tableCount": {
+      "label": "表数量",
+      "description": "数据库中的表总数。"
+    },
+    "viewCount": {
+      "label": "视图数量",
+      "description": "数据库中定义的视图总数。"
+    },
+    "indexCount": {
+      "label": "索引数量",
+      "description": "所有表中的索引总数。"
+    },
+    "storedProcCount": {
+      "label": "存储过程数量",
+      "description": "数据库中的存储过程数量。"
+    },
+    "functionCount": {
+      "label": "函数数量",
+      "description": "数据库中用户定义函数的数量。"
+    },
+    "triggerCount": {
+      "label": "触发器数量",
+      "description": "数据库触发器的数量。"
+    },
+    "trustworthyProperty": {
+      "label": "Trustworthy 属性",
+      "description": "TRUSTWORTHY 数据库属性是否已启用。未设置时通常为「无」。"
+    },
+    "tablesWithoutPk": {
+      "label": "无主键的表",
+      "description": "未定义主键的表数量。"
+    },
+    "tablesWithoutKeyCount": {
+      "label": "没有 PK 或 UK 的表数",
+      "description": "既没有主键、也没有基于 NOT NULL 列的唯一索引的表的数量。留空表示未收集。"
+    },
+    "tablesWithoutKey": {
+      "label": "没有 PK 或 UK 的表（列表）",
+      "description": "上面统计的表（OWNER.TABLE）。"
+    },
+    "dmsUnsupportedTypeTableCount": {
+      "label": "含 DMS 不支持类型的表数",
+      "description": "含有 AWS DMS 不复制的类型（BFILE、ROWID、UROWID、ANYDATA、REF 或用户定义类型）列的表的数量。留空表示未收集。"
+    },
+    "dmsUnsupportedTypeTables": {
+      "label": "含 DMS 不支持类型的表（列表）",
+      "description": "上面统计的表，格式为 OWNER.TABLE。"
+    },
+    "featureUsage": {
+      "label": "功能使用情况",
+      "description": "正在使用的 Oracle 功能的逗号分隔列表（例如 Oracle Multitenant、Parallel SQL Query Execution）。"
+    },
+    "dbLinkCount": {
+      "label": "数据库链接数量",
+      "description": "已配置的数据库链接数量。"
+    },
+    "saPrivilegeCount": {
+      "label": "SA 权限数量",
+      "description": "拥有 SYSDBA / 系统管理员权限的用户或角色数量。"
+    },
+    "jobCount": {
+      "label": "计划任务数量",
+      "description": "数据库中的计划任务（DBMS_SCHEDULER 或 DBMS_JOB）数量。"
+    },
+    "biComponents": {
+      "label": "BI 组件",
+      "description": "正在使用的商业智能组件的逗号分隔列表（例如 Oracle BI Publisher）。如果不适用，请输入「无」。"
+    },
+    "haSetup": {
+      "label": "HA 配置",
+      "description": "高可用性配置，例如 Data Guard 或 Active Data Guard。如果未配置，请输入「无」。"
+    },
+    "eeFeatureUsage": {
+      "label": "企业版功能使用情况",
+      "description": "正在使用的企业版特定功能的逗号分隔列表（例如 Real Application Clusters、Partitioning）。"
+    },
+    "clusterVcpuCount": {
+      "label": "集群 vCPU 数量",
+      "description": "集群中所有节点的虚拟 CPU 总数。"
+    },
+    "clusterTotalMemoryGb": {
+      "label": "集群总内存 (GB)",
+      "description": "所有集群节点的物理内存总量，单位为 GB。"
+    },
+    "clusterFreeMemoryGb": {
+      "label": "集群可用内存 (GB)",
+      "description": "所有集群节点的可用（空闲）内存总量，单位为 GB。"
+    },
+    "clusterTotalStorageGb": {
+      "label": "集群总存储 (GB)",
+      "description": "所有集群节点的存储容量总量，单位为 GB。"
+    },
+    "clusterCpuAvgP99": {
+      "label": "CPU 平均值 — 第 99 百分位",
+      "description": "集群级别第 99 百分位的平均 vCPU 用量。"
+    },
+    "clusterCpuMaxP90": {
+      "label": "CPU 最大值 — 第 90 百分位",
+      "description": "集群级别第 90 百分位的最大 vCPU 用量。"
+    },
+    "clusterIopsAvgP99": {
+      "label": "IOPS 平均值 — 第 99 百分位",
+      "description": "集群级别第 99 百分位的平均每秒 I/O 操作数。"
+    },
+    "clusterIopsMaxP50": {
+      "label": "IOPS 最大值 — 第 50 百分位",
+      "description": "集群级别第 50 百分位的最大每秒 I/O 操作数。"
+    },
+    "clusterThroughputAvgP99": {
+      "label": "吞吐量平均值 — 第 99 百分位 (MB/s)",
+      "description": "集群级别第 99 百分位的平均数据吞吐量，单位为 MB/s。"
+    },
+    "clusterThroughputMaxP50": {
+      "label": "吞吐量最大值 — 第 50 百分位 (MB/s)",
+      "description": "集群级别第 50 百分位的最大数据吞吐量，单位为 MB/s。"
+    },
+    "clusterNetThroughputAvg": {
+      "label": "网络吞吐量平均值 (MB/s)",
+      "description": "集群级别的平均网络吞吐量，单位为 MB/s。"
+    },
+    "clusterNetThroughputMax": {
+      "label": "网络吞吐量最大值 (MB/s)",
+      "description": "集群级别的最大网络吞吐量，单位为 MB/s。"
+    },
+    "dbCpuAvgP99": {
+      "label": "CPU 平均值 — 第 99 百分位",
+      "description": "数据库级别第 99 百分位的平均 vCPU 用量。可选。"
+    },
+    "dbCpuMaxP90": {
+      "label": "CPU 最大值 — 第 90 百分位",
+      "description": "数据库级别第 90 百分位的最大 vCPU 用量。可选。"
+    },
+    "dbIopsAvgP99": {
+      "label": "IOPS 平均值 — 第 99 百分位",
+      "description": "数据库级别第 99 百分位的平均每秒 I/O 操作数。可选。"
+    },
+    "dbIopsMaxP50": {
+      "label": "IOPS 最大值 — 第 50 百分位",
+      "description": "数据库级别第 50 百分位的最大每秒 I/O 操作数。可选。"
+    },
+    "dbThroughputAvgP99": {
+      "label": "吞吐量平均值 — 第 99 百分位 (MB/s)",
+      "description": "数据库级别第 99 百分位的平均数据吞吐量，单位为 MB/s。可选。"
+    },
+    "dbThroughputMaxP50": {
+      "label": "吞吐量最大值 — 第 50 百分位 (MB/s)",
+      "description": "数据库级别第 50 百分位的最大数据吞吐量，单位为 MB/s。可选。"
+    },
+    "dbRedoRateAvgP99": {
+      "label": "重做日志速率平均值 — 第 99 百分位 (MB/s)",
+      "description": "第 99 百分位的平均重做日志生成速率，单位为 MB/s。"
+    },
+    "dbRedoRateMaxP50": {
+      "label": "重做日志速率最大值 — 第 50 百分位 (MB/s)",
+      "description": "第 50 百分位的最大重做日志生成速率，单位为 MB/s。"
+    },
+    "isIsvCotsApplication": {
+      "label": "ISV / COTS 应用程序",
+      "description": "此数据库是否被独立软件供应商 (ISV) 或商用现成 (COTS) 应用程序使用？"
+    },
+    "isCompatibleWithMinimumVersion": {
+      "label": "兼容最低版本",
+      "description": "应用程序是否兼容目标平台上支持的最低数据库引擎版本？"
+    },
+    "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+      "label": "COTS 应用程序兼容最低支持版本",
+      "description": "如果这是 COTS 应用程序，它是否已通过目标数据库引擎最低支持版本的认证？"
+    },
+    "osLevelAccessRequired": {
+      "label": "需要操作系统级别访问",
+      "description": "应用程序或 DBA 工作流是否需要直接访问数据库主机的操作系统？"
+    },
+    "systemAccessRequired": {
+      "label": "需要 SYSTEM 访问权限",
+      "description": "应用程序是否需要 SYSDBA 或 SYSTEM 级别的数据库权限？"
+    },
+    "preferLicenseIncluded": {
+      "label": "首选许可证包含模式",
+      "description": "目标部署是否应使用许可证包含定价模式，而非自带许可证 (BYOL)？"
+    },
+    "optimiseForLicense": {
+      "label": "许可证优化",
+      "description": "评估是否应针对许可证成本降低来优化目标建议？"
+    },
+    "isReadReplicaRequired": {
+      "label": "需要只读副本",
+      "description": "应用程序是否需要目标平台上的只读副本功能？"
+    },
+    "readReplicaCount": {
+      "label": "只读副本实例数量",
+      "description": "需要的只读副本实例数量 (1-100)。当不需要只读副本时禁用并设置为 0。"
+    },
+    "preferEnterpriseEdition": {
+      "label": "首选企业版",
+      "description": "目标部署是否应使用企业版等效的服务层级？"
+    },
+    "minimalCutoverDowntimeRequired": {
+      "label": "需要最短切换停机时间",
+      "description": "迁移期间是否需要最短的切换停机时间？"
+    },
+    "preferGoldenGate": {
+      "label": "首选 GoldenGate",
+      "description": "Oracle GoldenGate 是否为首选的迁移复制方式？"
+    },
+    "requireMultiAZ": {
+      "label": "需要多可用区",
+      "description": "是否需要多可用区部署以实现高可用性？"
+    },
+    "targetAWSRegion": {
+      "label": "目标 AWS 区域",
+      "description": "数据库将迁移到的 AWS 区域（例如 ap-southeast-2、us-east-1）。",
+      "notEnabled": "未为此账户启用（选择加入区域）",
+      "unknownRegion": "无法识别的区域"
+    },
+    "targetVpcCidr": {
+      "label": "目标 VPC CIDR",
+      "description": "生成的 IaC 所创建的目标 VPC 的 CIDR（例如 10.50.0.0/16）。数据迁移设置首次列出此数据库时采用此范围，除非其他迁移已为同一目标设置了范围，此时采用其已部署的 VPC 保留的该范围；之后请在那里更改。留空时，MAT 会在那里建议一个范围。请选择不与本地网络、MAT 的网络或将与此 VPC 连接的其他目标 VPC 重叠的范围（参见生成的 README）。更改无需重新评估。",
+      "invalid": "请输入主机部分为 0 的私有 IPv4 网络 CIDR（/16 至 /21）（例如 10.50.0.0/16）。"
+    },
+    "environment": {
+      "label": "环境",
+      "description": "此数据库部署在生产环境还是非生产环境？（可选）"
+    },
+    "tags": {
+      "label": "标签",
+      "description": "用于分类的逗号分隔标签。标签不影响评估或重新评估。"
+    },
+    "included": {
+      "label": "已包含",
+      "description": "此数据库是否包含在评估和 IaC 生成中。关闭以排除。"
+    },
+    "assessmentStatus": {
+      "label": "评估状态",
+      "description": "迁移评估的当前状态（例如成功、失败）。"
+    },
+    "assessmentErrorCode": {
+      "label": "错误代码",
+      "description": "标识评估失败原因的机器可读错误代码（例如 VERSION_UPGRADE_COTS_VERSION_INCOMPATIBLE）。"
+    },
+    "assessmentStatusReason": {
+      "label": "评估状态原因",
+      "description": "评估失败原因的可读说明。"
+    },
+    "assessmentEventTrail": {
+      "label": "评估事件追踪",
+      "description": "评估过程中的评估决策和事件日志。"
+    },
+    "recTargetPlatform": {
+      "label": "推荐目标平台",
+      "description": "推荐的 AWS 目标平台（例如 rds-li、rds-byol、rds-custom、ec2）。"
+    },
+    "recTargetVersion": {
+      "label": "推荐目标版本",
+      "description": "推荐的目标 Oracle 数据库版本。"
+    },
+    "recIsUpgradeRequired": {
+      "label": "需要升级",
+      "description": "迁移是否需要进行版本升级。"
+    },
+    "recUpgradeNotes": {
+      "label": "升级备注",
+      "description": "关于版本升级建议的备注。"
+    },
+    "recEdition": {
+      "label": "推荐版本类型",
+      "description": "推荐的 Oracle 版本类型（enterprise-edition 或 standard-edition）。"
+    },
+    "recMigrationStrategy": {
+      "label": "迁移策略",
+      "description": "推荐的迁移策略（例如 oracle-data-pump、xtts、oracle-data-pump-and-aws-dms）。"
+    },
+    "recInstanceType": {
+      "label": "推荐实例类型",
+      "description": "评估推荐的 AWS RDS 实例类型。"
+    },
+    "recReadReplicaInstanceType": {
+      "label": "只读副本实例类型",
+      "description": "为只读副本实例推荐的实例类型 (派生为主实例系列的 xlarge 规格；可覆盖以指定特定类型)。"
+    },
+    "recReadReplicaCount": {
+      "label": "只读副本实例数量",
+      "description": "计入成本的只读副本实例数量 (覆盖以更改；不需要只读副本时为 0)。"
+    },
+    "recInstanceVcpu": {
+      "label": "推荐实例 vCPU",
+      "description": "推荐实例的 vCPU 数量。"
+    },
+    "recInstanceMemoryGib": {
+      "label": "推荐实例内存 (GiB)",
+      "description": "推荐实例的内存，单位为 GiB。"
+    },
+    "recPricingYearlyUSD": {
+      "label": "按需年费用 (USD)",
+      "description": "使用按需定价的推荐实例年度费用（美元）。"
+    },
+    "recPricingRi1yrFullUpfrontYearlyUSD": {
+      "label": "RI 1年全额预付年费用 (USD)",
+      "description": "1年预留实例全额预付时推荐实例的年度费用（美元）。"
+    },
+    "recPricingRi3yrFullUpfrontYearlyUSD": {
+      "label": "RI 3年全额预付年费用 (USD)",
+      "description": "3年预留实例全额预付时推荐实例的年度费用（美元）。"
+    },
+    "recPricingRi3yrPartialUpfrontYearlyUSD": {
+      "label": "RI 3年部分预付年费用 (USD)",
+      "description": "3年预留实例部分预付时推荐实例的年度费用（美元）。"
+    },
+    "recPricingRi3yrPartialUpfrontRecurringYearlyUSD": {
+      "label": "RI 3年部分预付每月支付年费用 (USD)",
+      "description": "3年预留实例部分预付时每月支付的年度费用（美元），不含预付款项。"
+    },
+    "recPricingSavingsPlan1yrYearlyUSD": {
+      "label": "Savings Plan 1年年度费用 (USD)",
+      "description": "使用 1 年、无预付款的 RDS Database Savings Plan 时推荐实例的年度费用（美元）。该 Savings Plan 仅对实例（计算）价格打折；存储和单独计费的 SQL Server 许可证按需费率另行叠加。仅对非捆绑（unbundled）实例显示（包含许可证的捆绑实例不符合条件）。"
+    },
+    "recStorageYearlyUSD": {
+      "label": "存储年费用 (USD)",
+      "description": "包含预配置 IOPS 和吞吐量费用的预估年度存储费用（美元）。"
+    },
+    "recLicenseYearlyUSD": {
+      "label": "年度许可证成本（USD）",
+      "description": "非捆绑 SQL Server 实例（单独计费的 Windows 操作系统和 SQL Server 许可证）的预计年度许可证成本（USD）。已包含在每个按需 / RI / Savings Plan 年度总额中。"
+    },
+    "recUnbundledLicensing": {
+      "label": "非捆绑许可",
+      "description": "推荐的 SQL Server 实例是否使用非捆绑许可（SQL Server 和 Windows 操作系统许可证按 vCPU 小时单独计费，而非计入实例每小时费率）。"
+    },
+    "recSourceLaborYearlyUSD": {
+      "label": "源端年人工成本 (USD)",
+      "description": "由 DBC 多源计算器估算的、在当前源平台上运行此数据库的年度数据库运维人工成本 (USD)。仅当 MAT 部署在 AWS 上时可用。"
+    },
+    "recTargetLaborYearlyUSD": {
+      "label": "目标端年人工成本 (USD)",
+      "description": "由 DBC 多源计算器估算的、运行推荐 AWS 目标（最接近的 RDS 等效项）的年度数据库运维人工成本 (USD)。仅当 MAT 部署在 AWS 上时可用。"
+    },
+    "recStorageType": {
+      "label": "推荐存储类型",
+      "description": "推荐的 EBS 存储类型（gp3、gp2、io1 或 io2）。"
+    },
+    "recStorageSizeGB": {
+      "label": "推荐存储大小 (GB)",
+      "description": "推荐的存储大小（GB）。"
+    },
+    "recStorageIOPS": {
+      "label": "推荐 IOPS",
+      "description": "存储卷的推荐预配置 IOPS。"
+    },
+    "recStorageThroughputMiBps": {
+      "label": "推荐吞吐量 (MiB/s)",
+      "description": "存储卷的推荐预配置吞吐量（MiB/s）。"
+    },
+    "recStorageVolumeCount": {
+      "label": "推荐卷数量",
+      "description": "RDS 存储卷的数量。"
+    },
+    "recStoragePerVolumeGiB": {
+      "label": "推荐每卷大小 (GiB)",
+      "description": "使用多卷布局时的每卷存储大小（GiB）。"
+    },
+    "recRequireMultiAZ": {
+      "label": "需要多可用区",
+      "description": "是否需要多可用区部署以实现高可用性。"
+    },
+    "sqlserver": {
+      "serverName": {
+        "label": "服务器名称",
+        "description": "SQL Server 实例的名称。"
+      },
+      "currentEdition": {
+        "label": "当前版本",
+        "description": "SQL Server 当前版本（例如 Enterprise、Standard）。"
+      },
+      "currentVersion": {
+        "label": "当前版本号",
+        "description": "SQL Server 完整版本字符串。"
+      },
+      "editionShort": {
+        "label": "版本简称",
+        "description": "SQL Server 版本简称（SE、EE、EX、DE）。"
+      },
+      "majorVersion": {
+        "label": "主要版本",
+        "description": "SQL Server 主版本号。"
+      },
+      "replication": {
+        "label": "复制",
+        "description": "SQL Server 复制是否已启用。"
+      },
+      "heterogeneousLinkedServer": {
+        "label": "异构链接服务器",
+        "description": "是否已配置异构链接服务器。"
+      },
+      "databaseLogShipping": {
+        "label": "数据库日志传送",
+        "description": "数据库日志传送是否已启用。"
+      },
+      "filestream": {
+        "label": "FILESTREAM",
+        "description": "FILESTREAM 功能是否已启用。"
+      },
+      "resourceGovernor": {
+        "label": "资源调控器",
+        "description": "资源调控器是否已启用。"
+      },
+      "serviceBrokerEndpoints": {
+        "label": "Service Broker 端点",
+        "description": "是否已配置 Service Broker 端点。"
+      },
+      "polyBase": {
+        "label": "PolyBase",
+        "description": "PolyBase 功能是否已启用。"
+      },
+      "fileTable": {
+        "label": "File Table",
+        "description": "File Table 功能是否已启用。"
+      },
+      "stretchDb": {
+        "label": "Stretch DB",
+        "description": "Stretch Database 功能是否已启用。"
+      },
+      "clrEnabled": {
+        "label": "CLR 已启用",
+        "description": "CLR 集成是否已启用（仅支持 2016 及更高版本）。"
+      },
+      "rAndMachineLearning": {
+        "label": "R 与机器学习",
+        "description": "R 和机器学习服务是否已启用。"
+      },
+      "dataQualityServices": {
+        "label": "数据质量服务",
+        "description": "数据质量服务是否已启用。"
+      },
+      "enterpriseLevelFeatureUsed": {
+        "label": "已使用企业版功能",
+        "description": "正在使用的企业级功能。"
+      },
+      "dbCount": {
+        "label": "数据库数量",
+        "description": "此服务器上的数据库数量。"
+      },
+      "totalDbSizeGb": {
+        "label": "数据库总大小 (GB)",
+        "description": "数据库总大小，单位为 GB。"
+      },
+      "totalStorageGb": {
+        "label": "总存储 (GB)",
+        "description": "总存储空间，单位为 GB。"
+      },
+      "alwaysOnAgEnabled": {
+        "label": "Always On AG 已启用",
+        "description": "Always On 可用性组是否已启用。"
+      },
+      "alwaysOnFciEnabled": {
+        "label": "Always On FCI 已启用",
+        "description": "Always On 故障转移群集实例是否已启用。"
+      },
+      "serverRoleDesc": {
+        "label": "服务器角色",
+        "description": "服务器角色描述。"
+      },
+      "readOnlyReplica": {
+        "label": "只读副本",
+        "description": "是否已配置只读副本。"
+      },
+      "rdsCompatible": {
+        "label": "兼容 RDS",
+        "description": "是否兼容 Amazon RDS。"
+      },
+      "rdsCustomCompatible": {
+        "label": "兼容 RDS Custom",
+        "description": "是否兼容 Amazon RDS Custom。"
+      },
+      "ec2Compatible": {
+        "label": "兼容 EC2",
+        "description": "是否兼容 Amazon EC2。"
+      },
+      "logicalCpuCount": {
+        "label": "逻辑 CPU 数量",
+        "description": "逻辑 CPU 数量。"
+      },
+      "maxMemorySettingsGb": {
+        "label": "最大内存设置 (GB)",
+        "description": "最大内存设置，单位为 GB。"
+      },
+      "cpuPressureUtilization": {
+        "label": "CPU 压力利用率 (%)",
+        "description": "CPU 压力利用率百分比。"
+      },
+      "cpu95Percentile": {
+        "label": "CPU 第 95 百分位",
+        "description": "第 95 百分位的 CPU 使用率。"
+      },
+      "totalCpuUtilization": {
+        "label": "总 CPU 利用率 (%)",
+        "description": "总 CPU 利用率百分比。"
+      },
+      "serverMemoryUtilization": {
+        "label": "服务器内存利用率 (%)",
+        "description": "服务器内存利用率百分比。"
+      },
+      "maxTotalIops": {
+        "label": "最大总 IOPS",
+        "description": "最大总 IOPS。"
+      },
+      "maxThroughputMb": {
+        "label": "最大吞吐量 (MB)",
+        "description": "最大吞吐量，单位为 MB。"
+      },
+      "minTotalIops": {
+        "label": "最小总 IOPS",
+        "description": "最小总 IOPS。"
+      },
+      "avgTotalIops": {
+        "label": "平均总 IOPS",
+        "description": "平均总 IOPS。"
+      },
+      "avgThroughputMb": {
+        "label": "平均吞吐量 (MB)",
+        "description": "平均吞吐量，单位为 MB。"
+      },
+      "isCOTSApplication": {
+        "label": "COTS 应用程序",
+        "description": "这是否为商用现成 (COTS) 应用程序？"
+      },
+      "isCompatibleWithMinimumVersion": {
+        "label": "兼容最低版本",
+        "description": "应用程序是否兼容最低支持的 SQL Server 版本？"
+      },
+      "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+        "label": "COTS 兼容最低版本",
+        "description": "COTS 应用程序是否兼容最低支持版本？"
+      },
+      "osLevelAccessRequired": {
+        "label": "需要操作系统级别访问",
+        "description": "应用程序是否需要操作系统级别访问？"
+      },
+      "systemAccessRequired": {
+        "label": "需要系统级别访问",
+        "description": "是否需要系统级别访问（sysadmin）？"
+      },
+      "softwareAssuranceAvailable": {
+        "label": "软件保障可用",
+        "description": "此许可证是否可用 Microsoft 软件保障？"
+      },
+      "isReadReplicaRequired": {
+        "label": "需要只读副本",
+        "description": "是否需要只读副本？"
+      },
+      "isRebuildingIndexesOnlineRequired": {
+        "label": "需要联机重建索引",
+        "description": "是否需要联机重建索引？"
+      },
+      "isUpgradeTo2019OrNewerPlanned": {
+        "label": "计划升级到 2019 或更高版本",
+        "description": "是否计划升级到 SQL Server 2019 或更高版本？"
+      },
+      "minimalCutoverDowntimeRequired": {
+        "label": "需要最短切换停机时间",
+        "description": "迁移期间是否需要最短的切换停机时间？"
+      },
+      "migrationDatabases": {
+        "label": "要迁移的数据库",
+        "description": "此服务器上要迁移的用户数据库。发现步骤会列出所有用户数据库；请删除不迁移的数据库。名称中包含逗号的数据库会被排除：此列表无法容纳它们，因此 MAT 无法迁移它们。每个数据库都以此名称备份和还原。"
+      }
+    }
+  },
+  "fieldGroups": {
+    "databaseIdentification": {
+      "title": "数据库标识",
+      "description": "基本的数据库和集群标识信息。"
+    },
+    "engineClusterConfig": {
+      "title": "引擎和集群配置",
+      "description": "数据库引擎详情和集群拓扑。"
+    },
+    "memoryStorage": {
+      "title": "内存和存储",
+      "description": "内存分配和存储指标。"
+    },
+    "databaseObjects": {
+      "title": "数据库对象",
+      "description": "数据库对象和结构的数量。"
+    },
+    "databaseFeatures": {
+      "title": "数据库功能和组件",
+      "description": "功能使用情况、链接、权限和 BI 组件。"
+    },
+    "clusterResourceMetrics": {
+      "title": "集群资源指标",
+      "description": "集群资源分配汇总。"
+    },
+    "clusterCpuMetrics": {
+      "title": "集群 CPU 指标",
+      "description": "集群级别的 vCPU 用量百分位。"
+    },
+    "clusterIopsMetrics": {
+      "title": "集群 IOPS 指标",
+      "description": "集群级别的每秒 I/O 操作数百分位。"
+    },
+    "clusterThroughputMetrics": {
+      "title": "集群吞吐量指标",
+      "description": "集群级别的数据吞吐量百分位。"
+    },
+    "databaseCpuMetrics": {
+      "title": "数据库 CPU 指标",
+      "description": "数据库级别的 vCPU 用量百分位。"
+    },
+    "databaseIopsMetrics": {
+      "title": "数据库 IOPS 指标",
+      "description": "数据库级别的每秒 I/O 操作数百分位。"
+    },
+    "databaseThroughputMetrics": {
+      "title": "数据库吞吐量指标",
+      "description": "数据库级别的数据吞吐量百分位。"
+    },
+    "databaseRedoRateMetrics": {
+      "title": "数据库重做日志速率指标",
+      "description": "重做日志生成速率百分位。"
+    },
+    "questionnaire": {
+      "title": "调查问卷",
+      "description": "应用程序兼容性和部署偏好问题。"
+    },
+    "assessmentRecommendation": {
+      "title": "评估与建议",
+      "description": "评估状态和推荐配置。"
+    },
+    "tags": {
+      "title": "标签",
+      "description": "用户自定义的分类标签。标签不影响评估或重新评估。"
+    },
+    "sqlserver": {
+      "serverIdentification": {
+        "title": "服务器标识"
+      },
+      "engineInfo": {
+        "title": "引擎信息"
+      },
+      "features": {
+        "title": "功能特性"
+      },
+      "databaseScope": {
+        "title": "数据库范围"
+      },
+      "availability": {
+        "title": "高可用性"
+      },
+      "compatibility": {
+        "title": "兼容性"
+      },
+      "performance": {
+        "title": "性能指标"
+      }
+    }
+  }
+}

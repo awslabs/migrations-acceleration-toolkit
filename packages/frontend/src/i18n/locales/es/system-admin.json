@@ -1,0 +1,56 @@
+{
+  "pageTitle": "Sistema",
+  "pageDescription": "Gestione las tareas y la configuración administrativa del sistema",
+  "tabs": {
+    "credentials": "Gestionar credenciales",
+    "systemRoles": "Roles"
+  },
+  "credentials": {
+    "title": "Credenciales de Kiro CLI",
+    "description": "Introduzca su clave de API de Kiro para habilitar las funciones de IA. Genere una clave de API en app.kiro.dev.",
+    "noCredentials": "Aún no se ha configurado ninguna clave de API de Kiro.",
+    "apiKeyLabel": "Clave de API",
+    "apiKeyPlaceholder": "Introduzca su clave de API de Kiro",
+    "apiKeyDescription": "Pegue la clave de API generada en app.kiro.dev",
+    "saveButton": "Guardar clave de API",
+    "configured": "La clave de API está configurada",
+    "notConfigured": "La clave de API no está configurada",
+    "validationEmpty": "La clave de API no puede estar vacía"
+  },
+  "systemRoles": {
+    "title": "Roles del sistema",
+    "description": "Roles y permisos de toda la plataforma. Todos los roles excepto «Users» están definidos en el código y no son editables.",
+    "membersTitle": "Titulares de roles",
+    "membersHint": "Conceda o revoque un rol del sistema a un usuario. Un usuario sin rol del sistema puede recibir roles dentro de una migración concreta.",
+    "columns": {
+      "role": "Rol",
+      "description": "Propósito",
+      "permissions": "Permisos",
+      "holders": "Titulares",
+      "user": "Usuario"
+    },
+    "selectRole": "Elija un rol",
+    "selectUser": "Elija un usuario",
+    "grant": "Conceder rol",
+    "revoke": "Revocar",
+    "noRoles": "No se encontraron roles del sistema.",
+    "noMembers": "Ningún usuario tiene todavía un rol del sistema.",
+    "loadingRoles": "Cargando roles",
+    "loadingMembers": "Cargando titulares de roles",
+    "directoryPartial": "No se puede leer el directorio de usuarios, por lo que esta lista solo muestra usuarios que ya han iniciado sesión en MAT.",
+    "groupMappingsTitle": "Roles procedentes de grupos del proveedor de identidad",
+    "groupMapping": "Los miembros del grupo {{group}} tienen {{role}}. No puede revocar los roles asignados a través de un grupo.",
+    "everyone": "Todos",
+    "editPermissions": "Editar permisos",
+    "codeOwned": "Definido en el código",
+    "editHeader": "Permisos de «{{role}}»",
+    "editIntro": "Todo usuario que inicia sesión tiene el rol «{{role}}», por lo que estos permisos se aplican a todos los usuarios.",
+    "baselineHint": "Obligatorios para que todo usuario autenticado pueda crear su propia migración. Estos permisos no se pueden quitar.",
+    "permissionsPlaceholder": "Elegir permisos",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "alwaysGranted": "Concedidos siempre",
+    "addedPermissions": "Permisos adicionales",
+    "addedHint": "Los permisos seleccionados se aplican a todos los usuarios autenticados."
+  }
+}

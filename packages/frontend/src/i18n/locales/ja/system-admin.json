@@ -1,0 +1,56 @@
+{
+  "pageTitle": "システム",
+  "pageDescription": "システム全体の管理タスクと設定を管理します",
+  "tabs": {
+    "credentials": "認証情報の管理",
+    "systemRoles": "ロール"
+  },
+  "credentials": {
+    "title": "Kiro CLI 認証情報",
+    "description": "AI 機能を有効にするには Kiro API キーを入力してください。API キーは app.kiro.dev で生成します。",
+    "noCredentials": "Kiro API キーはまだ設定されていません。",
+    "apiKeyLabel": "API キー",
+    "apiKeyPlaceholder": "Kiro API キーを入力",
+    "apiKeyDescription": "app.kiro.dev で生成した API キーを貼り付けます",
+    "saveButton": "API キーを保存",
+    "configured": "API キーが設定されています",
+    "notConfigured": "API キーが設定されていません",
+    "validationEmpty": "API キーを空にすることはできません"
+  },
+  "systemRoles": {
+    "title": "システムロール",
+    "description": "プラットフォーム全体のロールと権限です。「Users」以外のすべてのロールはコードで定義されており、編集できません。",
+    "membersTitle": "ロール保有者",
+    "membersHint": "ユーザーにシステムロールを付与、または取り消します。システムロールを持たないユーザーには、個々の移行内でロールを付与できます。",
+    "columns": {
+      "role": "ロール",
+      "description": "目的",
+      "permissions": "権限",
+      "holders": "保有者",
+      "user": "ユーザー"
+    },
+    "selectRole": "ロールを選択",
+    "selectUser": "ユーザーを選択",
+    "grant": "ロールを付与",
+    "revoke": "取り消す",
+    "noRoles": "システムロールが見つかりません。",
+    "noMembers": "システムロールを保有するユーザーはまだいません。",
+    "loadingRoles": "ロールを読み込み中",
+    "loadingMembers": "ロール保有者を読み込み中",
+    "directoryPartial": "ユーザーディレクトリを読み取れないため、この一覧には MAT にサインインしたことのあるユーザーのみが表示されます。",
+    "groupMappingsTitle": "ID プロバイダーのグループによるロール",
+    "groupMapping": "{{group}} グループのメンバーは {{role}} を保有します。グループから割り当てられたロールは取り消せません。",
+    "everyone": "全員",
+    "editPermissions": "権限を編集",
+    "codeOwned": "コードで定義",
+    "editHeader": "「{{role}}」の権限",
+    "editIntro": "サインインしたすべてのユーザーが「{{role}}」ロールを保持するため、これらの権限は全ユーザーに適用されます。",
+    "baselineHint": "サインインしたすべてのユーザーが自分のマイグレーションを作成するために必須です。これらの権限は削除できません。",
+    "permissionsPlaceholder": "権限を選択",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "alwaysGranted": "常に付与",
+    "addedPermissions": "追加の権限",
+    "addedHint": "選択した権限は、サインインしたすべてのユーザーに適用されます。"
+  }
+}

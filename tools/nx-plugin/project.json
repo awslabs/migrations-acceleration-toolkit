@@ -1,0 +1,70 @@
+{
+  "name": "@mat/nx-plugin",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "tools/nx-plugin/src",
+  "projectType": "library",
+  "tags": [],
+  "metadata": {
+    "generator": "ts#nx-plugin",
+    "components": [
+      {
+        "generator": "ts#nx-generator",
+        "path": "src/ts-engine",
+        "name": "ts#engine"
+      }
+    ]
+  },
+  "targets": {
+    "build": {
+      "dependsOn": ["lint", "compile", "test", "package"]
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.lib.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "lint": {
+      "executor": "@nx/eslint:lint",
+      "cache": true,
+      "inputs": ["eslint"],
+      "configurations": {
+        "fix": {
+          "fix": true
+        },
+        "skip-lint": {
+          "force": true
+        }
+      },
+      "dependsOn": [
+        {
+          "projects": ["@mat/source"],
+          "target": "license-check"
+        }
+      ]
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "{workspaceRoot}/coverage/{projectRoot}"
+      }
+    },
+    "package": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/package"],
+      "options": {
+        "commands": [
+          "rm -rf ../../dist/{projectRoot}/package && tsc -p tsconfig.package.json",
+          "cp generators.json package.json README.md ../../dist/{projectRoot}/package/",
+          "cp src/ts-engine/schema.json src/ts-engine/schema.d.ts src/ts-engine/README.md ../../dist/{projectRoot}/package/src/ts-engine/",
+          "cp -r src/ts-engine/files ../../dist/{projectRoot}/package/src/ts-engine/"
+        ],
+        "cwd": "{projectRoot}",
+        "parallel": false
+      }
+    }
+  }
+}

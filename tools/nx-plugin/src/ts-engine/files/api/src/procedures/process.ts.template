@@ -1,0 +1,119 @@
+import { publicProcedure } from '../init.js';
+import { ensureTasksDir, getTaskFilePath } from '../utils/tasks-dir.js';
+import { TRPCError } from '@trpc/server';
+import { promises as fs } from 'fs';
+import { z } from 'zod';
+
+export const ProcessInputSchema = z.object({
+  input: z.object({
+    durationSeconds: z.number().min(1).describe('Number of seconds to process'),
+  }),
+  token: z.string().describe('Unique token identifying this task instance'),
+  callback: z.url().describe('Callback URL to call when task completes'),
+});
+
+export type IProcessInput = z.TypeOf<typeof ProcessInputSchema>;
+
+export const ProcessOutputSchema = z.object({
+  endTimestamp: z.iso
+    .datetime()
+    .describe('ISO timestamp when processing completed'),
+});
+
+export type IProcessOutput = z.TypeOf<typeof ProcessOutputSchema>;
+
+export const GetProcessStateInputSchema = z.object({
+  token: z.string().describe('Unique token identifying the task instance'),
+});
+
+export type IGetProcessStateInput = z.TypeOf<typeof GetProcessStateInputSchema>;
+
+export const ProcessTaskStateSchema = z.object({
+  startTimestamp: z.iso
+    .datetime()
+    .describe('ISO timestamp when processing started'),
+  endTimestamp: z.iso
+    .datetime()
+    .describe('ISO target timestamp when processing will complete'),
+  durationSeconds: z.number().describe('Number of seconds to process'),
+});
+
+export type IProcessTaskState = z.TypeOf<typeof ProcessTaskStateSchema>;
+
+export const processTask = publicProcedure
+  .input(ProcessInputSchema)
+  .mutation(async (opts) => {
+    const { input, token, callback } = opts.input;
+    const { durationSeconds } = input;
+
+    await ensureTasksDir();
+
+    const now = new Date();
+    const endDate = new Date(now.getTime() + durationSeconds * 1000);
+
+    const taskState: IProcessTaskState = {
+      startTimestamp: now.toISOString(),
+      endTimestamp: endDate.toISOString(),
+      durationSeconds,
+    };
+
+    const filePath = getTaskFilePath('process', token);
+    await fs.writeFile(filePath, JSON.stringify(taskState, null, 2), 'utf-8');
+
+    console.log(
+      `[ProcessTask] Started process task ${token}: ${durationSeconds}s`,
+    );
+
+    const interval = setInterval(async () => {
+      if (Date.now() >= endDate.getTime()) {
+        clearInterval(interval);
+
+        console.log(
+          `[ProcessTask] Complete for token ${token}, calling callback: ${callback}`,
+        );
+
+        try {
+          const response = await fetch(callback, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token,
+              status: 'success',
+              output: { endTimestamp: new Date().toISOString() },
+            }),
+          });
+
+          if (!response.ok) {
+            console.error(
+              `[ProcessTask] Callback failed for token ${token}: ${response.status}`,
+            );
+          }
+        } catch (error) {
+          console.error(
+            `[ProcessTask] Callback error for token ${token}:`,
+            error,
+          );
+        }
+      }
+    }, 1000);
+
+    return {};
+  });
+
+export const getProcessState = publicProcedure
+  .input(GetProcessStateInputSchema)
+  .output(ProcessTaskStateSchema)
+  .query(async (opts) => {
+    const { token } = opts.input;
+    const filePath = getTaskFilePath('process', token);
+
+    try {
+      const data = await fs.readFile(filePath, 'utf-8');
+      return JSON.parse(data) as IProcessTaskState;
+    } catch {
+      throw new TRPCError({
+        code: 'NOT_FOUND',
+        message: `Process task state not found for token: ${token}`,
+      });
+    }
+  });

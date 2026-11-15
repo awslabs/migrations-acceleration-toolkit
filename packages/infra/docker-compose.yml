@@ -1,0 +1,74 @@
+# docker-compose.yml — Local production-like serving of MAT containers.
+#
+# Builds and runs the same Docker images used in the AWS EC2 deployment,
+# allowing you to test a production build locally without deploying.
+#
+# Prerequisites:
+#   1. Build the workspace bundles first:
+#        pnpm nx run-many -t bundle --projects=@mat/frontend,@mat/backend,@mat/kiro-agent
+#      Or use the Nx serve target which handles this automatically:
+#        pnpm nx serve @mat/infra
+#
+# Usage (standalone):
+#   cd packages/infra
+#   docker compose up --build
+#
+# Access:
+#   Frontend: http://localhost:4200
+#   Backend API: http://localhost:2022/api/healthcheck
+#   Kiro Agent: http://localhost:8080/invocations/healthcheck
+
+services:
+  mat-platform:
+    build:
+      context: src/docker-image
+      dockerfile: Dockerfile.platform
+      additional_contexts:
+        workspace: ../..
+    container_name: mat-platform
+    ports:
+      - "2022:2022"
+      - "4200:4200"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - mat-data:/data/mat
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - MAT_DATA_DIR=/data/mat
+      - MAT_DOCKER_HOST=host.docker.internal
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:2022/api/healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  kiro-agent:
+    build:
+      context: src/docker-image
+      dockerfile: Dockerfile.kiro-agent
+      additional_contexts:
+        workspace: ../..
+    container_name: kiro-agent
+    ports:
+      - "8080:8080"
+      - "8088:8088"
+    # Read-only so the agent shares the backend's service token (written under
+    # $MAT_DATA_DIR on first boot) without being able to write platform state.
+    volumes:
+      - mat-data:/data/mat:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - MAT_DATA_DIR=/data/mat
+      - MAT_DOCKER_HOST=host.docker.internal
+    depends_on:
+      mat-platform:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mat-data:
+    driver: local

@@ -1,0 +1,30 @@
+{
+  "title": "리소스",
+  "description": "평가에서 발견된 리소스입니다.",
+  "allStatuses": "모든 상태",
+  "filterByStatus": "상태로 필터링",
+  "loading": "리소스를 불러오는 중...",
+  "noResources": "리소스 없음",
+  "noResourcesDescription": "평가를 실행하여 레지스트리를 채우세요.",
+  "columns": {
+    "resourceId": "리소스 ID",
+    "name": "이름",
+    "type": "유형",
+    "status": "상태",
+    "wave": "웨이브",
+    "userTags": "사용자 태그",
+    "migration": "마이그레이션",
+    "updated": "업데이트"
+  },
+  "editTags": {
+    "action": "태그 편집",
+    "heading": "{{name}}의 사용자 태그",
+    "description": "사용자 태그만 편집할 수 있습니다(엔진이 할당한 태그는 읽기 전용입니다). 사용자 태그는 대시보드를 만들 때 디멘션으로 사용할 수 있습니다.",
+    "save": "태그 저장"
+  },
+  "registryUnavailable": {
+    "heading": "레지스트리를 사용할 수 없습니다",
+    "description": "리소스 데이터를 읽을 수 없으므로 테이블과 대시보드가 비어 있습니다. 전체 오류는 백엔드 로그를 확인하세요.",
+    "recovery": "{{path}}를 삭제하면 레지스트리가 다시 생성되지만 리소스 기록과 사용자 태그는 복구할 수 없습니다."
+  }
+}

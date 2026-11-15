@@ -1,0 +1,23 @@
+FROM public.ecr.aws/docker/library/node:22.16-slim AS builder
+
+RUN npm install -g pnpm
+
+WORKDIR /app
+
+# Copy workspace config
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY nx.json tsconfig.base.json tsconfig.json ./
+
+# Copy source
+COPY packages ./packages
+COPY engines ./engines
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile
+
+# Build all bundle targets (excludes docker targets which require a daemon)
+RUN pnpm nx run-many -t bundle --all --output-style=stream
+
+# Export dist directory
+FROM scratch
+COPY --from=builder /app/dist /dist

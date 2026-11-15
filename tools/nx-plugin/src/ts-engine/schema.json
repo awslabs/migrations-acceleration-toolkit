@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/schema",
+  "$id": "ts#engine",
+  "title": "ts#engine",
+  "description": "Scaffold a MAT engine with tRPC API, Piral pilet, MCP server, and Docker container",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Engine name (kebab-case, e.g. 'database' or 'analytics')",
+      "x-priority": "important",
+      "x-prompt": "What is the name of your engine?",
+      "$default": {
+        "$source": "argv",
+        "index": 0
+      }
+    },
+    "directory": {
+      "type": "string",
+      "description": "Parent directory where the engine sub-packages are placed",
+      "default": "packages"
+    }
+  },
+  "required": ["name"]
+}

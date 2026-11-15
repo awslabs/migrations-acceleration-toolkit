@@ -1,0 +1,12 @@
+/**
+ * Tasks — shared component styles
+ */
+
+/* Keep the task-type icon and its label on one line even when the column
+ * is narrow, rather than wrapping the label under the icon. */
+.task-type-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}

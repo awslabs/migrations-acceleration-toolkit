@@ -1,0 +1,27 @@
+{
+  "workflow": {
+    "id": "nested-sample",
+    "name": "Nested Workflow Sample",
+    "description": "Demonstrates nested workflow execution via CallActivity. Calls the 'Add Numbers' child workflow to add 5 to the input, then adds 100 more with a regular task.",
+    "version": "1.0.0",
+    "inputSchema": {
+      "type": "object",
+      "required": ["number"],
+      "properties": {
+        "number": {
+          "type": "number",
+          "description": "Starting number. The workflow adds 5 (via nested workflow) then 100 (via task)."
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "result": {
+          "type": "number",
+          "description": "Final result: number + 5 + 100"
+        }
+      }
+    }
+  }
+}

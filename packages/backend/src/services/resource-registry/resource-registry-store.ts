@@ -1,0 +1,732 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import type Database from 'better-sqlite3';
+import type {
+  Dimension,
+  EventContext,
+  ProcessInventoryInput,
+  ResourceEventRow,
+  ResourceEventType,
+  ResourceRow,
+  SetWaveStatusInput,
+  TagMap,
+  TagResourceInput,
+  UntagResourceInput,
+} from '../../schema/resource-registry.js';
+import {
+  PLATFORM_DIMENSIONS,
+  type Metric,
+  type MetricDimension,
+  type MetricSeries,
+  type Widget,
+} from '../../schema/metrics.js';
+import { getRegistryDatabase, RegistryUnavailableError } from './db.js';
+import {
+  createDimensionIndex,
+  extractEngineTags,
+  flattenDimensionKey,
+  ingestEngineDimensions,
+} from './dimensions.js';
+import {
+  compileMetric,
+  dimensionKeysByOwnership,
+  resolveDimension,
+} from './metric-sql.js';
+import { executionScopeClause } from './dimension-sql.js';
+import { resolveTimeRange } from './time-range.js';
+import {
+  computeChanged,
+  projectRow,
+  stateFromRow,
+  type ProjectionInput,
+  type ResourceState,
+} from './projection.js';
+
+// Placeholder label for a grouped series/slice whose GroupBy dimension is null —
+// e.g. resources that carry no value for that dimension.
+const NO_VALUE_LABEL = '(no value)';
+
+/**
+ * The single write funnel for the registry: callers pass intent (an inventory
+ * batch, a tag set, a wave change) and the store diffs against current state,
+ * appends to `resource_events`, and updates `resources` in one transaction.
+ *
+ * better-sqlite3 is synchronous and transactions serialise, so concurrent
+ * writers to the same resource apply one-at-a-time and the `(occurred_at, seq)`
+ * staleness guard in the projection stays correct.
+ */
+export class ResourceRegistryStore {
+  private resolvedDb: Database.Database | undefined;
+  private readonly dimensionsByEngine = new Map<string, Dimension[]>();
+
+  constructor(db?: Database.Database) {
+    this.resolvedDb = db;
+  }
+
+  // Resolved on first use, not in the constructor: the store is constructed at
+  // module load, so resolving here would make an unmigratable registry stop the
+  // backend booting. Throws RegistryUnavailableError instead, at the point of use.
+  private get db(): Database.Database {
+    return (this.resolvedDb ??= getRegistryDatabase());
+  }
+
+  registerEngineDimensions(engineName: string, dimensions: Dimension[]): void {
+    this.dimensionsByEngine.set(engineName, dimensions);
+    // The declaration itself is in-memory and always recorded. The expression
+    // indexes are only a query optimisation, so an unavailable registry must not
+    // fail engine discovery or the startup rehydrate. Anything else is a real bug.
+    try {
+      ingestEngineDimensions(this.db, dimensions);
+    } catch (err) {
+      if (!(err instanceof RegistryUnavailableError)) throw err;
+      console.warn(
+        `[Registry] Skipped dimension indexes for ${engineName}: ${err.message}`,
+      );
+    }
+  }
+
+  listDimensions(): MetricDimension[] {
+    const platform: MetricDimension[] = PLATFORM_DIMENSIONS.map((key) => ({
+      namespace: 'Resources/Platform' as const,
+      key,
+    }));
+    const engine: MetricDimension[] = [];
+    const seen = new Set<string>();
+    for (const dimensions of this.dimensionsByEngine.values()) {
+      for (const { key, type, unit } of dimensions) {
+        const flat = flattenDimensionKey(key);
+        if (seen.has(flat)) continue;
+        seen.add(flat);
+        engine.push({
+          namespace: 'Resources/Engine',
+          key: flat,
+          unit,
+          numeric: type === 'number',
+        });
+      }
+    }
+    return [...platform, ...engine, ...this.discoverUserDimensions()];
+  }
+
+  // User tags have no declared schema, so their keys are discovered from the
+  // values present across current resources. Treated as categorical (no type).
+  private discoverUserDimensions(): MetricDimension[] {
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT je.key AS key
+         FROM resources, json_each(resources.user_tags) je
+         WHERE resources.deleted_at IS NULL
+         ORDER BY je.key`,
+      )
+      .all() as { key: string }[];
+    return rows.map((r) => ({ namespace: 'Resources/User', key: r.key }));
+  }
+
+  // Index-on-read for user tags: they have no declared schema (unlike engine
+  // dimensions indexed at discovery), so create the expression index for a
+  // metric's User keys the first time they are queried. Idempotent.
+  private ensureUserTagIndexes(metric: Metric): void {
+    for (const key of dimensionKeysByOwnership(metric).User ?? []) {
+      createDimensionIndex(this.db, 'user_tags', key);
+    }
+  }
+
+  // Distinct non-null values of a dimension across current (non-deleted)
+  // resources, to suggest in filter inputs. `limit` caps suggestions only — the
+  // UI still accepts free-typed values — and `truncated` flags that more exist.
+  // `rawKey` is resolved through the shared allowlist.
+  listDimensionValues(
+    rawKey: string,
+    limit = 100,
+    /** Executions the caller may see (R10, §7.2); undefined is unrestricted. */
+    visibleExecutionIds?: readonly string[],
+  ): { values: string[]; truncated: boolean } {
+    // A user tag only arrives here explicitly prefixed (default namespace is
+    // Resources/Platform); index it on read like the query path does.
+    const userPrefix = 'Resources/User:';
+    if (rawKey.startsWith(userPrefix)) {
+      createDimensionIndex(
+        this.db,
+        'user_tags',
+        rawKey.slice(userPrefix.length),
+      );
+    }
+    const { expr, params } = resolveDimension(rawKey, 'Resources/Platform');
+    // The value list is a distinct-over-rows read, so it needs the same scope as
+    // the aggregates: otherwise a filter dropdown enumerates values that only
+    // exist in migrations the caller cannot see.
+    const visibility = executionScopeClause(
+      'execution_id',
+      visibleExecutionIds,
+    );
+    const rows = this.db
+      .prepare(
+        `SELECT DISTINCT ${expr} AS value FROM resources
+         WHERE deleted_at IS NULL AND ${expr} IS NOT NULL
+         ${visibility ? `AND ${visibility.clause}` : ''}
+         ORDER BY value LIMIT ?`,
+      )
+      .all(...params, ...params, ...(visibility?.params ?? []), limit + 1) as {
+      value: unknown;
+    }[];
+    const values = rows.map((r) => String(r.value));
+    return { values: values.slice(0, limit), truncated: values.length > limit };
+  }
+
+  processInventory(input: ProcessInventoryInput): number {
+    const { context, inventory, replace } = input;
+    const occurredAt = context.occurred_at ?? new Date().toISOString();
+    const dimensions = this.dimensionsByEngine.get(context.engine_name) ?? [];
+
+    const run = this.db.transaction(() => {
+      let applied = 0;
+      for (const item of inventory) {
+        const current = this.getRow(
+          context.execution_id,
+          context.engine_name,
+          item.resource_id,
+        );
+        const next: ResourceState = {
+          name: item.name,
+          description: item.description ?? null,
+          resource_type: item.resource_type,
+          status: item.status,
+          // Inventory owns neither wave assignment nor user tags; preserve both.
+          wave_id: current?.wave_id ?? null,
+          engine_tags: extractEngineTags(item, dimensions),
+          user_tags: current?.user_tags ?? {},
+        };
+
+        const type: ResourceEventType = current
+          ? 'updateResource'
+          : 'createResource';
+        if (
+          this.emitWithin(
+            context,
+            occurredAt,
+            item.resource_id,
+            type,
+            next,
+            current,
+          )
+        ) {
+          applied++;
+        }
+      }
+
+      // An authoritative batch is the full set for its (execution_id,
+      // engine_name); reconcile by tombstoning live resources it omits, so a
+      // resubmission that drops a resource removes it. Absent on incremental
+      // pushes (the default), which only upsert what they carry.
+      if (replace) {
+        const present = new Set(inventory.map((item) => item.resource_id));
+        for (const row of this.listResources({
+          executionId: context.execution_id,
+          engineName: context.engine_name,
+        })) {
+          if (!present.has(row.resource_id)) {
+            if (
+              this.emitWithin(
+                context,
+                occurredAt,
+                row.resource_id,
+                'deleteResource',
+                stateFromRow(row),
+                row,
+                /* forceChangedEmpty */ true,
+              )
+            ) {
+              applied++;
+            }
+          }
+        }
+      }
+
+      return applied;
+    });
+
+    return run();
+  }
+
+  tagResource(input: TagResourceInput): boolean {
+    return this.mergeUserTags(input.context, input.resource_id, (tags) => ({
+      ...tags,
+      ...input.tags,
+    }));
+  }
+
+  untagResource(input: UntagResourceInput): boolean {
+    return this.mergeUserTags(input.context, input.resource_id, (tags) => {
+      const next = { ...tags };
+      for (const key of input.tag_keys) delete next[key];
+      return next;
+    });
+  }
+
+  // The merge runs inside the transaction that reads the row, so two concurrent
+  // edits each apply to the other's committed result rather than to the same
+  // stale map. Callers therefore never need to send tags they did not touch.
+  private mergeUserTags(
+    context: EventContext,
+    resourceId: string,
+    merge: (tags: TagMap) => TagMap,
+  ): boolean {
+    const occurredAt = context.occurred_at ?? new Date().toISOString();
+
+    const run = this.db.transaction(() => {
+      const current = this.getRow(
+        context.execution_id,
+        context.engine_name,
+        resourceId,
+      );
+      if (!current) return false;
+
+      const next: ResourceState = {
+        ...stateFromRow(current),
+        user_tags: merge(current.user_tags),
+      };
+      return this.emitWithin(
+        context,
+        occurredAt,
+        resourceId,
+        'updateResource',
+        next,
+        current,
+      );
+    });
+
+    return run();
+  }
+
+  setWaveStatus(input: SetWaveStatusInput): number {
+    const { context, resource_ids, status, wave_id } = input;
+    const occurredAt = context.occurred_at ?? new Date().toISOString();
+
+    const run = this.db.transaction(() => {
+      let applied = 0;
+      for (const resourceId of resource_ids) {
+        const current = this.getRow(
+          context.execution_id,
+          context.engine_name,
+          resourceId,
+        );
+        if (!current) continue;
+
+        const next: ResourceState = {
+          ...stateFromRow(current),
+          status,
+          wave_id: wave_id ?? current.wave_id,
+        };
+        if (
+          this.emitWithin(
+            context,
+            occurredAt,
+            resourceId,
+            'updateResource',
+            next,
+            current,
+          )
+        ) {
+          applied++;
+        }
+      }
+      return applied;
+    });
+
+    return run();
+  }
+
+  deleteResource(context: EventContext, resourceId: string): boolean {
+    const occurredAt = context.occurred_at ?? new Date().toISOString();
+
+    const run = this.db.transaction(() => {
+      const current = this.getRow(
+        context.execution_id,
+        context.engine_name,
+        resourceId,
+      );
+      // Idempotent: a missing resource or an already-tombstoned one is a no-op,
+      // so a retried/duplicate delete never appends a second event or bumps the
+      // row's (updated_at, last_seq) staleness watermark.
+      if (!current || current.deleted_at) return false;
+
+      // A delete carries forward the last-known full state; `changed` is empty.
+      return this.emitWithin(
+        context,
+        occurredAt,
+        resourceId,
+        'deleteResource',
+        stateFromRow(current),
+        current,
+        /* forceChangedEmpty */ true,
+      );
+    });
+
+    return run();
+  }
+
+  getRow(
+    executionId: string,
+    engineName: string,
+    resourceId: string,
+  ): ResourceRow | null {
+    const raw = this.db
+      .prepare(
+        `SELECT * FROM resources
+         WHERE resource_id = ? AND engine_name = ? AND execution_id = ?`,
+      )
+      .get(resourceId, engineName, executionId) as
+      | Record<string, unknown>
+      | undefined;
+    return raw ? this.deserialiseRow(raw) : null;
+  }
+
+  listResources(filters?: {
+    executionId?: string;
+    engineName?: string;
+    status?: string;
+    includeDeleted?: boolean;
+    /**
+     * The executions the caller may see (R10, §7.2). Undefined is unrestricted;
+     * an empty list means nothing is visible, which the predicate turns into no
+     * rows rather than no filter.
+     */
+    visibleExecutionIds?: readonly string[];
+  }): ResourceRow[] {
+    const clauses: string[] = [];
+    const params: unknown[] = [];
+
+    if (filters?.executionId) {
+      clauses.push('execution_id = ?');
+      params.push(filters.executionId);
+    }
+    const visibility = executionScopeClause(
+      'execution_id',
+      filters?.visibleExecutionIds,
+    );
+    if (visibility) {
+      clauses.push(visibility.clause);
+      params.push(...visibility.params);
+    }
+    if (filters?.engineName) {
+      clauses.push('engine_name = ?');
+      params.push(filters.engineName);
+    }
+    if (filters?.status) {
+      clauses.push('status = ?');
+      params.push(filters.status);
+    }
+    if (!filters?.includeDeleted) {
+      clauses.push('deleted_at IS NULL');
+    }
+
+    const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM resources ${where} ORDER BY updated_at DESC, resource_id`,
+      )
+      .all(...params) as Record<string, unknown>[];
+    return rows.map((r) => this.deserialiseRow(r));
+  }
+
+  /**
+   * Evaluate a widget's metrics, CloudWatch `GetMetricData`-style: one SQL query
+   * per metric, returning one series per metric (or one per group value for a
+   * bucketed series). The view decides the shape — `timeSeries` produces bucketed
+   * (bucket, key, value) lines, bar/pie produce scalar (key, value) rows.
+   */
+  getMetricData(
+    widget: Widget,
+    /** Executions the caller may see (R10, §7.2); undefined is unrestricted. */
+    visibleExecutionIds?: readonly string[],
+  ): MetricSeries[] {
+    const bucketed = widget.view === 'timeSeries';
+    const resolvedRange = widget.timeRange
+      ? resolveTimeRange(widget.timeRange, new Date())
+      : undefined;
+
+    widget.metrics.forEach((metric) => this.ensureUserTagIndexes(metric));
+
+    return widget.metrics.flatMap((metric) => {
+      const compiled = compileMetric(
+        metric,
+        widget.scope,
+        resolvedRange,
+        bucketed,
+        visibleExecutionIds,
+      );
+      const [namespace, measure] = metric;
+      const measureLabel = measure === 'Resource' ? 'Resource' : measure;
+      const { groupKeys, keyColumns } = compiled;
+      const rows = this.db
+        .prepare(compiled.sql)
+        .all(...compiled.params) as Array<
+        Record<string, string | number | null>
+      >;
+
+      // An absent group value (SQL NULL or empty/whitespace) is a real bucket
+      // ("resources with no value here"), so it gets a visible placeholder rather
+      // than being dropped or rendered blank.
+      const resolveKey = (value: string | number | null): string =>
+        value === null || value === undefined || String(value).trim() === ''
+          ? NO_VALUE_LABEL
+          : String(value);
+      const resolveKeys = (row: Record<string, string | number | null>) =>
+        keyColumns.map((column) => resolveKey(row[column]));
+
+      if (bucketed) {
+        // Pivot (bucket, key, value) into one bucket-ordered line per group value.
+        // Keys folding to the same placeholder must accumulate, not collide.
+        const byGroup = new Map<string, Map<string, number>>();
+        for (const row of rows) {
+          const group = keyColumns.length ? resolveKey(row.key) : measureLabel;
+          const bucket = String(row.bucket);
+          const line = byGroup.get(group) ?? new Map<string, number>();
+          line.set(bucket, (line.get(bucket) ?? 0) + Number(row.value ?? 0));
+          byGroup.set(group, line);
+        }
+        return Array.from(byGroup.entries()).map(([group, line]) => ({
+          label: group,
+          data: Array.from(line, ([bucket, value]) => ({
+            keys: [bucket],
+            value,
+          })),
+        }));
+      }
+
+      const label = groupKeys.length
+        ? `${measureLabel} by ${groupKeys.join(', ')}`
+        : `${namespace} ${measureLabel}`;
+
+      if (!keyColumns.length) {
+        return [
+          {
+            label,
+            data: rows.map((row) => ({
+              keys: [],
+              value: Number(row.value ?? 0),
+            })),
+          },
+        ];
+      }
+
+      // Distinct SQL key tuples can resolve to the same placeholder tuple, so
+      // merge by the resolved tuple, summing collisions.
+      const byKeys = new Map<string, { keys: string[]; value: number }>();
+      for (const row of rows) {
+        const keys = resolveKeys(row);
+        const id = JSON.stringify(keys);
+        const entry = byKeys.get(id) ?? { keys, value: 0 };
+        entry.value += Number(row.value ?? 0);
+        byKeys.set(id, entry);
+      }
+      return [{ label, data: Array.from(byKeys.values()) }];
+    });
+  }
+
+  getEvents(
+    executionId: string,
+    engineName: string,
+    resourceId: string,
+  ): ResourceEventRow[] {
+    const rows = this.db
+      .prepare(
+        `SELECT * FROM resource_events
+         WHERE resource_id = ? AND engine_name = ? AND execution_id = ?
+         ORDER BY occurred_at, seq`,
+      )
+      .all(resourceId, engineName, executionId) as Record<string, unknown>[];
+    return rows.map((r) => this.deserialiseEvent(r));
+  }
+
+  // Computes `changed`, appends the event, and updates the projection. Must run
+  // inside a transaction. Returns false when nothing changed (no event appended).
+  private emitWithin(
+    context: EventContext,
+    occurredAt: string,
+    resourceId: string,
+    type: ResourceEventType,
+    next: ResourceState,
+    current: ResourceRow | null,
+    forceChangedEmpty = false,
+  ): boolean {
+    // Assumes in-order arrival (callers stamp now()): `changed` is diffed against
+    // the latest projection. Out-of-order events would misdescribe the move and
+    // could over-count the transitions metric. Revisit if event-time ingest lands.
+    const changed = forceChangedEmpty
+      ? []
+      : computeChanged(current ? stateFromRow(current) : null, next);
+
+    // Skip a no-op update, but never skip a revive: re-adding a tombstoned
+    // resource clears `deleted_at`, which is a real change even when the payload
+    // fields are unchanged from the tombstone's carried-forward state.
+    if (
+      type !== 'deleteResource' &&
+      changed.length === 0 &&
+      current &&
+      !current.deleted_at
+    ) {
+      return false;
+    }
+
+    const seq = this.appendEvent(
+      type,
+      context,
+      occurredAt,
+      resourceId,
+      next,
+      changed,
+    );
+
+    const projection: ProjectionInput = {
+      type,
+      seq,
+      occurred_at: occurredAt,
+      resource_id: resourceId,
+      engine_name: context.engine_name,
+      execution_id: context.execution_id,
+      state: next,
+    };
+    const { apply, row } = projectRow(current, projection);
+    if (apply && row) {
+      this.upsertRow(row);
+    }
+    return true;
+  }
+
+  private appendEvent(
+    type: ResourceEventType,
+    context: EventContext,
+    occurredAt: string,
+    resourceId: string,
+    state: ResourceState,
+    changed: string[],
+  ): number {
+    const info = this.db
+      .prepare(
+        `INSERT INTO resource_events
+           (type, source, resource_id, engine_name, execution_id, occurred_at, payload, changed)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        type,
+        context.source,
+        resourceId,
+        context.engine_name,
+        context.execution_id,
+        occurredAt,
+        JSON.stringify(this.payloadOf(state)),
+        JSON.stringify(changed),
+      );
+    return Number(info.lastInsertRowid);
+  }
+
+  private upsertRow(row: ResourceRow): void {
+    this.db
+      .prepare(
+        `INSERT INTO resources
+           (resource_id, execution_id, engine_name, name, description,
+            resource_type, status, wave_id, engine_tags, user_tags,
+            deleted_at, created_at, updated_at, last_seq)
+         VALUES
+           (@resource_id, @execution_id, @engine_name, @name, @description,
+            @resource_type, @status, @wave_id, @engine_tags, @user_tags,
+            @deleted_at, @created_at, @updated_at, @last_seq)
+         ON CONFLICT (resource_id, engine_name, execution_id) DO UPDATE SET
+            name = excluded.name,
+            description = excluded.description,
+            resource_type = excluded.resource_type,
+            status = excluded.status,
+            wave_id = excluded.wave_id,
+            engine_tags = excluded.engine_tags,
+            user_tags = excluded.user_tags,
+            deleted_at = excluded.deleted_at,
+            updated_at = excluded.updated_at,
+            last_seq = excluded.last_seq`,
+      )
+      .run({
+        resource_id: row.resource_id,
+        execution_id: row.execution_id,
+        engine_name: row.engine_name,
+        name: row.name,
+        description: row.description,
+        resource_type: row.resource_type,
+        status: row.status,
+        wave_id: row.wave_id,
+        engine_tags: JSON.stringify(row.engine_tags),
+        user_tags: JSON.stringify(row.user_tags),
+        deleted_at: row.deleted_at,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        last_seq: row.last_seq,
+      });
+  }
+
+  private payloadOf(state: ResourceState) {
+    return {
+      name: state.name,
+      description: state.description,
+      resource_type: state.resource_type,
+      status: state.status,
+      wave_id: state.wave_id,
+      engine_tags: state.engine_tags,
+      user_tags: state.user_tags,
+    };
+  }
+
+  private deserialiseRow(raw: Record<string, unknown>): ResourceRow {
+    return {
+      resource_id: raw.resource_id as string,
+      execution_id: raw.execution_id as string,
+      engine_name: raw.engine_name as string,
+      name: raw.name as string,
+      description: (raw.description as string | null) ?? null,
+      resource_type: raw.resource_type as string,
+      status: raw.status as ResourceRow['status'],
+      wave_id: (raw.wave_id as string | null) ?? null,
+      engine_tags: this.parseJson(raw.engine_tags, {}),
+      user_tags: this.parseJson(raw.user_tags, {}),
+      deleted_at: (raw.deleted_at as string | null) ?? null,
+      created_at: raw.created_at as string,
+      updated_at: raw.updated_at as string,
+      last_seq: raw.last_seq as number,
+    };
+  }
+
+  private deserialiseEvent(raw: Record<string, unknown>): ResourceEventRow {
+    return {
+      seq: raw.seq as number,
+      type: raw.type as ResourceEventType,
+      source: raw.source as ResourceEventRow['source'],
+      resource_id: raw.resource_id as string,
+      engine_name: raw.engine_name as string,
+      execution_id: raw.execution_id as string,
+      occurred_at: raw.occurred_at as string,
+      payload: this.parseJson(raw.payload, {} as ResourceEventRow['payload']),
+      changed: this.parseJson(raw.changed, [] as string[]),
+    };
+  }
+
+  private parseJson<T>(value: unknown, fallback: T): T {
+    if (typeof value !== 'string' || value === '') return fallback;
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      return fallback;
+    }
+  }
+}
+
+let singleton: ResourceRegistryStore | undefined;
+
+/**
+ * The per-engine dimension map is in-memory, so all callers must share one
+ * instance for a dimension registered at discovery to be visible at ingest. The
+ * map is rehydrated from persisted engine records at startup — see
+ * `rehydrateRegistryDimensions` in the engines bootstrap.
+ */
+export function getResourceRegistryStore(): ResourceRegistryStore {
+  return (singleton ??= new ResourceRegistryStore());
+}

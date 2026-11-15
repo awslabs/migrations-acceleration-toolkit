@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+    xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+    xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+    xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+    xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_1"
+    targetNamespace="http://bpmn.io/schema/bpmn">
+    <bpmn:process id="Process_1" isExecutable="true">
+        <bpmn:startEvent id="StartEvent_1">
+            <bpmn:outgoing>Flow_1jhrrn5</bpmn:outgoing>
+        </bpmn:startEvent>
+        <bpmn:serviceTask id="Activity_09e0ams" name="add 10" implementation="mat-core:add">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="x">
+                        <camunda:script>data.$input.number</camunda:script>
+                    </camunda:inputParameter>
+                    <camunda:inputParameter name="y">10</camunda:inputParameter>
+                    <camunda:outputParameter name="sum" target="sum">
+                        <camunda:script>data.Activity_09e0ams.output.sum</camunda:script>
+                    </camunda:outputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_1jhrrn5</bpmn:incoming>
+            <bpmn:outgoing>Flow_0n3vif2</bpmn:outgoing>
+        </bpmn:serviceTask>
+        <bpmn:sequenceFlow id="Flow_1jhrrn5" sourceRef="StartEvent_1" targetRef="Activity_09e0ams" />
+        <bpmn:exclusiveGateway id="Gateway_0lveyg5" default="Flow_1yj4w3n">
+            <bpmn:incoming>Flow_0n3vif2</bpmn:incoming>
+            <bpmn:outgoing>Flow_1tsddjg</bpmn:outgoing>
+            <bpmn:outgoing>Flow_1yj4w3n</bpmn:outgoing>
+        </bpmn:exclusiveGateway>
+        <bpmn:sequenceFlow id="Flow_0n3vif2" sourceRef="Activity_09e0ams"
+            targetRef="Gateway_0lveyg5" />
+        <bpmn:sequenceFlow id="Flow_1tsddjg" name="data.sum &#62; 50" sourceRef="Gateway_0lveyg5"
+            targetRef="Activity_13rpmtg">
+            <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">data.sum &gt; 50</bpmn:conditionExpression>
+        </bpmn:sequenceFlow>
+        <bpmn:userTask id="Activity_13rpmtg" name="approve?" implementation="mat-core:approve">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="title">Approve Sum?</camunda:inputParameter>
+                    <camunda:inputParameter name="description">Do you approve the sum?</camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_1tsddjg</bpmn:incoming>
+            <bpmn:outgoing>Flow_1pzj9vs</bpmn:outgoing>
+        </bpmn:userTask>
+        <bpmn:endEvent id="Event_0azhe6b">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:outputParameter name="result">
+                        <camunda:script>data.sum</camunda:script>
+                    </camunda:outputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_1pzj9vs</bpmn:incoming>
+        </bpmn:endEvent>
+        <bpmn:sequenceFlow id="Flow_1pzj9vs" sourceRef="Activity_13rpmtg" targetRef="Event_0azhe6b" />
+        <bpmn:boundaryEvent id="Event_0qnjffh" attachedToRef="Activity_13rpmtg">
+            <bpmn:outgoing>Flow_0hworgs</bpmn:outgoing>
+            <bpmn:errorEventDefinition id="ErrorEventDefinition_0btfjtc" />
+        </bpmn:boundaryEvent>
+        <bpmn:sequenceFlow id="Flow_0hworgs" sourceRef="Event_0qnjffh" targetRef="Activity_1dajg48" />
+        <bpmn:sendTask id="Activity_1dajg48" name="wait 10 seconds" implementation="mat-core:wait"
+            messageRef="Message_mat-core:wait_Activity_1dajg48">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="seconds">10</camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_0hworgs</bpmn:incoming>
+            <bpmn:incoming>Flow_1yj4w3n</bpmn:incoming>
+            <bpmn:outgoing>Flow_1mihnmh</bpmn:outgoing>
+        </bpmn:sendTask>
+        <bpmn:receiveTask id="Activity_0k93c47" name="waited!" implementation="Activity_1dajg48"
+            messageRef="Message_mat-core:wait_Activity_1dajg48">
+            <bpmn:incoming>Flow_1mihnmh</bpmn:incoming>
+            <bpmn:outgoing>Flow_15c6hai</bpmn:outgoing>
+        </bpmn:receiveTask>
+        <bpmn:sequenceFlow id="Flow_1mihnmh" sourceRef="Activity_1dajg48"
+            targetRef="Activity_0k93c47" />
+        <bpmn:endEvent id="Event_1atu7sh">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:outputParameter name="result">
+                        <camunda:script>data.Activity_09e0ams.output.sum</camunda:script>
+                    </camunda:outputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_15c6hai</bpmn:incoming>
+        </bpmn:endEvent>
+        <bpmn:sequenceFlow id="Flow_15c6hai" sourceRef="Activity_0k93c47" targetRef="Event_1atu7sh" />
+        <bpmn:sequenceFlow id="Flow_1yj4w3n" name="otherwise" sourceRef="Gateway_0lveyg5"
+            targetRef="Activity_1dajg48" />
+    </bpmn:process>
+    <bpmn:message id="Message_mat-core:wait_Activity_1dajg48"
+        name="Message_mat-core:wait_Activity_1dajg48" />
+    <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+        <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+            <bpmndi:BPMNShape id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1">
+                <dc:Bounds x="179" y="159" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_09e0ams_di" bpmnElement="Activity_09e0ams">
+                <dc:Bounds x="240" y="137" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Gateway_0lveyg5_di" bpmnElement="Gateway_0lveyg5"
+                isMarkerVisible="true">
+                <dc:Bounds x="365" y="152" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_13snwij_di" bpmnElement="Activity_13rpmtg">
+                <dc:Bounds x="530" y="137" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_0azhe6b_di" bpmnElement="Event_0azhe6b">
+                <dc:Bounds x="752" y="159" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_11dygad_di" bpmnElement="Activity_1dajg48">
+                <dc:Bounds x="650" y="260" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_0k93c47_di" bpmnElement="Activity_0k93c47">
+                <dc:Bounds x="810" y="260" width="100" height="80" />
+                <bpmndi:BPMNLabel />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_1atu7sh_di" bpmnElement="Event_1atu7sh">
+                <dc:Bounds x="972" y="282" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Event_10feo1z_di" bpmnElement="Event_0qnjffh">
+                <dc:Bounds x="562" y="199" width="36" height="36" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNEdge id="Flow_1jhrrn5_di" bpmnElement="Flow_1jhrrn5">
+                <di:waypoint x="215" y="177" />
+                <di:waypoint x="240" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_0n3vif2_di" bpmnElement="Flow_0n3vif2">
+                <di:waypoint x="340" y="177" />
+                <di:waypoint x="365" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_1tsddjg_di" bpmnElement="Flow_1tsddjg">
+                <di:waypoint x="415" y="177" />
+                <di:waypoint x="530" y="177" />
+                <bpmndi:BPMNLabel>
+                    <dc:Bounds x="442" y="159" width="71" height="14" />
+                </bpmndi:BPMNLabel>
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_1pzj9vs_di" bpmnElement="Flow_1pzj9vs">
+                <di:waypoint x="630" y="177" />
+                <di:waypoint x="752" y="177" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_0hworgs_di" bpmnElement="Flow_0hworgs">
+                <di:waypoint x="580" y="235" />
+                <di:waypoint x="580" y="300" />
+                <di:waypoint x="650" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_1mihnmh_di" bpmnElement="Flow_1mihnmh">
+                <di:waypoint x="750" y="300" />
+                <di:waypoint x="810" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_15c6hai_di" bpmnElement="Flow_15c6hai">
+                <di:waypoint x="910" y="300" />
+                <di:waypoint x="972" y="300" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_1yj4w3n_di" bpmnElement="Flow_1yj4w3n">
+                <di:waypoint x="390" y="202" />
+                <di:waypoint x="390" y="320" />
+                <di:waypoint x="650" y="320" />
+                <bpmndi:BPMNLabel>
+                    <dc:Bounds x="396" y="293" width="48" height="14" />
+                </bpmndi:BPMNLabel>
+            </bpmndi:BPMNEdge>
+        </bpmndi:BPMNPlane>
+    </bpmndi:BPMNDiagram>
+</bpmn:definitions>

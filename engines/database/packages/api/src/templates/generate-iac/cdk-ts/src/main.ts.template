@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+import 'source-map-support/register';
+import * as cdk from 'aws-cdk-lib';
+import { NetworkStack } from './stacks/network-stack';
+import { MigrationStack } from './stacks/migration-stack';
+<% if (target === 'rds-li' || target === 'rds-byol') { %>
+import { RdsStack } from './stacks/rds-stack';
+<% } %>
+<% if (target === 'rds-custom') { %>
+import { RdsCustomStack } from './stacks/rds-custom-stack';
+<% } %>
+<% if (target === 'ec2') { %>
+import { Ec2Stack } from './stacks/ec2-stack';
+<% } %>
+<% if (needsSyncStack) { %>
+import { MigrationSyncStack } from './stacks/migration-sync-stack';
+<% } %>
+
+const app = new cdk.App();
+
+const env: cdk.Environment = {
+  account: process.env.CDK_DEFAULT_ACCOUNT,
+  region: '<%= region %>',
+};
+
+const networkStack = new NetworkStack(app, '<%= projectName %>-network', { env });
+
+const migrationStack = new MigrationStack(app, '<%= migrationStackName %>', {
+  env,
+  vpc: networkStack.vpc,
+  securityGroup: networkStack.dbSecurityGroup,
+});
+
+<% if (target === 'rds-li' || target === 'rds-byol') { %>
+const databaseStack = new RdsStack(app, '<%= databaseStackName %>', {
+<% } %>
+<% if (target === 'rds-custom') { %>
+const databaseStack = new RdsCustomStack(app, '<%= databaseStackName %>', {
+<% } %>
+<% if (target === 'ec2') { %>
+const databaseStack = new Ec2Stack(app, '<%= databaseStackName %>', {
+<% } %>
+  env,
+  vpc: networkStack.vpc,
+  securityGroup: networkStack.dbSecurityGroup,
+});
+databaseStack.addDependency(migrationStack);
+<% if (needsSyncStack) { %>
+
+const migrationSyncStack = new MigrationSyncStack(app, '<%= migrationSyncStackName %>', {
+  env,
+  vpc: networkStack.vpc,
+  securityGroup: networkStack.dbSecurityGroup,
+<% if (needsVpcWorker) { %>
+  executorRoleArn: migrationStack.executorRole.roleArn,
+<% } %>
+});
+<% if (needsDms) { %>
+// Its DMS Target endpoint names the database stack's
+// `<%= targetDbSecretName %>` secret, which must exist first.
+<% } %>
+migrationSyncStack.addDependency(databaseStack);
+<% } %>
+
+app.synth();

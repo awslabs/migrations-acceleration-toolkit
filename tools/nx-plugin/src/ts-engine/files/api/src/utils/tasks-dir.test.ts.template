@@ -1,0 +1,38 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { promises as fs } from 'fs';
+import { mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+
+let dir: string;
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), '<%= enginePrefix %>-tasks-dir-'));
+  process.env.MAT_TASKS_DIR = dir;
+});
+
+afterAll(async () => {
+  delete process.env.MAT_TASKS_DIR;
+  await rm(dir, { recursive: true, force: true });
+});
+
+const tasksDir = await import('./tasks-dir.js');
+
+describe('tasks-dir util', () => {
+  it('getTasksDir reflects MAT_TASKS_DIR at call time', () => {
+    expect(tasksDir.getTasksDir()).toBe(dir);
+  });
+
+  it('ensureTasksDir creates the directory and is idempotent', async () => {
+    await tasksDir.ensureTasksDir();
+    const stat = await fs.stat(dir);
+    expect(stat.isDirectory()).toBe(true);
+    // Second call must not throw.
+    await tasksDir.ensureTasksDir();
+  });
+
+  it('getTaskFilePath namespaces the file by prefix and token', () => {
+    const filePath = tasksDir.getTaskFilePath('review', 'abc-123');
+    expect(filePath).toBe(join(dir, 'review-abc-123.json'));
+  });
+});

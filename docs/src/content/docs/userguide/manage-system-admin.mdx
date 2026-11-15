@@ -1,0 +1,44 @@
+---
+title: System admin settings
+description: Managing the system admin settings, including credentials
+---
+
+The System Administration page in MAT provides access to system-level configuration and administrative tasks. 
+Use this page to manage credentials and integrations that enable platform-wide features such as AI-assisted migration workflows.
+
+From the left navigation panel, under **Admin**, choose **System Admin**.
+
+_TODO: Insert clean screenshot_
+
+## Manage credentials
+
+The **Manage credentials** tab allows you to configure credentials for external services that MAT integrates with.
+
+### Kiro CLI credentials
+
+MAT integrates with Kiro CLI to enable AI-powered features during migration workflows. 
+To use these features, you must configure a valid Kiro API key.
+
+A status indicator shows the current state of your API key configuration:
+
+- **API key is configured** (green checkmark): A valid API key has been saved and AI features are enabled.
+- If no API key is configured, AI-assisted features are unavailable until you add one.
+
+### To configure the Kiro API key
+
+1. Navigate to [app.kiro.dev](https://app.kiro.dev) and generate an API key.
+2. From the MAT console, go to **Admin** > **System Admin**.
+3. On the **Manage credentials** tab, under **Kiro CLI credentials**, paste your API key into the **API key** field.
+4. Choose **Save API key**.
+
+Once saved, the status indicator updates to show "API key is configured" and AI features become available across the platform.
+
+### To update the Kiro API key
+
+If you need to rotate or replace your API key:
+
+1. Generate a new API key at [app.kiro.dev](https://app.kiro.dev).
+2. On the **Manage credentials** tab, paste the new API key into the **API key** field, replacing the existing value.
+3. Choose **Save API key**.
+
+The new key takes effect immediately. Any in-progress AI-assisted operations will use the new key for subsequent requests.

@@ -1,0 +1,50 @@
+{
+  "pageTitle": "遷移角色範本",
+  "pageDescription": "指定新建遷移開始時擁有的角色。遷移在建立時會取得這些角色的獨立複本。",
+  "cancel": "取消",
+  "save": "儲存",
+  "appliesToNewMigrationsNote": "變更僅適用於儲存之後建立的遷移。既有的遷移仍保留建立時的角色。",
+  "templates": {
+    "title": "範本",
+    "description": "依遷移的人員分工各建一個範本。將其中一個設為預設，建立遷移的表單便會預先選取它。",
+    "columns": {
+      "name": "範本",
+      "description": "用途",
+      "roles": "角色"
+    },
+    "create": "建立範本",
+    "rename": "重新命名",
+    "duplicate": "複製",
+    "makeDefault": "設為預設",
+    "delete": "刪除",
+    "defaultBadge": "預設",
+    "empty": "尚無範本。建立一個新範本即可為新建的遷移套用角色。",
+    "loading": "正在載入範本…",
+    "nameLabel": "名稱",
+    "descriptionLabel": "用途",
+    "renameHeader": "重新命名「{{name}}」",
+    "duplicateHeader": "複製「{{name}}」",
+    "duplicateHint": "將角色與權限複製到新範本。複本不會成為預設範本。",
+    "copyName": "{{name}}（複本）"
+  },
+  "roles": {
+    "title": "角色",
+    "titleFor": "「{{name}}」中的角色",
+    "description": "角色適用於使用此範本的每個新遷移。MAT 會預設建立 Migration Admin 角色，並且不在此顯示。",
+    "columns": {
+      "name": "角色",
+      "description": "用途",
+      "permissions": "權限"
+    },
+    "create": "建立角色",
+    "editPermissions": "編輯權限",
+    "delete": "刪除",
+    "empty": "此範本目前沒有任何角色。",
+    "noTemplateSelected": "選擇一個範本以檢視它的角色。",
+    "nameLabel": "名稱",
+    "descriptionLabel": "用途",
+    "permissionsLabel": "權限",
+    "permissionsHint": "此角色在由此範本建立的遷移中可執行的操作，包括可執行的引擎工作。範本不屬於任何遷移，因此這裡不會列出某個遷移自有的自訂權限。",
+    "permissionsPlaceholder": "選擇權限"
+  }
+}

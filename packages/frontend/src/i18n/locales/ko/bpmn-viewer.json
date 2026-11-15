@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "마이그레이션 상세",
+    "noElementSelected": "선택된 요소 없음",
+    "noElementDescription": "다이어그램에서 요소를 선택하여 마이그레이션 상세 정보를 확인하세요"
+  },
+  "element": {
+    "elementId": "요소 ID",
+    "type": "유형",
+    "unknown": "알 수 없음",
+    "migrationStatus": "마이그레이션 상태",
+    "notExecuted": "실행되지 않음",
+    "description": "설명"
+  },
+  "status": {
+    "completed": "완료",
+    "running": "실행 중",
+    "waiting": "대기 중",
+    "failed": "실패",
+    "terminated": "종료됨"
+  },
+  "tabs": {
+    "details": "상세",
+    "data": "데이터"
+  },
+  "details": {
+    "taskName": "태스크 이름",
+    "status": "상태",
+    "viewTaskDetails": "태스크 상세 보기 →"
+  },
+  "condition": {
+    "title": "조건",
+    "expression": "표현식"
+  },
+  "serviceTask": {
+    "title": "Service Task 설정",
+    "implementation": "구현",
+    "notConfigured": "설정되지 않음",
+    "inputMappings": "입력 매핑",
+    "outputMappings": "출력 매핑"
+  },
+  "userTask": {
+    "title": "User Task 설정",
+    "inputMappings": "입력 매핑",
+    "outputMappings": "출력 매핑",
+    "noMappings": "설정된 매핑 없음"
+  },
+  "callActivity": {
+    "title": "Call Activity 설정",
+    "calledWorkflow": "호출된 워크플로우",
+    "notConfigured": "설정되지 않음",
+    "inputMappings": "입력 매핑",
+    "outputMappings": "출력 매핑",
+    "childExecution": "Child Execution",
+    "viewExecution": "View nested execution →",
+    "viewWorkflow": "View workflow definition →"
+  },
+  "timing": {
+    "title": "타이밍",
+    "started": "시작",
+    "ended": "종료",
+    "duration": "소요 시간"
+  },
+  "error": {
+    "title": "오류 상세",
+    "taskFailedGuidance": "이 시도는 실패했습니다. 위에 표시된 원인을 해결한 후 워크플로가 되돌아간 작업에서 이 단계를 다시 실행하세요. 실패한 시도는 기록으로 보드에 남습니다. 대기 중인 작업이 없거나 문제가 계속되면 엔진 작성자에게 문의하세요."
+  },
+  "data": {
+    "input": "입력",
+    "noInput": "입력 데이터 없음",
+    "output": "출력",
+    "noOutput": "출력 데이터 없음"
+  },
+  "loading": {
+    "diagram": "다이어그램 로드 중...",
+    "editor": "편집기 로드 중..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "시작 이벤트",
+    "bpmn:EndEvent": "종료 이벤트",
+    "bpmn:ServiceTask": "서비스 태스크",
+    "bpmn:UserTask": "사용자 태스크",
+    "bpmn:SendTask": "송신 태스크",
+    "bpmn:ReceiveTask": "수신 태스크",
+    "bpmn:CallActivity": "중첩 워크플로우",
+    "bpmn:Task": "태스크",
+    "bpmn:ExclusiveGateway": "배타적 게이트웨이",
+    "bpmn:ParallelGateway": "병렬 게이트웨이",
+    "bpmn:InclusiveGateway": "포괄적 게이트웨이",
+    "bpmn:SequenceFlow": "시퀀스 플로우",
+    "bpmn:BoundaryEvent": "경계 이벤트"
+  }
+}

@@ -1,0 +1,43 @@
+---
+title: Welcome to MAT
+description: Migrations Acceleration Toolkit for AWS
+template: splash
+hero:
+  tagline: A comprehensive toolkit for migrating and modernizing databases, applications, and infrastructure on AWS. <br/>Everything you need in one place.
+  image:
+    file: ../../assets/hero-migration.svg
+  actions:
+    - text: Get started
+      link: /getting-started/
+      icon: right-arrow
+      variant: primary
+    - text: View on GitHub
+      link: https://github.com/aws/mat
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid, LinkButton } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <Card title="🗄️ Database migration">
+    Seamlessly migrate from Oracle, and SQL Server to AWS managed databases with AI-powered assessments.
+    
+    <LinkButton href="/userguide/" variant="primary">Explore Database migration</LinkButton>
+  </Card>
+  <Card title="⚙️ Application modernization">
+    Transform monoliths to microservices, containerize apps, and adopt serverless patterns with guided workflows.
+    
+    <LinkButton href="/applications/" variant="primary">Learn about application modernization</LinkButton>
+  </Card>
+  <Card title="🏗️ Infrastructure as code">
+    Automate infrastructure migration with CloudFormation, CDK, and Terraform templates generated automatically.
+    
+    <LinkButton href="/infrastructure/" variant="primary">Read more about Infrastructure migration</LinkButton>
+  </Card>
+  <Card title="📊 Assessment tools">
+    Analyze your current environment and get AI-powered recommendations for optimal migration paths.
+    
+    <LinkButton href="/getting-started/" variant="secondary">Get started with assessment</LinkButton>
+  </Card>
+</CardGrid>

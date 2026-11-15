@@ -1,0 +1,150 @@
+---
+title: Security
+description: MAT security considerations including data protection, access control, and compliance
+---
+
+When you build systems on AWS infrastructure, you and AWS share security responsibilities.
+This [shared responsibility model](https://aws.amazon.com/compliance/shared-responsibility-model/) reduces your operational burden. AWS operates, manages, and controls components such as the host operating system, the virtualization layer, and the physical security of its facilities.
+
+For more information about AWS security, visit the [AWS Security Center](https://aws.amazon.com/security/).
+
+## Data protection
+
+### Encryption at rest
+
+- **EBS volumes**: The instance root volume (gp3) and the MAT data volume (io2, [Amazon EBS](https://aws.amazon.com/ebs/) mode) are encrypted with an AWS managed EBS key.
+- **EFS file system**: When you deploy with `dataStorage=efs`, the data file system is encrypted with an AWS managed [Amazon EFS](https://aws.amazon.com/efs/) key.
+- **ECR repositories**: Container images are stored in [Amazon ECR](https://aws.amazon.com/ecr/) repositories with ECR's default AES-256 encryption.
+- **Secrets management**: The Kiro API key and the source database credentials are stored in [AWS Secrets Manager](https://aws.amazon.com/secrets-manager/), encrypted with the AWS managed Secrets Manager key.
+- **CloudWatch logs**: Application logs are encrypted at rest by [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/) Logs.
+- **Application data**: Migrations, workflows, task state, permissions, and engine data are stored in SQLite databases and files under `/data`, on the encrypted EBS volume or the EFS file system.
+
+### Encryption in transit
+
+- **HTTPS/TLS**: All browser-to-application traffic, including WebSocket connections, is encrypted with TLS on the [Application Load Balancer](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/). Plain HTTP on port 80 is redirected to HTTPS.
+- **TLS certificate**: With a [Route 53](https://aws.amazon.com/route53/) hosted zone, MAT requests a DNS-validated certificate from [AWS Certificate Manager](https://aws.amazon.com/certificate-manager/). You can provide your own certificate ARN, or the deployment script generates a self-signed certificate and imports it into ACM. A self-signed certificate encrypts traffic but is not trusted by browsers, so use it for evaluation only.
+- **EFS mounts**: In EFS mode, the file system is mounted with TLS and authenticated with the instance role (`tls,iam` mount options).
+- **API calls**: All AWS service calls use HTTPS through the AWS SDKs and CLI.
+- **ALB to instance**: Traffic between the load balancer and the instance is HTTP inside the [Amazon VPC](https://aws.amazon.com/vpc/), restricted by security groups to the load balancer only.
+
+### Data isolation
+
+- **VPC isolation**: MAT runs in a dedicated VPC (`mat-vpc`), with the instance in a private subnet.
+- **Engine containers**: Each migration engine runs in its own Docker container on the instance, with its own data directory and a 2 GiB memory limit. Engines are long-running, not ephemeral.
+- **Engine gateway**: Browser requests to an engine pass through a Traefik gateway. Before forwarding a request, the gateway checks with the MAT backend that the user can perform the task.
+- **Customer account access**: MAT reaches the AWS account you migrate into only by assuming a role you deploy there from MAT's generated infrastructure as code (IaC). That role's trust policy names MAT's account and requires a per-project ExternalId.
+- **Network segmentation**: Security groups restrict which components can talk to each other (see [Network security](#network-security)).
+
+## Access control
+
+### Authentication methods
+
+- **Amazon Cognito integration**: Every route MAT serves sits behind [Amazon Cognito](https://aws.amazon.com/cognito/) on the Application Load Balancer, so an unauthenticated request does not reach the application.
+- **New or existing user pool**: By default MAT creates a user pool (`mat-user-pool`) with self sign-up disabled and a password policy of at least 8 characters including lowercase, uppercase, digits, and symbols. Instead, you can provide an existing user pool and domain (`cognitoUserPoolId`, `cognitoUserPoolDomain`).
+- **OIDC/SAML support**: To sign in with a corporate identity provider, configure it as a federated provider on the Cognito user pool.
+- **Multi-factor authentication**: MFA is not enforced on the user pool MAT creates. If your policies require MFA, you can enable it in Cognito.
+- **Session lifetime**: The ALB authentication session lasts 7 days. Configure sign-in, session lifetime, and password policy in Cognito.
+- **Internal callers**: Components on the instance (the MCP server and the chat agent) authenticate to the backend with a random 256-bit service token generated on first boot and stored on the data volume with owner-only permissions. It is compared in constant time.
+
+### Authorization and role-based access
+
+MAT decides what a signed-in user can **do** based on their role, and the backend checks this on every API request, not in the browser.
+
+A user with no role can sign in and see the console but cannot administer the platform or open a migration they are not a member of.
+
+:::note
+Every API procedure must have an entry in a central access-control policy table; a procedure without one is refused rather than allowed. If the permission store cannot be read, the request is refused.
+:::
+
+#### User roles
+
+- **System Admin**: Can perform every platform action, and has full control of every migration. Members of the `mat-admins` Cognito group hold this role.
+- **Users**: Every signed-in user holds this role. It allows creating a migration and choosing a workflow for it; the creator becomes the migration owner.
+- **Workflow Manager, Migration Manager, Report Manager**: Predefined system roles for managing workflows, migrations, and reports across the platform.
+- **Migration roles**: Access inside a single migration is granted per migration, for example Migration Admin, Migration Operator, Reviewer or Read only.
+
+See [Roles and permissions](/userguide/access-control/) for the full model.
+
+#### Before you deploy
+
+- **Verify your primary administrator**: The email you provide as `adminUserEmail` is created in Cognito and placed in the `mat-admins` group. Anyone you later add to that group is granted the System Admin role.
+- **Audit user actions before enforcing permissions**: MAT enforces permissions by default. If you are upgrading a MAT environment that people already use, you can run `MAT_AUTHZ_MODE=audit` to audit user actions that are logged for you to review.
+
+Refer to the [access-control runbook](/troubleshooting/access-control/) for diagnosing a refusal or recovering from a lock-out.
+
+### API security
+
+- **ALB authentication**: All paths (`/api`, `/wss`, `/invocations`, `/registered-engines`, and the frontend) require a Cognito session at the load balancer. The backend reads the user's identity from the headers the ALB adds after authentication.
+- **Instance reachable only through the ALB**: The backend trusts those identity headers because the instance security group accepts traffic only from the ALB security group. Do not open the instance ports to any other source.
+- **Unauthenticated endpoints**: A small set of procedures (health check, version, current user, and sign-out) need no MAT permission, but sit behind the ALB's Cognito authentication. Task callbacks from engines are authenticated by a secret task token instead of a user's permissions.
+- **Input validation**: API inputs are validated against schemas before they reach the procedure.
+
+## Data retention
+
+### Application data
+
+- **Migration data**: Migrations, inventories, assessments, generated IaC, task history, and permissions are kept on the data volume (EBS) or file system (EFS) until you delete them in MAT.
+- **Source database credentials**: Stored in Secrets Manager under `mat/oracle-connections/` and `mat/sqlserver-connections/`, and deleted without a recovery window when you delete the connection in MAT.
+- **Removal policy**: The deployment's `removalPolicy` context value controls what happens to the data volume, file system, ECR repositories, Cognito user pool, secret, and log groups when you delete the stack. 
+    :::tip
+    The default is `destroy`, which deletes them. Set `removalPolicy` to `retain` before deploying if you need the data to outlive the stack.
+    :::
+- **Backups**: MAT does not configure backups. Use [AWS Backup](https://aws.amazon.com/backup/) or EBS snapshots on the data volume (or EFS backups) if you need point-in-time recovery.
+- **Authentication logging**: You can optionally export the Amazon Cognito user pool activity to CloudWatch Logs (additional costs apply).
+
+### Log management
+
+- **CloudWatch integration**: The backend and chat agent containers send their logs to the `mat/mat` and `mat/kiro-agent` (or `mat/strands-agent`) log groups, retained for 7 days. Change the retention in CloudWatch if your policies require longer.
+- **Authorization decisions**: Every refused request is logged with the permission and migration it was refused for. In audit mode, refused requests are logged the same way.
+
+## Data residency
+
+- **Single Region**: All MAT infrastructure deploys within a single AWS Region of your choice.
+- **Regional services**: MAT uses Region-specific AWS services ([Amazon EC2](https://aws.amazon.com/ec2/), ECR, Secrets Manager, CloudWatch, and Cognito).
+- **Chat agent on Amazon Bedrock**: With the `strands` chat agent, prompts are sent to [Amazon Bedrock](https://aws.amazon.com/bedrock/). The default model is the `global.` cross-Region inference profile for Claude Sonnet 4.5, which might process requests in any supported commercial Region. To keep inference within a geography, set `chatModel` to a geographic inference profile (for example `us.`, `eu.` or `apac.`) or an in-Region model ID.
+- **Kiro CLI limitation**: The `kiro` chat agent, and the database engine's assessment review and IaC review steps, use Kiro CLI. These might process data in another Region if Kiro is not available in your deployment Region. See [Kiro CLI supported Regions](https://kiro.dev/docs/cli/enterprise/supported-regions/) for availability.
+- **Pricing data**: Cost estimates call the [AWS Price List API](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/using-price-list-api.html), which is served from a small set of Regions. Only pricing queries are sent, not your data.
+- **Compliance alignment**: Supports regional compliance requirements (GDPR, data localization laws) with the above Bedrock and Kiro CLI caveats.
+
+## Network security
+
+### VPC configuration
+
+- **Private subnets**: The MAT instance runs in a private subnet with no inbound internet access.
+- **NAT Gateway**: Outbound internet access goes through a [NAT Gateway](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html) in each Availability Zone, for package updates, ECR, Bedrock, Kiro, and pricing calls.
+- **Security groups**: The ALB accepts ports 80 and 443 from the internet. The instance accepts only ports 2022 (backend), 4200 (frontend) and 8888 (engine gateway), and only from the ALB. In EFS mode the file system accepts NFS only from the instance.
+- **Default security group**: The VPC's default security group has all rules removed.
+- **VPC Flow Logs**: Not enabled by default. You can enable these for operational or compliance requirements.
+
+### Load balancer security
+
+- **Internet-facing ALB**: The load balancer is reachable from any IPv4 address; Cognito authentication is what keeps unauthenticated users out. To limit who can reach the sign-in page, restrict the ALB security group to your network ranges.
+- **WAF integration**: Optional. You can associate an [AWS WAF](https://aws.amazon.com/waf/) web ACL with the ALB for application-layer protection.
+- **SSL/TLS termination**: TLS terminates at the load balancer with the ELB default security policy.
+- **DDoS protection**: [AWS Shield](https://aws.amazon.com/shield/) Standard protection is included; Shield Advanced is available.
+- **Access logs**: ALB access logs are not enabled by default. Enable them if you need a request-level audit trail.
+- **Health checks**: The Auto Scaling group replaces the instance if the ALB health checks fail.
+
+## Deployment security
+
+### Infrastructure as code
+
+- **CDK security**: Infrastructure is defined using [AWS CDK](https://aws.amazon.com/cdk/).
+- **IAM least privilege**: Mutating permissions on the instance role are scoped to MAT's own resources: its listener and target groups, its secrets (`mat/*` prefixes), its log groups, and its data volume or file system. Wildcard resources are used only for describe and pricing calls that do not support resource-level permissions.
+- **Cross-account role**: The instance role may assume only roles named `mat-migration-executor-*`. It is never allowed to assume any role, which would reach the CDK bootstrap roles in its own account.
+- **Instance metadata**: The instance requires IMDSv2. The hop limit is 2 so that containers on the instance can obtain the instance role's credentials; every container on the instance, including engines, can therefore act with the instance role.
+- **Security scanning**: Infrastructure code is checked with `cdk-nag` (AWS Solutions rules) at synth time and with Checkov as part of the build. Each suppression in the code carries the reason it was accepted.
+
+### Container security
+
+- **Base images**: The platform image is built on the [Amazon Linux 2023](https://aws.amazon.com/linux/amazon-linux-2023/) minimal image. Images are built for ARM64.
+- **Image scanning**: ECR scan on push is not enabled by default. Enable basic or enhanced scanning on the repositories, or [Amazon Inspector](https://aws.amazon.com/inspector/), if you need vulnerability reports.
+- **Docker socket**: The backend container mounts the host Docker socket so it can start, stop, and update engine containers. This gives the backend control of the host's containers; treat the backend as privileged.
+- **Updates**: The instance runs `yum update` on boot. Redeploying MAT replaces the instance and pulls the latest images.
+
+### Secrets management
+
+- **AWS Secrets Manager**: The Kiro API key (`mat/kiro-cli-credentials`), source database credentials, and the optional DBC calculator secret (`mat/dbc-calculator`) are stored in Secrets Manager.
+- **Rotation**: These secrets are entered and managed by you, so automatic rotation is not configured.
+- **No hardcoded secrets**: No secrets or credentials are stored in code or configuration files. The Cognito app client secret is generated by Cognito and held by the ALB.
+- **Environment variables**: The Kiro API key is passed to the backend, chat agent, and engine containers as an environment variable, so anyone with shell access to the instance can read it. MAT configures no SSH key pair or Systems Manager access on the instance; if you add either, limit who can use it.

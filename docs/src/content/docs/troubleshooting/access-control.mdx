@@ -1,0 +1,171 @@
+---
+title: Access control (operator runbook)
+description: Diagnosing permission problems in a MAT deployment, and recovering from a lock-out.
+---
+
+This page is for whoever operates a MAT deployment. For what roles and permissions mean
+to a user, see [Roles and permissions](/userguide/access-control/).
+
+## How MAT decides
+
+Authentication is the load balancer's job: every route is served behind Amazon Cognito,
+and MAT trusts the identity the load balancer passes to it. **Authorization** is MAT's
+job: one central table maps every API endpoint to the permission it requires, and a
+single check runs on every request.
+
+Two consequences worth knowing before you diagnose anything:
+
+- A request that arrives with **no identity** is granted nothing. It is not treated as
+  a local, trusted caller.
+- On a workstation deployment (not on AWS) there is no authentication, and the single
+  local user is treated as the administrator. Permission checks are bypassed entirely,
+  so a permission problem cannot be reproduced locally.
+
+## `MAT_AUTHZ_MODE`
+
+The backend reads one environment variable:
+
+| Value | Behaviour |
+| --- | --- |
+| `enforce` | **The default.** Requests without the required permission are refused. |
+| `audit` | Nothing is refused. Every request that *would* have been refused is logged instead. |
+| `off` | No checks at all. |
+
+`audit` is for a soak: run it for a while after an upgrade, read the log, and satisfy
+yourself that no legitimate use is being refused before you enforce. `off` is a last
+resort — see the lock-out section below.
+
+To change it on an EC2 deployment, add the variable to the backend container's
+environment in `/usr/local/bin/mat-backend.sh` and restart the service:
+
+```bash
+sudo sed -i 's|-e AWS_DEPLOYMENT=1 \\|-e AWS_DEPLOYMENT=1 \\\n    -e MAT_AUTHZ_MODE=audit \\|' \
+  /usr/local/bin/mat-backend.sh
+sudo systemctl restart mat-backend.service
+docker inspect mat-backend --format '{{range .Config.Env}}{{println .}}{{end}}' | grep AUTHZ
+```
+
+Remember to take it back out once you are done; a redeployment restores the shipped
+default in any case.
+
+## Reading the log
+
+Every refusal is logged with the endpoint, the user and the exact permission that was
+missing, so "why can this person not do X?" is answerable from the log alone:
+
+```
+[Authz] denied engines.startEngine: user someone@example.com lacks platform:engine.start
+```
+
+In `audit` mode the same line reads `[Authz][audit] would deny …`, which lets you tell a
+soak apart from real refusals. On an EC2 deployment the backend logs to the CloudWatch
+log group **`mat/mat`**:
+
+```bash
+aws logs filter-log-events --log-group-name mat/mat \
+  --start-time $(( ($(date +%s) - 3600) * 1000 )) \
+  --filter-pattern '"[Authz]"' --query 'events[].message' --output text
+```
+
+A few lines to expect, and what they mean:
+
+| Line | Meaning |
+| --- | --- |
+| `… lacks platform:<key>` | A global permission is missing. Grant a system role, or the specific permission through one. |
+| `… lacks migration:<key> in migration <id>` | The user is not a member of that migration in a role granting it. |
+| `no authenticated identity` | The request carried no identity at all. For an internal caller this means its service token is not reaching the backend. |
+| `service <name> lacks …` | An internal component (the MCP server, the chat agent) called something outside its fixed permission set. Treat this as a bug to report, not something to grant. |
+| `permission store unavailable` | See below — this is not a permission problem. |
+
+## "I have locked myself out"
+
+Try these in order.
+
+### 1. Add yourself to the `mat-admins` Cognito group
+
+This is the intended escape hatch: membership of that group confers System Admin
+directly, with no record needed in MAT.
+
+```bash
+aws cognito-idp admin-add-user-to-group \
+  --user-pool-id <your-user-pool-id> \
+  --group-name mat-admins \
+  --username <your-username>
+```
+
+Then **sign out and back in** — group membership is carried in the token, so it does not
+change under an existing session.
+
+### 2. Check that role data is readable
+
+If MAT cannot read its permission database, it refuses everything rather than allowing
+everything, and *no* role or group will help. The console shows a "Role data
+unavailable" banner in that case, and the log says `permission store unavailable`.
+
+The database lives at `$MAT_DATA_DIR/permissions.db` (on an EC2 deployment,
+`/data/mat/permissions.db`). Removing it makes MAT rebuild it on the next start, which
+restores the predefined system roles and the `mat-admins` mapping — but **custom roles
+and every role assignment are lost**, and there is no way to recover them. Move the file
+aside rather than deleting it if you might want to inspect it:
+
+```bash
+sudo systemctl stop mat-backend.service
+sudo mv /data/mat/permissions.db /data/mat/permissions.db.broken
+sudo systemctl start mat-backend.service
+```
+
+### 3. Turn enforcement off, briefly
+
+If neither of the above applies, set `MAT_AUTHZ_MODE=off` as shown earlier, repair the
+roles through the console, then remove it and restart. Anyone who can reach the console
+has full access while it is off, so treat it as a maintenance window, not a
+configuration.
+
+## Symptoms and causes
+
+**"Everything is refused, for everyone, including administrators."** Look for
+`permission store unavailable` in the log and the "Role data unavailable" banner in the
+console. This is the database, not the roles.
+
+**"A user was granted a role but still cannot do the thing."** Check the log line for
+the permission actually being asked for; it is often narrower than expected (creating a
+migration is `platform:migration.create`, but *seeing* everyone's migrations is
+`platform:migration.viewAll`). Note also that migration-scoped roles apply to one
+migration only.
+
+**"An administrator's changes in Cognito had no effect."** They are in the token; the
+user must sign in again.
+
+**"A user sees no Admin section and thinks the app is broken."** That is the intended
+behaviour when they hold none of the administrative permissions. They can still create and
+run migrations of their own: every signed-in user holds the **Users** role, which grants
+exactly that.
+
+**"Someone has permissions nobody granted them."** Check the **Users** role under
+**Admin → System → Roles**. It is held by everyone automatically, so anything added to it
+applies to every signed-in user. Its shipped permissions cannot be removed; additions can.
+
+**"An engine's UI stopped working for one user."** Engine traffic from the browser is
+authorized by MAT at the proxy, so look for `[EngineAuthz] denied …` in the backend log: it
+names the user, the task and the permission. The usual cause is a role that grants the
+migration but not that engine task — the task's own `<engine>:<task>` permission. Note that
+such a user is also not given the task's token, so the task appears on the board without
+being openable; that is the same cause, not a second one.
+
+**"After an upgrade, an engine's UI fails for someone who has the permission."** Look at the
+path in the `[EngineAuthz] denied` line. Engine traffic from a task page is task-scoped —
+`…/mat-task/<token>/…` — and a line naming an un-scoped path (`…/api/…`, `…/wss`) alongside
+`lacks platform:engine.view` is a **browser tab left open across the upgrade**: it still runs
+the previous console build, which addressed engines directly. Reloading the tab fixes it. The
+refusals repeat every few seconds while such a tab polls, so a handful of users can fill the
+log.
+
+**"Every engine went unhealthy at once."** If the log shows `Error calling …/internal/engine-authz`
+from Traefik, the proxy cannot reach the backend and is refusing everything. Check that the
+address it was configured with resolves *from Traefik* — on an EC2 deployment that is the
+host gateway, not the backend's container name.
+
+**"An AI-agent tool started failing after an upgrade."** Look for a
+`service mcp-server lacks …` line. Internal components have a fixed, deliberately narrow
+permission set, so this indicates a tool was exposed that the set does not cover —
+report it rather than widening anything by hand.

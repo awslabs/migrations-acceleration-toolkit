@@ -1,0 +1,16 @@
+{
+  "workflow": {
+    "id": "sample",
+    "name": "Sample <%= engineClassName %> Workflow",
+    "description": "A sample workflow using compute, processTask, and review tasks",
+    "version": "1.0.0",
+    "inputSchema": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      }
+    }
+  }
+}

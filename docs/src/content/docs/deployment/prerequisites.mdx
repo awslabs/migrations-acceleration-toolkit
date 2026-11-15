@@ -1,0 +1,47 @@
+---
+title: Prerequisites
+description: Essential requirements and preparation steps before deploying MAT in your environment
+---
+
+To set up MAT **using your own computer**, we recommend a device with these specifications:
+
+- ARM or AWS-Graviton capable devices with Mac or Linux operating system,
+- Recommended device: Apple Silicon Mac equivalent or higher with at least 64 GB RAM.
+
+:::tip
+If you use a Windows device, use the Windows Subsystem for Linux (Ubuntu distro).
+:::
+
+:::caution
+We have not tested Windows with WSL, so proceed at your own risk.
+:::
+
+Installed software
+  - [Node >= 22](https://nodejs.org/en/download). We recommend using [NVM](https://github.com/nvm-sh/nvm) to manage your node versions.
+    - To verify node version, in your terminal, run `node --version`
+  - [pnpm >=10](https://pnpm.io/installation).
+    - To install pnpm, in your terminal, run `npm install -g pnpm`
+  - [Python 3.12](https://www.python.org/downloads/)
+  - [**uv** Python package manager](https://docs.astral.sh/uv/#installation)
+    - To install, in your terminal, run `pip3 install uv`
+  - [Docker - Latest version](https://docs.docker.com/get-started/get-docker/)
+  :::tip
+  If you use drop-in replacements for Docker Desktop, such as [Podman Desktop](https://podman-desktop.io/docs/installation), [Rancher Desktop](https://docs.rancherdesktop.io/getting-started/installation/), or [Colima](https://colima.run/docs/installation/), refer to their documentation for installing these tools **before** you install MAT on your machine.
+  :::
+  - [CDK bootstrapped AWS account](https://docs.aws.amazon.com/cdk/v2/guide/bootstrapping.html)
+  - [Kiro](https://kiro.dev/) subscription
+    - Generate an API key at https://app.kiro.dev
+
+
+## Build all Docker images
+
+ In the terminal, run these commands to build all Docker images.
+
+```
+pnpm install --frozen-lockfile
+uv sync --frozen
+pnpm nx run-many -t bundle --all --output-style=stream
+cd engines/database && npm ci && npm run compile && npm run bundle && cd -
+```
+  
+If you are planning to **use an EC2 instance** to deploy the toolkit, refer to the [Deploy the toolkit from an EC2 instance](deploy-ec2-instance.mdx) page.

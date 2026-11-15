@@ -1,0 +1,34 @@
+---
+title: Deploy the toolkit locally
+description: Instructions to download and deploy MAT locally
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { Tabs, TabItem } from '@astrojs/starlight/components'
+
+To deploy MAT to an AWS account:
+
+1. In a terminal, run the following command:
+
+    ```bash
+    pnpm exec nx deploy @mat/infra --all -c adminUserEmail=<your-admin-user-email> -c domainNamePrefix=mat -c hostedZoneName=<your-route53-hosted-zone-name> -c hostedZoneId=<your-route53-hosted-zone-id>
+    ```
+    The deployment takes about 20–30 minutes. 
+
+2. Open the AWS Secrets Manager console and set the Kiro API key value in the secret named `mat/kiro-cli-credentials`.
+
+## Choose a chat agent (optional)
+
+MAT includes two interchangeable chat agents: 
+
+- The default `kiro` agent runs `kiro-cli` with the Kiro API key. 
+- The `strands` agent runs the Strands Agents SDK on a model hosted on Amazon Bedrock. It uses the Amazon EC2 instance role, so you don't need an API key.
+
+To use the `strands` agent:
+
+1. In the Amazon Bedrock console, for your selected Region, enable model access for the model you want the `strands` agent to use. The deployment grants the instance the `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream` permissions.
+2. Set the AWS CDK context value `chatAgent=strands`, or answer the prompt in `deploy.sh`. To use a specific Amazon Bedrock model or inference profile ID, also set `chatModel`.
+
+    ```bash
+    pnpm exec nx deploy @mat/infra --all -c adminUserEmail=<your-admin-user-email> -c chatAgent=strands -c chatModel=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+    ```

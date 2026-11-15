@@ -1,0 +1,19 @@
+FROM public.ecr.aws/docker/library/node:20-alpine
+
+WORKDIR /app
+
+COPY --from=workspace dist/<%= engineRoot %>/mcp-server/bundle /app/mcp
+COPY --from=workspace dist/<%= engineRoot %>/api/bundle /app/api
+COPY --from=workspace dist/<%= engineRoot %>/pilet/bundle /app/static
+COPY --from=workspace <%= engineRoot %>/api/src/workflows /app/workflows
+COPY start.sh /app/
+RUN chmod +x /app/start.sh
+
+EXPOSE 3000 3001
+
+ENV STATIC_DIR=/app/static
+ENV WORKFLOWS_DIR=/app/workflows
+ENV API_PORT=3000
+ENV MCP_PORT=3001
+
+CMD ["./start.sh"]

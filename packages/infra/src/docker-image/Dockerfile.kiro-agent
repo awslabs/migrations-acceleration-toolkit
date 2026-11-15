@@ -1,0 +1,36 @@
+FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
+
+# Install Node.js runtime
+RUN microdnf update -y && microdnf install -y nodejs-devel unzip && \
+  dnf clean all
+# musl (statically linked) build: the glibc build requires glibc >= 2.39,
+# newer than the amazonlinux:2023 base image provides.
+RUN cd root && curl --proto '=https' --tlsv1.2 -sSf 'https://desktop-release.q.us-east-1.amazonaws.com/2.15.1/kirocli-aarch64-linux-musl.zip' -o 'kirocli.zip'
+RUN cd root && unzip ./kirocli.zip && chmod +x ./kirocli/install.sh && ./kirocli/install.sh --force --no-confirm && rm -rf /root/kirocli /root/kirocli.zip
+
+COPY --from=workspace packages/kiro-agent/chat-agent.json /root/.kiro/agents/chat-agent.json
+ENV PATH="$PATH:/root/.local/bin"
+
+# Create data directory
+RUN mkdir -p /data/mat
+
+WORKDIR /app
+
+# Copy pre-built artifacts from workspace build context
+COPY --from=workspace dist/packages/kiro-agent/bundle ./kiro-agent
+
+# Set MAT data directory for deployed containers
+ENV MAT_DATA_DIR=/data/mat
+
+ARG MAT_PLATFORM_VERSION=dev
+ARG MAT_GIT_COMMIT_SHORT=
+ENV MAT_PLATFORM_VERSION=${MAT_PLATFORM_VERSION}
+ENV MAT_GIT_COMMIT_SHORT=${MAT_GIT_COMMIT_SHORT}
+LABEL org.opencontainers.image.version=${MAT_PLATFORM_VERSION}
+LABEL org.opencontainers.image.revision=${MAT_GIT_COMMIT_SHORT}
+
+# Expose ports
+EXPOSE 8080 8088
+
+# Server bootstraps KIRO_API_KEY from Secrets Manager at startup
+CMD node kiro-agent/index.js & node kiro-agent/mcp.js & wait -n

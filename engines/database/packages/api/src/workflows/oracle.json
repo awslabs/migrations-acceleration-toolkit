@@ -1,0 +1,50 @@
+{
+  "workflow": {
+    "id": "oracle-db-migration",
+    "name": "Oracle DB Migration",
+    "description": "Migrate Oracle databases to AWS with assessment and wave-based execution",
+    "type": "migration-workflow",
+    "version": "1.0.0",
+    "assessment": {
+      "outputSchema": {
+        "type": "object",
+        "required": ["entities"],
+        "properties": {
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "metadata": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "execution": {
+      "inputSchema": {
+        "type": "object",
+        "required": ["entities"],
+        "properties": {
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "metadata": { "type": "object" }
+              }
+            }
+          },
+          "sharedContext": { "type": "object" }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "mat-docs-starlight",
+  "type": "module",
+  "version": "0.0.1",
+  "scripts": {
+    "dev": "astro dev",
+    "start": "astro dev",
+    "dev:docs": "astro dev --config astro.config.mjs",
+    "build:docs": "astro build --config astro.config.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.40.0",
+    "astro": "^6.4.5",
+    "sharp": "^0.34.5"
+  },
+  "license": "Apache-2.0"
+}

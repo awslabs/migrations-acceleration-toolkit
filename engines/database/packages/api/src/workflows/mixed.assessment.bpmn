@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_1" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1">
+      <bpmn:outgoing>Flow_12s11p5</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="Activity_1ovqk3w" name="Oracle Assessment" calledElement="mat-database:oracle-db-migration:1.0.0">
+      <bpmn:incoming>Flow_1klvncc</bpmn:incoming>
+      <bpmn:outgoing>Flow_0ljpc27</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:callActivity id="Activity_1yl28y3" name="SQL Server Assessment" calledElement="mat-database:sqlserver-db-migration:1.0.0">
+      <bpmn:incoming>Flow_0oayhne</bpmn:incoming>
+      <bpmn:outgoing>Flow_0vz2qvc</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:parallelGateway id="Gateway_19bcq0y">
+      <bpmn:incoming>Flow_12s11p5</bpmn:incoming>
+      <bpmn:outgoing>Flow_1klvncc</bpmn:outgoing>
+      <bpmn:outgoing>Flow_0oayhne</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:sequenceFlow id="Flow_12s11p5" sourceRef="StartEvent_1" targetRef="Gateway_19bcq0y"/>
+    <bpmn:sequenceFlow id="Flow_1klvncc" sourceRef="Gateway_19bcq0y" targetRef="Activity_1ovqk3w"/>
+    <bpmn:sequenceFlow id="Flow_0oayhne" sourceRef="Gateway_19bcq0y" targetRef="Activity_1yl28y3"/>
+    <bpmn:parallelGateway id="Gateway_1rchl9y">
+      <bpmn:incoming>Flow_0ljpc27</bpmn:incoming>
+      <bpmn:incoming>Flow_0vz2qvc</bpmn:incoming>
+      <bpmn:outgoing>Flow_05hspzo</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:sequenceFlow id="Flow_0ljpc27" sourceRef="Activity_1ovqk3w" targetRef="Gateway_1rchl9y"/>
+    <bpmn:sequenceFlow id="Flow_0vz2qvc" sourceRef="Activity_1yl28y3" targetRef="Gateway_1rchl9y"/>
+    <bpmn:endEvent id="Event_0yu6djh">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="entities">
+            <camunda:script>data.Activity_1mi4dsb.output.result</camunda:script>
+          </camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0in40os</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Activity_1mi4dsb" name="Collate discovered databases" implementation="mat-core:concat">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="left">
+            <camunda:script>data.Activity_1ovqk3w.output.entities</camunda:script>
+          </camunda:inputParameter>
+          <camunda:inputParameter name="right">
+            <camunda:script>data.Activity_1yl28y3.output.entities</camunda:script>
+          </camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_05hspzo</bpmn:incoming>
+      <bpmn:outgoing>Flow_0in40os</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_05hspzo" sourceRef="Gateway_1rchl9y" targetRef="Activity_1mi4dsb"/>
+    <bpmn:sequenceFlow id="Flow_0in40os" sourceRef="Activity_1mi4dsb" targetRef="Event_0yu6djh"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="Activity_1yl28y3_di" bpmnElement="Activity_1yl28y3">
+        <dc:Bounds x="76.75" y="153.5" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_19bcq0y_di" bpmnElement="Gateway_19bcq0y">
+        <dc:Bounds x="-11.25" y="110" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1ovqk3w_di" bpmnElement="Activity_1ovqk3w">
+        <dc:Bounds x="75.25" y="48" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1">
+        <dc:Bounds x="-90.5" y="117" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1rchl9y_di" bpmnElement="Gateway_1rchl9y">
+        <dc:Bounds x="229.25" y="108.5" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1mi4dsb_di" bpmnElement="Activity_1mi4dsb">
+        <dc:Bounds x="371.8969298245614" y="93.38212719298245" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_0yu6djh_di" bpmnElement="Event_0yu6djh">
+        <dc:Bounds x="517.5767543859649" y="115.1469298245614" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_12s11p5_di" bpmnElement="Flow_12s11p5">
+        <di:waypoint x="-55" y="135"/>
+        <di:waypoint x="-11" y="135"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1klvncc_di" bpmnElement="Flow_1klvncc">
+        <di:waypoint x="43.75" y="135"/>
+        <di:waypoint x="43.5" y="88"/>
+        <di:waypoint x="70.25" y="88"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0oayhne_di" bpmnElement="Flow_0oayhne">
+        <di:waypoint x="14" y="160"/>
+        <di:waypoint x="14" y="194"/>
+        <di:waypoint x="77" y="194"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0ljpc27_di" bpmnElement="Flow_0ljpc27">
+        <di:waypoint x="180.25" y="88"/>
+        <di:waypoint x="224.5" y="88"/>
+        <di:waypoint x="224.25" y="133.5"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0vz2qvc_di" bpmnElement="Flow_0vz2qvc">
+        <di:waypoint x="181.75" y="193.5"/>
+        <di:waypoint x="224.25" y="194"/>
+        <di:waypoint x="227.25" y="137"/>
+        <di:waypoint x="224.25" y="133.5"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05hspzo_di" bpmnElement="Flow_05hspzo">
+        <di:waypoint x="279" y="134"/>
+        <di:waypoint x="372" y="134"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0in40os_di" bpmnElement="Flow_0in40os">
+        <di:waypoint x="472" y="134"/>
+        <di:waypoint x="518" y="134"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

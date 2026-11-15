@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "ホーム",
+    "myTasks": "マイタスク",
+    "migrations": "マイグレーション",
+    "allMigrations": "全てのマイグレーション",
+    "admin": "管理",
+    "workflows": "ワークフロー",
+    "engines": "マイグレーションエンジン",
+    "roleTemplates": "ロールテンプレート",
+    "versions": "バージョン",
+    "metrics": "メトリクス",
+    "dashboards": "ダッシュボード",
+    "resources": "リソース",
+    "systemAdmin": "システム",
+    "breadcrumbs": "パンくずリスト"
+  },
+  "actions": {
+    "start": "開始",
+    "stop": "停止",
+    "reload": "再読み込み",
+    "delete": "削除",
+    "cancel": "キャンセル",
+    "submit": "送信",
+    "back": "戻る",
+    "clear": "クリア",
+    "refresh": "更新",
+    "retry": "再試行",
+    "actions": "アクション",
+    "viewAll": "すべて表示",
+    "view": "表示",
+    "create": "作成"
+  },
+  "status": {
+    "ready": "準備完了",
+    "updating": "更新中",
+    "stopped": "停止済み",
+    "error": "エラー",
+    "started": "開始済み",
+    "completed": "完了",
+    "failed": "失敗",
+    "inProgress": "進行中",
+    "running": "実行中",
+    "available": "利用可能",
+    "loading": "読み込み中..."
+  },
+  "drawer": {
+    "agentChat": "AIエージェントチャット",
+    "closeAgentChat": "AIエージェントチャットを閉じる",
+    "openAgentChat": "AIエージェントチャットを開く",
+    "resizeAgentChat": "AIエージェントチャットのサイズを変更",
+    "help": "ヘルプ",
+    "closeHelp": "ヘルプを閉じる",
+    "openHelp": "ヘルプを開く",
+    "resizeHelp": "ヘルプのサイズを変更",
+    "infoFor": "{{name}}に関する情報"
+  },
+  "filter": {
+    "match": "{{count}}件一致",
+    "match_other": "{{count}}件一致"
+  },
+  "port": {
+    "portNumber": "ポート {{port}}",
+    "available": "利用可能",
+    "notAvailable": "利用不可"
+  },
+  "tags": {
+    "keyPlaceholder": "キーを入力",
+    "valuePlaceholder": "値を入力",
+    "addButton": "タグを追加",
+    "removeButton": "削除",
+    "undoButton": "元に戻す",
+    "undoPrompt": "このタグは復元されます",
+    "loading": "読み込み中...",
+    "keyHeader": "キー",
+    "valueHeader": "値",
+    "optional": "任意",
+    "keySuggestion": "カスタムタグキー",
+    "valueSuggestion": "カスタムタグ値",
+    "emptyTags": "タグはまだ追加されていません",
+    "tagLimit_one": "タグは1つまで追加できます",
+    "tagLimit_other": "タグは{{count}}つまで追加できます",
+    "tagLimitReached": "タグの上限（{{count}}個）に達しました。",
+    "tagLimitExceeded": "タグの上限（{{count}}個）を超えています。",
+    "enteredKeyLabel": "\"{{key}}\" を使用",
+    "enteredValueLabel": "\"{{value}}\" を使用"
+  },
+  "notFound": {
+    "title": "ページが見つかりません",
+    "header": "該当するページが見つかりませんでした",
+    "description": "リンクが古くなっています。または、ページが移動または削除された可能性があります。",
+    "goToMigrations": "移行に移動"
+  },
+  "noAccess": {
+    "title": "アクセスが拒否されました",
+    "header": "このページへのアクセス権がありません",
+    "body": "このページはプラットフォーム管理の一部です。権限の付与を MAT 管理者に依頼してください。"
+  },
+  "permissionStoreUnavailable": {
+    "heading": "ロールデータを利用できません",
+    "description": "権限を読み取れないため、権限が必要なすべての操作が拒否されます。詳細なエラーはバックエンドのログを確認してください。",
+    "recovery": "{{path}} を削除すると権限ストアは再構築されますが、カスタムロールとロールの割り当ては復元できません。"
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "サインインしたすべてのユーザーに自動的に割り当てられるロールです。他のロールが付与される前の MAT 全体の権限を定義します。",
+      "system-admin": "スーパーユーザー。すべてのプラットフォーム操作と、すべてのマイグレーションの完全な制御が可能です。",
+      "workflow-manager": "ワークフローの作成、編集、削除、実行ができます。",
+      "migration-manager": "プラットフォーム上のあらゆるマイグレーションの作成、開始、キャンセル、削除ができ、すべてを閲覧できます。",
+      "report-manager": "プラットフォームのダッシュボードの作成、編集、削除ができ、集計メトリクスを照会できます。",
+      "migration-admin": "このマイグレーションのスーパーユーザーです。ロールの管理を含め、すべての操作を実行できます。"
+    },
+    "templatePurpose": {
+      "standard": "定義済みのロールに作業を分担する標準的なマイグレーションを再現します。このテンプレートは出発点として新しいマイグレーションにコピーされますが、編集したり独自のテンプレートを追加したりできます。",
+      "db-migration-roles": "データベースマイグレーション向けのテンプレートで、エンジンタスクを実行するスペシャリストと、レビュー手順を承認するレビュー担当者を対象とします。"
+    },
+    "templateRolePurpose": {
+      "migration-operator": "ウェーブの実行、操作の記録、リソース一覧の最新化を担当します。",
+      "reviewer": "マイグレーションの確認とコメントの入力のみ行えます。",
+      "read-only": "マイグレーションとその進捗の閲覧のみ可能で、タスクを編集することはできません。",
+      "db-specialist": "マイグレーションのエンジンタスクの実行、ウェーブの計画と開始、マイグレーション記録の維持を担当します。"
+    }
+  }
+}

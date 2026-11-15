@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "プロパティ",
+    "noElementSelected": "要素が選択されていません",
+    "noElementDescription": "ダイアグラム内の要素を選択して、プロパティの表示・編集を行います",
+    "noElementShort": "要素が選択されていません"
+  },
+  "tabs": {
+    "general": "一般",
+    "implementation": "実装",
+    "input": "入力",
+    "workflowReference": "ワークフロー参照",
+    "inputSchema": "入力スキーマ",
+    "outputSchema": "出力スキーマ",
+    "outputMapping": "出力マッピング",
+    "conditions": "条件",
+    "gateway": "ゲートウェイ"
+  },
+  "general": {
+    "elementId": "要素ID",
+    "elementType": "要素タイプ",
+    "name": "名前",
+    "nameDescription": "この要素の表示名",
+    "namePlaceholder": "要素名を入力",
+    "documentation": "ドキュメント",
+    "documentationDescription": "この要素に関する補足説明やメモ",
+    "documentationPlaceholder": "ドキュメントを入力"
+  },
+  "implementation": {
+    "title": "実装設定",
+    "noElementDescription": "要素を選択して実装を設定します",
+    "unsupportedType": "この要素タイプは実装設定に対応していません。サービスタスク、ユーザータスク、送信タスク、または受信タスクを選択して実装を設定してください。",
+    "service": {
+      "label": "サービス",
+      "description": "このタスク実行時に呼び出す同期サービスを選択します",
+      "placeholder": "サービスを選択",
+      "empty": "利用可能な同期サービスがありません",
+      "loadError": "サービスの読み込みに失敗しました: {{error}}"
+    },
+    "userTask": {
+      "label": "ユーザータスク",
+      "description": "手動完了用のユーザータスクタイプを選択します",
+      "placeholder": "ユーザータスクを選択",
+      "empty": "利用可能なユーザータスクがありません",
+      "loadError": "ユーザータスクの読み込みに失敗しました: {{error}}"
+    },
+    "asyncService": {
+      "label": "非同期サービス",
+      "description": "開始する非同期サービスを選択します（対応する受信タスクが必要です）",
+      "placeholder": "非同期サービスを選択",
+      "empty": "利用可能な非同期サービスがありません",
+      "loadError": "非同期サービスの読み込みに失敗しました: {{error}}",
+      "hint": "この送信タスクは非同期操作を開始します。結果を待機するために対応する受信タスクを追加してください。"
+    },
+    "receiveTask": {
+      "label": "対応する送信タスク",
+      "description": "この受信タスクが待機する送信タスクを選択します",
+      "placeholder": "送信タスクを選択",
+      "empty": "利用可能な送信タスクがありません",
+      "notPredecessor": "先行タスクではありません",
+      "noSendTasks": "このワークフローに送信タスクが見つかりません。この受信タスクが待機できる非同期操作を作成するには、まず送信タスクを追加してください。",
+      "hint": "この受信タスクは、選択した送信タスクからのコールバックを待機します。出力データは後続のタスクで自動的に利用可能になります。"
+    },
+    "serviceDetails": {
+      "loadingSchema": "スキーマを読み込み中...",
+      "inputSchema": "入力スキーマ",
+      "outputSchema": "出力スキーマ",
+      "parameters": "{{count}} パラメータ",
+      "fields": "{{count}} フィールド"
+    }
+  },
+  "conditions": {
+    "infoAlert": "このフローを実行するかどうかを決定するJavaScript式を定義します。式はブール値を返す必要があります。<code>data.*</code> 構文を使用してワークフローデータを参照できます。",
+    "label": "条件式",
+    "description": "JavaScript式（例: data.amount > 100）",
+    "placeholder": "JavaScript式を入力...",
+    "examplesTitle": "式の例:",
+    "exampleAmount": "金額が100を超えるか確認",
+    "exampleStatus": "ステータスが承認済みか確認",
+    "exampleTaskOutput": "タスク出力を確認"
+  },
+  "gateway": {
+    "infoAlert": "他の条件がすべて満たされない場合に使用されるデフォルトフローを選択します。これは排他ゲートウェイで少なくとも1つのパスが常に実行されるようにするために役立ちます。",
+    "defaultFlow": "デフォルトフロー",
+    "defaultFlowDescription": "条件に一致しない場合に実行されるフロー",
+    "defaultFlowPlaceholder": "デフォルトフローを選択",
+    "none": "（なし）",
+    "noOutgoingFlows": "このゲートウェイには出力フローがありません。デフォルトフローを設定するには、このゲートウェイからシーケンスフローを追加してください。"
+  },
+  "callActivity": {
+    "infoAlert": "このCallActivityから呼び出すワークフローを選択します。呼び出されたワークフローはサブプロセスとして実行され、その出力を親ワークフローに返します。",
+    "workflow": "ワークフロー",
+    "workflowDescription": "呼び出すワークフローを選択",
+    "workflowPlaceholder": "ワークフローを選択",
+    "loadingWorkflows": "ワークフローを読み込み中...",
+    "version": "バージョン",
+    "versionDescription": "呼び出すワークフローのバージョンを選択",
+    "versionPlaceholder": "バージョンを選択",
+    "loadingVersions": "バージョンを読み込み中...",
+    "latest": "最新",
+    "selectedTitle": "ワークフロー選択済み",
+    "selectedDescription": "このCallActivityは選択したワークフローをサブプロセスとして実行します。",
+    "selectedHint": "入力マッピングは入力/出力タブで設定してください。",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "入力設定",
+    "description": "このタスクの入力を設定します",
+    "noElementDescription": "要素を選択して入力マッピングを設定します",
+    "noImplementation": "まず実装タブで実装を選択してください。",
+    "infoAlert": "各入力パラメータを設定します。直接値を入力するか、前のタスクの出力またはデータ変数からマッピングできます。",
+    "loadingSchema": "スキーマを読み込み中...",
+    "receiveTask": {
+      "title": "受信タスク設定",
+      "description": "この受信タスクは送信タスク: <strong>{{sendTaskName}}</strong> からのコールバックを待機しています",
+      "outputStorage": "コールバックを受信すると、出力データは以下に自動的に保存されます:",
+      "outputReference": "後続のタスクでマッピングドロップダウンを使用してこれらの出力を参照できます。"
+    },
+    "workflowInputs": "ワークフロー入力",
+    "dataVariables": "データ変数"
+  },
+  "taskOutputMapping": {
+    "title": "データ変数への出力マッピング",
+    "description": "ループや後続タスクで使用するために、タスク出力をトップレベルのデータ変数にマッピングします",
+    "noElementDescription": "要素を選択して出力マッピングを設定します",
+    "noImplementation": "まず実装タブで実装を選択してください。",
+    "noOutputSchema": "このタスクには出力スキーマが定義されていません。出力マッピングは出力スキーマが定義されたタスクでのみ利用可能です。",
+    "infoAlert": "タスクの出力フィールドをトップレベルのデータキーにマッピングします。これにより、タスクの出力が以前のタスクの入力として使用される変数を上書きするループパターンが可能になります。例えば、<code>result</code> を <code>x</code> にマッピングすると、このタスクの完了後に <code>data.x</code> に <code>output.result</code> の値が格納されます。",
+    "outputField": "出力フィールド",
+    "outputFieldPlaceholder": "出力フィールドを選択",
+    "targetVariable": "ターゲット変数",
+    "targetPlaceholder": "例: x, counter, result",
+    "addMapping": "マッピングを追加",
+    "removeMapping": "マッピングを削除",
+    "noMappings": "出力マッピングが設定されていません",
+    "afterCompletes": "タスク完了後:"
+  },
+  "inputSchema": {
+    "noElementSelected": "要素が選択されていません",
+    "infoAlert": "このワークフローの入力スキーマを定義します。このスキーマはワークフローマイグレーション開始時に提供する必要があるデータを記述します。",
+    "schemaEditor": "スキーマエディタ",
+    "saving": "保存中...",
+    "saved": "保存済み",
+    "placeholder": "JSONスキーマを入力...",
+    "exampleTitle": "スキーマ例"
+  },
+  "outputSchema": {
+    "noElementSelected": "要素が選択されていません",
+    "infoAlert": "このワークフローの出力スキーマを定義します。このスキーマはワークフロー完了時に返されるデータを記述します。",
+    "schemaEditor": "スキーマエディタ",
+    "saving": "保存中...",
+    "saved": "保存済み",
+    "placeholder": "JSONスキーマを入力...",
+    "exampleTitle": "スキーマ例"
+  },
+  "outputMapping": {
+    "title": "ワークフロー出力マッピング",
+    "description": "タスク出力をワークフロー出力にマッピング",
+    "noElementDescription": "終了イベントを選択してワークフロー出力マッピングを設定します",
+    "noOutputSchema": "まず出力スキーマタブでワークフロー出力スキーマを定義してください。これによりマッピング可能な出力が決まります。",
+    "infoAlert": "各ワークフロー出力パラメータを設定します。直接値を入力するか、タスクの出力からマッピングできます。"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "title": "リソース",
+  "description": "アセスメントで検出されたリソース。",
+  "allStatuses": "すべてのステータス",
+  "filterByStatus": "ステータスで絞り込む",
+  "loading": "リソースを読み込み中...",
+  "noResources": "リソースなし",
+  "noResourcesDescription": "アセスメントを実行してレジストリにデータを取り込みます。",
+  "columns": {
+    "resourceId": "リソース ID",
+    "name": "名前",
+    "type": "タイプ",
+    "status": "ステータス",
+    "wave": "ウェーブ",
+    "userTags": "ユーザータグ",
+    "migration": "マイグレーション",
+    "updated": "更新日時"
+  },
+  "editTags": {
+    "action": "タグを編集",
+    "heading": "{{name}} のユーザータグ",
+    "description": "編集できるのはユーザータグのみです (エンジンが割り当てたタグは読み取り専用です)。ユーザータグはダッシュボードの作成時にディメンションとして使用できます。",
+    "save": "タグを保存"
+  },
+  "registryUnavailable": {
+    "heading": "レジストリを利用できません",
+    "description": "リソースデータを読み取れないため、テーブルとダッシュボードは空になります。詳細なエラーはバックエンドのログを確認してください。",
+    "recovery": "{{path}} を削除するとレジストリは再構築されますが、リソース履歴とユーザータグは復元できません。"
+  }
+}

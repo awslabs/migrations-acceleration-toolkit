@@ -1,0 +1,130 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { mkdtemp, rm } from 'fs/promises';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { createServer, Server, IncomingMessage, ServerResponse } from 'http';
+import type { AddressInfo } from 'net';
+
+let dir: string;
+
+beforeAll(async () => {
+  dir = await mkdtemp(join(tmpdir(), '<%= enginePrefix %>-review-test-'));
+  process.env.MAT_TASKS_DIR = dir;
+});
+
+afterAll(async () => {
+  delete process.env.MAT_TASKS_DIR;
+  await rm(dir, { recursive: true, force: true });
+});
+
+const { appRouter } = await import('../router.js');
+
+const caller = () =>
+  appRouter.createCaller({
+    logger: undefined,
+    metrics: undefined,
+    tracer: undefined,
+  } as never);
+
+const captureCallback = (): {
+  url: string;
+  done: Promise<{ body: unknown }>;
+  close: () => void;
+} => {
+  let resolve!: (value: { body: unknown }) => void;
+  const done = new Promise<{ body: unknown }>((r) => {
+    resolve = r;
+  });
+  const server: Server = createServer(
+    (req: IncomingMessage, res: ServerResponse) => {
+      const chunks: Buffer[] = [];
+      req.on('data', (c) => chunks.push(c as Buffer));
+      req.on('end', () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf-8'));
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end('{}');
+        resolve({ body });
+      });
+    },
+  );
+  server.listen(0);
+  const port = (server.address() as AddressInfo).port;
+  return {
+    url: `http://127.0.0.1:${port}/cb`,
+    done,
+    close: () => server.close(),
+  };
+};
+
+describe('review procedure', () => {
+  beforeEach(async () => {
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it('creates a pending review task with the supplied title/description', async () => {
+    await caller().review({
+      input: { title: 'Approve me', description: 'please' },
+      token: 'token-review-1',
+      callback: 'http://127.0.0.1:65535/unused',
+    });
+
+    const state = await caller().getReviewState({ token: 'token-review-1' });
+    expect(state).toMatchObject({
+      title: 'Approve me',
+      description: 'please',
+      status: 'pending',
+    });
+  });
+
+  it('approval POSTs a success callback', async () => {
+    const cb = captureCallback();
+    try {
+      await caller().review({
+        input: { title: 'Confirm' },
+        token: 'token-review-approve',
+        callback: cb.url,
+      });
+      const result = await caller().submitReview({
+        token: 'token-review-approve',
+        approved: true,
+        message: 'lgtm',
+      });
+      expect(result.status).toBe('approved');
+
+      const { body } = await cb.done;
+      expect(body).toMatchObject({
+        token: 'token-review-approve',
+        status: 'success',
+        output: { approved: true, message: 'lgtm' },
+      });
+    } finally {
+      cb.close();
+    }
+  });
+
+  it('rejection POSTs a failure callback with REJECTED error code', async () => {
+    const cb = captureCallback();
+    try {
+      await caller().review({
+        input: { title: 'Block me' },
+        token: 'token-review-reject',
+        callback: cb.url,
+      });
+      const result = await caller().submitReview({
+        token: 'token-review-reject',
+        approved: false,
+        message: 'nope',
+      });
+      expect(result.status).toBe('rejected');
+
+      const { body } = await cb.done;
+      expect(body).toMatchObject({
+        token: 'token-review-reject',
+        status: 'failure',
+        error: { code: 'REJECTED', message: 'nope' },
+      });
+    } finally {
+      cb.close();
+    }
+  });
+});

@@ -1,0 +1,53 @@
+# Gitleaks configuration for the MAT repository.
+#
+# Extends the default gitleaks ruleset and suppresses known false positives
+# from a secret scan of the repository (2026-06-10). Every entry below was
+# manually reviewed and confirmed NOT to be a real credential.
+#
+# Run locally with:  gitleaks git --config .gitleaks.toml
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Reviewed false positives — application field names, test fixtures, and documentation placeholders"
+# Match the allowlist regexes against the detected secret itself, so the
+# suppression applies to every file and every commit in history where the
+# same token appears.
+regexTarget = "secret"
+regexes = [
+  # ── Database inventory field/metric names ──────────────────────────────────
+  # CamelCase configuration keys from the database engine's inventory model
+  # (engines/database/packages/pilet/src/*). High entropy by naming convention,
+  # not secrets.
+  '''^recPricingRi[13]yr(Full|Partial)Upfront(Recurring)?YearlyUSD$''',
+  '''^recStorageYearlyUSD$''',
+  '''^recPricingSavingsPlan1yrYearlyUSD$''',
+  '''^ec2Compatible$''',
+  '''^db(Iops|Throughput)(Avg|Max)P(50|99)$''',
+  '''^(cpu|iops)(Average|Maximum)(50|90|99)thPercentile$''',
+  '''^(throughput|redoRate)(Average|Maximum)(50|90|99)thPercentileMbS$''',
+
+  # ── Test fixtures ───────────────────────────────────────────────────────────
+  # UUID used as a mock task token in kiro-output-parser.spec.ts test data.
+  '''^cecc994f-f7e1-40b4-bec5-eabed0c37fe5$''',
+  # UUID used as a mock task token in AppLayout/helpers.test.ts breadcrumb data.
+  '''^b8ffeb78-d18a-4795-8725-6dd0cf98d6b7$''',
+  # UUID used as a mock task token in execution-async-tasks.test.ts.
+  '''^0b5f8a52-3c1e-4d7a-9f60-2e8d4c1b7a93$''',
+  # Base64 of {"workflowId":"...","instanceId":"...","taskId":"..."} — an
+  # ellipsis-placeholder example token (formerly in workflow-callbacks.ts).
+  '''^eyJ3b3JrZmxvd0lkIjoiLi4uIiwiaW5zdGFuY2VJZCI6Ii4uLiIsInRhc2tJZCI6Ii4uLiJ9$''',
+
+  # ── Documentation placeholders ──────────────────────────────────────────────
+  # Example Slack webhook URL in docs/src/content/docs/api/config.md with
+  # all-zero/X placeholder identifiers.
+  '''^https://hooks\.slack\.com/services/T0{8}/B0{8}/X{24}$''',
+  # AWS's canonical documentation example credentials (used in docs/ snippets
+  # before being replaced with <YOUR_...> placeholders; still present in git
+  # history). These are the official AWS docs example values, not real keys.
+  # The last character is wrapped in a character class so scanners do not
+  # flag these allowlist patterns themselves as hard-coded credentials.
+  '''^AKIAIOSFODNN7EXAMPL[E]$''',
+  '''^wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKE[Y]$''',
+]

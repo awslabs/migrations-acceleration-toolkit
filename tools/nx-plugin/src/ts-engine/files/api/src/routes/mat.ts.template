@@ -1,0 +1,409 @@
+import { IncomingMessage, ServerResponse } from 'http';
+import { trpc2OpenApi } from 'trpc2openapi';
+import { createReadStream, existsSync, readdirSync, readFileSync } from 'fs';
+import { join, dirname } from 'path';
+import { fileURLToPath } from 'url';
+import { z } from 'zod';
+import { AppRouter } from '../router.js';
+import {
+  ComputeInputSchema,
+  ComputeOutputSchema,
+} from '../procedures/compute.js';
+import {
+  DiscoverOutputSchema,
+  DiscoverTaskInputSchema,
+} from '../procedures/discover.js';
+import {
+  ProcessInputSchema,
+  ProcessOutputSchema,
+} from '../procedures/process.js';
+import {
+  ReviewOutputSchema,
+  ReviewInputSchema,
+} from '../procedures/review.js';
+
+interface MatRouteHandler {
+  (req: IncomingMessage, res: ServerResponse): void;
+}
+
+interface MatRoutesConfig {
+  router: AppRouter;
+  apiTitle?: string;
+  apiVersion?: string;
+  basePath?: string;
+  staticDir?: string;
+  workflowsDir?: string;
+}
+
+export class MatRoutesHandler {
+  private readonly openApiSpec: object;
+  private readonly routes: Record<string, MatRouteHandler>;
+  private readonly staticDir: string;
+  private readonly workflowsDir: string;
+
+  constructor(config: MatRoutesConfig) {
+    const __filename = fileURLToPath(import.meta.url);
+    const __dirname = dirname(__filename);
+
+    const {
+      router,
+      apiTitle = '<%= engineClassName %> Engine API',
+      apiVersion = '1.0.0',
+      basePath = '/api',
+      staticDir = './static',
+      workflowsDir,
+    } = config;
+
+    this.staticDir = staticDir;
+    this.workflowsDir =
+      workflowsDir ||
+      (existsSync(join(__dirname, 'workflows'))
+        ? join(__dirname, 'workflows')
+        : join(staticDir, 'workflows'));
+
+    this.openApiSpec = trpc2OpenApi({
+      apiTitle,
+      apiVersion,
+      basePath,
+      router,
+    });
+
+    this.routes = {
+      '/.mat/health': this.handleHealth.bind(this),
+      '/.mat/ready': this.handleReady.bind(this),
+      '/.mat/openapi.json': this.handleOpenApiJson.bind(this),
+      '/.mat/pilet.js': this.handlePiletJs.bind(this),
+      '/.mat/pilet.json': this.handlePiletJson.bind(this),
+      '/.mat/tasks': this.handleTasks.bind(this),
+      '/.mat/workflows': this.handleWorkflows.bind(this),
+      '/.mat/metadata': this.handleMetadata.bind(this),
+    };
+  }
+
+  private handleHealth(_req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ status: 'healthy', timestamp: new Date().toISOString() }));
+  }
+
+  private handleReady(_req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ ready: true, timestamp: new Date().toISOString() }));
+  }
+
+  private handleMetadata(_req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      name: '<%= enginePrefix %>',
+      version: '1.0.0',
+      description: 'MAT <%= engineClassName %> Engine',
+      // Resource fields (from each entity's metadata) the platform can group and
+      // filter by; `type: number` makes a dimension usable as a Sum/Average measure.
+      dimensions: [
+        { key: '$.metadata.region' },
+        { key: '$.metadata.size' },
+      ],
+      // A dashboard shipped for this engine's resources, validated at discovery
+      // against the platform widget schema. Extend as you add dimensions.
+      defaultDashboard: {
+        name: '<%= engineClassName %> overview',
+        scope: 'global',
+        widgets: [
+          {
+            title: 'Resources by status',
+            view: 'bar',
+            metrics: [['Platform', 'Resource', 'Count', { GroupBy: 'status' }]],
+          },
+          {
+            title: 'Resources by region',
+            view: 'pie',
+            metrics: [
+              ['Platform', 'Resource', 'Count', { GroupBy: 'Engine:metadata.region' }],
+            ],
+          },
+        ],
+      },
+      // A dashboard shipped for a SINGLE migration's resources. `scope: 'migration'`
+      // means "resolve to the migration being viewed"; the platform substitutes the
+      // real id before rendering. Prefer cuts that are meaningful within one
+      // migration (e.g. by wave). Omit this field and the engine simply gets no tab
+      // on the migration page.
+      migrationDashboard: {
+        name: '<%= engineClassName %> migration progress',
+        scope: 'migration',
+        widgets: [
+          {
+            title: 'Resources by wave and status',
+            view: 'bar',
+            metrics: [
+              [
+                'Resources/Platform',
+                'Resource',
+                'Count',
+                { GroupBy: ['wave_id', 'status'] },
+              ],
+            ],
+          },
+          {
+            title: 'Resources by region',
+            view: 'pie',
+            metrics: [
+              [
+                'Resources/Platform',
+                'Resource',
+                'Count',
+                { GroupBy: 'Resources/Engine:metadata.region' },
+              ],
+            ],
+          },
+        ],
+      },
+    }));
+  }
+
+  private handleTasks(_req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      tasks: [
+        {
+          name: 'compute',
+          type: 'sync',
+          path: '/api/compute',
+          protocol: 'trpc',
+          description: 'Multiply two numbers together',
+          inputSchema: z.toJSONSchema(ComputeInputSchema.shape.input),
+          outputSchema: z.toJSONSchema(ComputeOutputSchema),
+          piletExtensionSlot: '<%= enginePrefix %>:compute',
+        },
+        {
+          name: 'discover',
+          type: 'user',
+          path: '/api/discover',
+          protocol: 'trpc',
+          description:
+            'Discover entities to migrate — user enters a count, the engine generates that many sample entities',
+          inputSchema: z.toJSONSchema(DiscoverTaskInputSchema),
+          outputSchema: z.toJSONSchema(DiscoverOutputSchema),
+          piletExtensionSlot: '<%= enginePrefix %>:discover',
+        },
+        {
+          name: 'processTask',
+          type: 'async',
+          path: '/api/processTask',
+          protocol: 'trpc',
+          description: 'Process for a specified duration before completing',
+          inputSchema: z.toJSONSchema(ProcessInputSchema.shape.input),
+          outputSchema: z.toJSONSchema(ProcessOutputSchema),
+          piletExtensionSlot: '<%= enginePrefix %>:processTask',
+        },
+        {
+          name: 'review',
+          type: 'user',
+          path: '/api/review',
+          protocol: 'trpc',
+          description: 'Review task — user enters a message and approves or rejects',
+          inputSchema: z.toJSONSchema(ReviewInputSchema.shape.input),
+          outputSchema: z.toJSONSchema(ReviewOutputSchema),
+          piletExtensionSlot: '<%= enginePrefix %>:review',
+        },
+      ],
+    }));
+  }
+
+  private handleWorkflows(_req: IncomingMessage, res: ServerResponse): void {
+    const workflows: object[] = [];
+
+    if (existsSync(this.workflowsDir)) {
+      try {
+        const files = readdirSync(this.workflowsDir);
+        const jsonFiles = files.filter((f) => f.endsWith('.json'));
+
+        for (const jsonFile of jsonFiles) {
+          try {
+            const baseName = jsonFile.replace(/\.json$/, '');
+            const jsonPath = join(this.workflowsDir, jsonFile);
+
+            const content = JSON.parse(readFileSync(jsonPath, 'utf-8'));
+            const wf = content.workflow || content;
+            const workflowType = wf.type || 'workflow';
+
+            if (workflowType === 'migration-workflow') {
+              const assessmentBpmnPath = join(this.workflowsDir, `${baseName}.assessment.bpmn`);
+              const executionBpmnPath = join(this.workflowsDir, `${baseName}.execution.bpmn`);
+
+              if (!existsSync(assessmentBpmnPath)) {
+                console.warn(`[Workflows] migration-workflow '${baseName}' missing ${baseName}.assessment.bpmn, skipping`);
+                continue;
+              }
+              if (!existsSync(executionBpmnPath)) {
+                console.warn(`[Workflows] migration-workflow '${baseName}' missing ${baseName}.execution.bpmn, skipping`);
+                continue;
+              }
+
+              const assessmentBpmn = readFileSync(assessmentBpmnPath, 'utf-8');
+              const executionBpmn = readFileSync(executionBpmnPath, 'utf-8');
+
+              if (wf.name) {
+                workflows.push({
+                  id: wf.id || baseName,
+                  name: wf.name,
+                  description: wf.description || '',
+                  type: 'migration-workflow',
+                  version: wf.version || '1.0.0',
+                  assessment: {
+                    bpmnXml: assessmentBpmn,
+                    ...(wf.assessment?.inputSchema && { inputSchema: wf.assessment.inputSchema }),
+                    ...(wf.assessment?.outputSchema && { outputSchema: wf.assessment.outputSchema }),
+                  },
+                  execution: {
+                    bpmnXml: executionBpmn,
+                    ...(wf.execution?.inputSchema && { inputSchema: wf.execution.inputSchema }),
+                    ...(wf.execution?.outputSchema && { outputSchema: wf.execution.outputSchema }),
+                  },
+                });
+              }
+              continue;
+            }
+
+            const bpmnPath = join(this.workflowsDir, `${baseName}.bpmn`);
+            if (!existsSync(bpmnPath)) {
+              console.warn(`[Workflows] No paired .bpmn file for ${jsonFile}, skipping`);
+              continue;
+            }
+
+            const bpmnXml = readFileSync(bpmnPath, 'utf-8');
+            if (bpmnXml && wf.name) {
+              workflows.push({
+                id: wf.id || baseName,
+                name: wf.name,
+                description: wf.description || '',
+                version: wf.version || '1.0.0',
+                bpmnXml,
+                ...(wf.inputSchema && { inputSchema: wf.inputSchema }),
+                ...(wf.outputSchema && { outputSchema: wf.outputSchema }),
+              });
+            }
+          } catch (err) {
+            console.warn(`[Workflows] Failed to load workflow file ${jsonFile}:`, err);
+          }
+        }
+      } catch (err) {
+        console.warn('[Workflows] Failed to read workflows directory:', err);
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ workflows }));
+  }
+
+  private handleOpenApiJson(_req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(this.openApiSpec, null, 2));
+  }
+
+  private handlePiletJs(_req: IncomingMessage, res: ServerResponse): void {
+    const piletPath = join(this.staticDir, 'pilet.js');
+    const corsHeaders = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': '*',
+      'Access-Control-Allow-Headers': '*',
+    };
+
+    if (!existsSync(piletPath)) {
+      res.writeHead(404, { 'Content-Type': 'application/json', ...corsHeaders });
+      res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'pilet.js not found' } }));
+      return;
+    }
+
+    res.writeHead(200, { 'Content-Type': 'application/javascript', 'Cache-Control': 'public, max-age=3600', ...corsHeaders });
+    const stream = createReadStream(piletPath);
+    stream.pipe(res);
+    stream.on('error', (err) => {
+      console.error('Error streaming pilet.js:', err);
+      if (!res.headersSent) {
+        res.writeHead(500, { 'Content-Type': 'application/json', ...corsHeaders });
+      }
+      res.end(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'Failed to serve pilet.js' } }));
+    });
+  }
+
+  private handlePiletJson(_req: IncomingMessage, res: ServerResponse): void {
+    res.writeHead(200, {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': '*',
+      'Access-Control-Allow-Headers': '*',
+    });
+    res.end(JSON.stringify({
+      name: '<%= enginePrefix %>',
+      version: '1.0.0',
+      spec: 'v2',
+      requireRef: '<%= enginePrefix %>',
+    }));
+  }
+
+  private isMatRoute(url: string | undefined): boolean {
+    if (!url) return false;
+    const pathname = url.split('?')[0];
+    return pathname.startsWith('/.mat/');
+  }
+
+  public handleMatRoute(req: IncomingMessage, res: ServerResponse): boolean {
+    const url = req.url;
+    if (!url) return false;
+
+    const pathname = url.split('?')[0];
+    const handler = this.routes[pathname];
+    if (handler) {
+      handler(req, res);
+      return true;
+    }
+
+    if (this.isMatRoute(url)) {
+      const fileName = pathname.replace('/.mat/', '');
+      if (fileName && !fileName.includes('..') && fileName.includes('.')) {
+        const filePath = join(this.staticDir, fileName);
+        if (existsSync(filePath)) {
+          const ext = fileName.split('.').pop()?.toLowerCase();
+          const mimeTypes: Record<string, string> = {
+            js: 'application/javascript',
+            mjs: 'application/javascript',
+            css: 'text/css',
+            json: 'application/json',
+            map: 'application/json',
+            html: 'text/html',
+          };
+          const contentType = mimeTypes[ext || ''] || 'application/octet-stream';
+          const corsHeaders = {
+            'Access-Control-Allow-Origin': '*',
+            'Access-Control-Allow-Methods': '*',
+            'Access-Control-Allow-Headers': '*',
+          };
+          res.writeHead(200, { 'Content-Type': contentType, 'Cache-Control': 'public, max-age=3600', ...corsHeaders });
+          const stream = createReadStream(filePath);
+          stream.pipe(res);
+          stream.on('error', () => {
+            if (!res.headersSent) {
+              res.writeHead(500, { 'Content-Type': 'application/json', ...corsHeaders });
+            }
+            res.end(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'Failed to serve file' } }));
+          });
+          return true;
+        }
+      }
+
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { code: 'NOT_FOUND', message: `MAT route not found: ${pathname}` } }));
+      return true;
+    }
+
+    return false;
+  }
+
+  public getOpenApiSpec(): object {
+    return this.openApiSpec;
+  }
+}
+
+export function createMatRoutes(config: MatRoutesConfig): MatRoutesHandler {
+  return new MatRoutesHandler(config);
+}

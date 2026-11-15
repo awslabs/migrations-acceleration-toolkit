@@ -1,0 +1,50 @@
+{
+  "workflow": {
+    "id": "migration-sample",
+    "name": "<%= engineClassName %> Sample Migration",
+    "description": "Sample migration workflow that discovers a few example entities, then processes each wave with an async task and a user review.",
+    "type": "migration-workflow",
+    "version": "1.0.0",
+    "assessment": {
+      "outputSchema": {
+        "type": "object",
+        "required": ["entities"],
+        "properties": {
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id", "name"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "metadata": { "type": "object" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "execution": {
+      "inputSchema": {
+        "type": "object",
+        "required": ["entities"],
+        "properties": {
+          "entities": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "metadata": { "type": "object" }
+              }
+            }
+          },
+          "sharedContext": { "type": "object" }
+        }
+      }
+    }
+  }
+}

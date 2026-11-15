@@ -1,0 +1,76 @@
+{
+  "list": {
+    "title": "My Tasks",
+    "loadingText": "Loading tasks...",
+    "noTasks": "No tasks",
+    "noTasksDescription": "No tasks found. Tasks will appear here when workflow migrations execute.",
+    "searchPlaceholder": "Search tasks",
+    "filterAriaLabel": "Filter tasks",
+    "taskCount_one": "{{count}} task",
+    "taskCount_other": "{{count}} tasks",
+    "groupStatusFailed_one": "{{count}} failed",
+    "groupStatusFailed_other": "{{count}} failed",
+    "groupStatusInProgress_one": "{{count}} in progress",
+    "groupStatusInProgress_other": "{{count}} in progress",
+    "groupStatusCompleted": "All tasks completed",
+    "entityCount_one": "{{count}} entity",
+    "entityCount_other": "{{count}} entities",
+    "phase": {
+      "assessment": "Assessment",
+      "planning": "Planning",
+      "executing": "Executing"
+    },
+    "expandMigration": "Expand tasks of {{name}}",
+    "collapseMigration": "Collapse tasks of {{name}}",
+    "expandAll": "Expand all",
+    "collapseAll": "Collapse all"
+  },
+  "columns": {
+    "taskName": "Task Name",
+    "status": "Status",
+    "migration": "Migration",
+    "duration": "Duration",
+    "started": "Started",
+    "type": "Type"
+  },
+  "filter": {
+    "taskName": "Task Name",
+    "taskNameValues": "Task names",
+    "status": "Status",
+    "statusValues": "Statuses",
+    "migration": "Migration",
+    "migrationValues": "Migrations",
+    "type": "Type",
+    "typeValues": "Types"
+  },
+  "detail": {
+    "loadingTitle": "Loading Task...",
+    "loadingDescription": "Loading task details...",
+    "notFoundTitle": "Task Not Found",
+    "notFoundMessage": "Could not load task details",
+    "taskDetails": "Task Details",
+    "migrationOverview": "Migration overview",
+    "engineNotAvailable": "Engine \"{{engineName}}\" is not available",
+    "engineNotRunning": "The migration engine for this task is not currently running. Start the engine to view the task extension.",
+    "noExtension": "This task does not have a UI extension. Task metadata is available in the details panel.",
+    "taskCancelled": "This task was cancelled.",
+    "notPermittedTitle": "You cannot work on this task",
+    "notPermittedMessage": "Your role in this migration does not include this task, so the task cannot be opened. Ask a migration owner for a role that grants it.",
+    "taskError": "Task Error",
+    "taskFailedGuidance": "This attempt failed. Fix the cause shown above, then run the step again from the task the workflow returned to; this failed attempt stays on the board as a record. If no task is waiting for you, or the problem persists, contact the engine author."
+  },
+  "metadata": {
+    "token": "Token",
+    "type": "Type",
+    "status": "Status",
+    "name": "Name",
+    "taskDefinition": "Task Definition",
+    "migration": "Migration",
+    "engine": "Engine",
+    "started": "Started",
+    "finished": "Finished",
+    "extensionSlot": "Extension Slot",
+    "notes": "Notes",
+    "metadata": "Metadata"
+  }
+}

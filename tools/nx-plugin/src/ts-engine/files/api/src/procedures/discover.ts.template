@@ -1,0 +1,190 @@
+import { publicProcedure } from '../init.js';
+import { ensureTasksDir, getTaskFilePath } from '../utils/tasks-dir.js';
+import fs from 'fs/promises';
+import { z } from 'zod';
+
+// The platform ingests these into the resource registry, so the shape follows
+// the inventory contract: a batch-unique resource_id, a type, a name, and a
+// status from the platform set. Engine-specific fields go under metadata and are
+// surfaced by the dimension declarations in mat.ts.
+export const EntitySchema = z.object({
+  resource_id: z.string(),
+  resource_type: z.string(),
+  name: z.string(),
+  status: z.enum([
+    'discovered',
+    'assessed',
+    'planned',
+    'in_progress',
+    'completed',
+    'failed',
+    'skipped',
+    'cancelled',
+  ]),
+  description: z.string().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export type IEntity = z.TypeOf<typeof EntitySchema>;
+
+export const DiscoverTaskInputSchema = z.object({
+  defaultCount: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Suggested number of entities to discover'),
+});
+
+export type IDiscoverTaskInput = z.TypeOf<typeof DiscoverTaskInputSchema>;
+
+export const DiscoverInputSchema = z.object({
+  input: DiscoverTaskInputSchema.optional(),
+  token: z.string().describe('Unique token identifying this task instance'),
+  callback: z.url().describe('Callback URL to call when task completes'),
+});
+
+export type IDiscoverInput = z.TypeOf<typeof DiscoverInputSchema>;
+
+export const DiscoverOutputSchema = z.object({
+  entities: z.array(EntitySchema),
+});
+
+export type IDiscoverOutput = z.TypeOf<typeof DiscoverOutputSchema>;
+
+export const GetDiscoverStateInputSchema = z.object({
+  token: z.string().describe('Unique token identifying the task instance'),
+});
+
+export type IGetDiscoverStateInput = z.TypeOf<
+  typeof GetDiscoverStateInputSchema
+>;
+
+export const SubmitDiscoverInputSchema = z.object({
+  token: z.string().describe('Unique token identifying the task instance'),
+  count: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .describe('Number of sample entities to generate'),
+});
+
+export type ISubmitDiscoverInput = z.TypeOf<typeof SubmitDiscoverInputSchema>;
+
+export const DiscoverTaskStateSchema = z.object({
+  defaultCount: z.number().int(),
+  callback: z.string(),
+  createdAt: z.iso.datetime(),
+  status: z.enum(['pending', 'completed']),
+  entities: z.array(EntitySchema).optional(),
+  decidedAt: z.iso.datetime().optional(),
+});
+
+export type IDiscoverTaskState = z.TypeOf<typeof DiscoverTaskStateSchema>;
+
+const REGIONS = ['us-east-1', 'us-west-2', 'eu-west-1', 'ap-southeast-2'];
+const SIZES = ['small', 'medium', 'large'];
+
+function generateEntities(count: number): IEntity[] {
+  return Array.from({ length: count }, (_, i) => {
+    return {
+      resource_id: `item-${String(i + 1).padStart(3, '0')}`,
+      resource_type: 'sample',
+      name: `Sample Item ${String.fromCharCode(65 + (i % 26))}${i >= 26 ? Math.floor(i / 26) : ''}`,
+      status: 'discovered' as const,
+      metadata: {
+        region: REGIONS[i % REGIONS.length],
+        size: SIZES[i % SIZES.length],
+      },
+    };
+  });
+}
+
+export const discover = publicProcedure
+  .input(DiscoverInputSchema)
+  .mutation(async (opts) => {
+    const { input, token, callback } = opts.input;
+    const defaultCount = input?.defaultCount ?? 5;
+
+    await ensureTasksDir();
+
+    const taskState: IDiscoverTaskState = {
+      defaultCount,
+      callback,
+      createdAt: new Date().toISOString(),
+      status: 'pending',
+    };
+
+    const filePath = getTaskFilePath('discover', token);
+    await fs.writeFile(filePath, JSON.stringify(taskState, null, 2), 'utf-8');
+
+    console.log(
+      `[DiscoverTask] Created discover task ${token} (defaultCount: ${defaultCount})`,
+    );
+
+    return {};
+  });
+
+export const getDiscoverState = publicProcedure
+  .input(GetDiscoverStateInputSchema)
+  .query(async (opts) => {
+    const { token } = opts.input;
+    const filePath = getTaskFilePath('discover', token);
+
+    const content = await fs.readFile(filePath, 'utf-8');
+    return JSON.parse(content) as IDiscoverTaskState;
+  });
+
+export const submitDiscover = publicProcedure
+  .input(SubmitDiscoverInputSchema)
+  .mutation(async (opts) => {
+    const { token, count } = opts.input;
+    const filePath = getTaskFilePath('discover', token);
+
+    const content = await fs.readFile(filePath, 'utf-8');
+    const taskState = JSON.parse(content) as IDiscoverTaskState;
+
+    if (taskState.status !== 'pending') {
+      throw new Error(
+        `Task already completed with status: ${taskState.status}`,
+      );
+    }
+
+    const entities = generateEntities(count);
+    const decidedAt = new Date().toISOString();
+
+    taskState.status = 'completed';
+    taskState.entities = entities;
+    taskState.decidedAt = decidedAt;
+    await fs.writeFile(filePath, JSON.stringify(taskState, null, 2), 'utf-8');
+
+    console.log(
+      `[DiscoverTask] Submitted ${entities.length} entities for ${token}`,
+    );
+
+    const callbackBody = {
+      token,
+      status: 'success' as const,
+      output: { entities },
+    };
+
+    try {
+      const response = await fetch(taskState.callback, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(callbackBody),
+      });
+
+      if (!response.ok) {
+        console.error(
+          `[DiscoverTask] Callback failed for token ${token}: ${response.status}`,
+        );
+      }
+    } catch (error) {
+      console.error(`[DiscoverTask] Callback error for token ${token}:`, error);
+    }
+
+    return { entities };
+  });

@@ -1,0 +1,30 @@
+{
+  "title": "資源",
+  "description": "評估所發現的資源。",
+  "allStatuses": "所有狀態",
+  "filterByStatus": "依狀態篩選",
+  "loading": "正在載入資源...",
+  "noResources": "無資源",
+  "noResourcesDescription": "執行評估以填入登錄資料。",
+  "columns": {
+    "resourceId": "資源 ID",
+    "name": "名稱",
+    "type": "類型",
+    "status": "狀態",
+    "wave": "批次",
+    "userTags": "使用者標籤",
+    "migration": "遷移",
+    "updated": "更新時間"
+  },
+  "editTags": {
+    "action": "編輯標籤",
+    "heading": "{{name}} 的使用者標籤",
+    "description": "您只能編輯使用者標籤（引擎指派的標籤為唯讀）。建置儀表板時可以將使用者標籤用作維度。",
+    "save": "儲存標籤"
+  },
+  "registryUnavailable": {
+    "heading": "登錄不可用",
+    "description": "無法讀取資源資料，因此表格和儀表板將為空。請查看後端日誌以取得完整的錯誤訊息。",
+    "recovery": "刪除 {{path}} 會重建登錄，但資源歷史和使用者標籤無法復原。"
+  }
+}

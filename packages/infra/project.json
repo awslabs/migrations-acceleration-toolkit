@@ -1,0 +1,116 @@
+{
+  "name": "@mat/infra",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/infra/src",
+  "projectType": "application",
+  "tags": [],
+  "metadata": {
+    "generator": "ts#infra"
+  },
+  "targets": {
+    "bootstrap": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk bootstrap"
+      }
+    },
+    "build": {
+      "dependsOn": ["lint", "compile", "test", "synth", "checkov"]
+    },
+    "cdk": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk"
+      }
+    },
+    "checkov": {
+      "cache": true,
+      "executor": "nx:run-commands",
+      "inputs": ["{workspaceRoot}/dist/{projectRoot}/cdk.out"],
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/checkov"],
+      "dependsOn": ["synth"],
+      "options": {
+        "command": "echo uvx checkov==3.2.483 --config-file packages/infra/checkov.yml --file dist/packages/infra/cdk.out/**/*.template.json"
+      }
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/packages/infra/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.lib.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "deploy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk deploy --require-approval=never"
+      }
+    },
+    "deploy-ci": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk deploy --require-approval=never --app ../../dist/packages/infra/cdk.out"
+      }
+    },
+    "destroy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk destroy --require-approval=never"
+      }
+    },
+    "destroy-ci": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk destroy --require-approval=never --app ../../dist/packages/infra/cdk.out"
+      }
+    },
+    "synth": {
+      "cache": false,
+      "executor": "nx:run-commands",
+      "inputs": ["default"],
+      "outputs": ["{workspaceRoot}/dist/packages/infra/cdk.out"],
+      "dependsOn": [
+        "^build",
+        "compile",
+        "@mat/backend:bundle",
+        "@mat/frontend:bundle",
+        "@mat/kiro-agent:bundle",
+        "@mat/strands-agent:bundle",
+        "@mat/engine-core-api:bundle",
+        "@mat/engine-core-mcp-server:bundle",
+        "@mat/engine-core-pilet:bundle"
+      ],
+      "options": {
+        "cwd": "packages/infra",
+        "command": "CDK_DOCKER=$(pwd)/docker-wrapper.sh cdk synth -q"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "dependsOn": [
+        "@mat/backend:bundle",
+        "@mat/frontend:bundle",
+        "@mat/kiro-agent:bundle",
+        "@mat/strands-agent:bundle"
+      ],
+      "options": {
+        "cwd": "packages/infra",
+        "command": "docker compose up --build"
+      }
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../coverage/packages/infra"
+      }
+    }
+  }
+}

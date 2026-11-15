@@ -1,0 +1,105 @@
+# <%= engineClassName %> Engine
+
+A MAT migration engine, scaffolded by the `@mat/nx-plugin` `ts#engine` generator (`tools/nx-plugin` in the MAT repository).
+
+This engine is comprised of four sub-packages, each an Nx project in its own right:
+
+```
+<%= engineRoot %>/
+├── api/          # tRPC API server — implements the MAT engine contract
+├── pilet/        # Piral micro-frontend — UI for user tasks
+├── mcp-server/   # MCP server — exposes the engine's tools to AI assistants
+└── engine/       # Dockerfile + start.sh — wraps it all into a single container
+```
+
+The engine is registered with MAT by building it as a Docker image tagged `mat-engines-<%= engineName %>:latest`. MAT's container manager picks it up by image-name prefix and routes traffic via Traefik to the API on port 3000 and the MCP server on port 3001.
+
+## Installing dependencies
+
+```bash
+pnpm install
+```
+
+## Building
+
+```bash
+# Build everything (lint + compile + test + bundle + Docker image)
+pnpm build
+
+# Build a single sub-package
+pnpm nx build <%= scopePrefix %>engine-<%= engineName %>-api
+pnpm nx build <%= scopePrefix %>engine-<%= engineName %>-mcp-server
+pnpm nx build <%= scopePrefix %>engine-<%= engineName %>-pilet
+```
+
+The full engine build produces a Docker image tagged `mat-engines-<%= engineName %>:latest` that MAT can register and run.
+
+## Linting
+
+```bash
+# Lint everything (auto-fix where possible)
+pnpm lint
+
+# Lint a single sub-package
+pnpm nx lint <%= scopePrefix %>engine-<%= engineName %>-api
+```
+
+## Testing the engine inside MAT
+
+The recommended dev loop is:
+
+1. **Run MAT locally**. Follow the setup instructions in the MAT repository's `README.md` — typically `pnpm install && pnpm dev` from the MAT repo root.
+2. **Build this engine**: `pnpm build`. This produces a fresh `mat-engines-<%= engineName %>:latest` Docker image.
+3. **Register it in the MAT UI**. Open the Engines page; the new image will appear under "Discovered" — click "Register". MAT pulls the image, starts a container, and discovers its tasks/workflows via the `.mat/*` endpoints (see below).
+4. **Iterate**: change code → `pnpm build` → click **Reload** on the engine card in MAT. The container restarts with the new image and re-discovers tasks.
+
+For pure-API iteration without rebuilding the Docker image, run `pnpm nx serve <%= scopePrefix %>engine-<%= engineName %>-api` and `pnpm nx mcp-server-serve-stdio <%= scopePrefix %>engine-<%= engineName %>-mcp-server`.
+
+## The `.mat` engine contract
+
+MAT discovers an engine by polling these endpoints on the API server. Implementations live in [`api/src/routes/mat.ts`](api/src/routes/mat.ts).
+
+| Endpoint              | Purpose                                                                           |
+| --------------------- | --------------------------------------------------------------------------------- |
+| `GET /.mat/health`    | Liveness probe — `{ status: 'healthy', timestamp }`                              |
+| `GET /.mat/ready`     | Readiness probe — `{ ready: true, timestamp }`. MAT polls this after start       |
+| `GET /.mat/metadata`  | `{ name, version, description }` — engine identity                                |
+| `GET /.mat/tasks`     | List of tasks the engine implements (sync/async/user) with input+output schemas   |
+| `GET /.mat/workflows` | List of BPMN workflow definitions (regular + migration-workflow types)            |
+| `GET /.mat/openapi.json` | OpenAPI 3.0 spec generated from the tRPC router                                |
+| `GET /.mat/pilet.js`  | The bundled Piral pilet (`pilet.js`) — micro-frontend UI                          |
+| `GET /.mat/pilet.json`| Pilet manifest — name, version, MAT extension slot prefix                         |
+
+## Adding a new task
+
+A "task" is a tRPC procedure on the API plus a typed schema and an entry in the `/.mat/tasks` list. There are three task types:
+
+- **`sync`** — a single mutation; MAT calls it and waits for the response. e.g. `compute`.
+- **`async`** — a mutation that takes a `callback` URL; the engine kicks off background work and POSTs the result later. e.g. `processTask`.
+- **`user`** — a mutation that takes a `callback` URL; the engine renders a UI in the pilet, the user interacts, then the engine POSTs the result. e.g. `discover`, `review`.
+
+To add a new task `myTask`:
+
+1. **Procedure + schema** — create [`api/src/procedures/my-task.ts`](api/src/procedures/) with the zod schemas and tRPC procedure(s) (use `discover.ts` as a template for user tasks, `compute.ts` for sync, `process.ts` for async).
+2. **Wire into the router** — add to [`api/src/router.ts`](api/src/router.ts).
+3. **Re-export** — add `export * from './procedures/my-task.js'` in [`api/src/index.ts`](api/src/index.ts).
+4. **Publish in `/.mat/tasks`** — add an entry to the `tasks` array in [`api/src/routes/mat.ts`](api/src/routes/mat.ts) with `name`, `type`, `path`, `protocol: 'trpc'`, `description`, `inputSchema` (use `z.toJSONSchema(<Yours>InputSchema.shape.input)`), `outputSchema`, and (for user tasks) `piletExtensionSlot: '<%= enginePrefix %>:myTask'`.
+5. **For user tasks: add a pilet UI** — create [`pilet/src/my-task.tsx`](pilet/src/) (use `discover.tsx` or `review.tsx` as a template) and register the extension in [`pilet/src/main.tsx`](pilet/src/main.tsx).
+6. **Use it in a workflow** — reference `implementation="<%= enginePrefix %>:myTask"` from a `serviceTask` (sync), `sendTask`+`receiveTask` pair sharing a `messageRef` (async), or `userTask` (user) in a BPMN file under [`api/src/workflows/`](api/src/workflows/). Pair each `.bpmn` with a `.json` descriptor.
+
+Rebuild the engine and reload it in MAT — the new task will appear automatically.
+
+## Sample workflows
+
+The generator scaffolds two sample workflows. Use them as starting points for your own:
+
+- [`sample-v1.0.0.bpmn`](api/src/workflows/sample-v1.0.0.bpmn) — a regular `workflow`. One-shot demo: `compute → review → processTask`.
+- [`migration-sample-v1.0.0.{assessment,execution}.bpmn`](api/src/workflows/) — a `migration-workflow` with two paired BPMN files. Assessment runs `discover` once to produce entities; MAT then groups entities into waves and runs the execution workflow (`processTask → review`) per wave. The review user task has an error boundary event that loops back to retry on rejection.
+
+Use MAT itself to create/edit any bpmn workflows your engine will supply, and download the bpmn xml and metadata to add to your engine.
+
+## More info
+
+- `tools/nx-plugin/README.md` in the MAT repository — the generator that scaffolded this engine
+- [`@aws/nx-plugin` docs](https://awslabs.github.io/nx-plugin-for-aws/) — the SDK powering the generator (tRPC, MCP, project scaffolding)
+- The Engines section of the MAT docs (`docs/src/content/docs/engines/`) — how MAT discovers and registers an engine

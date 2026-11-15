@@ -1,0 +1,120 @@
+{
+  "dashboards": {
+    "title": "仪表板",
+    "description": "浏览已保存的仪表板，可视化在各次迁移中收集的指标。"
+  },
+  "engineDetails": {
+    "title": "引擎详情",
+    "description": "查看引擎配置、状态和活动。管理引擎设置并监控运行状况。"
+  },
+  "engineRegister": {
+    "title": "注册引擎",
+    "description": "通过提供配置和连接详情来注册新引擎。"
+  },
+  "engines": {
+    "title": "引擎",
+    "description": "查看和管理已注册的引擎。引擎负责执行工作流步骤和处理迁移任务。"
+  },
+  "fallback": {
+    "title": "帮助",
+    "description": "从导航中选择一个页面以查看特定于该页面的帮助和指南。"
+  },
+  "metrics": {
+    "title": "指标",
+    "description": "基于注册表中的维度构建指标微件，并在保存到仪表板前进行预览。"
+  },
+  "migrationAccess": {
+    "title": "访问权限",
+    "description": "适用于此迁移的角色及其关联权限。所授予的访问权限仅适用于本迁移。",
+    "roles": "角色是一组命名的权限：可以运行哪些任务，以及可以编辑迁移的哪些部分。可针对特定的迁移任务自行创建角色。",
+    "members": "为用户分配此迁移的角色，撤销角色则将其移除。所有者始终拥有完整访问权限，不会被锁定在外。"
+  },
+  "migrationCreate": {
+    "title": "开始迁移",
+    "description": "配置并启动新的迁移。选择工作流、提供所需输入，然后启动迁移工作流。"
+  },
+  "migrationDashboards": {
+    "title": "控制面板",
+    "description": "适用于此迁移的图表和指标，数据来自引擎的上报。",
+    "applying": "应用已保存的控制面板即可将其添加到此处。已应用的控制面板与原始面板保持关联，因此对原始面板的编辑会自动显示在这里。"
+  },
+  "migrationDetails": {
+    "title": "迁移详情",
+    "description": "监控迁移进度、查看步骤输出并管理工作流生成的任务。"
+  },
+  "migrationResources": {
+    "title": "资源",
+    "description": "此迁移发现的资源，包括数据库、服务器或应用程序。",
+    "filtering": "筛选或搜索表格以聚焦某个子集，打开资源可查看评估记录的相关属性。"
+  },
+  "migrationTaskBoard": {
+    "title": "任务板",
+    "description": "此迁移生成的所有任务，按所属阶段和当前状态整理。",
+    "rows": "每一行是一个阶段：评估，以及每个批次一行。选择标题可折叠该行，使用批次控件可隐藏或显示阶段。",
+    "columns": "每一列是一种状态。\"需要操作\"中是等待你处理的任务；打开卡片即可处理该任务。"
+  },
+  "migrationWorkflow": {
+    "title": "阶段",
+    "description": "此迁移的各个阶段：阶段详情、显示每个步骤所处状态的工作流图，以及已执行的任务。",
+    "instances": "评估和每个已启动的批次都作为独立实例运行。选择要查看的实例，再选择某个步骤即可查看其输入和输出。"
+  },
+  "migrations": {
+    "title": "迁移",
+    "description": "浏览所有迁移及其当前状态。开始新的迁移或监控现有迁移。"
+  },
+  "migrationsOverview": {
+    "title": "概览",
+    "description": "平台上所有迁移的汇总，以及当前迁移的列表。",
+    "counters": "每个计数器显示处于该状态的迁移数量。使用计数器旁的筛选图标可将列表缩小到这些迁移，列表也可按名称或状态排序。"
+  },
+  "platformDashboard": {
+    "title": "平台仪表板",
+    "description": "跨所有迁移收集的图表和指标，提供平台整体视图而非单个迁移视图。"
+  },
+  "resources": {
+    "title": "资源",
+    "description": "浏览评估发现的资源。可按状态筛选以聚焦特定子集。"
+  },
+  "roleTemplates": {
+    "title": "迁移角色模板",
+    "description": "新建迁移开始时拥有的角色集合。创建迁移时选择一个模板，MAT 便会在该迁移中创建其角色。",
+    "default": "新建迁移表单中会预先选中一个默认模板。新建迁移时可以另选其他模板。",
+    "copies": "角色是复制而非关联，因此编辑或删除模板不会影响已有的迁移。MAT 始终会创建 Migration Admin 角色，确保每个迁移都有可管理它的所有者。"
+  },
+  "systemAdmin": {
+    "title": "系统设置",
+    "description": "管理系统级设置，包括 MAT 用于 AI 功能的凭证。"
+  },
+  "taskDetails": {
+    "title": "任务详情",
+    "description": "查看任务详情、更新状态并完成分配的工作项。"
+  },
+  "tasks": {
+    "title": "任务",
+    "description": "查看和管理您分配到的任务。使用状态筛选器查找需要您关注的任务。"
+  },
+  "workflowCreate": {
+    "title": "创建工作流",
+    "description": "通过添加步骤、配置输入和设置任务分配来定义新的工作流。"
+  },
+  "workflowEdit": {
+    "title": "编辑工作流",
+    "description": "修改工作流定义。保存时将创建新版本。"
+  },
+  "workflowVersion": {
+    "title": "工作流版本",
+    "description": "查看特定工作流版本的详情，包括其步骤和配置。"
+  },
+  "workflows": {
+    "title": "工作流",
+    "description": "管理驱动迁移的工作流定义。创建、编辑和管理工作流版本。"
+  },
+  "agentChat": {
+    "title": "AI 助手",
+    "selectChat": "选择对话会话",
+    "newChat": "新建对话",
+    "lastUpdated": "最后更新：{{date}}",
+    "inputPlaceholder": "输入您的消息...",
+    "errorMessage": "无法处理您的消息。请重试。"
+  }
+}

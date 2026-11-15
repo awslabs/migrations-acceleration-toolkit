@@ -1,0 +1,75 @@
+{
+  "name": "@mat/engine-core-mcp-server",
+  "$schema": "../../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "engines/core/engine-core-mcp-server/src",
+  "projectType": "library",
+  "tags": [],
+  "metadata": {
+    "generator": "ts#project",
+    "ports": [3001],
+    "components": [
+      {
+        "generator": "ts#mcp-server",
+        "name": "mcp-server",
+        "port": 3001
+      }
+    ]
+  },
+  "targets": {
+    "build": {
+      "dependsOn": ["lint", "compile", "test", "bundle"]
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.lib.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "bundle": {
+      "cache": true,
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/bundle"],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rolldown -c rolldown.config.ts",
+        "cwd": "{projectRoot}"
+      },
+      "dependsOn": ["compile"]
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../../coverage/{projectRoot}"
+      }
+    },
+    "mcp-server-serve-stdio": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch ./src/mcp-server/stdio.ts"],
+        "cwd": "{projectRoot}"
+      },
+      "continuous": true
+    },
+    "mcp-server-serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch ./src/mcp-server/http.ts"],
+        "cwd": "{projectRoot}",
+        "env": {
+          "MCP_PORT": "3001"
+        }
+      },
+      "continuous": true
+    },
+    "mcp-server-inspect": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["mcp-inspector -- tsx --watch ./src/mcp-server/stdio.ts"],
+        "cwd": "{projectRoot}"
+      },
+      "continuous": true
+    }
+  }
+}

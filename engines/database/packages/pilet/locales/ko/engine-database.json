@@ -1,0 +1,1672 @@
+{
+  "common": {
+    "actions": "작업",
+    "cancel": "취소",
+    "save": "저장",
+    "close": "닫기",
+    "edit": "편집",
+    "submit": "제출",
+    "reset": "초기화",
+    "proceed": "계속",
+    "approve": "승인",
+    "reject": "거부",
+    "view": "보기",
+    "yes": "예",
+    "no": "아니요",
+    "none": "없음",
+    "database": "데이터베이스",
+    "included": "포함",
+    "loading": "로딩 중...",
+    "errorLoadingTask": "태스크 로딩 오류",
+    "noTaskFound": "태스크를 찾을 수 없습니다",
+    "stepCompleted": "단계 완료",
+    "reviewSubmitted": "검토 제출 완료",
+    "errorLoadingGuidance": "가이던스 로딩 오류",
+    "noGuidanceAvailable": "이용 가능한 가이던스가 없습니다.",
+    "editRecordAriaLabel": "레코드 편집",
+    "viewRecordAriaLabel": "레코드 상세 정보 보기",
+    "includedInMigrationAriaLabel": "마이그레이션에 포함됨",
+    "includeInMigrationAriaLabel": "마이그레이션에 포함",
+    "skippedRows": {
+      "header": "{{count}}개 행을 가져오지 않았습니다",
+      "body": "다른 행은 가져왔습니다. CSV에서 다음 행을 수정한 후 다시 업로드하세요:"
+    },
+    "renamedRows": {
+      "header": "Database Identifier {{count}}개를 변경했습니다",
+      "body": "Database Identifier에는 슬래시를 사용할 수 없으므로 밑줄로 바꾸었습니다. 데이터베이스는 새 이름으로 표시됩니다:"
+    },
+    "guidanceCopy": {
+      "copyCode": "코드 복사",
+      "copyCommand": "명령 복사",
+      "copied": "복사됨",
+      "copyFailed": "복사할 수 없습니다"
+    }
+  },
+  "stages": {
+    "discovery": "디스커버리",
+    "assessment": "평가",
+    "reviewAssessmentIssues": "이슈 해결",
+    "reviewRecommendations": "권장 사항 검토",
+    "generateIac": "IaC 생성",
+    "deployInfrastructure": "인프라 배포",
+    "migrateData": "데이터 마이그레이션",
+    "testAndValidate": "테스트 및 검증"
+  },
+  "migrationProgress": {
+    "label": "마이그레이션 진행률",
+    "description": "데이터베이스 마이그레이션 워크플로 진행 상황"
+  },
+  "inventoryTable": {
+    "loadingText": "인벤토리 데이터를 로딩 중...",
+    "noInventoryData": "인벤토리 데이터가 없습니다",
+    "commaSeparatedValues": "쉼표로 구분된 값",
+    "enterField": "{{label}} 입력",
+    "selectPlaceholder": "옵션 선택",
+    "tabs": {
+      "generalInfo": "일반 정보",
+      "performance": "성능",
+      "questionnaire": "사용자 설문",
+      "features": "기능",
+      "compatibility": "호환성",
+      "annotationData": "주석 데이터"
+    }
+  },
+  "editModal": {
+    "defaultHeader": "인벤토리 레코드 편집",
+    "annotations": "주석",
+    "annotationsDescription": "사용자가 추가한 주석 필드입니다.",
+    "addAnnotationField": "주석 필드 추가",
+    "removeAnnotationField": "주석 필드 제거",
+    "noAnnotationFields": "주석 필드가 없습니다. \"주석 필드 추가\"를 선택하여 만드십시오.",
+    "fieldName": "필드 이름",
+    "fieldNamePlaceholder": "필드 이름 입력",
+    "fieldValue": "값",
+    "fieldValuePlaceholder": "값 입력",
+    "validation": {
+      "fieldNameRequired": "필드 이름은 필수입니다",
+      "fieldNameTooLong": "필드 이름은 64자 이하여야 합니다",
+      "fieldNameInvalidChars": "필드 이름에는 문자, 숫자, 공백, 하이픈, 밑줄만 사용할 수 있습니다",
+      "fieldNameConflictsBuiltIn": "이 이름은 기본 제공 필드와 충돌합니다",
+      "fieldNameAlreadyInUse": "이 필드 이름은 이미 사용 중입니다",
+      "commentRequired": "변경 사항을 저장하려면 댓글이 필요합니다"
+    },
+    "commentLabel": "편집 댓글",
+    "commentDescription": "이 변경 사항의 이유를 입력하십시오.",
+    "commentPlaceholder": "이 변경을 수행하는 이유를 설명하십시오...",
+    "tabs": {
+      "recommendations": "추천"
+    },
+    "saveFailed": "변경 사항이 저장되지 않았습니다"
+  },
+  "viewModal": {
+    "defaultHeader": "레코드 보기",
+    "annotations": "주석",
+    "annotationsDescription": "사용자가 추가한 주석 필드입니다."
+  },
+  "tagEditor": {
+    "keyPlaceholder": "태그 입력",
+    "valuePlaceholder": "값 입력 (선택 사항)",
+    "addButton": "태그 추가",
+    "removeButton": "삭제",
+    "undoButton": "실행 취소",
+    "undoPrompt": "이 태그가 복원됩니다",
+    "loading": "로딩 중...",
+    "keyHeader": "태그",
+    "valueHeader": "값",
+    "optional": "선택 사항",
+    "keySuggestion": "사용자 지정 태그",
+    "valueSuggestion": "사용자 지정 값",
+    "emptyTags": "아직 추가된 태그가 없습니다",
+    "tagLimit": "최대 {{count}}개의 태그를 더 추가할 수 있습니다.",
+    "tagLimit_one": "최대 1개의 태그를 더 추가할 수 있습니다.",
+    "tagLimitReached": "태그 한도({{count}}개)에 도달했습니다.",
+    "tagLimitExceeded": "최대 {{count}}개의 태그를 추가할 수 있습니다. 다른 태그를 추가하려면 기존 태그를 삭제하십시오.",
+    "enteredKeyLabel": "\"{{key}}\" 사용",
+    "enteredValueLabel": "\"{{value}}\" 사용"
+  },
+  "discovery": {
+    "noTaskMessage": "이 토큰에 대한 디스커버리 태스크를 찾을 수 없습니다.",
+    "inventorySubmitted": "인벤토리 제출 완료",
+    "inventorySubmittedMessage": "이 인벤토리가 검토를 위해 제출되었습니다. 리비전: {{revision}}",
+    "databaseInventory": "데이터베이스 인벤토리",
+    "databaseInventoryReadOnly": "데이터베이스 인벤토리 (읽기 전용)",
+    "uploadCsv": "CSV 업로드",
+    "submitInventory": "인벤토리 제출",
+    "uploadPrompt": "CSV 또는 XLSX 스프레드시트를 업로드하여 시작하십시오.",
+    "supportedFormats": "지원 형식: .csv, .xlsx",
+    "uploadError": "업로드 실패: {{message}}",
+    "xlsxNotSupported": "XLSX 파일은 아직 지원되지 않습니다. 먼저 CSV로 변환하십시오.",
+    "downloadTemplate": "CSV 템플릿 다운로드",
+    "formatInstructions": "입력 CSV에는 인스턴스 수준, 데이터베이스 수준 및 데이터베이스 기능 수집 스크립트의 병합된 데이터가 포함되어야 합니다. 아래 수집기를 사용하여 스크립트를 실행하고 병합된 파일을 생성하거나, 필수 열이 포함된 단일 CSV로 수동으로 결합하십시오.",
+    "conflictAlertHeader": "미해결 충돌",
+    "conflictAlertMessage": "인벤토리 데이터에 미해결 필드 충돌이 있습니다. 황색으로 강조 표시된 필드는 수동으로 편집되었지만 이후 파일 업로드에 의해 덮어쓰여졌습니다. 강조 표시된 셀에서 값을 선택하여 제출 전에 모든 충돌을 해결하십시오.",
+    "uploadCsvComment": "CSV 업로드 — 댓글 추가",
+    "uploadingFile": "파일: {{fileName}}",
+    "uploadCommentLabel": "업로드 댓글",
+    "uploadCommentDescription": "이 업로드의 이유를 입력하십시오.",
+    "uploadCommentPlaceholder": "이 파일을 업로드하는 이유를 설명하십시오...",
+    "uploadCommentRequired": "업로드하려면 댓글이 필요합니다",
+    "fileUpload": {
+      "uploadButtonText": "파일 선택",
+      "uploadButtonTextMultiple": "파일 선택",
+      "dropzoneText": "파일을 드롭하여 업로드",
+      "dropzoneTextMultiple": "파일을 드롭하여 업로드",
+      "removeFileAriaLabel": "파일 {{index}} 삭제",
+      "limitShowFewer": "파일 간략히 보기",
+      "limitShowMore": "파일 더 보기",
+      "errorIconAriaLabel": "오류"
+    }
+  },
+  "reviewInventory": {
+    "noTaskMessage": "이 토큰에 대한 인벤토리 검토 태스크를 찾을 수 없습니다.",
+    "inventoryApproved": "인벤토리 승인 완료",
+    "inventoryRejected": "인벤토리 거부됨",
+    "decidedAt": "결정 일시: {{date}}",
+    "reviewDatabaseInventory": "데이터베이스 인벤토리 검토",
+    "reviewMessage": "검토 메시지",
+    "reviewMessageDescription": "승인 또는 거부 결정에 대한 메시지를 입력하십시오. 거부 시 메시지는 필수입니다.",
+    "reviewMessagePlaceholder": "승인 또는 거부 사유를 입력하십시오...",
+    "approveSuccess": "인벤토리가 성공적으로 승인되었습니다",
+    "approveFailed": "승인 실패: {{message}}",
+    "rejectSuccess": "인벤토리가 거부되었습니다. 디스커버리 단계가 다시 실행됩니다.",
+    "rejectFailed": "거부 실패: {{message}}",
+    "rejectValidation": "거부 사유를 입력하십시오.",
+    "defaultApproveMessage": "승인됨"
+  },
+  "assessment": {
+    "progressLabel": "평가 진행률",
+    "progressDescription": "데이터베이스 인벤토리 레코드를 평가하는 중...",
+    "progressInfo": "{{progress}}% 완료",
+    "completed": "완료",
+    "incomplete": "미완료",
+    "pendingAssessment": "평가 대기 중",
+    "completeMessage": "평가 완료 — {{successCount}}건 성공, {{failureCount}}건 실패",
+    "failed": "평가 실패",
+    "resultsHeader": "평가 결과",
+    "resultsDescription": "모든 데이터베이스의 평가 결과를 읽기 전용으로 표시합니다.",
+    "loadingResults": "평가 결과를 로딩 중...",
+    "noResults": "평가 결과가 없습니다",
+    "viewRecordDetails": "레코드 상세 정보 보기",
+    "assessmentEventTrail": "평가 이벤트 이력"
+  },
+  "reviewAssessment": {
+    "reportTitle": "데이터베이스 마이그레이션 평가 보고서",
+    "noTaskMessage": "이 토큰에 대한 평가 검토 태스크를 찾을 수 없습니다.",
+    "submittedMessage": "이 검토가 제출되었습니다.",
+    "submittedEditedMessage": "인벤토리가 편집되었습니다 — 재평가가 실행됩니다.",
+    "submittedProceedMessage": "평가가 완료되었습니다. 웨이브 계획으로 진행하거나 태스크 보드에서 웨이브를 시작하여 IaC 생성을 시작하세요.",
+    "goToPlanWaves": "웨이브 계획으로 진행",
+    "goToTaskBoard": "태스크 보드로 이동",
+    "generatingReport": "권장 보고서 생성 중",
+    "generatingReportDescription": "평가 결과를 분석하고 권장 사항을 작성하고 있습니다. 몇 분 정도 걸릴 수 있습니다.",
+    "errorLoadingReport": "보고서 로딩 오류",
+    "noReportAvailable": "아직 이용 가능한 보고서가 없습니다.",
+    "exportResults": "CSV로 내보내기",
+    "undoEdits": "편집 취소",
+    "reAssess": "재평가",
+    "finalizeAssessment": "평가 확정",
+    "resultsHeader": "평가 결과",
+    "resultsHeaderReadOnly": "평가 결과 (읽기 전용)",
+    "editRecord": "레코드 편집"
+  },
+  "pricingCalculator": {
+    "columnHeader": "AWS Pricing Calculator",
+    "open": "Pricing Calculator에서 열기",
+    "openAriaLabel": "이 권장 사항을 AWS Pricing Calculator에서 열기",
+    "fallbackNotice": "미리 채워진 링크를 생성하지 못했습니다. 빈 AWS Pricing Calculator를 열어 값을 수동으로 입력할 수 있습니다.",
+    "loadingTab": "AWS Pricing Calculator를 여는 중…"
+  },
+  "reviewAssessmentIssues": {
+    "noTaskMessage": "이 토큰에 대한 평가 이슈 검토 태스크를 찾을 수 없습니다.",
+    "submittedMessage": "이 검토가 제출되었습니다. 리비전: {{revision}}",
+    "itemsToResolve": "해결이 필요한 항목",
+    "itemsToResolveReadOnly": "해결이 필요한 항목 (읽기 전용)",
+    "itemsToResolveDescription": "계속하기 전에 이러한 데이터베이스 평가 문제를 해결하세요. 또는 제외할 수도 있습니다.",
+    "noItemsToResolve": "해결이 필요한 항목이 없습니다",
+    "otherResultsHeader": "기타 평가 결과",
+    "otherResultsDescription": "이 태스크의 필터에 일치하지 않는 기타 데이터베이스의 평가 결과입니다. 읽기 전용입니다.",
+    "noOtherResults": "기타 평가 결과가 없습니다",
+    "assessmentStatusReason": "평가 상태 사유",
+    "editInventoryRecord": "인벤토리 레코드 편집",
+    "excludeIncompleteAssessments": "미완료 평가 제외",
+    "confirmReassessHeader": "미완료 평가를 제외하시겠습니까?",
+    "confirmReassessMessage": "평가가 완료되지 않은 데이터베이스가 남아 있습니다. 미완료 데이터베이스를 모두 이번 재평가에서 제외하시겠습니까?"
+  },
+  "configureExecutionSettings": {
+    "title": "데이터 마이그레이션",
+    "noTaskMessage": "이 토큰에 대한 데이터 마이그레이션 설정 작업을 찾을 수 없습니다.",
+    "noDatabases": "이 웨이브에는 평가 완료된 데이터베이스가 없습니다. 설정할 항목이 없으므로 제출하여 계속하세요.",
+    "description": "이 설정은 인프라 생성과 데이터 마이그레이션에 사용됩니다.",
+    "submittedHeader": "데이터 마이그레이션 설정이 제출되었습니다",
+    "columns": {
+      "path": "마이그레이션 경로",
+      "recommendReason": "권장 사유",
+      "targetRegion": "대상 리전",
+      "executionMode": "하이브리드 데이터 마이그레이션",
+      "cdcLagMax": "최대 CDC 지연 (초)",
+      "cdcLagSustained": "CDC 지연 유지 시간 (분)",
+      "targetAwsAccountId": "대상 AWS 계정 ID",
+      "targetVpcCidr": "대상 VPC 범위",
+      "backupTo": "백업 위치",
+      "sourceBackupFolder": "소스 백업 폴더",
+      "logBackupInterval": "로그 백업 간격(분)"
+    },
+    "backupTo": {
+      "sourceDisk": "소스 디스크",
+      "s3": "S3 (SQL Server 2022 이상)"
+    },
+    "path": {
+      "oracleDataPump": "DataPump 전용",
+      "oracleDataPumpAndDmsCdc": "DataPump + DMS",
+      "sqlServerNativeBackupRestore": "네이티브 백업 및 복원",
+      "sqlServerManual": "수동"
+    },
+    "executionMode": {
+      "hybrid": "예",
+      "dba": "아니요"
+    },
+    "notUsedWithoutCdc": "CDC 없이는 사용하지 않음",
+    "targetAwsAccountIdInvalid": "정확히 12자리 숫자여야 합니다.",
+    "targetVpcCidrInvalid": "/16에서 /21 사이의 사설 범위를 첫 번째 주소로 입력해야 합니다(예: 10.1.0.0/16).",
+    "targetAwsAccountIdRequired": "제출하기 전에 하이브리드 데이터 마이그레이션이 '예'인 모든 데이터베이스와 네이티브 백업 및 복원으로 마이그레이션하는 모든 데이터베이스에 대상 AWS 계정 ID를 입력하세요.",
+    "help": {
+      "executionMode": "Oracle: '예'이면 MAT가 데이터베이스를 내보내 RDS로 가져오고 CDC를 구성하여 실행합니다. '아니요'이면 모든 마이그레이션 단계를 수동으로 수행합니다. 네이티브 백업 및 복원으로 마이그레이션하는 SQL Server: '예'이면 MAT가 소스에 로그인하여 직접 백업합니다. '아니요'이면 MAT가 제공하는 명령으로 사용자가 백업합니다. 어느 경우든 MAT가 서버를 확인하고, 백업을 RDS로 복원하고, 전환할 때까지 로그를 복원한 다음 복원을 완료합니다. 다른 SQL Server 경로는 모두 수동이므로 항상 '아니요'입니다.",
+      "cdcLagMax": "소스 데이터베이스와 RDS 사이의 지연이 이 초 이하이면 따라잡은 것으로 간주합니다. \"전환 준비 상태 평가\" 보고서에서 확인합니다 (DataPump + DMS CDC 전용).",
+      "cdcLagSustained": "지연이 최대 CDC 지연 이하로 이 시간 동안 유지되어야 복제가 안정된 것으로 보고됩니다. 0이면 최신 값만 확인합니다.",
+      "targetAwsAccountId": "생성된 IaC가 대상 RDS를 만드는 AWS 계정입니다. MAT는 IaC가 만드는 역할을 통해 이 계정에 로그인하여 자동 마이그레이션 단계를 실행합니다. 네이티브 백업 및 복원에서는 생성된 명령이 이 계정의 버킷과 역할도 지정하므로, 누가 마이그레이션을 실행하든 필요합니다.",
+      "targetVpcCidr": "생성된 IaC가 대상 데이터베이스용으로 만드는 VPC의 주소 범위입니다(예: 10.1.0.0/16). MAT가 VPC 피어링으로 데이터베이스에 연결할 수 있도록 MAT의 VPC나 다른 데이터베이스의 VPC와 겹치면 안 되며, 전환 후 애플리케이션이 연결할 수 있도록 고객 네트워크와도 겹치면 안 됩니다. MAT가 사용 가능한 범위를 제안하며, 네트워크에서 사용 중인 범위는 네트워크 팀이 알고 있습니다. IaC를 배포한 후 변경하면 VPC와 그 안의 데이터베이스가 교체됩니다.",
+      "backupTo": "SQL Server 네이티브 백업 및 복원 전용입니다. 소스 디스크: 백업이 소스 서버의 폴더에 기록되며, MAT가 제공하는 업로드 명령을 예약하여 S3로 복사합니다. S3: SQL Server 2022 이상이 생성된 IaC가 만든 액세스 키로 백업을 S3에 직접 기록하므로 수동으로 업로드할 것이 없습니다. 설정 스크립트에서 키를 한 번 붙여 넣으라고 안내합니다.",
+      "sourceBackupFolder": "SQL Server 네이티브 백업 및 복원 전용입니다. 소스 서버에서 백업을 기록하는 폴더입니다(예: D:\\Backups). MAT가 제공하는 백업 및 업로드 명령에 사용됩니다.",
+      "logBackupInterval": "SQL Server 네이티브 백업 및 복원 전용입니다. 원본의 로그 백업 작업이 각 데이터베이스의 트랜잭션 로그를 백업하는 빈도이자 새 백업을 S3에 업로드하는 빈도입니다. MAT가 각 백업을 RDS로 복원합니다. 간격이 짧을수록 전환 시 복원할 양이 줄어듭니다."
+    },
+    "recommendReason": {
+      "tablesWithoutPk": "기본 키가 없는 테이블이 {{count}}개 있어 DMS CDC로 안정적으로 복제할 수 없으므로, MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 인프라 배포 후 수동 단계를 따르세요.",
+      "sqlServerManual": "MAT는 SQL Server 마이그레이션을 네이티브 백업 및 복원으로만 자동화하므로, 이 서버는 사용자가 직접 마이그레이션합니다.",
+      "dmsUnsupportedTypes": "DMS가 복제하지 않는 유형(BFILE, ROWID, UROWID, ANYDATA, REF, 사용자 정의 유형)의 열이 있는 테이블이 {{count}}개 있어 DMS CDC에서는 해당 열이 NULL이 되므로, MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 인프라 배포 후 수동 단계를 따르세요.",
+      "dmsUnsupportedTypesNotCollected": "DMS가 복제하지 않는 유형의 열이 있는 테이블이 있는지 확인하지 않았으므로(인벤토리가 이 확인보다 이전이거나 수가 비어 있음), MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 데이터를 다시 수집해 확인하거나, 인프라 배포 후 수동 단계를 따르세요."
+    },
+    "mixedExecutionModes": "하나의 웨이브에 있는 Oracle 데이터베이스는 하이브리드 데이터 마이그레이션 '예'와 '아니요'를 섞을 수 없습니다. '웨이브' 열에서 한쪽 Oracle 데이터베이스를 다른 웨이브로 옮기세요.",
+    "notUsed": "사용하지 않음",
+    "notUsedWithS3": "S3에서는 사용하지 않음",
+    "s3LinuxRestartWarning": "Linux에서 S3를 사용하려면 SQL Server를 한 번 다시 시작해야 하며, 이는 다운타임입니다.",
+    "sourceBackupFolderRequired": "제출하기 전에 소스 디스크로 백업하는 모든 SQL Server 데이터베이스에 소스 백업 폴더를 입력하세요.",
+    "sourceBackupFolderInvalid": "Linux에서는 /로, Windows에서는 드라이브 문자 또는 \\\\로 시작하세요(예: /var/opt/mssql/backup, D:\\Backups). ASCII 문자, 숫자, 공백 및 _ . : ( ) -만 사용하고, 폴더 사이에는 Linux에서는 /를, Windows에서는 \\를 사용하세요.",
+    "rerun": {
+      "description": "이 Wave는 이전에 실행되었습니다. 이전 실행 기록이 있는 데이터베이스에는 멈춘 위치가 표시됩니다. 거기서 계속할지, 처음부터 다시 시작할지, 이번 실행에서 제외할지 선택하세요.",
+      "columns": {
+        "previous": "이전 실행",
+        "next": "이번 실행"
+      },
+      "notRunYet": "아직 실행되지 않음",
+      "choice": {
+        "continue": "멈춘 곳부터 계속",
+        "restart": "처음부터 다시",
+        "exclude": "제외"
+      },
+      "excludesAll": "Wave에 데이터베이스를 하나 이상 남겨 두세요. 모두 제외하면 실행할 것이 없습니다.",
+      "pathAContinue": "{{dbs}}: 이전 실행 후 소스에서 애플리케이션을 다시 시작했다면 처음부터 다시를 선택하세요. 그때 내보낸 데이터는 더 이상 소스와 일치하지 않습니다.",
+      "pathChanged": "이전 실행 이후 {{dbs}}의 마이그레이션 전략 또는 Hybrid 데이터 마이그레이션 설정이 변경되어 마이그레이션 경로가 바뀌었습니다. 처음부터 다시를 선택하거나, 설정을 되돌려 멈춘 곳부터 계속하세요.",
+      "targetLoaded": "{{dbs}}에는 이전 실행에서 대상 RDS 인스턴스에 이미 데이터가 들어 있습니다. Import는 기존 테이블 위에 가져오지 않으므로 그 전에 대상 스키마를 삭제하세요.",
+      "cdcRunning": "{{dbs}}에는 이전 실행의 DMS 복제 작업이 아직 실행 중입니다. DMS 콘솔에서 또는 aws dms stop-replication-task로 중지하세요.",
+      "sqlServerTargetLoaded": "{{dbs}}에는 지난 실행에서 만든 데이터베이스가 이미 RDS 대상에 있습니다. RDS로 복원 전에 삭제하세요. 이미 있는 데이터베이스 위에는 복원하지 않습니다.",
+      "sqlServerJobRunning": "{{dbs}}: 지난 실행의 MAT 로그 백업 작업이 원본에서 계속 실행 중입니다. 처음부터 다시를 선택하면 대체됩니다. 제외한 서버에서는 SQL Server 에이전트에서 삭제할 때까지 남습니다.",
+      "finishedContinue": "{{dbs}}은(는) 지난 실행에서 완료되었으며, 계속하면 대상은 그대로입니다. 그 후 원본에서 애플리케이션을 다시 시작했다면 처음부터 다시를 선택하세요. 그 후에 기록된 내용은 대상에 없습니다."
+    }
+  },
+  "generateIac": {
+    "generatingHeader": "Infrastructure as Code 생성 중",
+    "progressLabel": "IaC 생성 진행률",
+    "generationFailed": "생성 실패",
+    "generationComplete": "생성 완료",
+    "failedHeader": "생성 실패",
+    "failedMessage": "IaC 생성 중 오류가 발생했습니다. 자세한 내용은 로그를 확인하십시오.",
+    "statusInitializing": "초기화 중...",
+    "statusLoadingData": "평가 데이터를 로딩 중...",
+    "statusGeneratingStacks": "CDK 스택 생성 중...",
+    "statusCreatingArchive": "아카이브 생성 중...",
+    "statusFinalizing": "마무리 중...",
+    "completeStatus": "IaC 생성 완료",
+    "downloadZip": ".zip 다운로드",
+    "filesGenerated": "{{project}}에 {{count}}개 파일이 생성되었습니다"
+  },
+  "reviewRefineIac": {
+    "agentWorking": "AI 에이전트 처리 중...",
+    "agentComplete": "AI 에이전트 완료",
+    "agentError": "AI 에이전트 오류",
+    "closeAgentPanel": "AI 패널 닫기",
+    "waitingForAgent": "에이전트 출력을 대기 중...",
+    "errorLoadingTask": "IaC 검토 및 수정 태스크 상태를 로드할 수 없습니다.",
+    "submittedMessage": "수정된 IaC가 제출되었습니다. 다음 단계로 진행합니다.",
+    "tipHeader": "팁",
+    "tipMessage": "채팅 어시스턴트를 통해 AI 에이전트에게 생성된 IaC 코드의 수정을 요청할 수 있습니다. 에이전트는 파일 수정, 리소스 추가, 구성 변경 등을 수행할 수 있습니다.",
+    "agentModifyingFiles": "AI 에이전트가 파일을 수정하는 중 — 편집이 비활성화되었습니다",
+    "filesDescription": "{{project}}에 {{count}}개 파일 — 아래 파일을 편집한 후 준비가 되면 제출하십시오",
+    "resetToOriginal": "원본으로 초기화",
+    "reviewRefineIac": "IaC 검토 및 수정",
+    "resetConfirmHeader": "원본으로 초기화",
+    "resetConfirmMessage": "모든 편집 내용을 삭제하고 원래 생성된 IaC를 복원합니다. 이 작업은 되돌릴 수 없습니다.",
+    "submitConfirmHeader": "IaC 제출",
+    "submitConfirmMessage": "수정된 IaC를 제출하여 다음 단계(인프라 배포)로 진행합니다. 생성된 코드를 검토하고 문제가 없는지 확인하십시오.",
+    "tabs": {
+      "code": "코드",
+      "architecture": "아키텍처"
+    }
+  },
+  "deployInfrastructure": {
+    "errorLoadingTask": "인프라 배포 태스크 상태를 로드할 수 없습니다.",
+    "completedMessage": "인프라 배포가 완료되었습니다. 다음 단계로 진행합니다.",
+    "header": "인프라 배포",
+    "check": {
+      "header": "데이터베이스별 배포 상태",
+      "description": "각 데이터베이스의 대상 계정에서 MAT가 찾은 것: RDS 스택과 엔드포인트, Source DB secret이 입력되었는지 여부입니다. 나중에 Export와 Import가 읽는 것과 같습니다.",
+      "checkedAt": "{{time}}에 확인했습니다. 배포하거나 수정한 후 다시 확인하세요.",
+      "button": "배포 결과 확인",
+      "failed": "배포 상태를 확인할 수 없습니다",
+      "problemsHeader": "준비되지 않은 데이터베이스가 {{count}}개 있습니다",
+      "problemsBody": "계속할 수는 있지만, 누락된 것이 필요한 단계에서 해당 데이터베이스는 실패합니다. 지금 수정하는 편이 비용이 적습니다. DataPump만으로 마이그레이션하는 데이터베이스는 내보내기 전에 애플리케이션을 중지하기 때문입니다.",
+      "dbaMode": "DBA 모드: MAT가 연결하지 않음",
+      "column": {
+        "account": "대상 AWS 계정",
+        "stack": "스택",
+        "result": "결과",
+        "endpoint": "엔드포인트",
+        "sourceSecret": "Source DB secret"
+      },
+      "result": {
+        "ready": "준비됨",
+        "problem": "준비되지 않음",
+        "notChecked": "확인하지 않음(DBA 모드)"
+      },
+      "step": {
+        "account": "대상 AWS 계정 ID가 없음",
+        "assumeRole": "MAT가 계정의 역할을 맡을 수 없음",
+        "stack": "스택을 찾을 수 없음",
+        "outputs": "스택에 엔드포인트가 없음",
+        "sourceSecret": "Source DB secret이 입력되지 않음"
+      },
+      "secret": {
+        "populated": "입력됨",
+        "placeholders": "아직 자리 표시자",
+        "missing": "찾을 수 없음",
+        "unreadable": "읽을 수 없음"
+      }
+    }
+  },
+  "dataMigration": {
+    "errorLoadingTask": "데이터 마이그레이션 태스크 상태를 로드할 수 없습니다.",
+    "completedMessage": "데이터 마이그레이션이 완료되었습니다. 다음 단계로 진행합니다.",
+    "header": "데이터 마이그레이션"
+  },
+  "testValidate": {
+    "errorLoadingTask": "테스트 및 검증 태스크 상태를 로드할 수 없습니다.",
+    "completedMessage": "테스트 및 검증이 완료되었습니다. 마이그레이션 워크플로가 완료되었습니다.",
+    "header": "테스트 및 검증"
+  },
+  "executionTask": {
+    "user": {
+      "autoProceeded": "이 단계가 시작될 때 대상 데이터베이스가 없어 자동으로 다음으로 진행했습니다.",
+      "dbaRunsThis": "이 단계는 사용자가 수행한 후 계속 진행합니다.",
+      "stateMissing": "MAT에 이 작업의 상태가 기록되어 있지 않으므로 이 화면에서 완료할 수 없습니다. 아래 안내는 그대로 적용됩니다. 보통 작업이 시작되기 전에 실패했음을 의미하므로 데이터베이스 엔진 컨테이너 로그를 확인하십시오.",
+      "completedMessage": "이 단계가 완료되었습니다. 마이그레이션은 다음 작업으로 진행되었습니다.",
+      "proceedFailed": "이 단계를 완료할 수 없습니다",
+      "lastAttemptFailed": "마지막 시도가 실패했습니다",
+      "inputHeader": "입력"
+    },
+    "async": {
+      "matRunsThis": "이 단계는 MAT가 수행합니다. 사용자 작업은 필요하지 않습니다.",
+      "runningHeader": "진행 중",
+      "runningMessage": "MAT가 이 단계를 실행하고 있습니다. 상태는 자동으로 갱신되므로 이 페이지를 열어 두거나 나중에 다시 확인해도 됩니다.",
+      "completedHeader": "단계 완료",
+      "completedMessage": "이 단계가 완료되었습니다. 마이그레이션은 다음 작업으로 진행되었습니다.",
+      "failedHeader": "이 단계가 실패했습니다",
+      "failedNoMessage": "이유가 기록되지 않은 상태로 작업이 실패했습니다. 데이터베이스 엔진 컨테이너 로그를 확인하십시오.",
+      "importStartedWarning": "실패 시점에 가져오기가 이미 시작되어 대상 스키마가 부분적으로 로드되었을 수 있습니다. 그대로 재시도하지 말고 아래 복구 절차를 먼저 확인하십시오.",
+      "recoveryHeader": "이 실패로 마이그레이션이 끝나는 것은 아닙니다.",
+      "recoveryRetry": "MAT은 웨이브를 버리지 않고, 무엇을 해결해야 하는지 알려 주는 단계(이 단계 직전의 단계 또는 해결 후 다시 시도하는 단계)로 안내합니다. 위 메시지가 가리키는 원인을 해결한 뒤 그 단계에서 계속을 선택하면 이 단계를 다시 실행할 수 있습니다.",
+      "recoveryRerunWave": "실행 인스턴스가 종료되면(되돌아갈 곳이 없는 단계가 실패하거나 Wave의 모든 데이터베이스가 제외된 경우) 웨이브는 마이그레이션 작업 보드에서 실패로 표시됩니다. 이 상태도 복구할 수 있고 마이그레이션을 처음부터 다시 시작해야 하는 것은 아닙니다. 작업 보드의 웨이브 재실행은 워크플로 처음부터 새 실행 인스턴스를 시작하며, 이 마이그레이션의 인벤토리와 자격 증명, 생성된 IaC를 그대로 재사용합니다. 데이터베이스가 이미 완료한 단계는 다시 실행하지 않습니다. 재실행의 첫 작업에 데이터베이스별 이전 결과가 표시되며, 멈춘 곳부터 계속, 처음부터 다시, 제외 중에서 선택할 수 있습니다. 처음부터 다시 하기 전에 아래 이 작업의 안내를 읽으십시오. 이미 대상에 쓰기를 시작한 단계는 그대로 다시 실행해도 항상 안전하지는 않습니다.",
+      "stateUnavailable": "상태를 확인할 수 없음",
+      "stateUnavailableDetail": "MAT에 이 작업의 상태가 아직 기록되지 않았습니다. 작업 시작 직후에는 정상입니다. 계속된다면 상태를 기록하기 전에 작업이 실패했을 수 있으므로 데이터베이스 엔진 컨테이너 로그를 확인하십시오.",
+      "status": {
+        "pending": "대기 중",
+        "running": "실행 중",
+        "completed": "완료",
+        "failed": "실패"
+      }
+    },
+    "databases": {
+      "header": "이 웨이브의 데이터베이스",
+      "description": "이 단계의 대상인 데이터베이스마다 다음에 무엇을 할지 결정하세요. 모든 데이터베이스에 결정이 내려지면 웨이브가 함께 다음으로 진행됩니다.",
+      "descriptionCompleted": "이 단계에서 데이터베이스별로 결정한 내용입니다.",
+      "asyncHeader": "데이터베이스",
+      "column": {
+        "database": "데이터베이스",
+        "path": "경로",
+        "mode": "모드",
+        "status": "상태",
+        "previous": "최근 오류",
+        "decision": "결정",
+        "attempts": "시도 횟수",
+        "elapsed": "경과 시간",
+        "message": "메시지"
+      },
+      "path": {
+        "A": "DataPump 전용",
+        "B": "DataPump + DMS",
+        "mat-backs-up": "MAT의 네이티브 백업",
+        "you-back-up": "사용자의 네이티브 백업",
+        "other": "다른 방법"
+      },
+      "mode": {
+        "hybrid": "Hybrid",
+        "dba": "DBA"
+      },
+      "status": {
+        "applies": "이 단계의 대상",
+        "retrying": "다시 돌아옴: {{step}} 실패",
+        "notOnPath": "이 단계의 경로가 아님",
+        "notDue": "이 단계에서는 할 일 없음",
+        "excluded": "제외됨",
+        "excludedAt": "{{step}}에서 제외됨"
+      },
+      "stepStatus": {
+        "pending": "대기 중",
+        "running": "실행 중",
+        "succeeded": "성공",
+        "failed": "실패",
+        "skipped": "건너뜀"
+      },
+      "decision": {
+        "completed": "계속",
+        "retry": "재시도",
+        "excluded": "웨이브에서 제외",
+        "refresh": "다시 내보내고 가져오기",
+        "waive": "보고서 없이 계속"
+      },
+      "refreshNote": "{{dbs}}은(는) 다시 내보내고 가져옵니다. Import는 기존 테이블 위에 가져오지 않으므로 그 전에 대상 스키마를 삭제하세요.",
+      "refreshWaitNote": "승인한 데이터베이스는 이것들이 돌아올 때까지 여기서 기다립니다.",
+      "decisionFor": "{{db}}에 대한 결정",
+      "importStarted": "Import가 이미 시작되었습니다. 재시도하기 전에 대상 스키마를 삭제하세요",
+      "exclude": {
+        "header": "{{db}}을(를) 이 웨이브에서 제외할까요?",
+        "body": "이 웨이브의 이번 실행에서 이후 단계는 {{db}}에 대해 실행되지 않으며, 이번 실행 안에서는 되돌릴 수 없습니다. 웨이브를 다시 실행하면 되돌릴 수 있습니다.",
+        "leftBehindHeader": "AWS에 이미 만들어진 것은 MAT가 삭제하지 않고 남겨 둡니다",
+        "targetLoaded": "이 데이터베이스의 데이터는 이미 대상 RDS 인스턴스로 Import되었습니다. 남겨 두지 않으려면 대상 스키마를 직접 삭제하세요.",
+        "cdcRunning": "이 데이터베이스의 DMS 복제 작업이 아직 실행 중이며 소스의 변경 사항을 계속 대상에 반영합니다. DMS 콘솔이나 aws dms stop-replication-task로 중지하세요.",
+        "reasonLabel": "사유",
+        "reasonDescription": "웨이브 기록에 남아 다른 사람도 사유를 확인할 수 있습니다.",
+        "confirm": "제외",
+        "cancel": "취소",
+        "sqlServerTargetLoaded": "이 서버의 데이터베이스가 RDS 대상에 복원 중이거나 온라인 상태로 있습니다. 유지하지 않으려면 직접 삭제하세요. RDS는 이미 있는 데이터베이스 위에 복원하지 않습니다.",
+        "sqlServerJobRunning": "MAT의 로그 백업 작업이 원본에서 계속 실행되며 로그를 S3에 백업하고 있습니다. 이 서버를 더 이상 마이그레이션하지 않으면 원본의 SQL Server 에이전트에서 삭제하세요."
+      },
+      "waveEmpty": {
+        "warningHeader": "Wave에 남은 마지막 데이터베이스를 제외합니다",
+        "warning": "모든 데이터베이스를 제외하면 마이그레이션할 대상이 남지 않습니다. 계속하면 Wave가 여기서 실패로 종료됩니다. 그중 하나라도 마이그레이션하려면 나중에 Wave를 다시 실행하세요.",
+        "endedHeader": "Wave가 실패로 종료되었습니다",
+        "ended": "이 단계에서 Wave의 모든 데이터베이스가 제외되어 Wave가 여기서 종료되었습니다. 데이터베이스를 되돌리려면 Wave를 다시 실행하세요."
+      },
+      "choose": "선택"
+    },
+    "validation": {
+      "column": {
+        "result": "비교 결과",
+        "name": "대상",
+        "detail": "차이"
+      },
+      "none": "비교하지 않음",
+      "verdict": {
+        "passed": "모두 일치",
+        "unverified": "확인하지 못한 항목 있음",
+        "failed": "일치하지 않음"
+      },
+      "count": {
+        "rowCount": "행 수 {{count}}",
+        "checksum": "체크섬 {{count}}",
+        "checksumNotComputed": "확인하지 못한 테이블 {{count}}",
+        "sequenceMissing": "없는 시퀀스 {{count}}",
+        "sequenceNotRestarted": "진행하지 않은 시퀀스 {{count}}",
+        "identity": "identity 열 {{count}}",
+        "pk": "기본 키 {{count}}",
+        "identityRecordMissing": "identity 열 기록 없음"
+      },
+      "kind": {
+        "rowCount": "행 수가 다른 테이블",
+        "checksum": "체크섬이 다른 테이블",
+        "checksumNotComputed": "체크섬을 계산하지 못한 테이블",
+        "sequenceMissing": "Target에 없는 시퀀스",
+        "sequenceNotRestarted": "진행하지 않은 시퀀스",
+        "identity": "identity 열",
+        "pk": "기본 키"
+      },
+      "detail": {
+        "sourceTarget": "Source {{source}} / Target {{target}}",
+        "sequenceMissing": "Target에 없습니다. 스키마를 끝까지 가져오지 못했습니다.",
+        "sequenceNotRestarted": "행 수가 다른 테이블이 있어 진행하지 않았습니다(Source {{source}} / Target {{target}}).",
+        "identityMissing": "Target에서 더 이상 identity 열이 아닙니다.",
+        "identityKind": "종류가 {{actual}}입니다(기록은 {{recorded}}).",
+        "identityNextTaken": "다음 번호 {{next}}가 현재 최댓값 {{max}}보다 크지 않습니다.",
+        "pkDuplicates": "중복된 키 값이 {{count}}건 있습니다.",
+        "pkUnread": "중복을 확인하지 못했습니다.",
+        "pkDisabled": "제약 조건이 활성화되어 있지 않습니다.",
+        "pkIndexInvalid": "인덱스가 유효하지 않습니다."
+      },
+      "matched": "일치: 행 수가 일치한 테이블 {{tables}}, 진행한 시퀀스 {{sequences}}, identity 열 {{identity}}.",
+      "detailsHeader": "비교 결과",
+      "hazards": {
+        "header": "지금 전환하면 전환 후 INSERT가 충돌할 수 있습니다",
+        "sequencesNotRestarted": "{{db}}: 행 수가 다른 테이블이 있어 시퀀스를 진행하지 않았습니다 — {{names}}.",
+        "identityNextTaken": "{{db}}: 다음에 발급할 번호가 이미 사용 중인 identity 열이 있습니다 — {{names}}.",
+        "identityRecordMissing": "{{db}}: identity 열의 종류가 기록되지 않아 BY DEFAULT ON NULL로 두고 번호도 진행하지 않았습니다. 「다시 내보내고 가져오기」를 선택하세요."
+      },
+      "confirm": {
+        "header": "비교가 일치하지 않았는데 {{db}}를 계속하시겠습니까?",
+        "body": "애플리케이션이 Source와 일치하지 않은 Target으로 전환됩니다. 아래 차이가 모두 문제없다는 것을 알 때만 계속하세요.",
+        "confirm": "계속",
+        "cancel": "취소",
+        "more": "… 외 {{count}}개는 「비교 결과」에 나와 있습니다."
+      }
+    },
+    "sourceHosts": {
+      "header": "소스 호스트별 덤프",
+      "description": "다음 Export가 각 호스트의 DATA_PUMP_DIR에 쓰는 덤프와, 이 Wave의 덤프 중 Import로 삭제될 때까지 남아 있는 덤프입니다. 크기는 각 데이터베이스의 Storage Used(상한 추정치)입니다. 계속하기 전에 DATA_PUMP_DIR 경로에서 df로 여유 공간을 확인하세요.",
+      "column": {
+        "host": "소스 호스트",
+        "export": "다음 Export",
+        "leftover": "이미 디스크에 있음",
+        "total": "합계",
+        "notes": "비고"
+      },
+      "hostUnknown": "인벤토리에 없음",
+      "otherWaveCdc": "이 호스트에서 다른 Wave의 DMS CDC가 실행 중입니다: {{dbs}}",
+      "sizeUnknown": "인벤토리에 Storage Used가 없어 포함하지 않음: {{dbs}}"
+    },
+    "stage": {
+      "oraclePathA": "DataPump 전용",
+      "oraclePathB": "DataPump + DMS",
+      "oracleInitialLoad": "초기 로드",
+      "oracleCutover": "전환 및 릴리스",
+      "sqlServerAutomated": "SQL Server: 네이티브 백업 및 복원",
+      "sqlServerManualBackup": "SQL Server: 직접 백업",
+      "sqlServerManual": "SQL Server: 다른 방법으로 직접 마이그레이션",
+      "sqlServerWave": "SQL Server: 전체 웨이브"
+    },
+    "position": {
+      "stageStep": "{{stage}}의 {{total}}단계 중 {{step}}단계",
+      "conditional": "단계가 실패한 경우에만 실행",
+      "internalId": "ID {{id}}"
+    },
+    "glossary": {
+      "title": "작업 ID 참조 (UA1, A1, …)",
+      "description": "작업 보드에 표시되는 짧은 ID의 의미",
+      "scheme": "Oracle ID는 다음과 같이 읽습니다. 첫 글자는 실행 주체(U = 사용자, A = MAT), 다음은 단계(A = DataPump 전용, B = DataPump + DMS, Q7 = 전환 승인, F = 최종 단계, 글자 없음 = 두 방식이 공유하는 초기 로드), 그다음 숫자는 해당 단계 내 위치입니다.",
+      "numbering": "숫자는 마이그레이션 전체의 연속된 순번이 아닙니다. 단계마다 다시 시작하며 일부 값은 아예 없습니다. DataPump 전용 방식은 UA1 다음에 공유 단계인 A1, U2, A2를 실행하고 바로 AF3으로 넘어가며 UA2는 존재하지 않습니다. UA3은 DataPump 전용 방식의 ID를 유지하지만, AF3 다음에 두 방식 모두에서 실행됩니다. 실제 위치는 아래 \"단계\" 열을 확인하세요.",
+      "columnId": "ID",
+      "columnAction": "수행 내용",
+      "columnRunner": "실행 주체",
+      "columnStage": "단계",
+      "columnAlwaysRuns": "항상 실행",
+      "runnerYou": "사용자",
+      "runnerMat": "MAT",
+      "conditionalYes": "단계 실패 시에만",
+      "conditionalNo": "항상"
+    },
+    "tasks": {
+      "ua1DbaQuiesce": {
+        "header": "애플리케이션 중지 및 소스 DB 준비"
+      },
+      "ub1SourceDdl": {
+        "header": "애플리케이션을 중지하지 않고 소스 변경 사항 기록"
+      },
+      "a1DataPumpExport": {
+        "header": "소스 데이터를 파일로 저장"
+      },
+      "u2UploadDmp": {
+        "header": "데이터 파일을 S3에 업로드"
+      },
+      "a2ImportToRds": {
+        "header": "데이터를 대상 RDS에 적재"
+      },
+      "ua3AppTesting": {
+        "header": "결과를 확인하고 전환 여부 결정",
+        "decisionPrimary": "전환 승인",
+        "decisionSecondary": "내보내기부터 다시 수행"
+      },
+      "ub2PauseTargetTriggers": {
+        "header": "대상의 트리거와 작업 일시 중지"
+      },
+      "ab3StartDmsCdc": {
+        "header": "대상으로 변경 사항 동기화 시작"
+      },
+      "aq7ReadinessEval": {
+        "header": "대상의 지연 확인"
+      },
+      "uq7CutoverApproval": {
+        "header": "전환 시작 승인"
+      },
+      "uq7qQuiesceSource": {
+        "header": "애플리케이션 중지(다운타임 시작)"
+      },
+      "af1FinalCdcWait": {
+        "header": "남은 변경 사항을 동기화한 후 동기화 종료"
+      },
+      "f2BringOnline": {
+        "header": "대상 데이터베이스를 온라인으로 전환"
+      },
+      "uf2aReportSourceValidation": {
+        "header": "소스 검증 값 보고"
+      },
+      "af3DataValidation": {
+        "header": "소스와 대상 데이터 대조"
+      },
+      "uf4Release": {
+        "header": "애플리케이션 연결 문자열 전환"
+      },
+      "sqlServerSetUpServers": {
+        "header": "서버 설정"
+      },
+      "sqlServerCheckServers": {
+        "header": "서버 확인"
+      },
+      "sqlServerFullBackup": {
+        "header": "전체 백업 수행"
+      },
+      "sqlServerRestore": {
+        "header": "전체 백업을 RDS로 복원"
+      },
+      "sqlServerRestoreLogs": {
+        "header": "로그 백업 복원"
+      },
+      "sqlServerReadyToCutOver": {
+        "header": "전환 준비 완료"
+      },
+      "sqlServerRetryStep": {
+        "header": "수정 후 다시 시도",
+        "stepHeaders": {
+          "fullBackup": "수정 후 전체 백업 다시 시도",
+          "restore": "수정 후 복원 다시 시도",
+          "restoreLogs": "수정 후 로그 복원 다시 시도",
+          "finalLogBackup": "수정 후 마지막 로그 백업 다시 시도",
+          "finishRestore": "수정 후 복원 완료 다시 시도"
+        }
+      },
+      "sqlServerManualFullBackup": {
+        "header": "전체 백업 생성"
+      },
+      "sqlServerMigrateToCutover": {
+        "header": "전환 전까지 마이그레이션"
+      },
+      "sqlServerStopApplications": {
+        "header": "애플리케이션 중지"
+      },
+      "sqlServerFinalLogBackup": {
+        "header": "마지막 로그 백업 수행"
+      },
+      "sqlServerFinishRestore": {
+        "header": "복원 완료하기"
+      },
+      "sqlServerManualFinalLogBackup": {
+        "header": "마지막 로그 백업 생성"
+      },
+      "sqlServerFinishMigration": {
+        "header": "마이그레이션 완료하기"
+      },
+      "sqlServerSwitchApplications": {
+        "header": "애플리케이션을 RDS로 전환"
+      },
+      "sqlServerCleanUp": {
+        "header": "정리"
+      }
+    }
+  },
+  "migrationOverview": {
+    "databaseInventory": "데이터베이스 인벤토리",
+    "inventoryDescription": "이 마이그레이션의 데이터베이스 인벤토리",
+    "version": "버전",
+    "storageGb": "스토리지 (GB)",
+    "tables": "테이블",
+    "assessmentColumn": "평가",
+    "target": "대상",
+    "instance": "인스턴스",
+    "loadingInventory": "인벤토리 로딩 중...",
+    "noInventoryYet": "아직 인벤토리 데이터가 없습니다",
+    "discoverInventory": "인벤토리 디스커버리",
+    "uploadCsvPrompt": "디스커버리 태스크에서 CSV를 업로드하여 이 테이블을 채우십시오.",
+    "assessmentOutcomes": "평가 결과",
+    "assessmentOutcomesDescription": "미완료된 평가는 빨간색으로 표시되며, 완료된 레코드는 권장 대상 플랫폼별로 그룹화됩니다",
+    "noDataAvailable": "아직 이용 가능한 데이터가 없습니다",
+    "pieChartAriaLabel": "마이그레이션 결과",
+    "pieChartAriaDescription": "마이그레이션 결과를 보여주는 원형 차트: 미완료된 평가는 빨간색, 성공한 레코드는 권장 대상 플랫폼별로 표시"
+  },
+  "pieChart": {
+    "detailsValue": "건수",
+    "detailsPercentage": "비율",
+    "filterLabel": "표시 데이터 필터",
+    "filterPlaceholder": "데이터 필터",
+    "filterSelectedAriaLabel": "선택됨",
+    "detailPopoverDismissAriaLabel": "닫기",
+    "legendAriaLabel": "범례",
+    "chartAriaRoleDescription": "원형 차트",
+    "segmentAriaRoleDescription": "세그먼트"
+  },
+  "codeEditor": {
+    "loadingState": "코드 편집기 로딩 중",
+    "errorState": "코드 편집기를 로딩하는 중 오류가 발생했습니다.",
+    "errorStateRecovery": "재시도",
+    "editorGroupAriaLabel": "코드 편집기",
+    "statusBarGroupAriaLabel": "상태 표시줄",
+    "cursorPosition": "줄 {{row}}, 열 {{column}}",
+    "errorsTab": "오류",
+    "warningsTab": "경고",
+    "preferencesButtonAriaLabel": "환경설정",
+    "paneCloseButtonAriaLabel": "닫기",
+    "preferencesModalHeader": "환경설정",
+    "preferencesModalCancel": "취소",
+    "preferencesModalConfirm": "확인",
+    "preferencesModalWrapLines": "줄 바꿈",
+    "preferencesModalTheme": "테마",
+    "preferencesModalLightThemes": "라이트 테마",
+    "preferencesModalDarkThemes": "다크 테마"
+  },
+  "iacCodeViewer": {
+    "fileTreeAriaLabel": "생성된 IaC 파일 트리",
+    "selectFilePrompt": "트리에서 파일을 선택하여 내용을 확인하십시오."
+  },
+  "architectureDiagram": {
+    "title": "인프라 아키텍처",
+    "vpc": "VPC",
+    "publicSubnet": "퍼블릭 서브넷",
+    "privateSubnet": "프라이빗 서브넷",
+    "isolatedSubnet": "격리된 서브넷",
+    "rdsInstance": "RDS Oracle",
+    "rdsCustomInstance": "RDS Custom Oracle",
+    "ec2Instance": "EC2 Oracle",
+    "dmsReplication": "DMS 복제",
+    "dmsSourceEndpoint": "DMS 소스 엔드포인트",
+    "dmsTargetEndpoint": "DMS 대상 엔드포인트",
+    "s3Bucket": "S3 스테이징",
+    "natGateway": "NAT 게이트웨이",
+    "sourceDatabase": "소스 DB (온프레미스)",
+    "noStacksDetected": "프로젝트 파일에서 인프라 스택이 감지되지 않았습니다."
+  },
+  "collector": {
+    "selectDbType": "데이터베이스 유형 선택",
+    "startButton": "DB 수집기 시작",
+    "startButtonExisting": "DB에서 수집",
+    "startDescription": "데이터베이스에 직접 연결하여 데이터베이스 메타데이터를 자동으로 수집합니다.",
+    "dbTypes": {
+      "oracle": "Oracle Database"
+    }
+  },
+  "oracleCollector": {
+    "wizard": {
+      "title": "Oracle 데이터 수집기",
+      "description": "메타데이터를 수집하기 위해 고객의 Oracle 데이터베이스에 연결합니다.",
+      "stepNumberLabel": "{{stepNumber}}단계",
+      "collapsedStepsLabel": "{{stepsCount}}단계 중 {{stepNumber}}단계",
+      "previousButton": "이전",
+      "nextButton": "다음",
+      "submitButton": "완료",
+      "optional": "선택 사항"
+    },
+    "steps": {
+      "userSetup": "사용자 생성",
+      "connection": "연결 및 테스트",
+      "permissionCheck": "권한 확인",
+      "collection": "데이터 수집",
+      "reviewImport": "검토 및 가져오기"
+    },
+    "stepDescriptions": {
+      "userSetup": "수집기가 메타데이터를 읽는 데 사용하는 전용 Oracle 사용자를 생성합니다. 시스템 뷰만 읽으며 애플리케이션 데이터는 읽지 않습니다.",
+      "connection": "이전 단계에서 생성한 사용자로 수집기가 소스 Oracle 데이터베이스에 연결할 수 있는지 확인합니다.",
+      "permissionCheck": "메타데이터 수집에 필요한 모든 시스템 뷰를 수집기 사용자가 읽을 수 있는지 확인합니다.",
+      "collection": "소스 데이터베이스에 대해 읽기 전용 메타데이터 수집을 실행합니다. 몇 분 정도 걸릴 수 있습니다.",
+      "reviewImport": "수집된 인스턴스를 검토하고 마이그레이션 인벤토리로 가져옵니다."
+    },
+    "startButton": "Oracle 수집기 시작",
+    "startButtonExisting": "Oracle DB에서 수집",
+    "separator": "또는",
+    "startDescription": "Oracle 데이터베이스에 직접 연결하여 데이터베이스 메타데이터를 자동으로 수집합니다.",
+    "userSetup": {
+      "infoAlert": "Oracle 데이터 수집기를 위한 전용 데이터베이스 사용자를 생성합니다. 이 사용자는 메타데이터 수집을 위해 시스템 뷰에 대한 읽기 전용 액세스가 필요합니다.",
+      "connectionDetailsHeader": "Oracle 데이터베이스 연결",
+      "connectionDetailsDescription": "수집기 사용자가 생성될 소스 Oracle 데이터베이스의 연결 정보를 입력하십시오.",
+      "hostLabel": "호스트",
+      "hostDescription": "Oracle 데이터베이스 서버의 호스트명 또는 IP 주소입니다.",
+      "portLabel": "포트",
+      "portDescription": "Oracle 리스너 포트 (기본값: 1521).",
+      "connectMethodLabel": "연결 방법",
+      "serviceName": "서비스 이름",
+      "sid": "SID",
+      "serviceNameLabel": "서비스 이름",
+      "serviceNameDescription": "데이터베이스에 연결하는 데 사용되는 Oracle 서비스 이름입니다.",
+      "sidLabel": "SID",
+      "sidDescription": "데이터베이스 인스턴스의 Oracle System Identifier(SID)입니다.",
+      "creationMethodHeader": "수집기 사용자 설정",
+      "creationMethodDescription": "메타데이터 수집을 위한 읽기 전용 권한을 가진 전용 Oracle 사용자를 생성합니다. 이 사용자를 생성하는 방법을 선택하십시오.",
+      "creationMethodLabel": "생성 방법",
+      "creationMethodFieldDescription": "수집기 사용자 생성 방법을 선택하십시오.",
+      "methodScript": "SQL 스크립트 표시 (수동)",
+      "methodScriptDescription": "SQL 스크립트를 생성합니다. DBA로 SQL*Plus 또는 SQL Developer에서 복사하여 수동으로 실행하십시오.",
+      "methodAutomatic": "자동 실행",
+      "methodAutomaticDescription": "기존 DBA 자격 증명을 입력하십시오. 도구가 연결하여 사용자를 자동으로 생성합니다.",
+      "collectorUsernameLabel": "수집기 사용자 이름",
+      "collectorUsernameDescription": "데이터 수집을 위해 생성될 새 Oracle 사용자입니다. 이 사용자는 시스템 뷰에 대한 읽기 전용 액세스 권한을 갖습니다.",
+      "collectorPasswordLabel": "수집기 비밀번호",
+      "collectorPasswordDescription": "새 수집기 사용자의 비밀번호입니다. Oracle 비밀번호 정책 요구 사항을 충족해야 합니다.",
+      "generateScript": "스크립트 생성",
+      "copyScript": "스크립트 복사",
+      "scriptCopied": "복사되었습니다!",
+      "dbaCredentialsHeader": "DBA 자격 증명",
+      "dbaCredentialsDescription": "수집기 사용자를 생성하려면 DBA 권한을 가진 기존 Oracle 사용자(예: SYS, SYSTEM)가 필요합니다.",
+      "dbaUsernameLabel": "DBA 사용자 이름",
+      "dbaUsernameDescription": "CREATE USER 및 GRANT 권한을 가진 기존 Oracle 사용자(예: SYSTEM)입니다.",
+      "dbaPasswordLabel": "DBA 비밀번호",
+      "dbaPasswordDescription": "위 DBA 사용자의 비밀번호입니다.",
+      "userScopeLabel": "사용자 범위",
+      "userScopeDescription": "로컬 PDB 사용자를 생성할지 또는 모든 PDB에 액세스할 수 있는 CDB 공통 사용자를 생성할지 선택하십시오.",
+      "scopePdb": "PDB 로컬 사용자",
+      "scopePdbDescription": "단일 PDB에 사용자를 생성합니다. 서비스 이름은 대상 PDB를 가리켜야 합니다.",
+      "scopeCdb": "CDB 공통 사용자 (C## 접두사)",
+      "scopeCdbDescription": "모든 PDB에 액세스할 수 있는 CDB 루트에 공통 사용자를 생성합니다. 다중 PDB 환경에 유용합니다.",
+      "cdbUsernamePreview": "사용자가 다음으로 생성됩니다: {{username}}",
+      "cdbWarningPdb": "위의 서비스 이름은 CDB 루트(예: FREE)가 아닌 PDB(예: FREEPDB1)를 가리켜야 합니다. CDB 루트에 사용자를 생성해야 하는 경우 CDB 공통 사용자 모드로 전환하십시오.",
+      "cdbInfoCdb": "서비스 이름은 PDB가 아닌 CDB 루트(예: FREE)를 가리켜야 합니다. 공통 사용자는 모든 PDB에서 액세스할 수 있습니다.",
+      "executeProvision": "사용자 생성",
+      "provisionSuccess": "사용자 {{username}}이(가) 성공적으로 생성되었습니다.",
+      "provisionFailed": "사용자 생성 실패",
+      "setupCompleteSuccess": "사용자 설정이 완료되었습니다. 다음을 선택하여 계속하십시오.",
+      "setupIncompleteError": "계속하기 전에 사용자 설정을 완료하십시오. 먼저 스크립트를 생성하거나 사용자를 생성하십시오.",
+      "setupIncompleteHint": "다음 단계로 진행하려면 SQL 스크립트를 생성하거나 사용자를 자동으로 생성하십시오.",
+      "validationRequired": "이 필드는 필수입니다.",
+      "validationHostRequired": "호스트는 필수입니다",
+      "validationServiceRequired": "서비스 이름 / SID는 필수입니다",
+      "validationPasswordRequired": "수집기 비밀번호는 필수입니다",
+      "validationDbaUsernameRequired": "DBA 사용자 이름은 필수입니다",
+      "validationDbaPasswordRequired": "DBA 비밀번호는 필수입니다"
+    },
+    "connection": {
+      "detailsHeader": "연결 세부 정보",
+      "configHeader": "구성",
+      "oracleVersionLabel": "Oracle 버전",
+      "version12c": "Oracle 12c 이상",
+      "version11g": "Oracle 11g",
+      "usernameLabel": "사용자 이름",
+      "passwordLabel": "비밀번호",
+      "skipPdbDiscovery": "PDB 디스커버리 건너뛰기 (비CDB 환경의 경우)",
+      "testConnection": "연결 테스트",
+      "testSuccess": "연결에 성공했습니다. 다음 단계로 진행할 수 있습니다.",
+      "testFailed": "연결 테스트 실패",
+      "testFailedGeneric": "Oracle 데이터베이스에 연결할 수 없습니다. 연결 정보와 자격 증명을 확인하십시오.",
+      "setupCompleteSuccess": "연결 테스트를 통과했습니다. 다음을 선택하여 계속하십시오.",
+      "setupIncompleteError": "계속하기 전에 연결을 테스트하십시오. 먼저 \"연결 테스트\"를 선택하십시오.",
+      "setupIncompleteHint": "다음 단계로 진행하기 전에 연결을 테스트하여 설정을 확인하십시오."
+    },
+    "permissionCheck": {
+      "noConnection": "구성된 연결이 없습니다. 뒤로 돌아가 연결을 구성하십시오.",
+      "checking": "권한을 확인하는 중...",
+      "errorHeader": "권한 확인 실패",
+      "environmentHeader": "환경 정보",
+      "version": "Oracle 버전",
+      "instanceName": "인스턴스 이름",
+      "hostName": "호스트 이름",
+      "databaseName": "데이터베이스 이름",
+      "cdb": "컨테이너 데이터베이스 (CDB)",
+      "rac": "Real Application Clusters (RAC)",
+      "awr": "Automatic Workload Repository (AWR)",
+      "pdbs": "플러거블 데이터베이스",
+      "permissionsHeader": "권한",
+      "viewColumn": "뷰 / 테이블",
+      "requiredColumn": "필수",
+      "statusColumn": "상태",
+      "allGranted": "모든 권한이 부여되었습니다. 데이터 수집으로 진행할 수 있습니다.",
+      "optionalMissing": "{{count}}개의 선택적 권한이 부여되지 않았습니다. 제한된 데이터로 수집이 계속됩니다.",
+      "requiredMissing": "필수 권한 누락",
+      "requiredMissingMessage": "{{count}}개의 필수 권한이 부여되지 않았습니다. 필수 권한을 부여하고 다시 시도하십시오."
+    },
+    "collection": {
+      "progressLabel": "데이터 수집 진행률",
+      "progressDescription": "{{phase}} — {{target}}",
+      "progressInfo": "{{progress}}% 완료",
+      "completeSuccess": "데이터 수집이 성공적으로 완료되었습니다.",
+      "completeWithWarnings": "경고와 함께 수집 완료",
+      "completeWithWarningsMessage": "수집이 완료되었지만 {{errorCount}}개의 오류가 발생했습니다.",
+      "failed": "수집 실패",
+      "failedMessage": "데이터 수집에서 치명적인 오류가 발생했습니다. 연결 설정을 확인하고 다시 시도하십시오.",
+      "errorsHeader": "오류",
+      "connectionColumn": "연결",
+      "errorCodeColumn": "오류 코드",
+      "errorMessageColumn": "메시지"
+    },
+    "review": {
+      "collectedDataHeader": "수집된 데이터",
+      "clusterNameColumn": "클러스터 이름",
+      "dbIdentifierColumn": "데이터베이스 식별자",
+      "versionColumn": "버전",
+      "editionColumn": "에디션",
+      "clusterNameTip": "가져오기 전에 각 레코드의 클러스터 이름을 편집할 수 있습니다. 이 값은 데이터베이스를 호스트 또는 클러스터별로 그룹화하는 데 사용됩니다.",
+      "importSettingsHeader": "가져오기 설정",
+      "targetRegionLabel": "대상 AWS 리전",
+      "selectRegion": "리전 선택",
+      "totalRecords": "총 레코드 수",
+      "targetRegion": "대상 리전",
+      "importInfo": "가져오기를 수행하면 수집된 데이터가 새 CSV 리비전으로 디스커버리 인벤토리에 업로드됩니다. 가져온 후 데이터를 검토하고 편집할 수 있습니다.",
+      "importButton": "디스커버리로 가져오기",
+      "importSuccess": "가져오기 성공",
+      "importSuccessMessage": "수집된 데이터가 디스커버리 인벤토리로 가져와졌습니다.",
+      "importError": "수집된 데이터를 가져오지 못했습니다",
+      "collectAgain": "다시 수집",
+      "downloadCsv": "CSV 다운로드",
+      "loadingData": "수집된 데이터를 로딩 중...",
+      "loadError": "수집된 데이터를 로드하지 못했습니다",
+      "noData": "수집된 데이터가 없습니다."
+    }
+  },
+  "fields": {
+    "dbIdentifier": {
+      "label": "데이터베이스 식별자",
+      "description": "데이터베이스의 고유 식별자입니다. 데이터베이스 이름을 사용하며, PDB의 경우 CDB 이름과 PDB 이름을 밑줄로 연결합니다 (예: ORCLCDB_PDB1). DataPump 덤프 파일 이름에 사용되므로 영문자, 숫자, 점, 밑줄, 하이픈만 사용할 수 있습니다. 슬래시(ORCLCDB/PDB1)는 가져올 때 밑줄로 바뀝니다."
+    },
+    "clusterName": {
+      "label": "클러스터 이름",
+      "description": "데이터베이스 인스턴스가 위치한 클러스터 또는 호스트의 이름입니다."
+    },
+    "cdbName": {
+      "label": "CDB 이름",
+      "description": "컨테이너 데이터베이스(CDB) 이름입니다. 멀티테넌트 컨테이너가 아닌 경우 비워 두십시오."
+    },
+    "sourceServiceName": {
+      "label": "소스 서비스 이름",
+      "description": "생성된 DMS 소스 엔드포인트가 연결하는 Oracle 서비스 이름입니다(컨테이너 데이터베이스의 경우 PDB 이름). Discovery가 데이터베이스 이름으로 채우며, 데이터베이스 식별자 이름을 바꿔도 변경되지 않습니다. 비워 두면 데이터베이스 식별자를 사용합니다. 변경해도 재평가가 필요하지 않습니다."
+    },
+    "migrationSchemas": {
+      "label": "마이그레이션 스키마",
+      "description": "마이그레이션할 애플리케이션 스키마 소유자입니다. 검색(Discovery)이 수집합니다(시스템 스키마 제외). DataPump 내보내기 필터와 행 수·체크섬 검증에 사용되므로 데이터베이스 식별자로 대체할 수 없습니다."
+    },
+    "dbEngineVersion": {
+      "label": "데이터베이스 엔진 버전",
+      "description": "데이터베이스 엔진의 전체 버전 문자열입니다 (예: 19.0.0.0.0)."
+    },
+    "dbEngineEdition": {
+      "label": "데이터베이스 엔진 에디션",
+      "description": "Enterprise Edition 또는 Standard Edition 2 등 데이터베이스 엔진의 에디션입니다."
+    },
+    "isRacCluster": {
+      "label": "RAC 클러스터 여부",
+      "description": "이 데이터베이스가 Oracle Real Application Clusters(RAC) 배포의 일부인지 여부를 나타냅니다."
+    },
+    "nodeCount": {
+      "label": "노드 수",
+      "description": "클러스터의 총 노드 수입니다. RAC가 아닌 데이터베이스의 경우 일반적으로 1입니다."
+    },
+    "pdbCount": {
+      "label": "총 PDB 수",
+      "description": "컨테이너 데이터베이스 내의 플러거블 데이터베이스(PDB) 수입니다."
+    },
+    "sgaPgaTotalGb": {
+      "label": "SGA + PGA 합계 (GB)",
+      "description": "System Global Area와 Program Global Area의 메모리 할당 합계(기가바이트)입니다."
+    },
+    "storageAllocatedGb": {
+      "label": "할당된 스토리지 (GB)",
+      "description": "데이터베이스에 할당된 총 디스크 스토리지(기가바이트)입니다."
+    },
+    "storageUsedGb": {
+      "label": "사용된 스토리지 (GB)",
+      "description": "데이터베이스가 실제로 사용 중인 디스크 스토리지(기가바이트)입니다."
+    },
+    "tableCount": {
+      "label": "테이블 수",
+      "description": "데이터베이스의 총 테이블 수입니다."
+    },
+    "viewCount": {
+      "label": "뷰 수",
+      "description": "데이터베이스에 정의된 총 뷰 수입니다."
+    },
+    "indexCount": {
+      "label": "인덱스 수",
+      "description": "모든 테이블에 걸친 총 인덱스 수입니다."
+    },
+    "storedProcCount": {
+      "label": "저장 프로시저 수",
+      "description": "데이터베이스의 저장 프로시저 수입니다."
+    },
+    "functionCount": {
+      "label": "함수 수",
+      "description": "데이터베이스의 사용자 정의 함수 수입니다."
+    },
+    "triggerCount": {
+      "label": "트리거 수",
+      "description": "데이터베이스 트리거의 수입니다."
+    },
+    "trustworthyProperty": {
+      "label": "Trustworthy 속성",
+      "description": "TRUSTWORTHY 데이터베이스 속성의 활성화 여부를 나타냅니다. 설정되지 않은 경우 일반적으로 \"None\"입니다."
+    },
+    "tablesWithoutPk": {
+      "label": "기본 키가 없는 테이블 수",
+      "description": "기본 키가 정의되지 않은 테이블의 수입니다."
+    },
+    "tablesWithoutKeyCount": {
+      "label": "PK 또는 UK가 없는 테이블 수",
+      "description": "기본 키도, NOT NULL 열의 고유 인덱스도 없는 테이블 수입니다. 비어 있으면 수집하지 않았다는 뜻입니다."
+    },
+    "tablesWithoutKey": {
+      "label": "PK 또는 UK가 없는 테이블(목록)",
+      "description": "위에서 센 테이블(OWNER.TABLE)입니다."
+    },
+    "dmsUnsupportedTypeTableCount": {
+      "label": "DMS가 복제하지 않는 유형이 있는 테이블 수",
+      "description": "AWS DMS가 복제하지 않는 유형(BFILE, ROWID, UROWID, ANYDATA, REF, 사용자 정의 유형)의 열이 있는 테이블 수입니다. 비어 있으면 수집하지 않았다는 뜻입니다."
+    },
+    "dmsUnsupportedTypeTables": {
+      "label": "DMS가 복제하지 않는 유형이 있는 테이블(목록)",
+      "description": "위에서 센 테이블(OWNER.TABLE)입니다."
+    },
+    "featureUsage": {
+      "label": "기능 사용 현황",
+      "description": "사용 중인 Oracle 기능의 쉼표 구분 목록입니다 (예: Oracle Multitenant, Parallel SQL Query Execution)."
+    },
+    "dbLinkCount": {
+      "label": "데이터베이스 링크 수",
+      "description": "구성된 데이터베이스 링크의 수입니다."
+    },
+    "saPrivilegeCount": {
+      "label": "SA 권한 수",
+      "description": "SYSDBA / 시스템 관리자 권한을 가진 사용자 또는 역할의 수입니다."
+    },
+    "jobCount": {
+      "label": "예약 작업 수",
+      "description": "데이터베이스의 예약 작업(DBMS_SCHEDULER 또는 DBMS_JOB) 수입니다."
+    },
+    "biComponents": {
+      "label": "BI 컴포넌트",
+      "description": "사용 중인 비즈니스 인텔리전스 컴포넌트의 쉼표 구분 목록입니다 (예: Oracle BI Publisher). 해당 사항이 없으면 \"None\"을 입력하십시오."
+    },
+    "haSetup": {
+      "label": "HA 구성",
+      "description": "Data Guard 또는 Active Data Guard 등의 고가용성 구성입니다. 구성되지 않은 경우 \"None\"을 입력하십시오."
+    },
+    "eeFeatureUsage": {
+      "label": "Enterprise Edition 기능 사용 현황",
+      "description": "사용 중인 Enterprise Edition 전용 기능의 쉼표 구분 목록입니다 (예: Real Application Clusters, Partitioning)."
+    },
+    "clusterVcpuCount": {
+      "label": "클러스터 vCPU 수",
+      "description": "클러스터 내 모든 노드의 가상 CPU 총 수입니다."
+    },
+    "clusterTotalMemoryGb": {
+      "label": "클러스터 총 메모리 (GB)",
+      "description": "모든 클러스터 노드의 총 물리 메모리(기가바이트)입니다."
+    },
+    "clusterFreeMemoryGb": {
+      "label": "클러스터 여유 메모리 (GB)",
+      "description": "모든 클러스터 노드의 여유(사용 가능) 메모리 합계(기가바이트)입니다."
+    },
+    "clusterTotalStorageGb": {
+      "label": "클러스터 총 스토리지 (GB)",
+      "description": "모든 클러스터 노드의 총 스토리지 용량(기가바이트)입니다."
+    },
+    "clusterCpuAvgP99": {
+      "label": "CPU 평균 — 99번째 백분위수",
+      "description": "클러스터 수준의 평균 vCPU 사용량(99번째 백분위수)입니다."
+    },
+    "clusterCpuMaxP90": {
+      "label": "CPU 최대 — 90번째 백분위수",
+      "description": "클러스터 수준의 최대 vCPU 사용량(90번째 백분위수)입니다."
+    },
+    "clusterIopsAvgP99": {
+      "label": "IOPS 평균 — 99번째 백분위수",
+      "description": "클러스터 수준의 평균 초당 I/O 작업 수(99번째 백분위수)입니다."
+    },
+    "clusterIopsMaxP50": {
+      "label": "IOPS 최대 — 50번째 백분위수",
+      "description": "클러스터 수준의 최대 초당 I/O 작업 수(50번째 백분위수)입니다."
+    },
+    "clusterThroughputAvgP99": {
+      "label": "처리량 평균 — 99번째 백분위수 (MB/s)",
+      "description": "클러스터 수준의 평균 데이터 처리량(99번째 백분위수, 초당 메가바이트)입니다."
+    },
+    "clusterThroughputMaxP50": {
+      "label": "처리량 최대 — 50번째 백분위수 (MB/s)",
+      "description": "클러스터 수준의 최대 데이터 처리량(50번째 백분위수, 초당 메가바이트)입니다."
+    },
+    "clusterNetThroughputAvg": {
+      "label": "네트워크 처리량 평균 (MB/s)",
+      "description": "클러스터 수준의 평균 네트워크 처리량(초당 메가바이트)입니다."
+    },
+    "clusterNetThroughputMax": {
+      "label": "네트워크 처리량 최대 (MB/s)",
+      "description": "클러스터 수준의 최대 네트워크 처리량(초당 메가바이트)입니다."
+    },
+    "dbCpuAvgP99": {
+      "label": "CPU 평균 — 99번째 백분위수",
+      "description": "데이터베이스 수준의 평균 vCPU 사용량(99번째 백분위수)입니다. 선택 사항입니다."
+    },
+    "dbCpuMaxP90": {
+      "label": "CPU 최대 — 90번째 백분위수",
+      "description": "데이터베이스 수준의 최대 vCPU 사용량(90번째 백분위수)입니다. 선택 사항입니다."
+    },
+    "dbIopsAvgP99": {
+      "label": "IOPS 평균 — 99번째 백분위수",
+      "description": "데이터베이스 수준의 평균 초당 I/O 작업 수(99번째 백분위수)입니다. 선택 사항입니다."
+    },
+    "dbIopsMaxP50": {
+      "label": "IOPS 최대 — 50번째 백분위수",
+      "description": "데이터베이스 수준의 최대 초당 I/O 작업 수(50번째 백분위수)입니다. 선택 사항입니다."
+    },
+    "dbThroughputAvgP99": {
+      "label": "처리량 평균 — 99번째 백분위수 (MB/s)",
+      "description": "데이터베이스 수준의 평균 데이터 처리량(99번째 백분위수, 초당 메가바이트)입니다. 선택 사항입니다."
+    },
+    "dbThroughputMaxP50": {
+      "label": "처리량 최대 — 50번째 백분위수 (MB/s)",
+      "description": "데이터베이스 수준의 최대 데이터 처리량(50번째 백분위수, 초당 메가바이트)입니다. 선택 사항입니다."
+    },
+    "dbRedoRateAvgP99": {
+      "label": "리두 레이트 평균 — 99번째 백분위수 (MB/s)",
+      "description": "리두 로그 생성 레이트의 평균값(99번째 백분위수, 초당 메가바이트)입니다."
+    },
+    "dbRedoRateMaxP50": {
+      "label": "리두 레이트 최대 — 50번째 백분위수 (MB/s)",
+      "description": "리두 로그 생성 레이트의 최대값(50번째 백분위수, 초당 메가바이트)입니다."
+    },
+    "isIsvCotsApplication": {
+      "label": "ISV / COTS 애플리케이션",
+      "description": "이 데이터베이스가 독립 소프트웨어 벤더(ISV) 또는 상용 기성 소프트웨어(COTS) 애플리케이션에서 사용되고 있습니까?"
+    },
+    "isCompatibleWithMinimumVersion": {
+      "label": "최소 버전 호환성",
+      "description": "애플리케이션이 대상 플랫폼에서 지원하는 최소 데이터베이스 엔진 버전과 호환됩니까?"
+    },
+    "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+      "label": "COTS 앱 최소 지원 버전 호환성",
+      "description": "COTS 애플리케이션인 경우, 대상 데이터베이스 엔진의 최소 지원 버전에서 실행이 인증되었습니까?"
+    },
+    "osLevelAccessRequired": {
+      "label": "OS 수준 액세스 필요 여부",
+      "description": "애플리케이션 또는 DBA 워크플로에서 데이터베이스 호스트에 대한 직접적인 운영 체제 수준 액세스가 필요합니까?"
+    },
+    "systemAccessRequired": {
+      "label": "SYSTEM 액세스 필요 여부",
+      "description": "애플리케이션에 SYSDBA 또는 SYSTEM 수준의 데이터베이스 권한이 필요합니까?"
+    },
+    "preferLicenseIncluded": {
+      "label": "라이선스 포함 모델 선호",
+      "description": "대상 배포에서 BYOL 대신 라이선스 포함 요금 모델을 사용해야 합니까?"
+    },
+    "optimiseForLicense": {
+      "label": "라이선스 최적화",
+      "description": "평가에서 라이선스 비용 절감을 위해 대상 권장 사항을 최적화해야 합니까?"
+    },
+    "isReadReplicaRequired": {
+      "label": "읽기 복제본 필요 여부",
+      "description": "애플리케이션에 대상 플랫폼에서의 읽기 복제본 기능이 필요합니까?"
+    },
+    "readReplicaCount": {
+      "label": "읽기 복제본 인스턴스 수",
+      "description": "필요한 읽기 복제본 인스턴스 수(1~100). 읽기 복제본이 필요하지 않으면 비활성화되고 0으로 설정됩니다."
+    },
+    "preferEnterpriseEdition": {
+      "label": "Enterprise Edition 선호",
+      "description": "대상 배포에서 Enterprise Edition에 상응하는 서비스 티어를 사용해야 합니까?"
+    },
+    "minimalCutoverDowntimeRequired": {
+      "label": "최소 컷오버 다운타임 필요 여부",
+      "description": "마이그레이션 중 최소한의 컷오버 다운타임이 필요합니까?"
+    },
+    "preferGoldenGate": {
+      "label": "GoldenGate 선호",
+      "description": "Oracle GoldenGate가 마이그레이션에 선호하는 복제 방법입니까?"
+    },
+    "requireMultiAZ": {
+      "label": "멀티 AZ 필수",
+      "description": "고가용성을 위해 멀티 AZ 배포가 필요합니까?"
+    },
+    "targetAWSRegion": {
+      "label": "대상 AWS 리전",
+      "description": "데이터베이스가 마이그레이션될 AWS 리전입니다 (예: ap-southeast-2, us-east-1).",
+      "notEnabled": "이 계정에 대해 활성화되지 않음 (옵트인 리전)",
+      "unknownRegion": "인식되지 않는 리전"
+    },
+    "targetVpcCidr": {
+      "label": "대상 VPC CIDR",
+      "description": "생성된 IaC가 만드는 대상 VPC의 CIDR입니다(예: 10.50.0.0/16). 데이터 마이그레이션 설정은 이 데이터베이스를 처음 표시할 때 이 범위를 가져옵니다. 단, 다른 마이그레이션에서 같은 대상에 이미 범위를 지정했다면 배포된 VPC가 가진 그 범위를 가져옵니다. 그 후에는 그곳에서 변경하세요. 비워 두면 MAT가 그곳에서 범위를 제안합니다. 이 VPC와 연결할 온프레미스 네트워크, MAT 네트워크, 다른 대상 VPC와 겹치지 않는 범위를 선택하세요(생성된 README 참조). 변경해도 재평가는 필요하지 않습니다.",
+      "invalid": "호스트 부분이 0인 사설 IPv4 네트워크 CIDR(/16~/21)을 입력하세요(예: 10.50.0.0/16)."
+    },
+    "environment": {
+      "label": "환경",
+      "description": "이 데이터베이스는 프로덕션 환경 또는 비프로덕션 환경에 배포되어 있습니까? (선택 사항)"
+    },
+    "tags": {
+      "label": "태그",
+      "description": "분류를 위한 쉼표 구분 태그입니다. 태그는 평가 또는 재평가에 영향을 주지 않습니다."
+    },
+    "included": {
+      "label": "포함",
+      "description": "이 데이터베이스를 평가 및 IaC 생성에 포함할지 여부를 나타냅니다. 끄면 제외됩니다."
+    },
+    "assessmentStatus": {
+      "label": "평가 상태",
+      "description": "마이그레이션 평가의 현재 상태입니다 (예: success, failure)."
+    },
+    "assessmentErrorCode": {
+      "label": "오류 코드",
+      "description": "평가 실패 원인을 식별하는 기계 판독 가능 오류 코드입니다 (예: VERSION_UPGRADE_COTS_VERSION_INCOMPATIBLE)."
+    },
+    "assessmentStatusReason": {
+      "label": "평가 상태 사유",
+      "description": "평가가 실패한 이유에 대한 사람이 읽을 수 있는 설명입니다."
+    },
+    "assessmentEventTrail": {
+      "label": "평가 이벤트 이력",
+      "description": "평가 프로세스 중의 판정 및 이벤트 로그입니다."
+    },
+    "recTargetPlatform": {
+      "label": "권장 대상 플랫폼",
+      "description": "권장되는 AWS 대상 플랫폼입니다 (예: rds-li, rds-byol, rds-custom, ec2)."
+    },
+    "recTargetVersion": {
+      "label": "권장 대상 버전",
+      "description": "대상에 권장되는 Oracle 데이터베이스 버전입니다."
+    },
+    "recIsUpgradeRequired": {
+      "label": "업그레이드 필요 여부",
+      "description": "마이그레이션에 버전 업그레이드가 필요한지 여부를 나타냅니다."
+    },
+    "recUpgradeNotes": {
+      "label": "업그레이드 참고 사항",
+      "description": "버전 업그레이드 권장 사항에 대한 참고 사항입니다."
+    },
+    "recEdition": {
+      "label": "권장 에디션",
+      "description": "권장되는 Oracle 에디션입니다 (enterprise-edition 또는 standard-edition)."
+    },
+    "recMigrationStrategy": {
+      "label": "마이그레이션 전략",
+      "description": "권장되는 마이그레이션 전략입니다 (예: oracle-data-pump, xtts, oracle-data-pump-and-aws-dms)."
+    },
+    "recInstanceType": {
+      "label": "권장 인스턴스 유형",
+      "description": "평가에서 권장하는 AWS RDS 인스턴스 유형입니다."
+    },
+    "recReadReplicaInstanceType": {
+      "label": "읽기 복제본 인스턴스 유형",
+      "description": "읽기 복제본 인스턴스에 권장되는 인스턴스 유형(마스터 패밀리의 xlarge 크기로 도출됨, 특정 클래스로 고정하려면 재정의)."
+    },
+    "recReadReplicaCount": {
+      "label": "읽기 복제본 인스턴스 수",
+      "description": "비용에 포함된 읽기 복제본 인스턴스 수(변경하려면 재정의, 읽기 복제본이 필요하지 않으면 0)."
+    },
+    "recInstanceVcpu": {
+      "label": "권장 인스턴스 vCPU",
+      "description": "권장 인스턴스의 vCPU 수입니다."
+    },
+    "recInstanceMemoryGib": {
+      "label": "권장 인스턴스 메모리 (GiB)",
+      "description": "권장 인스턴스의 메모리(GiB)입니다."
+    },
+    "recPricingYearlyUSD": {
+      "label": "온디맨드 연간 비용 (USD)",
+      "description": "온디맨드 요금제를 사용하는 권장 인스턴스의 연간 비용(USD)입니다."
+    },
+    "recPricingRi1yrFullUpfrontYearlyUSD": {
+      "label": "RI 1년 전액 선결제 연간 비용 (USD)",
+      "description": "1년 예약 인스턴스 전액 선결제 시 권장 인스턴스의 연간 비용(USD)입니다."
+    },
+    "recPricingRi3yrFullUpfrontYearlyUSD": {
+      "label": "RI 3년 전액 선결제 연간 비용 (USD)",
+      "description": "3년 예약 인스턴스 전액 선결제 시 권장 인스턴스의 연간 비용(USD)입니다."
+    },
+    "recPricingRi3yrPartialUpfrontYearlyUSD": {
+      "label": "RI 3년 부분 선결제 연간 비용 (USD)",
+      "description": "3년 예약 인스턴스 부분 선결제 시 권장 인스턴스의 연간 비용(USD)입니다."
+    },
+    "recPricingRi3yrPartialUpfrontRecurringYearlyUSD": {
+      "label": "RI 3년 부분 선결제 반복 연간 비용 (USD)",
+      "description": "3년 예약 인스턴스 부분 선결제 시 매월 지불하는 반복 연간 비용(USD)입니다 (선결제 금액 제외)."
+    },
+    "recPricingSavingsPlan1yrYearlyUSD": {
+      "label": "Savings Plan 1년 연간 비용 (USD)",
+      "description": "1년, 선결제 없음 RDS Database Savings Plan을 사용하는 권장 인스턴스의 연간 비용(USD)입니다. 이 Savings Plan은 인스턴스(컴퓨팅) 요금만 할인하며, 스토리지와 별도로 청구되는 SQL Server 라이선스는 온디맨드 요금으로 추가됩니다. 언번들(unbundled) 인스턴스에만 표시됩니다(라이선스 포함 번들 인스턴스는 대상이 아닙니다)."
+    },
+    "recStorageYearlyUSD": {
+      "label": "스토리지 연간 비용 (USD)",
+      "description": "프로비저닝된 IOPS 및 처리량 요금을 포함한 연간 스토리지 비용(USD)입니다."
+    },
+    "recLicenseYearlyUSD": {
+      "label": "연간 라이선스 비용(USD)",
+      "description": "번들 해제된 SQL Server 인스턴스(별도로 청구되는 Windows OS 및 SQL Server 라이선스)의 예상 연간 라이선스 비용(USD)입니다. 각 온디맨드 / RI / Savings Plan 연간 총액에 이미 포함되어 있습니다."
+    },
+    "recUnbundledLicensing": {
+      "label": "번들 해제 라이선싱",
+      "description": "권장 SQL Server 인스턴스가 번들 해제 라이선싱을 사용하는지 여부입니다(SQL Server 및 Windows OS 라이선스가 인스턴스 시간당 요금에 포함되지 않고 vCPU 시간당 별도로 청구됨)."
+    },
+    "recSourceLaborYearlyUSD": {
+      "label": "소스 연간 인건비 (USD)",
+      "description": "DBC 멀티 소스 계산기로 추정한, 현재 소스 플랫폼에서 이 데이터베이스를 운영하기 위한 연간 데이터베이스 운영 인건비 (USD)입니다. MAT가 AWS에 배포된 경우에만 제공됩니다."
+    },
+    "recTargetLaborYearlyUSD": {
+      "label": "대상 연간 인건비 (USD)",
+      "description": "DBC 멀티 소스 계산기로 추정한, 권장 AWS 대상(가장 유사한 RDS)을 운영하기 위한 연간 데이터베이스 운영 인건비 (USD)입니다. MAT가 AWS에 배포된 경우에만 제공됩니다."
+    },
+    "recStorageType": {
+      "label": "권장 스토리지 유형",
+      "description": "권장 EBS 스토리지 유형 (gp3, gp2, io1 또는 io2)."
+    },
+    "recStorageSizeGB": {
+      "label": "권장 스토리지 크기 (GB)",
+      "description": "권장 스토리지 크기(GB)입니다."
+    },
+    "recStorageIOPS": {
+      "label": "권장 IOPS",
+      "description": "스토리지 볼륨의 권장 프로비저닝된 IOPS입니다."
+    },
+    "recStorageThroughputMiBps": {
+      "label": "권장 처리량 (MiB/s)",
+      "description": "스토리지 볼륨의 권장 프로비저닝된 처리량(MiB/s)입니다."
+    },
+    "recStorageVolumeCount": {
+      "label": "권장 볼륨 수",
+      "description": "RDS 스토리지 볼륨의 수입니다."
+    },
+    "recStoragePerVolumeGiB": {
+      "label": "권장 볼륨당 크기 (GiB)",
+      "description": "다중 볼륨 레이아웃을 사용할 때의 볼륨당 스토리지 크기(GiB)입니다."
+    },
+    "recRequireMultiAZ": {
+      "label": "멀티 AZ 필수",
+      "description": "고가용성을 위해 멀티 AZ 배포가 필요한지 여부입니다."
+    },
+    "sqlserver": {
+      "serverName": {
+        "label": "서버 이름",
+        "description": "SQL Server 인스턴스의 이름입니다."
+      },
+      "currentEdition": {
+        "label": "현재 에디션",
+        "description": "SQL Server 현재 에디션 (예: Enterprise, Standard)입니다."
+      },
+      "currentVersion": {
+        "label": "현재 버전",
+        "description": "SQL Server의 전체 버전 문자열입니다."
+      },
+      "editionShort": {
+        "label": "에디션 (약칭)",
+        "description": "SQL Server 에디션 약칭 코드 (SE, EE, EX, DE)입니다."
+      },
+      "majorVersion": {
+        "label": "주요 버전",
+        "description": "SQL Server 주요 버전 번호입니다."
+      },
+      "replication": {
+        "label": "복제",
+        "description": "SQL Server 복제가 활성화되었습니다."
+      },
+      "heterogeneousLinkedServer": {
+        "label": "이기종 연결 서버",
+        "description": "이기종 연결 서버가 구성되었습니다."
+      },
+      "databaseLogShipping": {
+        "label": "데이터베이스 로그 전달",
+        "description": "데이터베이스 로그 전달이 활성화되었습니다."
+      },
+      "filestream": {
+        "label": "FILESTREAM",
+        "description": "FILESTREAM 기능이 활성화되었습니다."
+      },
+      "resourceGovernor": {
+        "label": "Resource Governor",
+        "description": "Resource Governor가 활성화되었습니다."
+      },
+      "serviceBrokerEndpoints": {
+        "label": "Service Broker 엔드포인트",
+        "description": "Service Broker 엔드포인트가 구성되었습니다."
+      },
+      "polyBase": {
+        "label": "PolyBase",
+        "description": "PolyBase 기능이 활성화되었습니다."
+      },
+      "fileTable": {
+        "label": "File Table",
+        "description": "File Table 기능이 활성화되었습니다."
+      },
+      "stretchDb": {
+        "label": "Stretch DB",
+        "description": "Stretch Database 기능이 활성화되었습니다."
+      },
+      "clrEnabled": {
+        "label": "CLR 활성화",
+        "description": "CLR 통합이 활성화되었습니다 (버전 2016 이상에서만 지원)."
+      },
+      "rAndMachineLearning": {
+        "label": "R 및 기계 학습",
+        "description": "R 및 기계 학습 서비스가 활성화되었습니다."
+      },
+      "dataQualityServices": {
+        "label": "Data Quality Services",
+        "description": "Data Quality Services가 활성화되었습니다."
+      },
+      "enterpriseLevelFeatureUsed": {
+        "label": "Enterprise 기능 사용",
+        "description": "Enterprise 수준 기능이 사용 중입니다."
+      },
+      "dbCount": {
+        "label": "데이터베이스 수",
+        "description": "이 서버의 데이터베이스 수입니다."
+      },
+      "totalDbSizeGb": {
+        "label": "총 데이터베이스 크기 (GB)",
+        "description": "총 데이터베이스 크기(GB)입니다."
+      },
+      "totalStorageGb": {
+        "label": "총 스토리지 (GB)",
+        "description": "총 스토리지(GB)입니다."
+      },
+      "alwaysOnAgEnabled": {
+        "label": "Always On AG 활성화",
+        "description": "Always On 가용성 그룹이 활성화되었습니다."
+      },
+      "alwaysOnFciEnabled": {
+        "label": "Always On FCI 활성화",
+        "description": "Always On 장애 조치 클러스터 인스턴스가 활성화되었습니다."
+      },
+      "serverRoleDesc": {
+        "label": "서버 역할",
+        "description": "서버 역할 설명입니다."
+      },
+      "readOnlyReplica": {
+        "label": "읽기 전용 복제본",
+        "description": "읽기 전용 복제본이 구성되었습니다."
+      },
+      "rdsCompatible": {
+        "label": "RDS 호환",
+        "description": "Amazon RDS와 호환됩니다."
+      },
+      "rdsCustomCompatible": {
+        "label": "RDS Custom 호환",
+        "description": "Amazon RDS Custom과 호환됩니다."
+      },
+      "ec2Compatible": {
+        "label": "EC2 호환",
+        "description": "Amazon EC2와 호환됩니다."
+      },
+      "logicalCpuCount": {
+        "label": "논리적 CPU 수",
+        "description": "논리적 CPU의 수입니다."
+      },
+      "maxMemorySettingsGb": {
+        "label": "최대 메모리 설정 (GB)",
+        "description": "최대 메모리 설정(GB)입니다."
+      },
+      "cpuPressureUtilization": {
+        "label": "CPU 압박 사용률 (%)",
+        "description": "CPU 압박 사용률(백분율)입니다."
+      },
+      "cpu95Percentile": {
+        "label": "CPU 95번째 백분위수",
+        "description": "95번째 백분위수의 CPU 사용량입니다."
+      },
+      "totalCpuUtilization": {
+        "label": "총 CPU 사용률 (%)",
+        "description": "총 CPU 사용률(백분율)입니다."
+      },
+      "serverMemoryUtilization": {
+        "label": "서버 메모리 사용률 (%)",
+        "description": "서버 메모리 사용률(백분율)입니다."
+      },
+      "maxTotalIops": {
+        "label": "최대 총 IOPS",
+        "description": "최대 총 IOPS입니다."
+      },
+      "maxThroughputMb": {
+        "label": "최대 처리량 (MB)",
+        "description": "최대 처리량(MB)입니다."
+      },
+      "minTotalIops": {
+        "label": "최소 총 IOPS",
+        "description": "최소 총 IOPS입니다."
+      },
+      "avgTotalIops": {
+        "label": "평균 총 IOPS",
+        "description": "평균 총 IOPS입니다."
+      },
+      "avgThroughputMb": {
+        "label": "평균 처리량 (MB)",
+        "description": "평균 처리량(MB)입니다."
+      },
+      "isCOTSApplication": {
+        "label": "COTS 애플리케이션",
+        "description": "이것이 상용 기성 소프트웨어(COTS) 애플리케이션입니까?"
+      },
+      "isCompatibleWithMinimumVersion": {
+        "label": "최소 버전 호환성",
+        "description": "애플리케이션이 지원되는 최소 SQL Server 버전과 호환됩니까?"
+      },
+      "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+        "label": "COTS 최소 버전 호환성",
+        "description": "COTS 애플리케이션이 최소 지원 버전과 호환됩니까?"
+      },
+      "osLevelAccessRequired": {
+        "label": "OS 수준 액세스 필요 여부",
+        "description": "애플리케이션에 OS 수준 액세스가 필요합니까?"
+      },
+      "systemAccessRequired": {
+        "label": "시스템 액세스 필요 여부",
+        "description": "시스템 수준 액세스(sysadmin)가 필요합니까?"
+      },
+      "softwareAssuranceAvailable": {
+        "label": "소프트웨어 보증 이용 가능 여부",
+        "description": "이 라이선스에 대해 Microsoft 소프트웨어 보증을 이용할 수 있습니까?"
+      },
+      "isReadReplicaRequired": {
+        "label": "읽기 복제본 필요 여부",
+        "description": "읽기 복제본이 필요합니까?"
+      },
+      "isRebuildingIndexesOnlineRequired": {
+        "label": "온라인 인덱스 재구축 필요 여부",
+        "description": "온라인 인덱스 재구축이 필요합니까?"
+      },
+      "isUpgradeTo2019OrNewerPlanned": {
+        "label": "2019 이상으로 업그레이드 계획",
+        "description": "SQL Server 2019 이상으로의 업그레이드가 계획되어 있습니까?"
+      },
+      "minimalCutoverDowntimeRequired": {
+        "label": "최소 컷오버 다운타임 필요 여부",
+        "description": "마이그레이션 중 최소한의 컷오버 다운타임이 필요합니까?"
+      },
+      "migrationDatabases": {
+        "label": "마이그레이션할 데이터베이스",
+        "description": "이 서버에서 마이그레이션할 사용자 데이터베이스입니다. 검색 단계에서 모든 사용자 데이터베이스가 나열되므로 옮기지 않을 데이터베이스는 제거하세요. 이름에 쉼표가 있는 데이터베이스는 제외됩니다. 이 목록에 넣을 수 없으므로 MAT에서 마이그레이션할 수 없습니다. 각 데이터베이스는 이 이름으로 백업 및 복원됩니다."
+      }
+    }
+  },
+  "fieldGroups": {
+    "databaseIdentification": {
+      "title": "데이터베이스 식별 정보",
+      "description": "데이터베이스 및 클러스터의 기본 식별 정보입니다."
+    },
+    "engineClusterConfig": {
+      "title": "엔진 및 클러스터 구성",
+      "description": "데이터베이스 엔진 세부 사항 및 클러스터 토폴로지입니다."
+    },
+    "memoryStorage": {
+      "title": "메모리 및 스토리지",
+      "description": "메모리 할당 및 스토리지 메트릭입니다."
+    },
+    "databaseObjects": {
+      "title": "데이터베이스 객체",
+      "description": "데이터베이스 객체 및 구조의 수입니다."
+    },
+    "databaseFeatures": {
+      "title": "데이터베이스 기능 및 컴포넌트",
+      "description": "기능 사용 현황, 링크, 권한 및 BI 컴포넌트입니다."
+    },
+    "clusterResourceMetrics": {
+      "title": "클러스터 리소스 메트릭",
+      "description": "클러스터 리소스 할당 집계 값입니다."
+    },
+    "clusterCpuMetrics": {
+      "title": "클러스터 CPU 메트릭",
+      "description": "클러스터 수준의 vCPU 사용량 백분위수입니다."
+    },
+    "clusterIopsMetrics": {
+      "title": "클러스터 IOPS 메트릭",
+      "description": "클러스터 수준의 초당 I/O 작업 수 백분위수입니다."
+    },
+    "clusterThroughputMetrics": {
+      "title": "클러스터 처리량 메트릭",
+      "description": "클러스터 수준의 데이터 처리량 백분위수입니다."
+    },
+    "databaseCpuMetrics": {
+      "title": "데이터베이스 CPU 메트릭",
+      "description": "데이터베이스 수준의 vCPU 사용량 백분위수입니다."
+    },
+    "databaseIopsMetrics": {
+      "title": "데이터베이스 IOPS 메트릭",
+      "description": "데이터베이스 수준의 초당 I/O 작업 수 백분위수입니다."
+    },
+    "databaseThroughputMetrics": {
+      "title": "데이터베이스 처리량 메트릭",
+      "description": "데이터베이스 수준의 데이터 처리량 백분위수입니다."
+    },
+    "databaseRedoRateMetrics": {
+      "title": "데이터베이스 리두 레이트 메트릭",
+      "description": "리두 로그 생성 레이트 백분위수입니다."
+    },
+    "questionnaire": {
+      "title": "설문지",
+      "description": "애플리케이션 호환성 및 배포 선호 사항에 대한 질문입니다."
+    },
+    "assessmentRecommendation": {
+      "title": "평가 및 권장 사항",
+      "description": "평가 상태 및 권장 구성입니다."
+    },
+    "tags": {
+      "title": "태그",
+      "description": "분류를 위한 사용자 정의 태그입니다. 태그는 평가 또는 재평가에 영향을 주지 않습니다."
+    },
+    "sqlserver": {
+      "serverIdentification": {
+        "title": "서버 식별 정보"
+      },
+      "engineInfo": {
+        "title": "엔진 정보"
+      },
+      "features": {
+        "title": "기능"
+      },
+      "databaseScope": {
+        "title": "데이터베이스 범위"
+      },
+      "availability": {
+        "title": "고가용성"
+      },
+      "compatibility": {
+        "title": "호환성"
+      },
+      "performance": {
+        "title": "성능 메트릭"
+      }
+    }
+  }
+}

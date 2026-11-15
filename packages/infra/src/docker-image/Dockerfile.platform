@@ -1,0 +1,47 @@
+FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
+
+# Install Node.js runtime (nodejs20; the default AL2023 `nodejs` package is 18,
+# below better-sqlite3's supported range).
+RUN microdnf update -y && microdnf install -y nodejs20 nodejs20-npm && \
+  microdnf clean all
+
+WORKDIR /app
+
+# Create data directory
+RUN mkdir -p /data/mat
+
+# Install runtime dependencies before copying bundle (maximizes Docker layer caching).
+# - vm2: uses fs.readFileSync(__dirname + '/bridge.js') at module load time,
+#   so it cannot be inlined by the bundler and must be available as node_modules.
+# - better-sqlite3: a native addon that cannot be inlined, so it is externalized
+#   by the bundler and installed here (loads its prebuilt binary for this Node).
+# - serve: static file server for the frontend SPA (installed globally to avoid
+#   npx downloading it on every container start).
+RUN mkdir -p backend && cd backend && npm install --no-save vm2@3.10.3 better-sqlite3@12.8.0
+RUN npm install -g serve@14.2.5
+
+# Copy pre-built artifacts from workspace build context
+COPY --from=workspace dist/packages/frontend/bundle ./frontend
+COPY --from=workspace dist/packages/backend/bundle ./backend
+
+# Set MAT data directory for deployed containers
+ENV MAT_DATA_DIR=/data/mat
+
+ARG MAT_PLATFORM_VERSION=dev
+ARG MAT_GIT_COMMIT_SHORT=
+ARG MAT_BUILD_TIMESTAMP=
+ENV MAT_PLATFORM_VERSION=${MAT_PLATFORM_VERSION}
+ENV MAT_GIT_COMMIT_SHORT=${MAT_GIT_COMMIT_SHORT}
+ENV MAT_BUILD_TIMESTAMP=${MAT_BUILD_TIMESTAMP}
+LABEL org.opencontainers.image.version=${MAT_PLATFORM_VERSION}
+LABEL org.opencontainers.image.revision=${MAT_GIT_COMMIT_SHORT}
+
+# Expose ports
+EXPOSE 2022 4200 8000
+
+# Start all services.
+# Backend bootstraps KIRO_API_KEY from Secrets Manager at startup.
+# Backend and frontend run in background; 'wait -n' exits when either exits.
+# MCP server runs in a fire-and-forget subshell so a crash doesn't take down the container.
+# serve must listen on 0.0.0.0 (not localhost) so the ALB can reach it.
+CMD (node backend/mcp.js || true) & node backend/index.js & serve -s frontend/release -l tcp://0.0.0.0:4200 & wait -n

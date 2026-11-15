@@ -1,0 +1,1672 @@
+{
+  "common": {
+    "actions": "操作",
+    "cancel": "取消",
+    "save": "儲存",
+    "close": "關閉",
+    "edit": "編輯",
+    "submit": "提交",
+    "reset": "重設",
+    "proceed": "繼續",
+    "approve": "核准",
+    "reject": "拒絕",
+    "view": "檢視",
+    "yes": "是",
+    "no": "否",
+    "none": "無",
+    "database": "資料庫",
+    "included": "已包含",
+    "loading": "載入中...",
+    "errorLoadingTask": "載入任務時發生錯誤",
+    "noTaskFound": "找不到任務",
+    "stepCompleted": "步驟已完成",
+    "reviewSubmitted": "審查已提交",
+    "errorLoadingGuidance": "載入指引時發生錯誤",
+    "noGuidanceAvailable": "目前沒有可用的指引。",
+    "editRecordAriaLabel": "編輯記錄",
+    "viewRecordAriaLabel": "檢視記錄詳情",
+    "includedInMigrationAriaLabel": "已包含在遷移中",
+    "includeInMigrationAriaLabel": "包含在遷移中",
+    "skippedRows": {
+      "header": "有 {{count}} 列未匯入",
+      "body": "其他列已匯入。請在 CSV 中修正下列各列後重新上傳："
+    },
+    "renamedRows": {
+      "header": "已變更 {{count}} 個 Database Identifier",
+      "body": "Database Identifier 中不能包含斜線，因此已替換為底線。資料庫以新名稱列出："
+    },
+    "guidanceCopy": {
+      "copyCode": "複製程式碼",
+      "copyCommand": "複製命令",
+      "copied": "已複製",
+      "copyFailed": "無法複製"
+    }
+  },
+  "stages": {
+    "discovery": "探索",
+    "assessment": "評估",
+    "reviewAssessmentIssues": "處理問題",
+    "reviewRecommendations": "審查建議",
+    "generateIac": "產生 IaC",
+    "deployInfrastructure": "部署基礎架構",
+    "migrateData": "遷移資料",
+    "testAndValidate": "測試與驗證"
+  },
+  "migrationProgress": {
+    "label": "遷移進度",
+    "description": "資料庫遷移工作流程進度"
+  },
+  "inventoryTable": {
+    "loadingText": "正在載入清單資料...",
+    "noInventoryData": "沒有清單資料",
+    "commaSeparatedValues": "以逗號分隔的值",
+    "enterField": "輸入{{label}}",
+    "selectPlaceholder": "選擇一個選項",
+    "tabs": {
+      "generalInfo": "一般資訊",
+      "performance": "效能",
+      "questionnaire": "使用者問卷",
+      "features": "功能特性",
+      "compatibility": "相容性",
+      "annotationData": "附註資料"
+    }
+  },
+  "editModal": {
+    "defaultHeader": "編輯清單記錄",
+    "annotations": "附註",
+    "annotationsDescription": "使用者提供的額外附註欄位。",
+    "addAnnotationField": "新增附註欄位",
+    "removeAnnotationField": "移除附註欄位",
+    "noAnnotationFields": "尚無附註欄位。選擇「新增附註欄位」以建立。",
+    "fieldName": "欄位名稱",
+    "fieldNamePlaceholder": "輸入欄位名稱",
+    "fieldValue": "值",
+    "fieldValuePlaceholder": "輸入值",
+    "validation": {
+      "fieldNameRequired": "欄位名稱為必填項目",
+      "fieldNameTooLong": "欄位名稱不得超過 64 個字元",
+      "fieldNameInvalidChars": "欄位名稱只能包含字母、數字、空格、連字號和底線",
+      "fieldNameConflictsBuiltIn": "此名稱與內建欄位衝突",
+      "fieldNameAlreadyInUse": "此欄位名稱已被使用",
+      "commentRequired": "儲存變更需要提供備註"
+    },
+    "commentLabel": "編輯備註",
+    "commentDescription": "請提供此次變更的原因。",
+    "commentPlaceholder": "說明您進行此變更的原因...",
+    "tabs": {
+      "recommendations": "建議"
+    },
+    "saveFailed": "變更未儲存"
+  },
+  "viewModal": {
+    "defaultHeader": "檢視記錄",
+    "annotations": "附註",
+    "annotationsDescription": "使用者提供的額外附註欄位。"
+  },
+  "tagEditor": {
+    "keyPlaceholder": "輸入標籤",
+    "valuePlaceholder": "輸入值（選填）",
+    "addButton": "新增標籤",
+    "removeButton": "移除",
+    "undoButton": "復原",
+    "undoPrompt": "此標籤將被還原",
+    "loading": "載入中...",
+    "keyHeader": "標籤",
+    "valueHeader": "值",
+    "optional": "選填",
+    "keySuggestion": "自訂標籤",
+    "valueSuggestion": "自訂值",
+    "emptyTags": "尚未新增任何標籤",
+    "tagLimit": "您還可以新增最多 {{count}} 個標籤。",
+    "tagLimit_one": "您還可以新增 1 個標籤。",
+    "tagLimitReached": "您已達到 {{count}} 個標籤的上限。",
+    "tagLimitExceeded": "最多可以新增 {{count}} 個標籤。若要新增其他標籤，請先移除一個現有標籤。",
+    "enteredKeyLabel": "使用「{{key}}」",
+    "enteredValueLabel": "使用「{{value}}」"
+  },
+  "discovery": {
+    "noTaskMessage": "找不到此權杖的探索任務。",
+    "inventorySubmitted": "清單已提交",
+    "inventorySubmittedMessage": "此清單已提交審查。版本：{{revision}}",
+    "databaseInventory": "資料庫清單",
+    "databaseInventoryReadOnly": "資料庫清單（唯讀）",
+    "uploadCsv": "上傳 CSV",
+    "submitInventory": "提交清單",
+    "uploadPrompt": "上傳 CSV 或 XLSX 試算表以開始。",
+    "supportedFormats": "支援的格式：.csv、.xlsx",
+    "uploadError": "上傳失敗：{{message}}",
+    "xlsxNotSupported": "尚不支援 XLSX 檔案。先轉換為 CSV。",
+    "downloadTemplate": "下載 CSV 範本",
+    "formatInstructions": "輸入 CSV 必須包含來自實例級、資料庫級和資料庫功能收集腳本的合併資料。使用下方的收集器執行腳本並產生合併檔案，或手動將它們合併為包含所需欄位的單一 CSV。",
+    "conflictAlertHeader": "未解決的衝突",
+    "conflictAlertMessage": "清單資料中存在未解決的欄位衝突。以琥珀色醒目顯示的欄位已被手動編輯，但隨後被檔案上傳覆寫。在提交前選擇醒目顯示的儲存格並選定一個值來解決所有衝突。",
+    "uploadCsvComment": "上傳 CSV — 新增備註",
+    "uploadingFile": "檔案：{{fileName}}",
+    "uploadCommentLabel": "上傳備註",
+    "uploadCommentDescription": "請提供此次上傳的原因。",
+    "uploadCommentPlaceholder": "說明您上傳此檔案的原因...",
+    "uploadCommentRequired": "上傳時需要提供備註",
+    "fileUpload": {
+      "uploadButtonText": "選擇檔案",
+      "uploadButtonTextMultiple": "選擇檔案",
+      "dropzoneText": "拖放檔案以上傳",
+      "dropzoneTextMultiple": "拖放檔案以上傳",
+      "removeFileAriaLabel": "移除檔案 {{index}}",
+      "limitShowFewer": "顯示較少檔案",
+      "limitShowMore": "顯示更多檔案",
+      "errorIconAriaLabel": "錯誤"
+    }
+  },
+  "reviewInventory": {
+    "noTaskMessage": "找不到此權杖的審查清單任務。",
+    "inventoryApproved": "清單已核准",
+    "inventoryRejected": "清單已拒絕",
+    "decidedAt": "決定時間：{{date}}",
+    "reviewDatabaseInventory": "審查資料庫清單",
+    "reviewMessage": "審查訊息",
+    "reviewMessageDescription": "為您的核准或拒絕決定提供訊息。拒絕時必須提供訊息。",
+    "reviewMessagePlaceholder": "輸入核准或拒絕原因...",
+    "approveSuccess": "清單已成功核准",
+    "approveFailed": "核准失敗：{{message}}",
+    "rejectSuccess": "清單已拒絕。探索步驟將重新執行。",
+    "rejectFailed": "拒絕失敗：{{message}}",
+    "rejectValidation": "提供拒絕原因。",
+    "defaultApproveMessage": "已核准"
+  },
+  "assessment": {
+    "progressLabel": "評估進度",
+    "progressDescription": "正在評估資料庫清單記錄...",
+    "progressInfo": "已完成 {{progress}}%",
+    "completed": "已完成",
+    "incomplete": "未完成",
+    "pendingAssessment": "待評估",
+    "completeMessage": "評估完成 — {{successCount}} 個通過，{{failureCount}} 個失敗",
+    "failed": "評估失敗",
+    "resultsHeader": "評估結果",
+    "resultsDescription": "所有資料庫評估結果的唯讀檢視。",
+    "loadingResults": "正在載入評估結果...",
+    "noResults": "沒有評估結果",
+    "viewRecordDetails": "檢視記錄詳情",
+    "assessmentEventTrail": "評估事件軌跡"
+  },
+  "reviewAssessment": {
+    "reportTitle": "資料庫遷移評估報告",
+    "noTaskMessage": "找不到此權杖的審查評估任務。",
+    "submittedMessage": "此審查已提交。",
+    "submittedEditedMessage": "清單已編輯 — 將觸發重新評估。",
+    "submittedProceedMessage": "評估已完成。請繼續進行批次規劃，或在任務看板中啟動批次以開始產生 IaC。",
+    "goToPlanWaves": "繼續進行批次規劃",
+    "goToTaskBoard": "前往任務看板",
+    "generatingReport": "正在產生建議報告",
+    "generatingReportDescription": "正在分析評估結果並撰寫建議。這可能需要幾分鐘。",
+    "errorLoadingReport": "載入報告時發生錯誤",
+    "noReportAvailable": "尚無可用的報告。",
+    "exportResults": "匯出為 CSV",
+    "undoEdits": "復原編輯",
+    "reAssess": "重新評估",
+    "finalizeAssessment": "確定評估",
+    "resultsHeader": "評估結果",
+    "resultsHeaderReadOnly": "評估結果（唯讀）",
+    "editRecord": "編輯記錄"
+  },
+  "pricingCalculator": {
+    "columnHeader": "AWS Pricing Calculator",
+    "open": "在 Pricing Calculator 中開啟",
+    "openAriaLabel": "在 AWS Pricing Calculator 中開啟此建議",
+    "fallbackNotice": "無法產生預先填入的連結；將開啟空白的 AWS Pricing Calculator，讓您手動輸入值。",
+    "loadingTab": "正在開啟 AWS Pricing Calculator…"
+  },
+  "reviewAssessmentIssues": {
+    "noTaskMessage": "找不到此權杖的審查評估問題任務。",
+    "submittedMessage": "此審查已提交。版本：{{revision}}",
+    "itemsToResolve": "待處理項目",
+    "itemsToResolveReadOnly": "待處理項目（唯讀）",
+    "itemsToResolveDescription": "在繼續之前解決這些資料庫評估問題，或者將其排除。",
+    "noItemsToResolve": "沒有待處理項目",
+    "otherResultsHeader": "其他評估結果",
+    "otherResultsDescription": "不符合此任務篩選條件的其他資料庫評估結果。這些結果為唯讀。",
+    "noOtherResults": "沒有其他評估結果",
+    "assessmentStatusReason": "評估狀態原因",
+    "editInventoryRecord": "編輯清單記錄",
+    "excludeIncompleteAssessments": "排除未完成的評估",
+    "confirmReassessHeader": "是否排除未完成的評估？",
+    "confirmReassessMessage": "仍有資料庫的評估未完成。是否要將所有未完成的資料庫從本次重新評估中排除？"
+  },
+  "configureExecutionSettings": {
+    "title": "資料遷移",
+    "noTaskMessage": "找不到此權杖對應的資料遷移設定任務。",
+    "noDatabases": "此批次中沒有已評估的資料庫。無需設定，請提交以繼續。",
+    "description": "這些設定將用於產生基礎架構和遷移資料。",
+    "submittedHeader": "資料遷移設定已提交",
+    "columns": {
+      "path": "遷移路徑",
+      "recommendReason": "建議原因",
+      "targetRegion": "目標區域",
+      "executionMode": "混合資料遷移",
+      "cdcLagMax": "最大 CDC 延遲（秒）",
+      "cdcLagSustained": "CDC 延遲持續時間（分鐘）",
+      "targetAwsAccountId": "目標 AWS 帳戶 ID",
+      "targetVpcCidr": "目標 VPC 位址範圍",
+      "backupTo": "備份到",
+      "sourceBackupFolder": "來源備份資料夾",
+      "logBackupInterval": "記錄備份間隔（分鐘）"
+    },
+    "backupTo": {
+      "sourceDisk": "來源磁碟",
+      "s3": "S3（SQL Server 2022 或更新版本）"
+    },
+    "path": {
+      "oracleDataPump": "僅 DataPump",
+      "oracleDataPumpAndDmsCdc": "DataPump + DMS",
+      "sqlServerNativeBackupRestore": "原生備份與還原",
+      "sqlServerManual": "手動"
+    },
+    "executionMode": {
+      "hybrid": "是",
+      "dba": "否"
+    },
+    "notUsedWithoutCdc": "不使用 CDC 時不適用",
+    "targetAwsAccountIdInvalid": "必須剛好是 12 位數字。",
+    "targetVpcCidrInvalid": "必須是 /16 到 /21 的私有範圍，並以其第一個位址表示，例如 10.1.0.0/16。",
+    "targetAwsAccountIdRequired": "提交前，請為混合資料遷移設定為「是」的每個資料庫，以及透過原生備份與還原遷移的每個資料庫輸入目標 AWS 帳戶 ID。",
+    "help": {
+      "executionMode": "Oracle：「是」表示 MAT 匯出資料庫、將其匯入 RDS，並設定和執行 CDC；「否」表示所有遷移步驟皆手動執行。透過原生備份與還原遷移的 SQL Server：「是」表示 MAT 登入來源伺服器並自行備份；「否」表示您使用 MAT 提供的命令進行備份。無論哪種情況，MAT 都會檢查伺服器、將備份還原至 RDS、在切換前持續還原記錄，並完成還原。其他所有 SQL Server 遷移方式皆為手動，因此一律為「否」。",
+      "cdcLagMax": "來源資料庫與 RDS 之間的延遲不超過此秒數時，視為已追上。在「評估切換就緒情況」報告中檢查（僅 DataPump + DMS CDC）。",
+      "cdcLagSustained": "延遲需在此時間內維持在最大 CDC 延遲以下，複寫才會回報為穩定。設為 0 時只檢查最新值。",
+      "targetAwsAccountId": "產生的 IaC 在其中建立目標 RDS 的 AWS 帳戶。MAT 透過 IaC 建立的角色登入此帳戶，以執行自動遷移步驟。對於原生備份與還原，產生的命令還會指明此帳戶中的儲存貯體和角色，因此無論由誰執行遷移都需要填寫。",
+      "targetVpcCidr": "產生的 IaC 為目標資料庫建立的 VPC 的位址範圍，例如 10.1.0.0/16。它不能與 MAT 的 VPC 或其他資料庫的 VPC 重疊，以便 MAT 透過 VPC 對等連線存取資料庫；也不能與您自己的網路重疊，以便切換後您的應用程式能夠存取它。MAT 會建議一個可用的範圍；您的網路團隊了解您的網路使用了哪些範圍。部署 IaC 後變更它會取代 VPC 及其中的資料庫。",
+      "backupTo": "僅適用於 SQL Server 原生備份與還原。來源磁碟：備份寫入來源伺服器上的資料夾，您排程執行 MAT 提供的上傳命令，將其複製到 S3。S3：SQL Server 2022 或更新版本使用產生的 IaC 建立的存取金鑰，將備份直接寫入 S3，無須手動上傳；設定指令碼會請您貼上一次金鑰。",
+      "sourceBackupFolder": "僅適用於 SQL Server 原生備份與還原。來源伺服器上寫入備份的資料夾，例如 D:\\Backups。MAT 會將其填入提供給您的備份與上傳命令中。",
+      "logBackupInterval": "僅適用於 SQL Server 原生備份與還原。來源上的記錄備份作業備份每個資料庫交易記錄的頻率，以及將新備份上傳到 S3 的頻率。MAT 會將每個備份還原到 RDS。間隔越短，切換時需要還原的內容越少。"
+    },
+    "recommendReason": {
+      "tablesWithoutPk": "有 {{count}} 個資料表沒有主鍵，DMS CDC 無法可靠地複寫這些資料表，因此 MAT 不會自動執行此遷移。請在部署基礎架構之後依照手動步驟操作。",
+      "sqlServerManual": "MAT 僅自動執行透過原生備份與還原進行的 SQL Server 遷移，因此此伺服器需由您自行遷移。",
+      "dmsUnsupportedTypes": "有 {{count}} 個資料表含有 DMS 不複寫的類型（BFILE、ROWID、UROWID、ANYDATA、REF 或使用者定義類型）的欄位，DMS CDC 會將該欄位寫為 NULL，因此 MAT 不會自動執行此遷移。請在部署基礎架構之後依照手動步驟操作。",
+      "dmsUnsupportedTypesNotCollected": "MAT 尚未檢查是否有資料表含有 DMS 不複寫的類型的欄位（清單早於此檢查，或該數量為空），因此不會自動執行此遷移。請重新收集資料進行檢查，或在部署基礎架構之後依照手動步驟操作。"
+    },
+    "mixedExecutionModes": "一個波次中的 Oracle 資料庫不能同時包含混合資料遷移為「是」和「否」的資料庫。請使用「波次」欄將其中一類 Oracle 資料庫移到其他波次。",
+    "notUsed": "不適用",
+    "notUsedWithS3": "使用 S3 時不適用",
+    "s3LinuxRestartWarning": "在 Linux 上，使用 S3 需要重新啟動一次 SQL Server，這會造成停機。",
+    "sourceBackupFolderRequired": "提交前，請為每個備份到來源磁碟的 SQL Server 資料庫輸入來源備份資料夾。",
+    "sourceBackupFolderInvalid": "Linux 路徑須以 / 開頭，Windows 路徑須以磁碟機代號或 \\\\ 開頭，例如 /var/opt/mssql/backup 或 D:\\Backups。只能使用 ASCII 字母、數字、空格和 _ . : ( ) -，Linux 的資料夾之間須使用 /，Windows 的須使用 \\",
+    "rerun": {
+      "description": "此 Wave 之前執行過。有上次執行記錄的資料庫會顯示其停止的位置：請選擇從該處繼續、從頭重新開始，或不參加本次執行。",
+      "columns": {
+        "previous": "上次執行",
+        "next": "本次執行"
+      },
+      "notRunYet": "尚未執行",
+      "choice": {
+        "continue": "從停止處繼續",
+        "restart": "重新開始",
+        "exclude": "排除"
+      },
+      "excludesAll": "請在此 Wave 上至少保留一個資料庫。排除所有資料庫後將沒有可執行的內容。",
+      "pathAContinue": "{{dbs}}：如果上次執行後在來源端重新啟動了應用程式，請選擇「重新開始」——當時匯出的資料已與來源端不一致。",
+      "pathChanged": "自上次執行以來，{{dbs}} 的遷移策略或 Hybrid 資料遷移設定已變更，遷移路徑隨之改變。請為其選擇「重新開始」，或改回原設定以從停止處繼續。",
+      "targetLoaded": "{{dbs}} 在上次執行中已有資料匯入目標 RDS 執行個體。Import 不會覆寫既有的資料表，請在 Import 之前刪除其目標結構描述。",
+      "cdcRunning": "{{dbs}} 上次執行的 DMS 複寫任務仍在執行。請在 DMS 主控台中或使用 aws dms stop-replication-task 將其停止。",
+      "sqlServerTargetLoaded": "{{dbs}} 在 RDS 目標上已有上次執行留下的資料庫。請在「還原到 RDS」之前刪除它們，該步驟不會在既有的資料庫上還原。",
+      "sqlServerJobRunning": "{{dbs}}：上次執行的 MAT 記錄備份作業仍在來源上執行。「重新開始」會取代它；被排除的伺服器會保留它，直到您在 SQL Server Agent 中刪除。",
+      "finishedContinue": "{{dbs}} 已在上次執行中完成，繼續將保持其目標不變。如果此後在來源端重新啟動了應用程式，請選擇「重新開始」：此後寫入的內容不在目標上。"
+    }
+  },
+  "generateIac": {
+    "generatingHeader": "正在產生基礎架構即程式碼",
+    "progressLabel": "IaC 產生進度",
+    "generationFailed": "產生失敗",
+    "generationComplete": "產生完成",
+    "failedHeader": "產生失敗",
+    "failedMessage": "IaC 產生期間發生錯誤。請查看記錄以了解詳情。",
+    "statusInitializing": "正在初始化...",
+    "statusLoadingData": "正在載入評估資料...",
+    "statusGeneratingStacks": "正在產生 CDK 堆疊...",
+    "statusCreatingArchive": "正在建立封存檔...",
+    "statusFinalizing": "正在完成...",
+    "completeStatus": "IaC 產生完成",
+    "downloadZip": "下載 .zip",
+    "filesGenerated": "已在 {{project}} 中產生 {{count}} 個檔案"
+  },
+  "reviewRefineIac": {
+    "agentWorking": "AI 代理程式運作中...",
+    "agentComplete": "AI 代理程式已完成",
+    "agentError": "AI 代理程式錯誤",
+    "closeAgentPanel": "關閉 AI 面板",
+    "waitingForAgent": "正在等待代理程式輸出...",
+    "errorLoadingTask": "無法載入「審查與精煉 IaC」任務狀態。",
+    "submittedMessage": "精煉後的 IaC 已提交。將繼續進行下一步驟。",
+    "tipHeader": "提示",
+    "tipMessage": "您可以透過聊天助理請 AI 代理程式精煉產生的 IaC 程式碼。代理程式可以修改檔案、新增資源、變更設定等。",
+    "agentModifyingFiles": "AI 代理程式正在修改檔案 — 編輯已停用",
+    "filesDescription": "{{project}} 中有 {{count}} 個檔案 — 在下方編輯檔案，準備好後提交",
+    "resetToOriginal": "重設為原始版本",
+    "reviewRefineIac": "審查與精煉 IaC",
+    "resetConfirmHeader": "重設為原始版本",
+    "resetConfirmMessage": "這將捨棄您所有的編輯並還原為原始產生的 IaC。此操作無法復原。",
+    "submitConfirmHeader": "提交 IaC",
+    "submitConfirmMessage": "提交精煉後的 IaC 以繼續進行下一步驟（部署基礎架構）。請確認您已審查並滿意產生的程式碼。",
+    "tabs": {
+      "code": "程式碼",
+      "architecture": "架構"
+    }
+  },
+  "architectureDiagram": {
+    "title": "基礎架構圖",
+    "vpc": "VPC",
+    "publicSubnet": "公有子網路",
+    "privateSubnet": "私有子網路",
+    "isolatedSubnet": "隔離子網路",
+    "rdsInstance": "RDS Oracle",
+    "rdsCustomInstance": "RDS Custom Oracle",
+    "ec2Instance": "EC2 Oracle",
+    "dmsReplication": "DMS 複寫",
+    "dmsSourceEndpoint": "DMS 來源端點",
+    "dmsTargetEndpoint": "DMS 目標端點",
+    "s3Bucket": "S3 暫存",
+    "natGateway": "NAT 閘道",
+    "sourceDatabase": "來源資料庫（地端部署）",
+    "noStacksDetected": "在專案檔案中未偵測到基礎架構堆疊。"
+  },
+  "deployInfrastructure": {
+    "errorLoadingTask": "無法載入「部署基礎架構」任務狀態。",
+    "completedMessage": "基礎架構部署已完成。將繼續進行下一步驟。",
+    "header": "部署基礎架構",
+    "check": {
+      "header": "各資料庫的部署情況",
+      "description": "MAT 在各資料庫的目標帳戶中找到的內容：RDS 堆疊及其端點，以及 Source DB secret 是否已填寫。與之後 Export 和 Import 讀取的內容相同。",
+      "checkedAt": "已於 {{time}} 檢查。部署或修正後，請再次檢查。",
+      "button": "檢查部署結果",
+      "failed": "無法檢查部署情況",
+      "problemsHeader": "有 {{count}} 個資料庫尚未就緒",
+      "problemsBody": "仍可繼續，但需要缺少內容的步驟會對該資料庫失敗。現在修正代價較小：僅用 DataPump 遷移的資料庫，會在匯出之前停止應用程式。",
+      "dbaMode": "DBA 模式：MAT 不連線",
+      "column": {
+        "account": "目標 AWS 帳戶",
+        "stack": "堆疊",
+        "result": "結果",
+        "endpoint": "端點",
+        "sourceSecret": "Source DB secret"
+      },
+      "result": {
+        "ready": "就緒",
+        "problem": "未就緒",
+        "notChecked": "不檢查（DBA 模式）"
+      },
+      "step": {
+        "account": "沒有目標 AWS 帳戶 ID",
+        "assumeRole": "MAT 無法擔任該帳戶中的角色",
+        "stack": "找不到堆疊",
+        "outputs": "堆疊沒有端點",
+        "sourceSecret": "Source DB secret 未填寫"
+      },
+      "secret": {
+        "populated": "已填寫",
+        "placeholders": "仍為預留位置",
+        "missing": "找不到",
+        "unreadable": "無法讀取"
+      }
+    }
+  },
+  "dataMigration": {
+    "errorLoadingTask": "無法載入「資料遷移」任務狀態。",
+    "completedMessage": "資料遷移已完成。將繼續進行下一步驟。",
+    "header": "資料遷移"
+  },
+  "testValidate": {
+    "errorLoadingTask": "無法載入「測試與驗證」任務狀態。",
+    "completedMessage": "測試與驗證已完成。遷移工作流程現已結束。",
+    "header": "測試與驗證"
+  },
+  "executionTask": {
+    "user": {
+      "autoProceeded": "此步驟開始時沒有需要它的資料庫，因此已自動繼續。",
+      "dbaRunsThis": "此步驟由您執行，完成後繼續。",
+      "stateMissing": "MAT 未記錄此工作的狀態，因此無法在此處完成。下方的說明仍然適用。這通常表示工作在啟動前就已失敗，請檢查資料庫引擎容器記錄。",
+      "completedMessage": "此步驟已完成。遷移已進入下一個工作。",
+      "proceedFailed": "無法完成此步驟",
+      "lastAttemptFailed": "上次嘗試失敗",
+      "inputHeader": "您的輸入"
+    },
+    "async": {
+      "matRunsThis": "此步驟由 MAT 執行，無需您操作。",
+      "runningHeader": "進行中",
+      "runningMessage": "MAT 正在執行此步驟。狀態會自動更新，您可以保持此頁面開啟，也可以稍後再回來查看。",
+      "completedHeader": "步驟已完成",
+      "completedMessage": "此步驟已完成。遷移已進入下一個工作。",
+      "failedHeader": "此步驟失敗",
+      "failedNoMessage": "工作失敗但未記錄原因。請檢查資料庫引擎容器記錄。",
+      "importStartedWarning": "失敗時匯入已經開始，目標結構可能已部分載入。請勿直接重試，先閱讀下方的復原步驟。",
+      "recoveryHeader": "此次失敗並不代表移轉結束。",
+      "recoveryRetry": "MAT 不會丟棄該批次，而是帶您前往說明需修正內容的步驟：此步驟之前的步驟，或修正並重試的步驟。請先解決上方訊息指出的原因，然後在該步驟中選擇「繼續」，即可重新執行此步驟。",
+      "recoveryRerunWave": "執行實例結束時（沒有返回點的步驟失敗，或此 Wave 的所有資料庫都被排除），該批次會在移轉的工作看板上顯示為「失敗」。這仍然可以復原，並不代表要從頭開始移轉：工作看板上的「重新執行批次」會從工作流程開頭啟動新的執行實例，並沿用此移轉的清單、憑證和已產生的 IaC。資料庫已完成的步驟不會再次執行：重新執行的第一個工作會列出每個資料庫的上次結果，可選擇從停止處繼續、重新開始或排除。重新開始之前請先閱讀下方此工作的指引——已經開始寫入目標的步驟，直接重播並不總是安全的。",
+      "stateUnavailable": "狀態不可用",
+      "stateUnavailableDetail": "MAT 尚未記錄此工作的狀態。工作剛啟動時屬正常現象；若持續如此，工作可能在記錄狀態之前就已失敗，請檢查資料庫引擎容器記錄。",
+      "status": {
+        "pending": "待處理",
+        "running": "執行中",
+        "completed": "已完成",
+        "failed": "失敗"
+      }
+    },
+    "databases": {
+      "header": "此波次中的資料庫",
+      "description": "請為此步驟所涉及的每個資料庫決定下一步操作。所有資料庫都做出決定後，波次將一起繼續。",
+      "descriptionCompleted": "此步驟中為每個資料庫做出的決定。",
+      "asyncHeader": "資料庫",
+      "column": {
+        "database": "資料庫",
+        "path": "路徑",
+        "mode": "模式",
+        "status": "狀態",
+        "previous": "最近的錯誤",
+        "decision": "決定",
+        "attempts": "嘗試次數",
+        "elapsed": "已用時間",
+        "message": "訊息"
+      },
+      "path": {
+        "A": "僅 DataPump",
+        "B": "DataPump + DMS",
+        "mat-backs-up": "由 MAT 原生備份",
+        "you-back-up": "由您原生備份",
+        "other": "其他方式"
+      },
+      "mode": {
+        "hybrid": "Hybrid",
+        "dba": "DBA"
+      },
+      "status": {
+        "applies": "屬於此步驟",
+        "retrying": "已返回此處：{{step}} 失敗",
+        "notOnPath": "不在此步驟的路徑上",
+        "notDue": "此步驟無需操作",
+        "excluded": "已排除",
+        "excludedAt": "在 {{step}} 排除"
+      },
+      "stepStatus": {
+        "pending": "等待中",
+        "running": "執行中",
+        "succeeded": "成功",
+        "failed": "失敗",
+        "skipped": "已略過"
+      },
+      "decision": {
+        "completed": "繼續",
+        "retry": "重試",
+        "excluded": "從波次中排除",
+        "refresh": "重新匯出並匯入",
+        "waive": "不使用報告繼續"
+      },
+      "refreshNote": "將重新匯出並匯入 {{dbs}}。Import 不會覆寫既有的資料表，請在 Import 之前刪除其目標結構描述。",
+      "refreshWaitNote": "已核准的資料庫會在此等待，直到這些資料庫返回。",
+      "decisionFor": "{{db}} 的決定",
+      "importStarted": "匯入已經開始：重試前請刪除目標結構描述",
+      "exclude": {
+        "header": "要將 {{db}} 從此波次中排除嗎？",
+        "body": "此波次本次執行的後續步驟都不會再對 {{db}} 執行，且在本次執行中無法復原。重新執行此波次時可以將其加回。",
+        "leftBehindHeader": "MAT 會保留已在 AWS 上建立的內容",
+        "targetLoaded": "其資料已匯入目標 RDS 執行個體。如果不想保留，請自行刪除目標結構描述。",
+        "cdcRunning": "其 DMS 複寫任務仍在執行，並會持續將來源端的變更套用到目標。請在 DMS 主控台中或使用 aws dms stop-replication-task 將其停止。",
+        "reasonLabel": "原因",
+        "reasonDescription": "會保存在波次記錄中，方便他人了解原因。",
+        "confirm": "排除",
+        "cancel": "取消",
+        "sqlServerTargetLoaded": "其資料庫已在 RDS 目標上，處於還原中或線上狀態。如果不想保留，請自行刪除：RDS 不會在既有的資料庫上還原。",
+        "sqlServerJobRunning": "MAT 的記錄備份作業仍在其來源上執行，將記錄備份到 S3。如果不再遷移該伺服器，請在來源的 SQL Server Agent 中刪除它。"
+      },
+      "waveEmpty": {
+        "warningHeader": "這將排除此 Wave 上剩餘的最後一批資料庫",
+        "warning": "排除所有資料庫後將沒有可移轉的內容：繼續操作會讓此 Wave 在此處以失敗結束。如需移轉其中任何資料庫，請之後重新執行此 Wave。",
+        "endedHeader": "此 Wave 已以失敗結束",
+        "ended": "此 Wave 的所有資料庫都在此步驟被排除，因此 Wave 在此結束。重新執行此 Wave 可將資料庫加回。"
+      },
+      "choose": "選擇"
+    },
+    "validation": {
+      "column": {
+        "result": "比較結果",
+        "name": "對象",
+        "detail": "差異"
+      },
+      "none": "未比較",
+      "verdict": {
+        "passed": "全部一致",
+        "unverified": "有未能驗證的項目",
+        "failed": "不一致"
+      },
+      "count": {
+        "rowCount": "列數 {{count}}",
+        "checksum": "檢查碼 {{count}}",
+        "checksumNotComputed": "未能驗證的資料表 {{count}}",
+        "sequenceMissing": "缺少的序列 {{count}}",
+        "sequenceNotRestarted": "未推進的序列 {{count}}",
+        "identity": "identity 欄 {{count}}",
+        "pk": "主鍵 {{count}}",
+        "identityRecordMissing": "沒有 identity 欄的記錄"
+      },
+      "kind": {
+        "rowCount": "列數不同的資料表",
+        "checksum": "檢查碼不同的資料表",
+        "checksumNotComputed": "無法計算檢查碼的資料表",
+        "sequenceMissing": "目標上缺少的序列",
+        "sequenceNotRestarted": "未推進的序列",
+        "identity": "identity 欄",
+        "pk": "主鍵"
+      },
+      "detail": {
+        "sourceTarget": "來源 {{source}} / 目標 {{target}}",
+        "sequenceMissing": "目標上不存在：結構描述未完整匯入。",
+        "sequenceNotRestarted": "由於部分資料表列數不同，未推進（來源 {{source}} / 目標 {{target}}）。",
+        "identityMissing": "在目標上已不再是 identity 欄。",
+        "identityKind": "類型為 {{actual}}（記錄為 {{recorded}}）。",
+        "identityNextTaken": "下一個編號 {{next}} 未超過目前最大值 {{max}}。",
+        "pkDuplicates": "有 {{count}} 個重複的鍵值。",
+        "pkUnread": "無法檢查重複。",
+        "pkDisabled": "限制條件未啟用。",
+        "pkIndexInvalid": "索引無效。"
+      },
+      "matched": "一致：列數一致的資料表 {{tables}}，已推進的序列 {{sequences}}，identity 欄 {{identity}}。",
+      "detailsHeader": "比較結果",
+      "hazards": {
+        "header": "現在切換可能導致切換後的 INSERT 衝突",
+        "sequencesNotRestarted": "{{db}}：由於部分資料表列數不同，未推進序列 — {{names}}。",
+        "identityNextTaken": "{{db}}：這些 identity 欄將發出已存在的編號 — {{names}}。",
+        "identityRecordMissing": "{{db}}：未記錄 identity 欄的類型，因此保留為 BY DEFAULT ON NULL 且未推進編號。請選擇「重新匯出並匯入」。"
+      },
+      "confirm": {
+        "header": "比較未通過，仍要繼續 {{db}} 嗎？",
+        "body": "應用程式將切換到與來源不一致的目標。僅當您確定下列每項差異都無害時才繼續。",
+        "confirm": "繼續",
+        "cancel": "取消",
+        "more": "… 另有 {{count}} 項，列在「比較結果」中。"
+      }
+    },
+    "sourceHosts": {
+      "header": "各來源主機上的傾印",
+      "description": "下一次 Export 將寫入各主機 DATA_PUMP_DIR 的傾印，以及此 Wave 中在 Import 刪除之前仍保留的傾印。大小為各資料庫的 Storage Used（上限估計）。繼續之前，請在 DATA_PUMP_DIR 路徑上執行 df 檢查可用空間。",
+      "column": {
+        "host": "來源主機",
+        "export": "下一次 Export",
+        "leftover": "已在磁碟上",
+        "total": "合計",
+        "notes": "備註"
+      },
+      "hostUnknown": "清單中沒有",
+      "otherWaveCdc": "此主機上正在執行其他 Wave 的 DMS CDC：{{dbs}}",
+      "sizeUnknown": "清單中沒有 Storage Used，未計入：{{dbs}}"
+    },
+    "stage": {
+      "oraclePathA": "僅 DataPump",
+      "oraclePathB": "DataPump + DMS",
+      "oracleInitialLoad": "初始載入",
+      "oracleCutover": "切換與發布",
+      "sqlServerAutomated": "SQL Server：原生備份與還原",
+      "sqlServerManualBackup": "SQL Server：您備份",
+      "sqlServerManual": "SQL Server：您以其他方式移轉",
+      "sqlServerWave": "SQL Server：整個波次"
+    },
+    "position": {
+      "stageStep": "{{stage}} 第 {{step}} 步，共 {{total}} 步",
+      "conditional": "僅在某個步驟失敗時執行",
+      "internalId": "ID {{id}}"
+    },
+    "glossary": {
+      "title": "任務 ID 速查（UA1、A1 等）",
+      "description": "任務板上簡短 ID 的含意",
+      "scheme": "Oracle 的 ID 讀法為：首字母表示執行者（U = 您，A = MAT），其後是階段（A = 僅 DataPump，B = DataPump + DMS，Q7 = 切換核准，F = 收尾步驟，無字母 = 兩種方式共用的初始載入），最後的數字是它在該階段中的位置。",
+      "numbering": "這些數字不是貫穿整個遷移的連續編號——它們在每個階段重新開始，而且有些數字從未出現。僅 DataPump 方式先執行 UA1，接著是共用的 A1、U2、A2，之後直接進入 AF3，並不存在 UA2。UA3 保留僅 DataPump 方式的 ID，但兩種方式都會在 AF3 之後執行它。實際位置請查看下表的「階段」欄。",
+      "columnId": "ID",
+      "columnAction": "作用",
+      "columnRunner": "執行者",
+      "columnStage": "階段",
+      "columnAlwaysRuns": "是否總是執行",
+      "runnerYou": "您",
+      "runnerMat": "MAT",
+      "conditionalYes": "僅在步驟失敗時",
+      "conditionalNo": "總是執行"
+    },
+    "tasks": {
+      "ua1DbaQuiesce": {
+        "header": "停止應用程式並準備來源資料庫"
+      },
+      "ub1SourceDdl": {
+        "header": "不停止應用程式，記錄來源端變更"
+      },
+      "a1DataPumpExport": {
+        "header": "將來源資料寫入檔案"
+      },
+      "u2UploadDmp": {
+        "header": "將資料檔案上傳至 S3"
+      },
+      "a2ImportToRds": {
+        "header": "將資料載入目標 RDS"
+      },
+      "ua3AppTesting": {
+        "header": "檢視結果並決定是否切換",
+        "decisionPrimary": "核准切換",
+        "decisionSecondary": "重新執行匯出與匯入"
+      },
+      "ub2PauseTargetTriggers": {
+        "header": "暫停目標端的觸發程序和作業"
+      },
+      "ab3StartDmsCdc": {
+        "header": "開始向目標同步變更"
+      },
+      "aq7ReadinessEval": {
+        "header": "檢查目標落後多少"
+      },
+      "uq7CutoverApproval": {
+        "header": "核准開始切換"
+      },
+      "uq7qQuiesceSource": {
+        "header": "停止應用程式（停機開始）"
+      },
+      "af1FinalCdcWait": {
+        "header": "同步剩餘變更，然後停止同步"
+      },
+      "f2BringOnline": {
+        "header": "將目標資料庫上線"
+      },
+      "uf2aReportSourceValidation": {
+        "header": "回報來源端驗證數值"
+      },
+      "af3DataValidation": {
+        "header": "比對來源與目標資料"
+      },
+      "uf4Release": {
+        "header": "切換應用程式連線字串"
+      },
+      "sqlServerSetUpServers": {
+        "header": "設定伺服器"
+      },
+      "sqlServerCheckServers": {
+        "header": "檢查伺服器"
+      },
+      "sqlServerFullBackup": {
+        "header": "執行完整備份"
+      },
+      "sqlServerRestore": {
+        "header": "將完整備份還原到 RDS"
+      },
+      "sqlServerRestoreLogs": {
+        "header": "還原記錄備份"
+      },
+      "sqlServerReadyToCutOver": {
+        "header": "準備切換"
+      },
+      "sqlServerRetryStep": {
+        "header": "修正並重試",
+        "stepHeaders": {
+          "fullBackup": "修正並重試完整備份",
+          "restore": "修正並重試還原",
+          "restoreLogs": "修正並重試記錄還原",
+          "finalLogBackup": "修正並重試最後的記錄備份",
+          "finishRestore": "修正並重試完成還原"
+        }
+      },
+      "sqlServerManualFullBackup": {
+        "header": "執行您的完整備份"
+      },
+      "sqlServerMigrateToCutover": {
+        "header": "移轉到切換前"
+      },
+      "sqlServerStopApplications": {
+        "header": "停止應用程式"
+      },
+      "sqlServerFinalLogBackup": {
+        "header": "執行最後的記錄備份"
+      },
+      "sqlServerFinishRestore": {
+        "header": "完成還原"
+      },
+      "sqlServerManualFinalLogBackup": {
+        "header": "執行您的最後一次記錄備份"
+      },
+      "sqlServerFinishMigration": {
+        "header": "完成移轉"
+      },
+      "sqlServerSwitchApplications": {
+        "header": "將應用程式切換到 RDS"
+      },
+      "sqlServerCleanUp": {
+        "header": "清理"
+      }
+    }
+  },
+  "migrationOverview": {
+    "databaseInventory": "資料庫清單",
+    "inventoryDescription": "此遷移的資料庫清單",
+    "version": "版本",
+    "storageGb": "儲存空間 (GB)",
+    "tables": "資料表",
+    "assessmentColumn": "評估",
+    "target": "目標",
+    "instance": "執行個體",
+    "loadingInventory": "正在載入清單...",
+    "noInventoryYet": "尚無清單資料",
+    "discoverInventory": "探索清單",
+    "uploadCsvPrompt": "在探索任務中上傳 CSV 以填入此表格。",
+    "assessmentOutcomes": "評估結果",
+    "assessmentOutcomesDescription": "未完成的評估以紅色顯示；已完成的記錄按建議的目標平台分組",
+    "noDataAvailable": "尚無可用資料",
+    "pieChartAriaLabel": "遷移結果",
+    "pieChartAriaDescription": "圓餅圖顯示遷移結果：未完成的評估以紅色標示，成功的記錄按建議的目標平台分類"
+  },
+  "pieChart": {
+    "detailsValue": "數量",
+    "detailsPercentage": "百分比",
+    "filterLabel": "篩選顯示的資料",
+    "filterPlaceholder": "篩選資料",
+    "filterSelectedAriaLabel": "已選取",
+    "detailPopoverDismissAriaLabel": "關閉",
+    "legendAriaLabel": "圖例",
+    "chartAriaRoleDescription": "圓餅圖",
+    "segmentAriaRoleDescription": "區段"
+  },
+  "codeEditor": {
+    "loadingState": "正在載入程式碼編輯器",
+    "errorState": "載入程式碼編輯器時發生錯誤。",
+    "errorStateRecovery": "重試",
+    "editorGroupAriaLabel": "程式碼編輯器",
+    "statusBarGroupAriaLabel": "狀態列",
+    "cursorPosition": "第 {{row}} 行，第 {{column}} 欄",
+    "errorsTab": "錯誤",
+    "warningsTab": "警告",
+    "preferencesButtonAriaLabel": "偏好設定",
+    "paneCloseButtonAriaLabel": "關閉",
+    "preferencesModalHeader": "偏好設定",
+    "preferencesModalCancel": "取消",
+    "preferencesModalConfirm": "確認",
+    "preferencesModalWrapLines": "自動換行",
+    "preferencesModalTheme": "佈景主題",
+    "preferencesModalLightThemes": "淺色佈景主題",
+    "preferencesModalDarkThemes": "深色佈景主題"
+  },
+  "iacCodeViewer": {
+    "fileTreeAriaLabel": "產生的 IaC 檔案樹狀結構",
+    "selectFilePrompt": "從樹狀結構中選取檔案以檢視其內容。"
+  },
+  "collector": {
+    "selectDbType": "選擇資料庫類型",
+    "startButton": "啟動資料庫收集器",
+    "startButtonExisting": "從資料庫收集",
+    "startDescription": "透過直接連線至您的資料庫，自動收集資料庫中繼資料。",
+    "dbTypes": {
+      "oracle": "Oracle 資料庫"
+    }
+  },
+  "oracleCollector": {
+    "wizard": {
+      "title": "Oracle 資料收集器",
+      "description": "連線到您的 Oracle 資料庫，以收集中繼資料。",
+      "stepNumberLabel": "第 {{stepNumber}} 步",
+      "collapsedStepsLabel": "第 {{stepNumber}} 步，共 {{stepsCount}} 步",
+      "previousButton": "上一步",
+      "nextButton": "下一步",
+      "submitButton": "完成",
+      "optional": "選填"
+    },
+    "steps": {
+      "userSetup": "建立使用者",
+      "connection": "連線與測試",
+      "permissionCheck": "檢查權限",
+      "collection": "收集資料",
+      "reviewImport": "審查與匯入"
+    },
+    "stepDescriptions": {
+      "userSetup": "建立收集器用於讀取中繼資料的專用 Oracle 使用者。僅讀取系統檢視表，絕不讀取應用程式資料。",
+      "connection": "確認收集器能否使用上一個步驟建立的使用者連線至來源 Oracle 資料庫。",
+      "permissionCheck": "確認收集器使用者可以讀取中繼資料收集所需的所有系統檢視表。",
+      "collection": "對來源資料庫執行唯讀中繼資料收集。這可能需要幾分鐘。",
+      "reviewImport": "檢查收集到的實例並將其匯入移轉清單。"
+    },
+    "startButton": "啟動 Oracle 收集器",
+    "startButtonExisting": "從 Oracle 資料庫收集",
+    "separator": "或",
+    "startDescription": "透過直接連線至您的 Oracle 資料庫，自動收集資料庫中繼資料。",
+    "userSetup": {
+      "infoAlert": "為 Oracle 資料收集器建立專用資料庫使用者。此使用者需要對系統檢視表具有唯讀存取權限以進行中繼資料收集。",
+      "connectionDetailsHeader": "Oracle 資料庫連線",
+      "connectionDetailsDescription": "輸入將建立收集器使用者的來源 Oracle 資料庫的連線詳細資訊。",
+      "hostLabel": "主機",
+      "hostDescription": "Oracle 資料庫伺服器的主機名稱或 IP 位址。",
+      "portLabel": "連接埠",
+      "portDescription": "Oracle 監聽器連接埠（預設：1521）。",
+      "connectMethodLabel": "連線方式",
+      "serviceName": "服務名稱",
+      "sid": "SID",
+      "serviceNameLabel": "服務名稱",
+      "serviceNameDescription": "用於連線至資料庫的 Oracle 服務名稱。",
+      "sidLabel": "SID",
+      "sidDescription": "資料庫執行個體的 Oracle 系統識別碼 (SID)。",
+      "creationMethodHeader": "收集器使用者設定",
+      "creationMethodDescription": "將建立一個具有唯讀權限的專用 Oracle 使用者，用於中繼資料收集。請選擇建立此使用者的方式。",
+      "creationMethodLabel": "建立方式",
+      "creationMethodFieldDescription": "選擇建立收集器使用者的方式。",
+      "methodScript": "顯示 SQL 指令碼（手動）",
+      "methodScriptDescription": "產生一個 SQL 指令碼。將其複製並以 DBA 身分在 SQL*Plus 或 SQL Developer 中手動執行。",
+      "methodAutomatic": "自動執行",
+      "methodAutomaticDescription": "在下方提供現有 DBA 認證，工具將自動連線並建立使用者。",
+      "collectorUsernameLabel": "收集器使用者名稱",
+      "collectorUsernameDescription": "將為資料收集建立的新 Oracle 使用者。此使用者將具有對系統檢視表的唯讀存取權限。",
+      "collectorPasswordLabel": "收集器密碼",
+      "collectorPasswordDescription": "新收集器使用者的密碼。必須符合 Oracle 密碼原則要求。",
+      "generateScript": "產生指令碼",
+      "copyScript": "複製指令碼",
+      "scriptCopied": "已複製！",
+      "dbaCredentialsHeader": "DBA 認證",
+      "dbaCredentialsDescription": "需要具有 DBA 權限的現有 Oracle 使用者（如 SYS、SYSTEM）來建立收集器使用者。",
+      "dbaUsernameLabel": "DBA 使用者名稱",
+      "dbaUsernameDescription": "具有 CREATE USER 和 GRANT 權限的現有 Oracle 使用者（如 SYSTEM）。",
+      "dbaPasswordLabel": "DBA 密碼",
+      "dbaPasswordDescription": "上述 DBA 使用者的密碼。",
+      "userScopeLabel": "使用者範圍",
+      "userScopeDescription": "選擇建立本機 PDB 使用者還是可存取所有 PDB 的 CDB 共用使用者。",
+      "scopePdb": "PDB 本機使用者",
+      "scopePdbDescription": "在單一 PDB 中建立使用者。服務名稱必須指向目標 PDB。",
+      "scopeCdb": "CDB 共用使用者（C## 前置詞）",
+      "scopeCdbDescription": "在 CDB 根目錄中建立共用使用者，可存取所有 PDB。適用於多 PDB 環境。",
+      "cdbUsernamePreview": "使用者將建立為：{{username}}",
+      "cdbWarningPdb": "上方的服務名稱必須指向 PDB（如 FREEPDB1），而非 CDB 根目錄（如 FREE）。如需在 CDB 根目錄中建立使用者，請切換至 CDB 共用使用者模式。",
+      "cdbInfoCdb": "服務名稱必須指向 CDB 根目錄（如 FREE），而非 PDB。共用使用者將可從所有 PDB 存取。",
+      "executeProvision": "建立使用者",
+      "provisionSuccess": "使用者 {{username}} 建立成功。",
+      "provisionFailed": "使用者建立失敗",
+      "setupCompleteSuccess": "使用者設定完成。選擇「下一步」繼續。",
+      "setupIncompleteError": "請在繼續之前完成使用者設定。請先產生指令碼或建立使用者。",
+      "setupIncompleteHint": "請產生 SQL 指令碼或自動建立使用者後，再進行下一步。",
+      "validationRequired": "此欄位為必填項目。",
+      "validationHostRequired": "主機為必填項目",
+      "validationServiceRequired": "服務名稱 / SID 為必填項目",
+      "validationPasswordRequired": "收集器密碼為必填項目",
+      "validationDbaUsernameRequired": "DBA 使用者名稱為必填項目",
+      "validationDbaPasswordRequired": "DBA 密碼為必填項目"
+    },
+    "connection": {
+      "detailsHeader": "連線詳細資訊",
+      "configHeader": "設定",
+      "oracleVersionLabel": "Oracle 版本",
+      "version12c": "Oracle 12c 或更新版本",
+      "version11g": "Oracle 11g",
+      "usernameLabel": "使用者名稱",
+      "passwordLabel": "密碼",
+      "skipPdbDiscovery": "略過 PDB 探索（適用於非 CDB 環境）",
+      "testConnection": "測試連線",
+      "testSuccess": "連線成功。您可以繼續下一步。",
+      "testFailed": "連線測試失敗",
+      "testFailedGeneric": "無法連線至 Oracle 資料庫。請檢查您的連線詳細資訊和認證。",
+      "setupCompleteSuccess": "連線測試通過。選擇「下一步」繼續。",
+      "setupIncompleteError": "在繼續之前測試連線。先選擇「測試連線」。",
+      "setupIncompleteHint": "請測試連線以驗證您的設定後，再進行下一步。"
+    },
+    "permissionCheck": {
+      "noConnection": "未設定連線。返回並設定連線。",
+      "checking": "正在檢查權限...",
+      "errorHeader": "權限檢查失敗",
+      "environmentHeader": "環境資訊",
+      "version": "Oracle 版本",
+      "instanceName": "執行個體名稱",
+      "hostName": "主機名稱",
+      "databaseName": "資料庫名稱",
+      "cdb": "容器資料庫 (CDB)",
+      "rac": "Real Application Clusters (RAC)",
+      "awr": "自動工作負載儲存庫 (AWR)",
+      "pdbs": "可插拔資料庫",
+      "permissionsHeader": "權限",
+      "viewColumn": "檢視表 / 資料表",
+      "requiredColumn": "必要",
+      "statusColumn": "狀態",
+      "allGranted": "所有權限均已授予。您可以繼續資料收集。",
+      "optionalMissing": "{{count}} 個選用權限未授予。收集將繼續但資料有限。",
+      "requiredMissing": "缺少必要權限",
+      "requiredMissingMessage": "{{count}} 個必要權限未授予。請授予所需權限後重試。"
+    },
+    "collection": {
+      "progressLabel": "資料收集進度",
+      "progressDescription": "{{phase}} — {{target}}",
+      "progressInfo": "已完成 {{progress}}%",
+      "completeSuccess": "資料收集已成功完成。",
+      "completeWithWarnings": "收集完成但有警告",
+      "completeWithWarningsMessage": "收集完成，但遇到了 {{errorCount}} 個錯誤。",
+      "failed": "收集失敗",
+      "failedMessage": "資料收集遇到嚴重錯誤。請檢查連線設定並重試。",
+      "errorsHeader": "錯誤",
+      "connectionColumn": "連線",
+      "errorCodeColumn": "錯誤代碼",
+      "errorMessageColumn": "訊息"
+    },
+    "review": {
+      "collectedDataHeader": "已收集資料",
+      "clusterNameColumn": "叢集名稱",
+      "dbIdentifierColumn": "資料庫識別碼",
+      "versionColumn": "版本",
+      "editionColumn": "版次",
+      "clusterNameTip": "您可以在匯入前編輯每筆記錄的叢集名稱。此值用於按主機或叢集分組資料庫。",
+      "importSettingsHeader": "匯入設定",
+      "targetRegionLabel": "目標 AWS 區域",
+      "selectRegion": "選擇區域",
+      "totalRecords": "總記錄數",
+      "targetRegion": "目標區域",
+      "importInfo": "匯入操作將把收集的資料作為新的 CSV 修訂版本上傳至探索清單。匯入後您可以檢視和編輯資料。",
+      "importButton": "匯入至探索清單",
+      "importSuccess": "匯入成功",
+      "importSuccessMessage": "收集的資料已成功匯入至探索清單。",
+      "importError": "匯入收集資料失敗",
+      "collectAgain": "重新收集",
+      "downloadCsv": "下載 CSV",
+      "loadingData": "正在載入收集資料...",
+      "loadError": "載入收集資料失敗",
+      "noData": "未收集到任何資料。"
+    }
+  },
+  "fields": {
+    "dbIdentifier": {
+      "label": "資料庫識別碼",
+      "description": "資料庫的唯一識別碼：資料庫名稱；若為 PDB，請以底線連接 CDB 名稱與 PDB 名稱（例如 ORCLCDB_PDB1）。由於 DataPump 傾印檔案以此命名，只能使用字母、數字、句點、底線與連字號；斜線（ORCLCDB/PDB1）會在匯入時替換為底線。"
+    },
+    "clusterName": {
+      "label": "叢集名稱",
+      "description": "資料庫執行個體所在的叢集或主機名稱。"
+    },
+    "cdbName": {
+      "label": "CDB 名稱",
+      "description": "容器資料庫 (CDB) 名稱。若資料庫不是多租戶容器，請留空。"
+    },
+    "sourceServiceName": {
+      "label": "來源服務名稱",
+      "description": "產生的 DMS 來源端點所連線的 Oracle 服務名稱（容器資料庫時為 PDB 名稱）。Discovery 會填入資料庫名稱；重新命名資料庫識別碼時不會變更。留空則使用資料庫識別碼。變更後不需重新評估。"
+    },
+    "migrationSchemas": {
+      "label": "移轉結構描述",
+      "description": "要移轉的應用程式結構描述擁有者。由探索流程收集（不含系統結構描述）。它們決定 DataPump 匯出的篩選範圍以及資料列數與總和檢查碼驗證，因此不能以資料庫識別碼代替。"
+    },
+    "dbEngineVersion": {
+      "label": "資料庫引擎版本",
+      "description": "資料庫引擎的完整版本字串（例如 19.0.0.0.0）。"
+    },
+    "dbEngineEdition": {
+      "label": "資料庫引擎版次",
+      "description": "資料庫引擎的版次，例如 Enterprise Edition 或 Standard Edition 2。"
+    },
+    "isRacCluster": {
+      "label": "是否為 RAC 叢集",
+      "description": "此資料庫是否屬於 Oracle Real Application Clusters (RAC) 部署的一部分。"
+    },
+    "nodeCount": {
+      "label": "節點數量",
+      "description": "叢集中的節點總數。非 RAC 資料庫通常為 1。"
+    },
+    "pdbCount": {
+      "label": "PDB 總數",
+      "description": "容器資料庫內的可插拔資料庫 (PDB) 數量。"
+    },
+    "sgaPgaTotalGb": {
+      "label": "SGA + PGA 總計 (GB)",
+      "description": "系統全域區域與程式全域區域的合計記憶體配置，以 GB 為單位。"
+    },
+    "storageAllocatedGb": {
+      "label": "已配置儲存空間 (GB)",
+      "description": "配置給資料庫的磁碟儲存空間總計，以 GB 為單位。"
+    },
+    "storageUsedGb": {
+      "label": "已使用儲存空間 (GB)",
+      "description": "資料庫實際使用的磁碟儲存空間，以 GB 為單位。"
+    },
+    "tableCount": {
+      "label": "資料表數量",
+      "description": "資料庫中的資料表總數。"
+    },
+    "viewCount": {
+      "label": "檢視表數量",
+      "description": "資料庫中定義的檢視表總數。"
+    },
+    "indexCount": {
+      "label": "索引數量",
+      "description": "所有資料表的索引總數。"
+    },
+    "storedProcCount": {
+      "label": "預存程序數量",
+      "description": "資料庫中的預存程序數量。"
+    },
+    "functionCount": {
+      "label": "函數數量",
+      "description": "資料庫中使用者定義的函數數量。"
+    },
+    "triggerCount": {
+      "label": "觸發程序數量",
+      "description": "資料庫觸發程序的數量。"
+    },
+    "trustworthyProperty": {
+      "label": "Trustworthy 屬性",
+      "description": "TRUSTWORTHY 資料庫屬性是否已啟用。未設定時通常為「None」。"
+    },
+    "tablesWithoutPk": {
+      "label": "無主鍵的資料表",
+      "description": "未定義主鍵的資料表數量。"
+    },
+    "tablesWithoutKeyCount": {
+      "label": "沒有 PK 或 UK 的資料表數",
+      "description": "既沒有主鍵、也沒有基於 NOT NULL 欄位的唯一索引的資料表數量。留空表示未收集。"
+    },
+    "tablesWithoutKey": {
+      "label": "沒有 PK 或 UK 的資料表（清單）",
+      "description": "上面統計的資料表（OWNER.TABLE）。"
+    },
+    "dmsUnsupportedTypeTableCount": {
+      "label": "含 DMS 不支援類型的資料表數",
+      "description": "含有 AWS DMS 不複寫的類型（BFILE、ROWID、UROWID、ANYDATA、REF 或使用者定義類型）欄位的資料表數量。留空表示未收集。"
+    },
+    "dmsUnsupportedTypeTables": {
+      "label": "含 DMS 不支援類型的資料表（清單）",
+      "description": "上面統計的資料表，格式為 OWNER.TABLE。"
+    },
+    "featureUsage": {
+      "label": "功能使用狀況",
+      "description": "以逗號分隔的 Oracle 使用中功能清單（例如 Oracle Multitenant、Parallel SQL Query Execution）。"
+    },
+    "dbLinkCount": {
+      "label": "資料庫連結數量",
+      "description": "已設定的資料庫連結數量。"
+    },
+    "saPrivilegeCount": {
+      "label": "SA 權限數量",
+      "description": "擁有 SYSDBA / 系統管理員權限的使用者或角色數量。"
+    },
+    "jobCount": {
+      "label": "排程工作數量",
+      "description": "資料庫中的排程工作數量（DBMS_SCHEDULER 或 DBMS_JOB）。"
+    },
+    "biComponents": {
+      "label": "BI 元件",
+      "description": "以逗號分隔的使用中商業智慧元件清單（例如 Oracle BI Publisher）。若不適用，請輸入「None」。"
+    },
+    "haSetup": {
+      "label": "HA 設定",
+      "description": "高可用性設定，例如 Data Guard 或 Active Data Guard。若未設定，請輸入「None」。"
+    },
+    "eeFeatureUsage": {
+      "label": "Enterprise Edition 功能使用狀況",
+      "description": "以逗號分隔的 Enterprise Edition 專用功能使用清單（例如 Real Application Clusters、Partitioning）。"
+    },
+    "clusterVcpuCount": {
+      "label": "叢集 vCPU 數量",
+      "description": "叢集中所有節點的虛擬 CPU 總數。"
+    },
+    "clusterTotalMemoryGb": {
+      "label": "叢集總記憶體 (GB)",
+      "description": "所有叢集節點的實體記憶體總計，以 GB 為單位。"
+    },
+    "clusterFreeMemoryGb": {
+      "label": "叢集可用記憶體 (GB)",
+      "description": "所有叢集節點的可用（空閒）記憶體總計，以 GB 為單位。"
+    },
+    "clusterTotalStorageGb": {
+      "label": "叢集總儲存空間 (GB)",
+      "description": "所有叢集節點的儲存容量總計，以 GB 為單位。"
+    },
+    "clusterCpuAvgP99": {
+      "label": "CPU 平均值 — 第 99 百分位",
+      "description": "叢集層級第 99 百分位的平均 vCPU 用量。"
+    },
+    "clusterCpuMaxP90": {
+      "label": "CPU 最大值 — 第 90 百分位",
+      "description": "叢集層級第 90 百分位的最大 vCPU 用量。"
+    },
+    "clusterIopsAvgP99": {
+      "label": "IOPS 平均值 — 第 99 百分位",
+      "description": "叢集層級第 99 百分位的平均每秒 I/O 操作次數。"
+    },
+    "clusterIopsMaxP50": {
+      "label": "IOPS 最大值 — 第 50 百分位",
+      "description": "叢集層級第 50 百分位的最大每秒 I/O 操作次數。"
+    },
+    "clusterThroughputAvgP99": {
+      "label": "吞吐量平均值 — 第 99 百分位 (MB/s)",
+      "description": "叢集層級第 99 百分位的平均資料吞吐量，以每秒 MB 為單位。"
+    },
+    "clusterThroughputMaxP50": {
+      "label": "吞吐量最大值 — 第 50 百分位 (MB/s)",
+      "description": "叢集層級第 50 百分位的最大資料吞吐量，以每秒 MB 為單位。"
+    },
+    "clusterNetThroughputAvg": {
+      "label": "網路吞吐量平均值 (MB/s)",
+      "description": "叢集層級的平均網路吞吐量，以每秒 MB 為單位。"
+    },
+    "clusterNetThroughputMax": {
+      "label": "網路吞吐量最大值 (MB/s)",
+      "description": "叢集層級的最大網路吞吐量，以每秒 MB 為單位。"
+    },
+    "dbCpuAvgP99": {
+      "label": "CPU 平均值 — 第 99 百分位",
+      "description": "資料庫層級第 99 百分位的平均 vCPU 用量。選填。"
+    },
+    "dbCpuMaxP90": {
+      "label": "CPU 最大值 — 第 90 百分位",
+      "description": "資料庫層級第 90 百分位的最大 vCPU 用量。選填。"
+    },
+    "dbIopsAvgP99": {
+      "label": "IOPS 平均值 — 第 99 百分位",
+      "description": "資料庫層級第 99 百分位的平均每秒 I/O 操作次數。選填。"
+    },
+    "dbIopsMaxP50": {
+      "label": "IOPS 最大值 — 第 50 百分位",
+      "description": "資料庫層級第 50 百分位的最大每秒 I/O 操作次數。選填。"
+    },
+    "dbThroughputAvgP99": {
+      "label": "吞吐量平均值 — 第 99 百分位 (MB/s)",
+      "description": "資料庫層級第 99 百分位的平均資料吞吐量，以每秒 MB 為單位。選填。"
+    },
+    "dbThroughputMaxP50": {
+      "label": "吞吐量最大值 — 第 50 百分位 (MB/s)",
+      "description": "資料庫層級第 50 百分位的最大資料吞吐量，以每秒 MB 為單位。選填。"
+    },
+    "dbRedoRateAvgP99": {
+      "label": "Redo 速率平均值 — 第 99 百分位 (MB/s)",
+      "description": "第 99 百分位的平均 Redo 日誌產生速率，以每秒 MB 為單位。"
+    },
+    "dbRedoRateMaxP50": {
+      "label": "Redo 速率最大值 — 第 50 百分位 (MB/s)",
+      "description": "第 50 百分位的最大 Redo 日誌產生速率，以每秒 MB 為單位。"
+    },
+    "isIsvCotsApplication": {
+      "label": "ISV / COTS 應用程式",
+      "description": "此資料庫是否由獨立軟體供應商 (ISV) 或商用現成 (COTS) 應用程式使用？"
+    },
+    "isCompatibleWithMinimumVersion": {
+      "label": "與最低版本相容",
+      "description": "應用程式是否與目標平台上最低支援的資料庫引擎版本相容？"
+    },
+    "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+      "label": "COTS 應用程式與最低支援版本相容",
+      "description": "若這是 COTS 應用程式，是否已通過目標資料庫引擎最低支援版本的認證？"
+    },
+    "osLevelAccessRequired": {
+      "label": "需要作業系統層級存取",
+      "description": "應用程式或 DBA 工作流程是否需要直接存取資料庫主機的作業系統？"
+    },
+    "systemAccessRequired": {
+      "label": "需要 SYSTEM 存取權限",
+      "description": "應用程式是否需要 SYSDBA 或 SYSTEM 層級的資料庫權限？"
+    },
+    "preferLicenseIncluded": {
+      "label": "偏好授權內含模式",
+      "description": "目標部署是否應使用授權內含定價模式，而非自攜授權 (BYOL)？"
+    },
+    "optimiseForLicense": {
+      "label": "授權最佳化",
+      "description": "評估是否應針對授權成本降低來最佳化目標建議？"
+    },
+    "isReadReplicaRequired": {
+      "label": "需要唯讀複本",
+      "description": "應用程式是否需要在目標平台上使用唯讀複本功能？"
+    },
+    "readReplicaCount": {
+      "label": "唯讀複本執行個體數量",
+      "description": "需要的唯讀複本執行個體數量 (1-100)。當不需要唯讀複本時停用並設為 0。"
+    },
+    "preferEnterpriseEdition": {
+      "label": "偏好 Enterprise Edition",
+      "description": "目標部署是否應使用 Enterprise Edition 等級的服務層？"
+    },
+    "minimalCutoverDowntimeRequired": {
+      "label": "需要最短切換停機時間",
+      "description": "遷移期間是否需要最短的切換停機時間？"
+    },
+    "preferGoldenGate": {
+      "label": "偏好 GoldenGate",
+      "description": "Oracle GoldenGate 是否為遷移的首選複寫方法？"
+    },
+    "requireMultiAZ": {
+      "label": "需要多可用區",
+      "description": "是否需要多可用區部署以實現高可用性？"
+    },
+    "targetAWSRegion": {
+      "label": "目標 AWS 區域",
+      "description": "資料庫將遷移到的 AWS 區域（例如 ap-southeast-2、us-east-1）。",
+      "notEnabled": "未為此帳戶啟用（選擇加入區域）",
+      "unknownRegion": "無法識別的區域"
+    },
+    "targetVpcCidr": {
+      "label": "目標 VPC CIDR",
+      "description": "產生的 IaC 所建立之目標 VPC 的 CIDR（例如 10.50.0.0/16）。資料遷移設定首次列出此資料庫時採用此範圍，除非其他遷移已為同一目標設定了範圍，此時採用其已部署的 VPC 保留的該範圍；之後請在那裡變更。留空時，MAT 會在那裡建議一個範圍。請選擇不與內部部署網路、MAT 的網路或將與此 VPC 連線的其他目標 VPC 重疊的範圍（請參閱產生的 README）。變更不需要重新評估。",
+      "invalid": "請輸入主機部分為 0 的私有 IPv4 網路 CIDR（/16 至 /21）（例如 10.50.0.0/16）。"
+    },
+    "environment": {
+      "label": "環境",
+      "description": "此資料庫部署在生產環境還是非生產環境？（選填）"
+    },
+    "tags": {
+      "label": "標籤",
+      "description": "以逗號分隔的分類標籤。標籤不會影響評估或重新評估。"
+    },
+    "included": {
+      "label": "已包含",
+      "description": "此資料庫是否包含在評估和 IaC 產生中。關閉以排除。"
+    },
+    "assessmentStatus": {
+      "label": "評估狀態",
+      "description": "遷移評估的目前狀態（例如成功、失敗）。"
+    },
+    "assessmentErrorCode": {
+      "label": "錯誤代碼",
+      "description": "識別評估失敗原因的機器可讀錯誤代碼（例如 VERSION_UPGRADE_COTS_VERSION_INCOMPATIBLE）。"
+    },
+    "assessmentStatusReason": {
+      "label": "評估狀態原因",
+      "description": "評估失敗原因的人類可讀說明。"
+    },
+    "assessmentEventTrail": {
+      "label": "評估事件軌跡",
+      "description": "評估過程中評估決策和事件的記錄。"
+    },
+    "recTargetPlatform": {
+      "label": "建議目標平台",
+      "description": "建議的 AWS 目標平台（例如 rds-li、rds-byol、rds-custom、ec2）。"
+    },
+    "recTargetVersion": {
+      "label": "建議目標版本",
+      "description": "建議的目標 Oracle 資料庫版本。"
+    },
+    "recIsUpgradeRequired": {
+      "label": "需要升級",
+      "description": "遷移是否需要版本升級。"
+    },
+    "recUpgradeNotes": {
+      "label": "升級備註",
+      "description": "關於版本升級建議的備註。"
+    },
+    "recEdition": {
+      "label": "建議版次",
+      "description": "建議的 Oracle 版次（enterprise-edition 或 standard-edition）。"
+    },
+    "recMigrationStrategy": {
+      "label": "遷移策略",
+      "description": "建議的遷移策略（例如 oracle-data-pump、xtts、oracle-data-pump-and-aws-dms）。"
+    },
+    "recInstanceType": {
+      "label": "建議執行個體類型",
+      "description": "評估建議的 AWS RDS 執行個體類型。"
+    },
+    "recReadReplicaInstanceType": {
+      "label": "唯讀複本執行個體類型",
+      "description": "為唯讀複本執行個體建議的執行個體類型 (衍生為主要執行個體系列的 xlarge 大小；可覆寫以指定特定類型)。"
+    },
+    "recReadReplicaCount": {
+      "label": "唯讀複本執行個體數量",
+      "description": "計入成本的唯讀複本執行個體數量 (覆寫以變更；不需要唯讀複本時為 0)。"
+    },
+    "recInstanceVcpu": {
+      "label": "建議執行個體 vCPU",
+      "description": "建議執行個體的 vCPU 數量。"
+    },
+    "recInstanceMemoryGib": {
+      "label": "建議執行個體記憶體 (GiB)",
+      "description": "建議執行個體的記憶體，以 GiB 為單位。"
+    },
+    "recPricingYearlyUSD": {
+      "label": "隨需年費 (USD)",
+      "description": "使用隨需定價的建議執行個體年度費用（美元）。"
+    },
+    "recPricingRi1yrFullUpfrontYearlyUSD": {
+      "label": "RI 1年全額預付年費 (USD)",
+      "description": "1年預留執行個體全額預付時的建議執行個體年度費用（美元）。"
+    },
+    "recPricingRi3yrFullUpfrontYearlyUSD": {
+      "label": "RI 3年全額預付年費 (USD)",
+      "description": "3年預留執行個體全額預付時的建議執行個體年度費用（美元）。"
+    },
+    "recPricingRi3yrPartialUpfrontYearlyUSD": {
+      "label": "RI 3年部分預付年費 (USD)",
+      "description": "3年預留執行個體部分預付時的建議執行個體年度費用（美元）。"
+    },
+    "recPricingRi3yrPartialUpfrontRecurringYearlyUSD": {
+      "label": "RI 3年部分預付每月支付年費 (USD)",
+      "description": "3年預留執行個體部分預付時每月支付的年度費用（美元），不含預付款項。"
+    },
+    "recPricingSavingsPlan1yrYearlyUSD": {
+      "label": "Savings Plan 1年年度費用 (USD)",
+      "description": "使用 1 年、無預付款的 RDS Database Savings Plan 時建議執行個體的年度費用（美元）。此 Savings Plan 僅折扣執行個體（運算）價格；儲存及個別計費的 SQL Server 授權會以隨需費率另行加計。僅對未搭售（unbundled）執行個體顯示（含授權的搭售執行個體不符合資格）。"
+    },
+    "recStorageYearlyUSD": {
+      "label": "儲存年費 (USD)",
+      "description": "包含佈建 IOPS 和輸送量費用的預估年度儲存費用（美元）。"
+    },
+    "recLicenseYearlyUSD": {
+      "label": "年度授權成本（USD）",
+      "description": "非綁定 SQL Server 執行個體（單獨計費的 Windows 作業系統和 SQL Server 授權）的預估年度授權成本（USD）。已包含在每個隨需 / RI / Savings Plan 年度總額中。"
+    },
+    "recUnbundledLicensing": {
+      "label": "非綁定授權",
+      "description": "推薦的 SQL Server 執行個體是否使用非綁定授權（SQL Server 和 Windows 作業系統授權按 vCPU 小時單獨計費，而非計入執行個體每小時費率）。"
+    },
+    "recSourceLaborYearlyUSD": {
+      "label": "來源年人力成本 (USD)",
+      "description": "由 DBC 多來源計算器估算，在目前來源平台上運行此資料庫的年度資料庫維運人力成本 (USD)。僅在 MAT 部署於 AWS 時可用。"
+    },
+    "recTargetLaborYearlyUSD": {
+      "label": "目標年人力成本 (USD)",
+      "description": "由 DBC 多來源計算器估算，運行建議 AWS 目標（最接近的 RDS 對應項）的年度資料庫維運人力成本 (USD)。僅在 MAT 部署於 AWS 時可用。"
+    },
+    "recStorageType": {
+      "label": "建議儲存類型",
+      "description": "建議的 EBS 儲存類型（gp3、gp2、io1 或 io2）。"
+    },
+    "recStorageSizeGB": {
+      "label": "建議儲存大小 (GB)",
+      "description": "建議的儲存大小（GB）。"
+    },
+    "recStorageIOPS": {
+      "label": "建議 IOPS",
+      "description": "儲存磁碟區的建議佈建 IOPS。"
+    },
+    "recStorageThroughputMiBps": {
+      "label": "建議輸送量 (MiB/s)",
+      "description": "儲存磁碟區的建議佈建輸送量（MiB/s）。"
+    },
+    "recStorageVolumeCount": {
+      "label": "建議磁碟區數量",
+      "description": "RDS 儲存磁碟區的數量。"
+    },
+    "recStoragePerVolumeGiB": {
+      "label": "建議每磁碟區大小 (GiB)",
+      "description": "使用多磁碟區配置時每磁碟區的儲存大小（GiB）。"
+    },
+    "recRequireMultiAZ": {
+      "label": "需要多可用區",
+      "description": "是否需要多可用區部署以實現高可用性。"
+    },
+    "sqlserver": {
+      "serverName": {
+        "label": "伺服器名稱",
+        "description": "SQL Server 執行個體的名稱。"
+      },
+      "currentEdition": {
+        "label": "目前版次",
+        "description": "SQL Server 目前版次（例如 Enterprise、Standard）。"
+      },
+      "currentVersion": {
+        "label": "目前版本號",
+        "description": "SQL Server 完整版本字串。"
+      },
+      "editionShort": {
+        "label": "版次簡稱",
+        "description": "SQL Server 版次簡稱（SE、EE、EX、DE）。"
+      },
+      "majorVersion": {
+        "label": "主要版本",
+        "description": "SQL Server 主版本號。"
+      },
+      "replication": {
+        "label": "複寫",
+        "description": "SQL Server 複寫是否已啟用。"
+      },
+      "heterogeneousLinkedServer": {
+        "label": "異質連結伺服器",
+        "description": "是否已設定異質連結伺服器。"
+      },
+      "databaseLogShipping": {
+        "label": "資料庫記錄傳送",
+        "description": "資料庫記錄傳送是否已啟用。"
+      },
+      "filestream": {
+        "label": "FILESTREAM",
+        "description": "FILESTREAM 功能是否已啟用。"
+      },
+      "resourceGovernor": {
+        "label": "資源管理員",
+        "description": "資源管理員是否已啟用。"
+      },
+      "serviceBrokerEndpoints": {
+        "label": "Service Broker 端點",
+        "description": "是否已設定 Service Broker 端點。"
+      },
+      "polyBase": {
+        "label": "PolyBase",
+        "description": "PolyBase 功能是否已啟用。"
+      },
+      "fileTable": {
+        "label": "File Table",
+        "description": "File Table 功能是否已啟用。"
+      },
+      "stretchDb": {
+        "label": "Stretch DB",
+        "description": "Stretch Database 功能是否已啟用。"
+      },
+      "clrEnabled": {
+        "label": "CLR 已啟用",
+        "description": "CLR 整合是否已啟用（僅支援 2016 版及更新版本）。"
+      },
+      "rAndMachineLearning": {
+        "label": "R 與機器學習",
+        "description": "R 和機器學習服務是否已啟用。"
+      },
+      "dataQualityServices": {
+        "label": "資料品質服務",
+        "description": "資料品質服務是否已啟用。"
+      },
+      "enterpriseLevelFeatureUsed": {
+        "label": "已使用企業版功能",
+        "description": "正在使用的企業級功能。"
+      },
+      "dbCount": {
+        "label": "資料庫數量",
+        "description": "此伺服器上的資料庫數量。"
+      },
+      "totalDbSizeGb": {
+        "label": "資料庫總大小 (GB)",
+        "description": "資料庫總大小，以 GB 為單位。"
+      },
+      "totalStorageGb": {
+        "label": "總儲存空間 (GB)",
+        "description": "總儲存空間，以 GB 為單位。"
+      },
+      "alwaysOnAgEnabled": {
+        "label": "Always On AG 已啟用",
+        "description": "Always On 可用性群組是否已啟用。"
+      },
+      "alwaysOnFciEnabled": {
+        "label": "Always On FCI 已啟用",
+        "description": "Always On 容錯移轉叢集執行個體是否已啟用。"
+      },
+      "serverRoleDesc": {
+        "label": "伺服器角色",
+        "description": "伺服器角色描述。"
+      },
+      "readOnlyReplica": {
+        "label": "唯讀複本",
+        "description": "是否已設定唯讀複本。"
+      },
+      "rdsCompatible": {
+        "label": "相容 RDS",
+        "description": "是否與 Amazon RDS 相容。"
+      },
+      "rdsCustomCompatible": {
+        "label": "相容 RDS Custom",
+        "description": "是否與 Amazon RDS Custom 相容。"
+      },
+      "ec2Compatible": {
+        "label": "相容 EC2",
+        "description": "是否與 Amazon EC2 相容。"
+      },
+      "logicalCpuCount": {
+        "label": "邏輯 CPU 數量",
+        "description": "邏輯 CPU 數量。"
+      },
+      "maxMemorySettingsGb": {
+        "label": "最大記憶體設定 (GB)",
+        "description": "最大記憶體設定，以 GB 為單位。"
+      },
+      "cpuPressureUtilization": {
+        "label": "CPU 壓力使用率 (%)",
+        "description": "CPU 壓力使用率百分比。"
+      },
+      "cpu95Percentile": {
+        "label": "CPU 第 95 百分位",
+        "description": "第 95 百分位的 CPU 使用率。"
+      },
+      "totalCpuUtilization": {
+        "label": "總 CPU 使用率 (%)",
+        "description": "總 CPU 使用率百分比。"
+      },
+      "serverMemoryUtilization": {
+        "label": "伺服器記憶體使用率 (%)",
+        "description": "伺服器記憶體使用率百分比。"
+      },
+      "maxTotalIops": {
+        "label": "最大總 IOPS",
+        "description": "最大總 IOPS。"
+      },
+      "maxThroughputMb": {
+        "label": "最大吞吐量 (MB)",
+        "description": "最大吞吐量，以 MB 為單位。"
+      },
+      "minTotalIops": {
+        "label": "最小總 IOPS",
+        "description": "最小總 IOPS。"
+      },
+      "avgTotalIops": {
+        "label": "平均總 IOPS",
+        "description": "平均總 IOPS。"
+      },
+      "avgThroughputMb": {
+        "label": "平均吞吐量 (MB)",
+        "description": "平均吞吐量，以 MB 為單位。"
+      },
+      "isCOTSApplication": {
+        "label": "COTS 應用程式",
+        "description": "這是否為商用現成 (COTS) 應用程式？"
+      },
+      "isCompatibleWithMinimumVersion": {
+        "label": "與最低版本相容",
+        "description": "應用程式是否與最低支援的 SQL Server 版本相容？"
+      },
+      "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+        "label": "COTS 與最低版本相容",
+        "description": "COTS 應用程式是否與最低支援版本相容？"
+      },
+      "osLevelAccessRequired": {
+        "label": "需要作業系統層級存取",
+        "description": "應用程式是否需要作業系統層級存取？"
+      },
+      "systemAccessRequired": {
+        "label": "需要系統層級存取",
+        "description": "是否需要系統層級存取 (sysadmin)？"
+      },
+      "softwareAssuranceAvailable": {
+        "label": "軟體保證可用",
+        "description": "此授權是否可使用 Microsoft 軟體保證？"
+      },
+      "isReadReplicaRequired": {
+        "label": "需要唯讀複本",
+        "description": "是否需要唯讀複本？"
+      },
+      "isRebuildingIndexesOnlineRequired": {
+        "label": "需要線上重建索引",
+        "description": "是否需要線上重建索引？"
+      },
+      "isUpgradeTo2019OrNewerPlanned": {
+        "label": "計劃升級至 2019 或更新版本",
+        "description": "是否計劃升級至 SQL Server 2019 或更新版本？"
+      },
+      "minimalCutoverDowntimeRequired": {
+        "label": "需要最短切換停機時間",
+        "description": "遷移期間是否需要最短的切換停機時間？"
+      },
+      "migrationDatabases": {
+        "label": "要移轉的資料庫",
+        "description": "此伺服器上要移轉的使用者資料庫。探索步驟會列出所有使用者資料庫；請移除不移轉的資料庫。名稱中包含逗號的資料庫會被排除：此清單無法容納它們，因此 MAT 無法移轉它們。每個資料庫都以此名稱備份與還原。"
+      }
+    }
+  },
+  "fieldGroups": {
+    "databaseIdentification": {
+      "title": "資料庫識別",
+      "description": "基本的資料庫和叢集識別資訊。"
+    },
+    "engineClusterConfig": {
+      "title": "引擎與叢集設定",
+      "description": "資料庫引擎詳情和叢集拓撲。"
+    },
+    "memoryStorage": {
+      "title": "記憶體與儲存空間",
+      "description": "記憶體配置與儲存空間指標。"
+    },
+    "databaseObjects": {
+      "title": "資料庫物件",
+      "description": "資料庫物件和結構的數量。"
+    },
+    "databaseFeatures": {
+      "title": "資料庫功能與元件",
+      "description": "功能使用狀況、連結、權限和 BI 元件。"
+    },
+    "clusterResourceMetrics": {
+      "title": "叢集資源指標",
+      "description": "叢集資源配置彙總。"
+    },
+    "clusterCpuMetrics": {
+      "title": "叢集 CPU 指標",
+      "description": "叢集層級的 vCPU 用量百分位。"
+    },
+    "clusterIopsMetrics": {
+      "title": "叢集 IOPS 指標",
+      "description": "叢集層級的每秒 I/O 操作次數百分位。"
+    },
+    "clusterThroughputMetrics": {
+      "title": "叢集吞吐量指標",
+      "description": "叢集層級的資料吞吐量百分位。"
+    },
+    "databaseCpuMetrics": {
+      "title": "資料庫 CPU 指標",
+      "description": "資料庫層級的 vCPU 用量百分位。"
+    },
+    "databaseIopsMetrics": {
+      "title": "資料庫 IOPS 指標",
+      "description": "資料庫層級的每秒 I/O 操作次數百分位。"
+    },
+    "databaseThroughputMetrics": {
+      "title": "資料庫吞吐量指標",
+      "description": "資料庫層級的資料吞吐量百分位。"
+    },
+    "databaseRedoRateMetrics": {
+      "title": "資料庫 Redo 速率指標",
+      "description": "Redo 日誌產生速率百分位。"
+    },
+    "questionnaire": {
+      "title": "問卷調查",
+      "description": "應用程式相容性和部署偏好問題。"
+    },
+    "assessmentRecommendation": {
+      "title": "評估與建議",
+      "description": "評估狀態和建議設定。"
+    },
+    "tags": {
+      "title": "標籤",
+      "description": "使用者定義的分類標籤。標籤不會影響評估或重新評估。"
+    },
+    "sqlserver": {
+      "serverIdentification": {
+        "title": "伺服器識別"
+      },
+      "engineInfo": {
+        "title": "引擎資訊"
+      },
+      "features": {
+        "title": "功能特性"
+      },
+      "databaseScope": {
+        "title": "資料庫範圍"
+      },
+      "availability": {
+        "title": "高可用性"
+      },
+      "compatibility": {
+        "title": "相容性"
+      },
+      "performance": {
+        "title": "效能指標"
+      }
+    }
+  }
+}

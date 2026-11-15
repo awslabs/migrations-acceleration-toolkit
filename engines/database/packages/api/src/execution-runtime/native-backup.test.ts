@@ -1,0 +1,288 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { describe, it, expect, vi } from 'vitest';
+import {
+  failureOf,
+  MIGRATION_ID,
+  sqlServer,
+  useFakeSqlServers,
+  type IFakeSqlServer,
+} from './sqlserver-fakes.test-support.js';
+import { rosterEntity } from './wave-roster-store.test-support.js';
+
+vi.mock(
+  '../sql-server-collector/sqlcmd-executor.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    runSqlInline: (await import('./sqlserver-fakes.test-support.js')).sqlcmd,
+  }),
+);
+
+import { loadFinalLogsOfRun } from './restore-finished.js';
+import { loadFullBackupRecords } from './full-backup-store.js';
+import { runFinalLogBackup, runFullBackup } from './native-backup.js';
+
+useFakeSqlServers();
+
+const sql1 = (settings: Parameters<typeof sqlServer>[1] = {}) =>
+  sqlServer('sql1', { databases: ['Sales', 'Hr'], ...settings });
+
+const fullBackup = ({ record }: IFakeSqlServer) =>
+  runFullBackup(MIGRATION_ID, record);
+const finalLogBackup = ({ record }: IFakeSqlServer) =>
+  runFinalLogBackup(MIGRATION_ID, record);
+
+describe('runFullBackup', () => {
+  it('starts the log backups, then backs up while the applications run and records each backup', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: {
+        Sales: { readOnly: false, sessions: 3 },
+        Hr: { logChainStarted: false },
+      },
+    });
+
+    const { databases, failure } = await fullBackup(server);
+
+    expect(failure).toBeUndefined();
+    expect(databases).toEqual([
+      { databaseName: 'Sales', outcome: 'backed-up' },
+      { databaseName: 'Hr', outcome: 'backed-up' },
+    ]);
+    expect(source.events).toEqual([
+      'create log backup job',
+      'back up Sales',
+      'back up Hr',
+    ]);
+    const { Sales } = await loadFullBackupRecords(MIGRATION_ID, 'sql1');
+    expect(Sales.finishedAt).toBe(`${new Date().toISOString().slice(0, 19)}Z`);
+    expect(Sales.files.map(({ name }) => name)).toEqual([
+      'Sales_1.bak',
+      'Sales_2.bak',
+      'Sales_3.bak',
+      'Sales_4.bak',
+    ]);
+  });
+
+  it('fails a database whose log something else backed up after the full backup', async () => {
+    const server = await sql1();
+    server.source({
+      logBackups: [
+        {
+          databaseName: 'Sales',
+          finishedAt: '2026-10-23T02:00:30',
+          userName: 'SQL1\\mat',
+          software: 'Microsoft SQL Server',
+          device:
+            'D:\\Backups\\Sales\\logs\\Sales_20261023020030000_42000000037600001.trn',
+        },
+        {
+          databaseName: 'Hr',
+          finishedAt: '2026-10-23T02:05:00',
+          userName: 'CORP\\svc-backup',
+          software: 'Veeam Backup & Replication',
+          device: '{8F1C-22}1',
+        },
+      ],
+    });
+
+    const failure = await failureOf(fullBackup(server));
+
+    expect(failure).toMatch(/^Hr: .*CORP\\svc-backup with Veeam/);
+    expect(failure).not.toContain('Sales:');
+  });
+
+  it('refuses before backing up anything when log shipping cannot work or the disk is too small', async () => {
+    const server = await sql1();
+    const source = server.source({
+      agent: 'Stopped',
+      databases: {
+        Sales: { recoveryModel: 'SIMPLE', usedGib: 40 },
+        Hr: {
+          usedGib: 30,
+          logGibLastDay: 5,
+          tde: true,
+          otherFullFolderFiles: ['old.bak'],
+        },
+      },
+      volumes: { 'D:\\': 1024, 'd:\\backups\\': 75 },
+    });
+
+    const failure = await failureOf(fullBackup(server));
+
+    for (const problem of [
+      'Agent is Stopped',
+      'Sales: It uses the SIMPLE recovery model',
+      'Hr: It is encrypted with TDE',
+      'old.bak',
+      'D:\\Backups\\Hr\\full',
+      'd:\\backups\\\\, which has 75.0 GiB free',
+      'need 80.0 GiB: 70.0 GiB for the full backups, and 10.0 GiB',
+    ]) {
+      expect(failure).toContain(problem);
+    }
+    expect(source.events).toEqual([]);
+  });
+
+  it('warns instead of refusing where it cannot be sure', async () => {
+    const server = await sqlServer('sql1', {
+      backupFolder: '/var/opt/mssql/backup',
+    });
+    server.source({
+      machineName: 'SQL2',
+      databases: { Sales: { logGibLastDay: null } },
+      volumes: { '/': 1 },
+    });
+
+    const { warnings } = await fullBackup(server);
+
+    expect(warnings).toEqual([
+      expect.stringMatching(
+        /free space for \/var\/opt\/mssql\/backup.* 1\.0 GiB/,
+      ),
+      expect.stringMatching(/no log backups of Sales/),
+      expect.stringMatching(/connects to SQL2, .* as sql1/),
+    ]);
+  });
+
+  it('reports each database that fails and still backs up the rest', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: { Sales: { backupError: 'Cannot open backup device.' } },
+    });
+
+    expect(await failureOf(fullBackup(server))).toContain(
+      'Sales: Msg 3201: Cannot open backup device.',
+    );
+    expect(source.events).toEqual([
+      'create log backup job',
+      'back up Sales',
+      'back up Hr',
+    ]);
+  });
+
+  it("waits for each full backup as long as its database's size needs, past 12 hours, and says when one ran out of that time", async () => {
+    const server = await sql1();
+    server.source({
+      databases: {
+        Sales: { usedGib: 1024, backupMinutes: 13 * 60 },
+        Hr: { backupMinutes: 120 },
+      },
+      volumes: { 'D:\\': 2048 },
+    });
+
+    const failure = await failureOf(fullBackup(server));
+
+    expect(failure).toMatch(/^Hr: .*full backup after 1\.0 hours.* 1\.0 GiB/);
+    expect(failure).not.toContain('Sales:');
+  });
+
+  it('backs up nothing when the log backup job cannot be created, and says what else it found', async () => {
+    const server = await sql1();
+    const source = server.source({
+      jobError: 'EXECUTE permission denied',
+      machineName: 'SQL2',
+    });
+
+    const failure = await failureOf(fullBackup(server));
+
+    expect(failure).toContain('Msg 229: EXECUTE permission denied');
+    expect(failure).toMatch(/Warning: .*connects to SQL2/);
+    expect(source.events).toEqual(['create log backup job']);
+  });
+});
+
+describe('runFinalLogBackup', () => {
+  it('waits for the applications to stop, keeping the log backup job until then', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: { Sales: { readOnly: false, sessions: 2 } },
+    });
+
+    expect(await failureOf(finalLogBackup(server))).toContain(
+      'Sales: It is not read-only, and 2 other session(s)',
+    );
+    expect(source.events).toEqual([]);
+  });
+
+  // A write once the final log has started may not be in it, and the
+  // restore would finish without it.
+  it('removes the log backup job, takes each final log backup, then fails a database written to since its started', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: {
+        Sales: { readOnly: false, writtenAfterFinalLog: '2026-10-26T03:00:02' },
+        Hr: { writtenAfterFinalLog: '2026-10-26T03:00:05' },
+      },
+    });
+
+    const failure = await failureOf(finalLogBackup(server));
+
+    expect(failure).toMatch(/Sales: .*2026-10-26T03:00:02Z/);
+    expect(failure).not.toContain('Hr:');
+    expect(source.events).toEqual([
+      'remove log backup job',
+      'final log of Sales',
+      'final log of Hr',
+      'check writes to Sales',
+    ]);
+  });
+
+  // Its commit would come after the final log backup, and the restore would
+  // roll it back.
+  it('takes no final log backup of a database while a transaction that wrote to it is open, naming its sessions', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: { Sales: { readOnly: false, openWriteSessions: [53, 61] } },
+    });
+
+    const failure = await failureOf(finalLogBackup(server));
+
+    expect(failure).toMatch(/Sales: .*53, 61/);
+    expect(failure).not.toContain('Hr:');
+    expect(source.events).toEqual(['remove log backup job', 'final log of Hr']);
+  });
+
+  it('records the file of each final log backup it took, which the restore ends at', async () => {
+    const server = await sql1();
+    server.source();
+
+    await finalLogBackup(server);
+
+    expect(
+      await loadFinalLogsOfRun(
+        MIGRATION_ID,
+        'sql1',
+        rosterEntity('sql1', { path: 'mat-backs-up' }),
+      ),
+    ).toEqual({
+      takenBy: 'mat',
+      records: {
+        Sales: {
+          databaseName: 'Sales',
+          fileName: 'Sales_20261026030000000_480_final.trn',
+        },
+        Hr: {
+          databaseName: 'Hr',
+          fileName: 'Hr_20261026030000000_480_final.trn',
+        },
+      },
+    });
+  });
+
+  // A final log of a busy database once took longer than the minute a
+  // query gets, and cancelling it failed the cutover.
+  it('gives each final log backup as long as a full backup', async () => {
+    const server = await sql1();
+    server.source({ databases: { Sales: { finalLogMinutes: 30 } } });
+
+    const { databases } = await finalLogBackup(server);
+
+    expect(databases).toEqual([
+      { databaseName: 'Sales', outcome: 'backed-up' },
+      { databaseName: 'Hr', outcome: 'backed-up' },
+    ]);
+  });
+});

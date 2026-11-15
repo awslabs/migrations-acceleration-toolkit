@@ -1,0 +1,64 @@
+import { AppRouter, appRouter } from './router.js';
+import {
+  CreateHTTPContextOptions,
+  createHTTPHandler,
+} from '@trpc/server/adapters/standalone';
+import {
+  CreateWSSContextFnOptions,
+  applyWSSHandler,
+} from '@trpc/server/adapters/ws';
+
+import { IMiddlewareContext } from './middleware/index.js';
+import { WebSocketServer } from 'ws';
+import cors from 'cors';
+import { createServer } from 'http';
+import { createMatRoutes } from './routes/mat.js';
+
+const PORT = parseInt(process.env.API_PORT || '3000');
+
+const createContext = (
+  opts: CreateHTTPContextOptions | CreateWSSContextFnOptions,
+): IMiddlewareContext => {
+  return {
+    logger: undefined,
+    metrics: undefined,
+    tracer: undefined,
+  } as IMiddlewareContext;
+};
+
+const matRoutes = createMatRoutes({
+  router: appRouter,
+  apiTitle: '<%= engineClassName %> Engine API',
+  apiVersion: '1.0.0',
+  basePath: '/api',
+  staticDir: process.env.STATIC_DIR,
+  workflowsDir: process.env.WORKFLOWS_DIR,
+});
+
+const handler = createHTTPHandler({
+  router: appRouter,
+  middleware: cors(),
+  createContext,
+  basePath: '/api/',
+});
+
+const server = createServer((req, res) => {
+  if (matRoutes.handleMatRoute(req, res)) {
+    return;
+  }
+  handler(req, res);
+});
+
+const wss = new WebSocketServer({
+  server,
+  path: '/wss',
+});
+applyWSSHandler<AppRouter>({
+  wss,
+  router: appRouter,
+  createContext,
+});
+
+server.listen(PORT);
+
+console.log(`TRPC server listening on port ${PORT}`);

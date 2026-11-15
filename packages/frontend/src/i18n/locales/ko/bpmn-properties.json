@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "속성",
+    "noElementSelected": "선택된 요소 없음",
+    "noElementDescription": "다이어그램에서 요소를 선택하여 속성을 확인하고 편집하세요",
+    "noElementShort": "선택된 요소 없음"
+  },
+  "tabs": {
+    "general": "일반",
+    "implementation": "구현",
+    "input": "입력",
+    "workflowReference": "워크플로우 참조",
+    "inputSchema": "입력 스키마",
+    "outputSchema": "출력 스키마",
+    "outputMapping": "출력 매핑",
+    "conditions": "조건",
+    "gateway": "게이트웨이"
+  },
+  "general": {
+    "elementId": "요소 ID",
+    "elementType": "요소 유형",
+    "name": "이름",
+    "nameDescription": "이 요소의 사람이 읽을 수 있는 이름",
+    "namePlaceholder": "요소 이름을 입력하세요",
+    "documentation": "문서",
+    "documentationDescription": "이 요소에 대한 추가 메모 또는 설명",
+    "documentationPlaceholder": "문서를 입력하세요"
+  },
+  "implementation": {
+    "title": "구현 설정",
+    "noElementDescription": "구현을 설정할 요소를 선택하세요",
+    "unsupportedType": "이 요소 유형은 구현 설정을 지원하지 않습니다. 구현을 설정하려면 Service Task, User Task, Send Task 또는 Receive Task를 선택하세요.",
+    "service": {
+      "label": "서비스",
+      "description": "이 태스크가 실행될 때 수행할 동기 서비스를 선택하세요",
+      "placeholder": "서비스를 선택하세요",
+      "empty": "사용 가능한 동기 서비스가 없습니다",
+      "loadError": "서비스 로드 실패: {{error}}"
+    },
+    "userTask": {
+      "label": "사용자 태스크",
+      "description": "수동 완료를 위한 사용자 태스크 유형을 선택하세요",
+      "placeholder": "사용자 태스크를 선택하세요",
+      "empty": "사용 가능한 사용자 태스크가 없습니다",
+      "loadError": "사용자 태스크 로드 실패: {{error}}"
+    },
+    "asyncService": {
+      "label": "비동기 서비스",
+      "description": "시작할 비동기 서비스를 선택하세요 (대응하는 Receive Task 필요)",
+      "placeholder": "비동기 서비스를 선택하세요",
+      "empty": "사용 가능한 비동기 서비스가 없습니다",
+      "loadError": "비동기 서비스 로드 실패: {{error}}",
+      "hint": "이 Send Task는 비동기 작업을 시작합니다. 결과를 대기하려면 대응하는 Receive Task를 추가하세요."
+    },
+    "receiveTask": {
+      "label": "대응하는 Send Task",
+      "description": "이 Receive Task가 대기할 Send Task를 선택하세요",
+      "placeholder": "Send Task를 선택하세요",
+      "empty": "사용 가능한 Send Task가 없습니다",
+      "notPredecessor": "선행 태스크가 아님",
+      "noSendTasks": "이 워크플로우에 Send Task가 없습니다. 이 Receive Task가 대기할 수 있는 비동기 작업을 만들려면 먼저 Send Task를 추가하세요.",
+      "hint": "이 Receive Task는 선택한 Send Task의 콜백을 대기합니다. 출력 데이터는 후속 태스크에서 자동으로 사용할 수 있습니다."
+    },
+    "serviceDetails": {
+      "loadingSchema": "스키마 로딩 중...",
+      "inputSchema": "입력 스키마",
+      "outputSchema": "출력 스키마",
+      "parameters": "{{count}}개의 매개변수",
+      "fields": "{{count}}개의 필드"
+    }
+  },
+  "conditions": {
+    "infoAlert": "이 흐름을 따를지 여부를 결정하는 JavaScript 표현식을 정의하세요. 표현식은 불리언 값을 반환해야 합니다. <code>data.*</code> 구문을 사용하여 워크플로우 데이터를 참조할 수 있습니다.",
+    "label": "조건 표현식",
+    "description": "JavaScript 표현식 (예: data.amount > 100)",
+    "placeholder": "JavaScript 표현식을 입력하세요...",
+    "examplesTitle": "표현식 예시:",
+    "exampleAmount": "금액이 100보다 큰지 확인",
+    "exampleStatus": "상태가 승인인지 확인",
+    "exampleTaskOutput": "태스크 출력 확인"
+  },
+  "gateway": {
+    "infoAlert": "다른 조건이 충족되지 않을 때 따를 기본 흐름을 선택하세요. 이는 배타적 게이트웨이에서 항상 하나 이상의 경로가 선택되도록 하는 데 유용합니다.",
+    "defaultFlow": "기본 흐름",
+    "defaultFlowDescription": "조건이 일치하지 않을 때 따를 흐름",
+    "defaultFlowPlaceholder": "기본 흐름을 선택하세요",
+    "none": "(없음)",
+    "noOutgoingFlows": "이 게이트웨이에는 나가는 흐름이 없습니다. 기본 흐름을 설정하려면 이 게이트웨이에서 시퀀스 흐름을 추가하세요."
+  },
+  "callActivity": {
+    "infoAlert": "이 CallActivity에서 호출할 워크플로우를 선택하세요. 호출된 워크플로우는 하위 프로세스로 실행되며 결과를 상위 워크플로우에 반환합니다.",
+    "workflow": "워크플로우",
+    "workflowDescription": "호출할 워크플로우를 선택하세요",
+    "workflowPlaceholder": "워크플로우를 선택하세요",
+    "loadingWorkflows": "워크플로우 로딩 중...",
+    "version": "버전",
+    "versionDescription": "호출할 워크플로우 버전을 선택하세요",
+    "versionPlaceholder": "버전을 선택하세요",
+    "loadingVersions": "버전 로딩 중...",
+    "latest": "최신",
+    "selectedTitle": "워크플로우 선택됨",
+    "selectedDescription": "이 CallActivity는 선택한 워크플로우를 하위 프로세스로 실행합니다.",
+    "selectedHint": "입력/출력 탭에서 입력 매핑을 설정하세요.",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "입력 설정",
+    "description": "이 태스크의 입력을 설정하세요",
+    "noElementDescription": "입력 매핑을 설정할 요소를 선택하세요",
+    "noImplementation": "먼저 구현 탭에서 구현을 선택하세요.",
+    "infoAlert": "각 입력 매개변수를 설정하세요. 직접 값을 입력하거나 이전 태스크의 출력 또는 데이터 변수에서 매핑할 수 있습니다.",
+    "loadingSchema": "스키마 로딩 중...",
+    "receiveTask": {
+      "title": "Receive Task 설정",
+      "description": "이 Receive Task는 Send Task: <strong>{{sendTaskName}}</strong>의 콜백을 대기하고 있습니다",
+      "outputStorage": "콜백이 수신되면 출력 데이터가 자동으로 다음 위치에 저장됩니다:",
+      "outputReference": "매핑 드롭다운을 사용하여 후속 태스크에서 이 출력을 참조할 수 있습니다."
+    },
+    "workflowInputs": "워크플로우 입력",
+    "dataVariables": "데이터 변수"
+  },
+  "taskOutputMapping": {
+    "title": "데이터 변수로의 출력 매핑",
+    "description": "반복 또는 후속 태스크에서 사용할 수 있도록 태스크 출력을 최상위 데이터 변수에 매핑하세요",
+    "noElementDescription": "출력 매핑을 설정할 요소를 선택하세요",
+    "noImplementation": "먼저 구현 탭에서 구현을 선택하세요.",
+    "noOutputSchema": "이 태스크에는 정의된 출력 스키마가 없습니다. 출력 매핑은 출력 스키마가 정의된 태스크에서만 사용할 수 있습니다.",
+    "infoAlert": "태스크 출력 필드를 최상위 데이터 키에 매핑하세요. 이를 통해 태스크의 출력이 이전 태스크의 입력으로 사용되는 변수를 덮어쓰는 반복 패턴을 구현할 수 있습니다. 예를 들어, <code>result</code>를 <code>x</code>에 매핑하면 이 태스크가 완료된 후 <code>data.x</code>에 <code>output.result</code>의 값이 저장됩니다.",
+    "outputField": "출력 필드",
+    "outputFieldPlaceholder": "출력 필드를 선택하세요",
+    "targetVariable": "대상 변수",
+    "targetPlaceholder": "예: x, counter, result",
+    "addMapping": "매핑 추가",
+    "removeMapping": "매핑 제거",
+    "noMappings": "설정된 출력 매핑이 없습니다",
+    "afterCompletes": "태스크 완료 후:"
+  },
+  "inputSchema": {
+    "noElementSelected": "선택된 요소 없음",
+    "infoAlert": "이 워크플로우의 입력 스키마를 정의하세요. 이 스키마는 워크플로우 마이그레이션을 시작할 때 제공해야 하는 데이터를 설명합니다.",
+    "schemaEditor": "스키마 편집기",
+    "saving": "저장 중...",
+    "saved": "저장됨",
+    "placeholder": "JSON Schema를 입력하세요...",
+    "exampleTitle": "스키마 예시"
+  },
+  "outputSchema": {
+    "noElementSelected": "선택된 요소 없음",
+    "infoAlert": "이 워크플로우의 출력 스키마를 정의하세요. 이 스키마는 워크플로우가 완료될 때 반환되는 데이터를 설명합니다.",
+    "schemaEditor": "스키마 편집기",
+    "saving": "저장 중...",
+    "saved": "저장됨",
+    "placeholder": "JSON Schema를 입력하세요...",
+    "exampleTitle": "스키마 예시"
+  },
+  "outputMapping": {
+    "title": "워크플로우 출력 매핑",
+    "description": "태스크 출력을 워크플로우 출력에 매핑하세요",
+    "noElementDescription": "워크플로우 출력 매핑을 설정하려면 End Event를 선택하세요",
+    "noOutputSchema": "먼저 출력 스키마 탭에서 워크플로우 출력 스키마를 정의하세요. 이를 통해 매핑할 수 있는 출력이 결정됩니다.",
+    "infoAlert": "각 워크플로우 출력 매개변수를 설정하세요. 직접 값을 입력하거나 태스크의 출력에서 매핑할 수 있습니다."
+  }
+}

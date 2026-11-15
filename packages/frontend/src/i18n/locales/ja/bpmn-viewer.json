@@ -1,0 +1,93 @@
+{
+  "panel": {
+    "title": "マイグレーション詳細",
+    "noElementSelected": "要素が選択されていません",
+    "noElementDescription": "ダイアグラム内の要素を選択してマイグレーション詳細を表示します"
+  },
+  "element": {
+    "elementId": "要素ID",
+    "type": "タイプ",
+    "unknown": "不明",
+    "migrationStatus": "マイグレーションステータス",
+    "notExecuted": "未実行",
+    "description": "説明"
+  },
+  "status": {
+    "completed": "完了",
+    "running": "実行中",
+    "waiting": "待機中",
+    "failed": "失敗",
+    "terminated": "中断"
+  },
+  "tabs": {
+    "details": "詳細",
+    "data": "データ"
+  },
+  "details": {
+    "taskName": "タスク名",
+    "status": "ステータス",
+    "viewTaskDetails": "タスク詳細を表示 →"
+  },
+  "condition": {
+    "title": "条件",
+    "expression": "式"
+  },
+  "serviceTask": {
+    "title": "サービスタスク設定",
+    "implementation": "実装",
+    "notConfigured": "未設定",
+    "inputMappings": "入力マッピング",
+    "outputMappings": "出力マッピング"
+  },
+  "userTask": {
+    "title": "ユーザータスク設定",
+    "inputMappings": "入力マッピング",
+    "outputMappings": "出力マッピング",
+    "noMappings": "マッピングが設定されていません"
+  },
+  "callActivity": {
+    "title": "CallActivity設定",
+    "calledWorkflow": "呼び出しワークフロー",
+    "notConfigured": "未設定",
+    "inputMappings": "入力マッピング",
+    "outputMappings": "出力マッピング",
+    "childExecution": "Child Execution",
+    "viewExecution": "View nested execution →",
+    "viewWorkflow": "View workflow definition →"
+  },
+  "timing": {
+    "title": "タイミング",
+    "started": "開始",
+    "ended": "終了",
+    "duration": "所要時間"
+  },
+  "error": {
+    "title": "エラー詳細",
+    "taskFailedGuidance": "この試行は失敗しました。上に表示された原因を解消したうえで、ワークフローが戻ったタスクからこのステップを再実行してください。失敗した試行は記録としてボードに残ります。対応待ちのタスクがない場合や、問題が解決しない場合は、エンジンの作成者にお問い合わせください。"
+  },
+  "data": {
+    "input": "入力",
+    "noInput": "入力データがありません",
+    "output": "出力",
+    "noOutput": "出力データがありません"
+  },
+  "loading": {
+    "diagram": "ダイアグラムを読み込み中...",
+    "editor": "エディターを読み込み中..."
+  },
+  "nodeTypes": {
+    "bpmn:StartEvent": "開始イベント",
+    "bpmn:EndEvent": "終了イベント",
+    "bpmn:ServiceTask": "サービスタスク",
+    "bpmn:UserTask": "ユーザータスク",
+    "bpmn:SendTask": "送信タスク",
+    "bpmn:ReceiveTask": "受信タスク",
+    "bpmn:CallActivity": "ネストされたワークフロー",
+    "bpmn:Task": "タスク",
+    "bpmn:ExclusiveGateway": "排他ゲートウェイ",
+    "bpmn:ParallelGateway": "並列ゲートウェイ",
+    "bpmn:InclusiveGateway": "包含ゲートウェイ",
+    "bpmn:SequenceFlow": "シーケンスフロー",
+    "bpmn:BoundaryEvent": "境界イベント"
+  }
+}

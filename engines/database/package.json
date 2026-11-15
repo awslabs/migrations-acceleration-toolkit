@@ -1,0 +1,50 @@
+{
+  "name": "@mat/engine-database",
+  "version": "1.0.0",
+  "description": "MAT Database Engine",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "preinstall": "node scripts/assert-package-manager.cjs npm",
+    "compile": "npm run compile --workspaces",
+    "bundle": "npm run bundle --workspaces",
+    "build": "npm run build --workspaces && npm run docker:build",
+    "dev:api": "npm run dev --workspace=packages/api",
+    "dev:mcp": "npm run dev --workspace=packages/mcp-server",
+    "dev:pilet": "npm run dev --workspace=packages/pilet",
+    "dev": "npm run dev:api & npm run dev:mcp & npm run dev:pilet",
+    "test": "npm run test --workspaces --if-present",
+    "test:e2e": "npm --prefix e2e run test:e2e",
+    "start:api": "npm run start --workspace=packages/api",
+    "start:mcp": "npm run start --workspace=packages/mcp-server",
+    "docker:build": "docker build -t mat-engines-database:latest . --platform linux/arm64",
+    "docker:run": "docker run -p 3000:3000 -p 3001:3001 -v $(pwd)/data:/data mat-engines-database:latest"
+  },
+  "dependencies": {
+    "ejs": "^4.0.1",
+    "prettier": "^3.8.1"
+  },
+  "devDependencies": {
+    "@types/ejs": "^3.1.5",
+    "vite-plugin-css-injected-by-js": "^4.0.1"
+  },
+  "overrides": {
+    "@babel/plugin-transform-modules-systemjs": "^7.29.7",
+    "@hono/node-server": "^1.19.14",
+    "brace-expansion@2": "^2.0.3",
+    "fast-uri": "^3.1.2",
+    "fast-xml-builder": "^1.2.0",
+    "fast-xml-parser@5": "^5.8.0",
+    "immutable@5": "^5.1.6",
+    "lodash": "^4.18.1",
+    "path-to-regexp@0.1": "^0.1.13",
+    "path-to-regexp@8": "^8.4.2",
+    "picomatch@4": "^4.0.4",
+    "postcss@8": "^8.5.10",
+    "qs@6": "^6.15.2",
+    "undici@7": "^7.27.2",
+    "ws@8": "^8.20.1"
+  }
+}

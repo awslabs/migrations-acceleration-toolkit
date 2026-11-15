@@ -1,0 +1,83 @@
+import { publicProcedure } from '../init.js';
+import { ensureTasksDir, getTaskFilePath } from '../utils/tasks-dir.js';
+import { TRPCError } from '@trpc/server';
+import { promises as fs } from 'fs';
+import { z } from 'zod';
+
+export const ComputeInputSchema = z.object({
+  input: z.object({
+    x: z.number().describe('First number'),
+    y: z.number().describe('Second number'),
+  }),
+  token: z.string().describe('Unique token identifying this task instance'),
+});
+
+export type IComputeInput = z.TypeOf<typeof ComputeInputSchema>;
+
+export const ComputeOutputSchema = z.object({
+  result: z.number().describe('The product of x and y'),
+});
+
+export type IComputeOutput = z.TypeOf<typeof ComputeOutputSchema>;
+
+export const GetComputeResultInputSchema = z.object({
+  token: z.string().describe('Unique token identifying the task instance'),
+});
+
+export type IGetComputeResultInput = z.TypeOf<
+  typeof GetComputeResultInputSchema
+>;
+
+export const ComputeTaskDataSchema = z.object({
+  input: z.object({
+    x: z.number(),
+    y: z.number(),
+  }),
+  output: z.object({
+    result: z.number(),
+  }),
+  completedAt: z.string(),
+});
+
+export type IComputeTaskData = z.TypeOf<typeof ComputeTaskDataSchema>;
+
+export const compute = publicProcedure
+  .input(ComputeInputSchema)
+  .output(ComputeOutputSchema)
+  .mutation(async (opts) => {
+    const { input, token } = opts.input;
+    const { x, y } = input;
+
+    const result = x * y;
+
+    await ensureTasksDir();
+
+    const taskData: IComputeTaskData = {
+      input: { x, y },
+      output: { result },
+      completedAt: new Date().toISOString(),
+    };
+
+    const filePath = getTaskFilePath('compute', token);
+    await fs.writeFile(filePath, JSON.stringify(taskData, null, 2), 'utf-8');
+
+    return { result };
+  });
+
+export const getComputeResult = publicProcedure
+  .input(GetComputeResultInputSchema)
+  .output(ComputeTaskDataSchema)
+  .query(async (opts) => {
+    const { token } = opts.input;
+    const filePath = getTaskFilePath('compute', token);
+
+    try {
+      const data = await fs.readFile(filePath, 'utf-8');
+      return JSON.parse(data) as IComputeTaskData;
+    } catch {
+      throw new TRPCError({
+        code: 'NOT_FOUND',
+        message: `Task result not found for token: ${token}`,
+      });
+    }
+  });

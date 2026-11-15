@@ -1,0 +1,921 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
+import * as ec2 from 'aws-cdk-lib/aws-ec2';
+import * as efs from 'aws-cdk-lib/aws-efs';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import * as logs from 'aws-cdk-lib/aws-logs';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+
+import { Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
+
+import { Construct } from 'constructs';
+import { DockerImage } from './docker-image.js';
+import { FargateService } from 'aws-cdk-lib/aws-ecs';
+import { IRole } from 'aws-cdk-lib/aws-iam';
+import { NagSuppressions } from 'cdk-nag';
+import { fileURLToPath } from 'url';
+import path from 'path';
+import { readFileSync } from 'fs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Load a user-data asset from src/user-data, substituting {{PLACEHOLDER}}
+ * tokens, and return commands that write it to `target` via a heredoc.
+ */
+function writeFileCommands(
+  asset: string,
+  target: string,
+  substitutions: Record<string, string> = {},
+): string[] {
+  let body = readFileSync(
+    path.join(__dirname, 'user-data', asset),
+    'utf-8',
+  ).trimEnd();
+  for (const [key, value] of Object.entries(substitutions)) {
+    body = body.replaceAll(`{{${key}}}`, value);
+  }
+  return [`cat <<'EOF' > ${target}`, ...body.split('\n'), `EOF`];
+}
+
+export interface ServiceImageInfo {
+  name: string;
+  dockerImage: DockerImage;
+}
+
+/**
+ * Where MAT state (/data) lives.
+ *
+ * - `ebs`: single-writer EBS volume (default). A deploy replaces the instance
+ *   in place, showing a maintenance page while the new instance provisions.
+ * - `efs`: shared file system. A deploy launches the replacement alongside the
+ *   outgoing instance and flips traffic with no downtime.
+ */
+export type DataStorageMode = 'ebs' | 'efs';
+
+// 10s polls while the EFS mount targets finish coming up on a fresh stack.
+const MOUNT_ATTEMPTS = 30;
+
+// 10s polls for the backend to serve its health check. Generous: the first
+// boot pulls four container images.
+const HEALTH_ATTEMPTS = 90;
+
+// How long the outgoing instance waits after deregistering from the ALB before
+// stopping the app, to let in-flight requests finish (EFS mode).
+const DRAIN_SECONDS = 30;
+
+// Listener rule priority for the maintenance page (EBS mode). Application
+// rules start at 10, so 1 always wins while a cutover is in progress.
+const MAINTENANCE_RULE_PRIORITY = 1;
+
+/** Which chat agent runtime runs next to the backend. */
+export type ChatAgentKind = 'kiro' | 'strands';
+
+export interface Ec2HostingProps {
+  serviceImages: Record<string, ServiceImageInfo>;
+  /**
+   * Chat agent image to run on the instance: `kiro` (kiro-cli, Kiro API key
+   * from Secrets Manager) or `strands` (Strands Agents on Amazon Bedrock using
+   * the instance role).
+   */
+  chatAgent: ChatAgentKind;
+  /**
+   * Bedrock model / inference-profile id for the `strands` chat agent and for
+   * the database engine's AI features (report prose, IaC agent), which run on
+   * it under either chat agent.
+   */
+  chatModel?: string;
+  vpc: ec2.IVpc;
+  albSecurityGroup: ec2.ISecurityGroup;
+  removalPolicy: RemovalPolicy;
+  instanceSize: ec2.InstanceSize;
+  instanceClass: ec2.InstanceClass;
+  dataStorage: DataStorageMode;
+  /** Size of the EBS data volume in gibibytes (EBS mode only) */
+  ebsVolumeSize: number;
+  awsRegion: string;
+  /** Cognito user pool the backend lists to build the role-assignment directory (O2) */
+  cognitoUserPoolId?: string;
+  /** Public base URL (e.g. https://mat.example.com) so the backend returns browser-ready engine URLs */
+  publicBaseUrl?: string;
+}
+
+export interface MatHosting {
+  serviceSecurityGroup: ec2.ISecurityGroup;
+  serviceRole: IRole;
+  service: autoscaling.AutoScalingGroup | FargateService;
+}
+
+export function createEc2Hosting(
+  scope: Construct,
+  props: Ec2HostingProps,
+): MatHosting {
+  const useEfs = props.dataStorage === 'efs';
+
+  // EBS mode: a single-writer volume pinned to one AZ.
+  const ebsVolume = useEfs
+    ? undefined
+    : new ec2.Volume(scope, 'mat-ebs-volume', {
+        availabilityZone: props.vpc.availabilityZones[0],
+        size: Size.gibibytes(props.ebsVolumeSize),
+        encrypted: true,
+        removalPolicy: props.removalPolicy,
+        volumeType: ec2.EbsDeviceVolumeType.PROVISIONED_IOPS_SSD_IO2,
+        volumeName: 'mat-volume',
+        enableMultiAttach: true,
+        iops: 3000,
+      });
+
+  // EFS mode: a shared file system that mounts on the outgoing and incoming
+  // instance at the same time, so a deploy needs no volume handover.
+  let dataFileSystem: efs.FileSystem | undefined;
+  if (useEfs) {
+    const dataFileSystemSecurityGroup = new ec2.SecurityGroup(
+      scope,
+      'mat-data-fs-security-group',
+      {
+        vpc: props.vpc,
+        allowAllOutbound: false,
+        description: 'Security group for the MAT data file system',
+      },
+    );
+
+    dataFileSystem = new efs.FileSystem(scope, 'mat-data-file-system', {
+      vpc: props.vpc,
+      encrypted: true,
+      removalPolicy: props.removalPolicy,
+      // Elastic throughput avoids the burst-credit exhaustion that a fixed
+      // provisioned rate risks under engine workloads.
+      throughputMode: efs.ThroughputMode.ELASTIC,
+      performanceMode: efs.PerformanceMode.GENERAL_PURPOSE,
+      securityGroup: dataFileSystemSecurityGroup,
+    });
+  }
+
+  const matLogGroupName = 'mat/mat';
+
+  // Create CloudWatch Logs log group
+  const matLogGroup = new logs.LogGroup(scope, 'mat-log-group', {
+    logGroupName: matLogGroupName,
+    retention: logs.RetentionDays.ONE_WEEK,
+    removalPolicy: props.removalPolicy,
+  });
+
+  const useStrandsAgent = props.chatAgent === 'strands';
+  // The chat agent image/container/log group follow the selected runtime so a
+  // deploy can switch between them without the two colliding on the host.
+  const chatAgentImageName = useStrandsAgent ? 'strands-agent' : 'kiro-agent';
+  const chatAgentContainerName = chatAgentImageName;
+  const kiroLogGroupName = `mat/${chatAgentImageName}`;
+
+  // Create CloudWatch Logs log group
+  const kiroLogGroup = new logs.LogGroup(
+    scope,
+    useStrandsAgent ? 'strands-log-group' : 'kiro-log-group',
+    {
+      logGroupName: kiroLogGroupName,
+      retention: logs.RetentionDays.ONE_WEEK,
+      removalPolicy: props.removalPolicy,
+    },
+  );
+
+  // Create Secrets Manager secret for Kiro CLI credentials
+  const kiroCredentialsSecret = new secretsmanager.Secret(
+    scope,
+    'kiro-credentials-secret',
+    {
+      secretName: 'mat/kiro-cli-credentials',
+      description: 'Kiro CLI API key',
+      removalPolicy: props.removalPolicy,
+    },
+  );
+
+  NagSuppressions.addStackSuppressions(kiroCredentialsSecret.stack, [
+    {
+      id: 'AwsSolutions-SMG4',
+      reason:
+        'The kiro credentials secret is manually managed therefore no automatic rotation is needed.',
+    },
+  ]);
+
+  const userData = ec2.UserData.forLinux();
+
+  // Extract ECR registry from repository URI
+  const matEcrRepositoryUri =
+    props.serviceImages['mat'].dockerImage.repository.repositoryUri;
+  const matEcrRegistry = matEcrRepositoryUri.split('/')[0];
+
+  const kiroEcrRepositoryUri =
+    props.serviceImages[chatAgentImageName].dockerImage.repository
+      .repositoryUri;
+  const kiroEcrRegistry = kiroEcrRepositoryUri.split('/')[0];
+
+  const dbEngineRepositoryUri =
+    props.serviceImages['database-engine'].dockerImage.repository.repositoryUri;
+  const dbEngineRegistry = dbEngineRepositoryUri.split('/')[0];
+
+  const coreEngineRepositoryUri =
+    props.serviceImages['core-engine'].dockerImage.repository.repositoryUri;
+  const coreEngineRegistry = coreEngineRepositoryUri.split('/')[0];
+
+  // Add UserData commands to install Docker and run container
+  // Include image hashes as comments so CloudFormation detects changes and triggers rolling update
+  const matImageHash = props.serviceImages['mat'].dockerImage.imageHash;
+  const kiroImageHash =
+    props.serviceImages[chatAgentImageName].dockerImage.imageHash;
+  const dbEngineImageHash =
+    props.serviceImages['database-engine'].dockerImage.imageHash;
+  const coreEngineImageHash =
+    props.serviceImages['core-engine'].dockerImage.imageHash;
+
+  // Mounting /data, branched by storage mode.
+  const mountDataCommands: string[] = useEfs
+    ? [
+        // Nothing to attach, format or hand over: EFS is reachable from every
+        // instance, so the incoming instance mounts it while the outgoing one
+        // is still serving.
+        'yum install -y amazon-efs-utils || echo "Warning: failed to install amazon-efs-utils"',
+        'mkdir -p /data',
+        // `iam` authenticates the mount with the instance role, which the file
+        // system policy requires; `tls` encrypts in transit (both via
+        // efs-utils stunnel); `_netdev` defers the mount until network is up.
+        `echo "${dataFileSystem!.fileSystemId}:/ /data efs _netdev,tls,iam,noresvport 0 0" >> /etc/fstab`,
+        'echo Mounting MAT data file system',
+        // Retry: the mount targets may still be coming up when a fresh stack
+        // boots its first instance.
+        `for i in $(seq 1 ${MOUNT_ATTEMPTS}); do`,
+        '  mountpoint -q /data && break',
+        '  mount /data && break',
+        `  echo "Waiting for data file system mount ($i/${MOUNT_ATTEMPTS})"`,
+        '  sleep 10',
+        'done',
+        // Fail loudly rather than letting the app start against a local
+        // directory and silently write state no other instance can see.
+        'mountpoint -q /data || { echo "Failed to mount MAT data file system"; exit 1; }',
+        'echo MAT data file system mounted.',
+      ]
+    : [
+        // Wait for data volume to be released by the previous instance, then
+        // attach it. The rolling update terminates the old instance first, so
+        // the volume is free by the time this runs.
+        `aws ec2 wait volume-available --volume-ids ${ebsVolume!.volumeId}`,
+        `aws ec2 attach-volume --volume-id ${ebsVolume!.volumeId} --instance-id $INSTANCE_ID --device /dev/xvdf`,
+        'while [ ! -e /dev/xvdf ]; do sleep 1; done',
+        // Format volume if it doesn't have a filesystem
+        'if ! blkid /dev/xvdf; then mkfs -t ext4 /dev/xvdf; fi',
+        'mkdir -p /data',
+        'echo Mounting MAT Data Volume',
+        'if ! mountpoint -q /data; then mount /dev/xvdf /data; fi',
+        'grep -q "^/dev/xvdf /data " /etc/fstab || echo "/dev/xvdf /data ext4 defaults,nofail 0 2" >> /etc/fstab',
+        'echo MAT Data Volume mounted.',
+      ];
+
+  // Discover the HTTPS listener of the ALB this instance serves. Runs at boot
+  // (network guaranteed up, target groups attached) and persists the result so
+  // the shutdown-time maintenance hook needs no network-dependent discovery.
+  const discoverListenerCommands = [
+    `mkdir -p /etc/mat`,
+    `ASG_NAME=$(aws autoscaling describe-auto-scaling-instances --instance-ids $INSTANCE_ID --region ${props.awsRegion} --query 'AutoScalingInstances[0].AutoScalingGroupName' --output text 2>/dev/null || echo None)`,
+    `TG_ARN=$(aws autoscaling describe-load-balancer-target-groups --auto-scaling-group-name "$ASG_NAME" --region ${props.awsRegion} --query 'LoadBalancerTargetGroups[0].LoadBalancerTargetGroupARN' --output text 2>/dev/null || echo None)`,
+    `LB_ARN=$(aws elbv2 describe-target-groups --target-group-arns "$TG_ARN" --region ${props.awsRegion} --query 'TargetGroups[0].LoadBalancerArns[0]' --output text 2>/dev/null || echo None)`,
+    `LISTENER_ARN=$(aws elbv2 describe-listeners --load-balancer-arn "$LB_ARN" --region ${props.awsRegion} --query 'Listeners[?Port==\`443\`]|[0].ListenerArn' --output text 2>/dev/null || echo None)`,
+    `echo "$LISTENER_ARN" > /etc/mat/https-listener-arn`,
+    `echo "Discovered HTTPS listener: $LISTENER_ARN"`,
+  ];
+
+  // EBS mode: a deploy has a real cutover window, so serve a maintenance page
+  // from the ALB instead of 502s. The outgoing instance raises the page on
+  // shutdown; the incoming one removes it once the backend is healthy.
+  // Assets live in src/user-data; the page HTML must stay within the ALB's
+  // 1024-byte fixed-response cap.
+  const maintenanceSubstitutions = {
+    REGION: props.awsRegion,
+    PRIORITY: String(MAINTENANCE_RULE_PRIORITY),
+  };
+  const maintenanceCommands: string[] = useEfs
+    ? []
+    : [
+        `cat <<'EOF' > /etc/mat-maintenance-action.json`,
+        JSON.stringify([
+          {
+            Type: 'fixed-response',
+            FixedResponseConfig: {
+              StatusCode: '503',
+              ContentType: 'text/html',
+              MessageBody: readFileSync(
+                path.join(__dirname, 'user-data', 'maintenance-page.html'),
+                'utf-8',
+              ).trimEnd(),
+            },
+          },
+        ]),
+        `EOF`,
+        `cat <<'EOF' > /etc/mat-maintenance-conditions.json`,
+        `[{"Field":"path-pattern","PathPatternConfig":{"Values":["/*"]}}]`,
+        `EOF`,
+        ...writeFileCommands(
+          'mat-maintenance-on.sh',
+          '/usr/local/bin/mat-maintenance-on.sh',
+          maintenanceSubstitutions,
+        ),
+        `chmod +x /usr/local/bin/mat-maintenance-on.sh`,
+        ...writeFileCommands(
+          'mat-maintenance-off.sh',
+          '/usr/local/bin/mat-maintenance-off.sh',
+          maintenanceSubstitutions,
+        ),
+        `chmod +x /usr/local/bin/mat-maintenance-off.sh`,
+        // Raise the page when this instance shuts down (the start of the
+        // cutover window). The incoming instance removes it once healthy.
+        ...writeFileCommands(
+          'mat-maintenance.service',
+          '/etc/systemd/system/mat-maintenance.service',
+        ),
+        'systemctl enable --now mat-maintenance',
+      ];
+
+  // EFS mode: stop writing to the shared file system before this instance goes
+  // away — leave the load balancer, drain, then stop the app so SQLite
+  // checkpoints its WAL and closes cleanly.
+  const drainCommands: string[] = useEfs
+    ? [
+        ...writeFileCommands('mat-drain.sh', '/usr/local/bin/mat-drain.sh', {
+          CHAT_AGENT_CONTAINER: chatAgentContainerName,
+          REGION: props.awsRegion,
+          DRAIN_SECONDS: String(DRAIN_SECONDS),
+        }),
+        `chmod +x /usr/local/bin/mat-drain.sh`,
+        ...writeFileCommands(
+          'mat-drain.service',
+          '/etc/systemd/system/mat-drain.service',
+        ),
+        'systemctl enable --now mat-drain',
+      ]
+    : [];
+
+  // Wait for the backend to serve its health check. EFS mode fails the deploy
+  // (CloudFormation rolls back with the old instance still serving); EBS mode
+  // only warns, since there is no signal and the old instance is already gone.
+  const healthWaitCommands: string[] = [
+    `echo "Waiting for MAT backend to become healthy"`,
+    `HEALTHY=0`,
+    `for i in $(seq 1 ${HEALTH_ATTEMPTS}); do`,
+    `  curl -fsS http://localhost:2022/api/healthcheck >/dev/null 2>&1 && { HEALTHY=1; echo "MAT backend healthy"; break; }`,
+    `  echo "Waiting for MAT backend health ($i/${HEALTH_ATTEMPTS})"`,
+    `  sleep 10`,
+    `done`,
+    ...(useEfs
+      ? [
+          `[ "$HEALTHY" = "1" ] || { echo "MAT backend did not become healthy"; exit 1; }`,
+        ]
+      : [
+          `[ "$HEALTHY" = "1" ] || echo "Warning: MAT backend did not become healthy in time"`,
+          // Remove the maintenance page either way: an unhealthy app behind
+          // the ALB is still more diagnosable than a stuck maintenance page.
+          `/bin/bash /usr/local/bin/mat-maintenance-off.sh`,
+        ]),
+  ];
+
+  userData.addCommands(
+    '#!/bin/bash',
+    'set -e',
+    '',
+    `# Image hashes (triggers rolling update when images change)`,
+    `# mat: ${matImageHash}`,
+    `# chat-agent (${chatAgentImageName}): ${kiroImageHash}`,
+    `# database-engine: ${dbEngineImageHash}`,
+    `# core-engine: ${coreEngineImageHash}`,
+    '',
+    '# Install Docker',
+    // Amazon Linux 2023 runs its own dnf activity at boot (makecache/update
+    // timers). Running yum immediately races with it: our transaction can wait
+    // on the system dnf lock while the boot process clears /var/cache/dnf out
+    // from under us, leaving the install to fail with "[Errno 2] No such file"
+    // and Docker never installed. Wait for the lock to clear, then retry the
+    // install (cleaning the cache between attempts) to recover from the race.
+    '# Wait for any boot-time dnf/rpm activity to release its lock',
+    'for i in $(seq 1 60); do',
+    '  fuser /var/lib/rpm/.rpm.lock /var/cache/dnf/*.lock >/dev/null 2>&1 || break',
+    '  echo "Waiting for dnf/rpm lock to clear ($i)"',
+    '  sleep 5',
+    'done',
+    'yum update -y || true',
+    '# Retry the Docker install to ride out the boot-time dnf cache race',
+    'for i in $(seq 1 5); do',
+    '  yum install -y docker && break',
+    '  echo "docker install attempt $i failed; cleaning cache and retrying"',
+    '  yum clean all',
+    '  sleep 15',
+    'done',
+    // cfn-signal is not present on Amazon Linux 2023 by default; the EFS-mode
+    // rolling update waits on its signal.
+    ...(useEfs
+      ? [
+          'yum install -y aws-cfn-bootstrap || echo "Warning: failed to install aws-cfn-bootstrap"',
+        ]
+      : []),
+    'systemctl enable --now docker || true',
+    '# Fail loudly here if Docker is not running, instead of hitting a',
+    '# misleading downstream error once the script keeps going.',
+    'systemctl is-active --quiet docker || { echo "docker failed to start"; exit 1; }',
+    '',
+    '# Pre-create mat-network so both backend and the chat agent can join at launch',
+    'docker network create mat-network || true',
+    '',
+    `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${dbEngineRegistry}`,
+    `docker pull ${dbEngineRepositoryUri}:latest  || echo "Warning: failed to pre-pull database engine image"`,
+    // Pre-pull the core engine image so ensureCoreEngineRegistered can start
+    // the container immediately on backend boot (no registry round-trip from
+    // inside the mat container).
+    ...(coreEngineRegistry === dbEngineRegistry
+      ? []
+      : [
+          `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${coreEngineRegistry}`,
+        ]),
+    `docker pull ${coreEngineRepositoryUri}:latest  || echo "Warning: failed to pre-pull core engine image"`,
+    // Create script to run backend
+    `cat <<'EOF' > /usr/local/bin/mat-backend.sh`,
+    `#!/usr/bin/env bash`,
+    `echo "MAT backend starts"`,
+    `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
+    `INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)`,
+    `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${matEcrRegistry}`,
+    `docker pull ${matEcrRepositoryUri}:latest`,
+
+    `while true; do`,
+    `    docker container rm -f mat-backend`,
+
+    `    # Fetch API key from Secrets Manager`,
+    `    KIRO_API_KEY=$(aws secretsmanager get-secret-value --secret-id ${kiroCredentialsSecret.secretArn} --query SecretString --output text --region ${props.awsRegion} 2>/dev/null || echo "")`,
+
+    `    docker run -d --name mat-backend -p 2022:2022 -p 4200:4200 -p 8000:8000 --log-driver=awslogs --log-opt awslogs-region=${props.awsRegion} \\`,
+    `    --log-opt awslogs-group=${matLogGroupName} --log-opt awslogs-create-group=true \\`,
+    `    --add-host=host.docker.internal:host-gateway \\`,
+    `    -v /var/run/docker.sock:/var/run/docker.sock \\`,
+    `    -v /data:/data \\`,
+    `    -e AWS_DEPLOYMENT=1 \\`,
+    `    -e AWS_REGION=${props.awsRegion} \\`,
+    `    -e MAT_DOCKER_HOST=host.docker.internal \\`,
+    `    -e MAT_VPC_CIDR=${props.vpc.vpcCidrBlock} \\`,
+    `    -e USE_TRAEFIK=1 \\`,
+    `    -e MAT_SERVICE_TOKEN=$(cat /data/service-token) \\`,
+    ...(props.cognitoUserPoolId
+      ? [`    -e COGNITO_USER_POOL_ID=${props.cognitoUserPoolId} \\`]
+      : []),
+    ...(props.publicBaseUrl
+      ? [`    -e PUBLIC_BASE_URL=${props.publicBaseUrl} \\`]
+      : []),
+    `    -e KIRO_CREDENTIALS_SECRET_ARN=${kiroCredentialsSecret.secretArn} \\`,
+    `    -e MAT_CORE_ENGINE_IMAGE=${coreEngineRepositoryUri}:latest \\`,
+    // Engines this deploy ships. Each deploy re-pushes `:latest` to the build
+    // it bundles, so the backend repoints these engines at that alias on
+    // startup — otherwise the build-specific tag captured when the engine was
+    // first registered persists on the /data volume across every later deploy.
+    `    -e MAT_MANAGED_ENGINE_IMAGES=${dbEngineRepositoryUri}:latest,${coreEngineRepositoryUri}:latest \\`,
+    // Forwarded by the backend to every engine container: the database engine
+    // runs its report prose and IaC agent on this Bedrock model.
+    ...(props.chatModel ? [`    -e MAT_CHAT_MODEL=${props.chatModel} \\`] : []),
+    `    \${KIRO_API_KEY:+-e KIRO_API_KEY=$KIRO_API_KEY} \\`,
+    `    ${matEcrRepositoryUri}:latest `,
+
+    `    EXIT_CODE=$(docker container wait mat-backend)`,
+    `    echo "MAT backend container exited with code $EXIT_CODE"`,
+    `    if [[ $EXIT_CODE == 255 ]]; then`,
+    `        echo "Updating MAT backend container images"`,
+    `        aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${matEcrRegistry}`,
+    `        docker pull ${matEcrRepositoryUri}:latest`,
+    `        echo "MAT backend container restarts"`,
+    `    fi`,
+    `    if [[ $EXIT_CODE == 254 ]]; then`,
+    `        echo "MAT instance respawned"`,
+    `        aws ec2 terminate-instances --instance-ids $INSTANCE_ID`,
+    `        exit 254`,
+    `    fi`,
+    `    if [[ $EXIT_CODE == 0 ]]; then`,
+    `        echo "MAT backend container exit"`,
+    `        exit 0`,
+    `    fi`,
+    `done`,
+    `EOF`,
+    `chmod +x /usr/local/bin/mat-backend.sh`,
+
+    // Create script to run chat agent
+    `cat <<'EOF' > /usr/local/bin/mat-chat-agent.sh`,
+    `#!/usr/bin/env bash`,
+    `echo "MAT chat-agent starts"`,
+    `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
+    `INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)`,
+    `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${kiroEcrRegistry}`,
+    `docker pull ${kiroEcrRepositoryUri}:latest`,
+
+    `while true; do`,
+    `    docker container rm -f ${chatAgentContainerName}`,
+
+    ...(useStrandsAgent
+      ? []
+      : [
+          `    # Fetch API key from Secrets Manager`,
+          `    KIRO_API_KEY=$(aws secretsmanager get-secret-value --secret-id ${kiroCredentialsSecret.secretArn} --query SecretString --output text --region ${props.awsRegion} 2>/dev/null || echo "")`,
+        ]),
+
+    `    docker run -d --name ${chatAgentContainerName} -p 8080:8080 -p 8088:8088 --network mat-network --log-driver=awslogs --log-opt awslogs-region=${props.awsRegion} \\`,
+    `    --add-host=host.docker.internal:host-gateway \\`,
+    `    --log-opt awslogs-group=${kiroLogGroupName} --log-opt awslogs-create-group=true \\`,
+    `    -e AWS_DEPLOYMENT=1 \\`,
+    `    -e AWS_REGION=${props.awsRegion} \\`,
+    `    -e MAT_DOCKER_HOST=host.docker.internal \\`,
+    `    -e MAT_TRAEFIK_HOST=mat-traefik \\`,
+    `    -e MAT_SERVICE_TOKEN=$(cat /data/service-token) \\`,
+    // The Strands agent talks to Bedrock with the instance role (no API key);
+    // the kiro agent needs the Kiro API key from Secrets Manager.
+    ...(useStrandsAgent
+      ? props.chatModel
+        ? [`    -e MAT_CHAT_MODEL=${props.chatModel} \\`]
+        : []
+      : [`    \${KIRO_API_KEY:+-e KIRO_API_KEY=$KIRO_API_KEY} \\`]),
+    `    ${kiroEcrRepositoryUri}:latest `,
+
+    `    EXIT_CODE=$(docker container wait ${chatAgentContainerName})`,
+    `    echo "MAT chat-agent container exited with code $EXIT_CODE"`,
+    `    if [[ $EXIT_CODE == 255 ]]; then`,
+    `        echo "Updating MAT chat-agent container images"`,
+    `        aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${kiroEcrRegistry}`,
+    `        docker pull ${kiroEcrRepositoryUri}:latest`,
+    `        echo "MAT chat-agent container restarts"`,
+    `    fi`,
+    `    if [[ $EXIT_CODE == 0 ]]; then`,
+    `        echo "MAT containers exit"`,
+    `        exit 0`,
+    `    fi`,
+    `done`,
+    `EOF`,
+    `chmod +x /usr/local/bin/mat-chat-agent.sh`,
+
+    // setup mat backend as systemd service
+    `cat <<'EOF' > /etc/systemd/system/mat-backend.service`,
+    `[Unit]`,
+    `  Description=MAT Backend Service`,
+    `  After=docker.service`,
+    `  StartLimitIntervalSec=0`,
+    `[Service]`,
+    `  Type=simple`,
+    `  Restart=always`,
+    `  RestartSec=1`,
+    `  User=root`,
+    `  ExecStart=/bin/bash /usr/local/bin/mat-backend.sh`,
+    `[Install]`,
+    `  WantedBy=multi-user.target`,
+    `EOF`,
+    'systemctl enable mat-backend',
+
+    // setup mat chat agent as systemd service
+    `cat <<'EOF' > /etc/systemd/system/mat-chat-agent.service`,
+    `[Unit]`,
+    `  Description=MAT Chat Agent Service`,
+    `  After=mat-backend.service`,
+    `  StartLimitIntervalSec=0`,
+    `[Service]`,
+    `  Type=simple`,
+    `  Restart=always`,
+    `  RestartSec=1`,
+    `  User=root`,
+    `  ExecStart=/bin/bash /usr/local/bin/mat-chat-agent.sh`,
+    `[Install]`,
+    `  WantedBy=multi-user.target`,
+    `EOF`,
+    'systemctl enable mat-chat-agent',
+
+    `echo Completed setting up MAT services.`,
+
+    // Populate instance ID into ENV
+    'TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")',
+    'INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)',
+
+    ...mountDataCommands,
+
+    // The shared secret the internal callers (MCP server, kiro-agent) present to
+    // the backend in place of a Cognito identity. It lives on /data so it
+    // survives an instance replacement, and it is written only after /data is
+    // mounted — writing earlier would put it on the root volume, where the mount
+    // would then hide it. The backend reads it from its /data mount; the
+    // kiro-agent container has no such mount, so its copy is passed in as
+    // MAT_SERVICE_TOKEN by the run scripts above (expanded when they run, since
+    // their heredocs are quoted).
+    'if [[ ! -s /data/service-token ]]; then',
+    '    (umask 177 && openssl rand -hex 32 > /data/service-token)',
+    'fi',
+
+    // Persist the HTTPS listener ARN while the network is definitely up, for
+    // the shutdown-time maintenance hook.
+    ...(useEfs ? [] : discoverListenerCommands),
+    ...maintenanceCommands,
+    ...drainCommands,
+
+    // Run backend
+    `echo Starting MAT Backend`,
+    `systemctl start mat-backend`,
+
+    // Run chat-agent
+    `echo Starting MAT Chat Agent`,
+    `systemctl start mat-chat-agent`,
+
+    ...healthWaitCommands,
+  );
+
+  const instanceSecurityGroup = new ec2.SecurityGroup(
+    scope,
+    'mat-instance-security-group',
+    {
+      vpc: props.vpc,
+      allowAllOutbound: true,
+      description: 'Security group for EC2 instance',
+    },
+  );
+
+  instanceSecurityGroup.addIngressRule(
+    props.albSecurityGroup,
+    ec2.Port.tcp(2022),
+    'Allow backend API traffic from ALB',
+  );
+
+  instanceSecurityGroup.addIngressRule(
+    props.albSecurityGroup,
+    ec2.Port.tcp(4200),
+    'Allow frontend traffic from ALB',
+  );
+
+  instanceSecurityGroup.addIngressRule(
+    props.albSecurityGroup,
+    ec2.Port.tcp(8888),
+    'Allow Traefik API/pilet traffic from ALB',
+  );
+
+  const asg = new autoscaling.AutoScalingGroup(scope, 'mat-asg', {
+    vpc: props.vpc,
+    // EBS is AZ-bound, so its instances pin to the volume's AZ. EFS has a
+    // mount target in every AZ, so replacements launch wherever there is
+    // capacity.
+    vpcSubnets: useEfs
+      ? { subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }
+      : {
+          subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS,
+          availabilityZones: [props.vpc.availabilityZones[0]],
+        },
+    instanceType: ec2.InstanceType.of(props.instanceClass, props.instanceSize),
+    machineImage: ec2.MachineImage.latestAmazonLinux2023({
+      cpuType: ec2.AmazonLinuxCpuType.ARM_64,
+    }),
+    securityGroup: instanceSecurityGroup,
+    userData: userData,
+    minCapacity: 1,
+    // EFS: headroom for the replacement to run alongside the outgoing instance
+    // during a rolling update, pinned back to 1 in steady state (SQLite's WAL
+    // index is per-host, so a second writer exists only transiently).
+    // EBS: the single-writer volume permits exactly one instance.
+    maxCapacity: useEfs ? 2 : 1,
+    ...(useEfs ? { desiredCapacity: 1 } : {}),
+    requireImdsv2: true,
+    healthChecks: autoscaling.HealthChecks.withAdditionalChecks({
+      gracePeriod: Duration.minutes(10),
+      additionalTypes: [autoscaling.AdditionalHealthCheckType.ELB],
+    }),
+    // EFS: hold the deploy until the replacement reports its backend healthy,
+    // and keep the outgoing instance in service until then (zero-downtime).
+    // EBS: replace in place; the maintenance page covers the cutover window.
+    ...(useEfs
+      ? {
+          signals: autoscaling.Signals.waitForAll({
+            timeout: Duration.minutes(30),
+          }),
+          updatePolicy: autoscaling.UpdatePolicy.rollingUpdate({
+            maxBatchSize: 1,
+            minInstancesInService: 1,
+            minSuccessPercentage: 100,
+            waitOnResourceSignals: true,
+            pauseTime: Duration.minutes(30),
+          }),
+        }
+      : {
+          updatePolicy: autoscaling.UpdatePolicy.rollingUpdate({
+            maxBatchSize: 1,
+            pauseTime: Duration.minutes(10),
+          }),
+        }),
+    blockDevices: [
+      {
+        deviceName: '/dev/xvda',
+        volume: autoscaling.BlockDeviceVolume.ebs(100, {
+          encrypted: true,
+          volumeType: autoscaling.EbsDeviceVolumeType.GP3,
+        }),
+      },
+    ],
+  });
+
+  if (useEfs) {
+    // Report the outcome of user data back to CloudFormation. The rolling
+    // update waits on this signal, so without it a deploy would stall until
+    // timeout.
+    userData.addSignalOnExitCommand(asg);
+  }
+
+  // Increase IMDSv2 hop limit to 2 so Docker containers can reach instance metadata
+  const launchTemplate = asg.node.tryFindChild(
+    'LaunchTemplate',
+  ) as ec2.LaunchTemplate;
+  if (launchTemplate) {
+    const cfnLaunchTemplate = launchTemplate.node
+      .defaultChild as ec2.CfnLaunchTemplate;
+    cfnLaunchTemplate.addPropertyOverride(
+      'LaunchTemplateData.MetadataOptions.HttpPutResponseHopLimit',
+      2,
+    );
+  }
+
+  if (useEfs && dataFileSystem) {
+    // Let the instances reach the file system over NFS, and mount it with IAM.
+    dataFileSystem.connections.allowDefaultPortFrom(
+      instanceSecurityGroup,
+      'Allow NFS from MAT instances',
+    );
+    dataFileSystem.grantRootAccess(asg.role);
+    // grantRootAccess omits ClientMount from the file system policy, which an
+    // `iam` mount requires, so add it to the resource policy explicitly. No
+    // `resources`: in a file system policy the statement applies to the file
+    // system itself (matching the statements grantRootAccess generates).
+    dataFileSystem.addToResourcePolicy(
+      new iam.PolicyStatement({
+        effect: iam.Effect.ALLOW,
+        principals: [new iam.ArnPrincipal(asg.role.roleArn)],
+        actions: ['elasticfilesystem:ClientMount'],
+        conditions: {
+          Bool: { 'elasticfilesystem:AccessedViaMountTarget': 'true' },
+        },
+      }),
+    );
+  }
+
+  if (ebsVolume) {
+    ebsVolume.grantAttachVolume(asg);
+  }
+
+  // Discover this instance's ASG, target groups and listener when draining
+  // (EFS) or toggling the maintenance page (EBS). Describe calls do not
+  // support resource-level permissions. The mutating grants (DeregisterTargets
+  // and the maintenance rule) are scoped in createTargetGroups, where the
+  // actual resources exist.
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+        'autoscaling:DescribeAutoScalingInstances',
+        'autoscaling:DescribeLoadBalancerTargetGroups',
+        'elasticloadbalancing:DescribeTargetGroups',
+        'elasticloadbalancing:DescribeListeners',
+        'elasticloadbalancing:DescribeRules',
+      ],
+      resources: ['*'],
+    }),
+  );
+
+  // Add IAM permissions for ECR and CloudWatch
+  asg.role.addManagedPolicy(
+    iam.ManagedPolicy.fromAwsManagedPolicyName(
+      'AmazonEC2ContainerRegistryReadOnly',
+    ),
+  );
+
+  asg.role.addManagedPolicy(
+    iam.ManagedPolicy.fromAwsManagedPolicyName('CloudWatchAgentServerPolicy'),
+  );
+
+  // Grant permission to write to log group
+  matLogGroup.grantWrite(asg.role);
+  kiroLogGroup.grantWrite(asg.role);
+
+  // Grant permission for resource group
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: ['resourcegroupstagging:TagResources', 'tag:GetResources'],
+      resources: ['*'],
+    }),
+  );
+
+  // Grant permission for RDS
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+        'rds:DescribeDBEngineVersions',
+        'rds:DescribeOrderableDBInstanceOptions',
+        'ec2:DescribeInstanceTypes',
+        'pricing:GetProducts',
+        // Required by the database engine's RDS Database Savings Plan cost
+        // scenario (savingsplans:DescribeSavingsPlansOfferingRates). Without
+        // this the call returns AccessDenied, is swallowed, and the Savings
+        // Plan cost degrades silently to null. The savingsplans Describe* APIs
+        // do not support resource-level scoping, so the resource must be '*'.
+        'savingsplans:DescribeSavingsPlansOfferingRates',
+      ],
+      resources: ['*'],
+    }),
+  );
+
+  // Grant permission to manage Oracle connection secrets
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: [
+        'secretsmanager:CreateSecret',
+        'secretsmanager:PutSecretValue',
+        'secretsmanager:GetSecretValue',
+        'secretsmanager:DeleteSecret',
+      ],
+      resources: [
+        `arn:aws:secretsmanager:${Stack.of(scope).region}:${Stack.of(scope).account}:secret:mat/oracle-connections/*`,
+      ],
+    }),
+  );
+
+  // Grant read access to the DBC calculator secret (`mat/dbc-calculator`:
+  // `{ endpoint, apiKey, userId, user_key }`), which the database engine uses to
+  // fetch source/target labor cost during assessment. The secret is created
+  // out-of-band; when absent the engine simply skips labor cost.
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: ['secretsmanager:GetSecretValue'],
+      resources: [
+        `arn:aws:secretsmanager:${Stack.of(scope).region}:${Stack.of(scope).account}:secret:mat/dbc-calculator*`,
+      ],
+    }),
+  );
+
+  // Grant permission to read/write Kiro CLI credentials secret
+  kiroCredentialsSecret.grantRead(asg.role);
+  kiroCredentialsSecret.grantWrite(asg.role);
+
+  // The Strands chat agent and the database engine (report prose, IaC agent)
+  // invoke Bedrock-hosted models with the instance role, so the grant is
+  // needed whichever chat agent is selected.
+  // Inference-profile ids (global./au./apac. prefixes) resolve to the
+  // account-scoped inference profile ARN *and* the underlying foundation
+  // model ARNs in the profile's regions, so both resource forms are needed.
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'],
+      resources: [
+        'arn:aws:bedrock:*::foundation-model/*',
+        `arn:aws:bedrock:*:${Stack.of(scope).account}:inference-profile/*`,
+        `arn:aws:bedrock:*:${Stack.of(scope).account}:application-inference-profile/*`,
+      ],
+    }),
+  );
+
+  // Execution Async Tasks run against the customer's own AWS
+  // account by assuming a role the customer deploys there from MAT's generated
+  // IaC (design §6.7.3).
+  //
+  // That role's trust policy already names MAT's account as the principal, but
+  // an AssumeRole whose trust policy uses an account principal needs BOTH
+  // gates: the target role must trust us AND the calling role must be allowed
+  // to call sts:AssumeRole. Only the first half existed, so every execution Async
+  // Task failed with an AccessDenied naming this instance role — which reads
+  // like a trust-policy problem on the customer's side and sends you looking in
+  // the wrong account entirely.
+  //
+  // The resource is scoped by role-name prefix and must never become '*'.
+  // sts:AssumeRole on '*' in this account reaches the CDK bootstrap roles
+  // (cdk-hnb659fds-deploy-role-*), which trust <account>:root and can pass
+  // cdk-hnb659fds-cfn-exec-role-* — a role holding AdministratorAccess. The
+  // account segment is a wildcard because the target account is entered per
+  // migration in the UI and is not known at deploy time; the role-name prefix
+  // is what does the scoping, and it cannot intersect cdk-* by construction.
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: ['sts:AssumeRole'],
+      resources: ['arn:aws:iam::*:role/mat-migration-executor-*'],
+    }),
+  );
+
+  // Misc permission
+  asg.role.addToPrincipalPolicy(
+    new iam.PolicyStatement({
+      effect: iam.Effect.ALLOW,
+      actions: ['ec2:DescribeRegions'],
+      resources: ['*'],
+    }),
+  );
+
+  return {
+    serviceSecurityGroup: instanceSecurityGroup,
+    serviceRole: asg.role,
+    service: asg,
+  };
+}

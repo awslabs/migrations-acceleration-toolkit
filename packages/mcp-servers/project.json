@@ -1,0 +1,54 @@
+{
+  "name": "@mat/mcp-servers",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/mcp-servers/src",
+  "projectType": "library",
+  "tags": [],
+  "metadata": {
+    "generator": "ts#project"
+  },
+  "targets": {
+    "build": {
+      "dependsOn": ["lint", "compile", "test"]
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/packages/mcp-servers/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.lib.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../coverage/packages/mcp-servers"
+      }
+    },
+    "migrations-serve-stdio": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch ./src/migrations/stdio.ts"],
+        "cwd": "{projectRoot}"
+      },
+      "continuous": true
+    },
+    "migrations-serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch ./src/migrations/http.ts"],
+        "cwd": "{projectRoot}"
+      },
+      "continuous": true
+    },
+    "migrations-inspect": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["mcp-inspector -- tsx --watch ./src/migrations/stdio.ts"],
+        "cwd": "{projectRoot}"
+      },
+      "continuous": true
+    }
+  }
+}

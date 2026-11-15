@@ -1,0 +1,110 @@
+{
+  "page": {
+    "title": "Métricas",
+    "description": "Cree un widget de métricas a partir del registro y previsualícelo antes de guardarlo en un panel."
+  },
+  "tabs": {
+    "available": "Métricas disponibles",
+    "graphed": "Métricas graficadas ({{count}})",
+    "json": "JSON"
+  },
+  "available": {
+    "namespaceLabel": "Espacio de nombres",
+    "dimension": "Dimensión",
+    "unit": "Unidad",
+    "numeric": "Numérico",
+    "yes": "sí",
+    "no": "no",
+    "empty": "No hay dimensiones en este espacio de nombres"
+  },
+  "graphed": {
+    "metric": "Métrica",
+    "resources": "Recursos",
+    "statistic": "Estadística",
+    "count": "Recuento",
+    "breakDownBy": "Desglosar por",
+    "noBreakdown": "Sin desglose",
+    "mode": "Modo",
+    "modeOccupancy": "ocupación (están en el estado)",
+    "modeTransitions": "transiciones (entraron al estado)",
+    "filter": "Filtro",
+    "removeMetric": "Eliminar métrica",
+    "empty": "Agregue métricas desde la pestaña Métricas disponibles."
+  },
+  "controls": {
+    "title": "Título",
+    "titlePlaceholder": "Opcional",
+    "scope": "Ámbito",
+    "scopePlaceholder": "global o un execution_id",
+    "view": "Vista",
+    "timeRange": "Intervalo de tiempo",
+    "timeRangePlaceholder": "Estado actual (sin ventana)",
+    "bucket": "Agrupación"
+  },
+  "preview": {
+    "title": "Vista previa",
+    "noMetrics": "Aún no hay métricas.",
+    "evaluateError": "No se pudo evaluar la métrica"
+  },
+  "empty": {
+    "title": "No hay datos disponibles",
+    "description": "No hay datos para mostrar de esta métrica."
+  },
+  "chart": {
+    "group": "Grupo",
+    "value": "Valor",
+    "time": "Tiempo"
+  },
+  "table": {
+    "metric": "Métrica",
+    "value": "Valor"
+  },
+  "json": {
+    "invalidWidget": "Widget no válido"
+  },
+  "modal": {
+    "title": "Agregar métrica",
+    "cancel": "Cancelar",
+    "add": "Agregar"
+  },
+  "dashboards": {
+    "title": "Paneles",
+    "subtitle": "Ver un panel.",
+    "sectionTitle": "Panel",
+    "selectLabel": "Seleccionar un panel",
+    "selectPlaceholder": "Elige un panel",
+    "savedSuffix": "{{name}} (guardado)",
+    "engineSuffix": "{{name}} ({{source}})",
+    "createOption": "Crear nuevo panel",
+    "customOption": "Personalizado (JSON)",
+    "customPlaceholder": "Pega una definición JSON del panel",
+    "run": "Ejecutar",
+    "invalidHeader": "Panel no válido",
+    "invalidJson": "JSON no válido",
+    "widgetsRequired": "El panel debe tener un arreglo \"widgets\" no vacío",
+    "timescaleLabel": "Rango temporal",
+    "timescalePlaceholder": "Usar el rango propio de cada widget",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "deleteHeader": "Eliminar panel",
+    "deleteConfirm": "¿Eliminar «{{name}}»? Esta acción no se puede deshacer.",
+    "cancel": "Cancelar",
+    "savedFlash": "Panel «{{name}}» guardado.",
+    "deletedFlash": "Panel eliminado.",
+    "selectLoading": "Cargando paneles"
+  },
+  "builder": {
+    "newTitle": "Nuevo panel",
+    "editTitle": "Editar panel",
+    "namePlaceholder": "Nombre del panel",
+    "addMetric": "Agregar métrica",
+    "save": "Guardar panel",
+    "cancel": "Cancelar",
+    "saveErrorHeader": "No se pudo guardar el panel",
+    "unknownError": "Error desconocido",
+    "empty": "Aún no hay métricas. Elige «Agregar métrica» para añadir una.",
+    "widgetActions": "Acciones del widget",
+    "editWidget": "Editar widget",
+    "removeWidget": "Quitar widget"
+  }
+}

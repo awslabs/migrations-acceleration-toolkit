@@ -1,0 +1,56 @@
+{
+  "pageTitle": "System",
+  "pageDescription": "Verwalten Sie systemweite Verwaltungsaufgaben und Einstellungen",
+  "tabs": {
+    "credentials": "Anmeldeinformationen verwalten",
+    "systemRoles": "Rollen"
+  },
+  "credentials": {
+    "title": "Kiro CLI-Anmeldeinformationen",
+    "description": "Geben Sie Ihren Kiro-API-Schlüssel ein, um KI-Funktionen zu aktivieren. Erstellen Sie einen API-Schlüssel unter app.kiro.dev.",
+    "noCredentials": "Es ist noch kein Kiro-API-Schlüssel konfiguriert.",
+    "apiKeyLabel": "API-Schlüssel",
+    "apiKeyPlaceholder": "Geben Sie Ihren Kiro-API-Schlüssel ein",
+    "apiKeyDescription": "Fügen Sie den unter app.kiro.dev erstellten API-Schlüssel ein",
+    "saveButton": "API-Schlüssel speichern",
+    "configured": "API-Schlüssel ist konfiguriert",
+    "notConfigured": "API-Schlüssel ist nicht konfiguriert",
+    "validationEmpty": "Der API-Schlüssel darf nicht leer sein"
+  },
+  "systemRoles": {
+    "title": "Systemrollen",
+    "description": "Plattformweite Rollen und Berechtigungen. Alle Rollen außer „Users“ sind im Code definiert und nicht bearbeitbar.",
+    "membersTitle": "Rolleninhaber",
+    "membersHint": "Weisen Sie einem Benutzer eine Systemrolle zu oder entziehen Sie sie. Ein Benutzer ohne Systemrolle kann Rollen innerhalb einer einzelnen Migration erhalten.",
+    "columns": {
+      "role": "Rolle",
+      "description": "Zweck",
+      "permissions": "Berechtigungen",
+      "holders": "Inhaber",
+      "user": "Benutzer"
+    },
+    "selectRole": "Rolle auswählen",
+    "selectUser": "Benutzer auswählen",
+    "grant": "Rolle zuweisen",
+    "revoke": "Entziehen",
+    "noRoles": "Keine Systemrollen gefunden.",
+    "noMembers": "Noch kein Benutzer hat eine Systemrolle.",
+    "loadingRoles": "Rollen werden geladen",
+    "loadingMembers": "Rolleninhaber werden geladen",
+    "directoryPartial": "Das Benutzerverzeichnis kann nicht gelesen werden; diese Liste zeigt nur Benutzer, die sich bereits bei MAT angemeldet haben.",
+    "groupMappingsTitle": "Rollen aus Gruppen des Identitätsanbieters",
+    "groupMapping": "Mitglieder der Gruppe {{group}} haben {{role}}. Über eine Gruppe zugewiesene Rollen können Sie nicht entziehen.",
+    "everyone": "Alle",
+    "editPermissions": "Berechtigungen bearbeiten",
+    "codeOwned": "Im Code definiert",
+    "editHeader": "Berechtigungen von „{{role}}\"",
+    "editIntro": "Jeder angemeldete Benutzer hat die Rolle „{{role}}“, daher gelten diese Berechtigungen für alle Benutzer.",
+    "baselineHint": "Für jeden angemeldeten Benutzer erforderlich, um eine eigene Migration zu erstellen. Diese Berechtigungen können nicht entfernt werden.",
+    "permissionsPlaceholder": "Berechtigungen auswählen",
+    "cancel": "Abbrechen",
+    "save": "Speichern",
+    "alwaysGranted": "Immer gewährt",
+    "addedPermissions": "Zusätzliche Berechtigungen",
+    "addedHint": "Die ausgewählten Berechtigungen gelten für jeden angemeldeten Benutzer."
+  }
+}

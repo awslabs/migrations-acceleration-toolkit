@@ -1,0 +1,30 @@
+{
+  "title": "Ressourcen",
+  "description": "Von Ihren Bewertungen erkannte Ressourcen.",
+  "allStatuses": "Alle Status",
+  "filterByStatus": "Nach Status filtern",
+  "loading": "Ressourcen werden geladen...",
+  "noResources": "Keine Ressourcen",
+  "noResourcesDescription": "Führen Sie eine Bewertung aus, um die Registry zu füllen.",
+  "columns": {
+    "resourceId": "Ressourcen-ID",
+    "name": "Name",
+    "type": "Typ",
+    "status": "Status",
+    "wave": "Welle",
+    "userTags": "Benutzer-Tags",
+    "migration": "Migration",
+    "updated": "Aktualisiert"
+  },
+  "editTags": {
+    "action": "Tags bearbeiten",
+    "heading": "Benutzer-Tags für {{name}}",
+    "description": "Sie können nur Benutzer-Tags bearbeiten (von der Engine zugewiesene Tags sind schreibgeschützt). Benutzer-Tags können beim Erstellen von Dashboards als Dimensionen verwendet werden.",
+    "save": "Tags speichern"
+  },
+  "registryUnavailable": {
+    "heading": "Registry nicht verfügbar",
+    "description": "Ressourcendaten können nicht gelesen werden, daher bleiben Tabellen und Dashboards leer. Den vollständigen Fehler finden Sie in den Backend-Protokollen.",
+    "recovery": "Durch das Entfernen von {{path}} wird die Registry neu aufgebaut, Ressourcenverlauf und Benutzer-Tags lassen sich jedoch nicht wiederherstellen."
+  }
+}

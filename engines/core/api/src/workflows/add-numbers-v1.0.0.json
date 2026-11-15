@@ -1,0 +1,31 @@
+{
+  "workflow": {
+    "id": "add-numbers",
+    "name": "Add Numbers",
+    "description": "A simple child workflow that adds two numbers using the mat-core:add task. Designed to be called as a nested workflow via CallActivity.",
+    "version": "1.0.0",
+    "inputSchema": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": {
+          "type": "number",
+          "description": "First number"
+        },
+        "y": {
+          "type": "number",
+          "description": "Second number"
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "sum": {
+          "type": "number",
+          "description": "The sum of x and y"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "workflow": {
+    "id": "sample",
+    "name": "Sample Workflow",
+    "description": "A sample workflow",
+    "version": "1.0.0",
+    "inputSchema": {
+      "type": "object",
+      "required": ["number"],
+      "properties": {
+        "number": {
+          "type": "number"
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "required": [],
+      "properties": {
+        "result": {
+          "type": "number"
+        }
+      }
+    }
+  }
+}

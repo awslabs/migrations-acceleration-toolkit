@@ -1,0 +1,30 @@
+import { compute, getComputeResult } from './procedures/compute.js';
+import {
+  discover,
+  getDiscoverState,
+  submitDiscover,
+} from './procedures/discover.js';
+import { processTask, getProcessState } from './procedures/process.js';
+import {
+  review,
+  getReviewState,
+  submitReview,
+} from './procedures/review.js';
+import { t } from './init.js';
+
+export const router = t.router;
+
+export const appRouter = router({
+  compute,
+  getComputeResult,
+  discover,
+  getDiscoverState,
+  submitDiscover,
+  processTask,
+  getProcessState,
+  review,
+  getReviewState,
+  submitReview,
+});
+
+export type AppRouter = typeof appRouter;

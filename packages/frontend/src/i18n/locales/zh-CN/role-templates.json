@@ -1,0 +1,50 @@
+{
+  "pageTitle": "迁移角色模板",
+  "pageDescription": "指定新建迁移开始时拥有的角色。迁移在创建时会获得这些角色的独立副本。",
+  "cancel": "取消",
+  "save": "保存",
+  "appliesToNewMigrationsNote": "更改仅适用于保存之后创建的迁移。已存在的迁移仍保留创建时的角色。",
+  "templates": {
+    "title": "模板",
+    "description": "按迁移的人员分工各建一个模板。将其中一个设为默认，新建迁移表单便会预先选中它。",
+    "columns": {
+      "name": "模板",
+      "description": "用途",
+      "roles": "角色"
+    },
+    "create": "创建模板",
+    "rename": "重命名",
+    "duplicate": "复制",
+    "makeDefault": "设为默认",
+    "delete": "删除",
+    "defaultBadge": "默认",
+    "empty": "还没有模板。创建一个新模板即可为新建的迁移应用角色。",
+    "loading": "正在加载模板…",
+    "nameLabel": "名称",
+    "descriptionLabel": "用途",
+    "renameHeader": "重命名“{{name}}”",
+    "duplicateHeader": "复制“{{name}}”",
+    "duplicateHint": "将角色和权限复制到新模板。副本不会成为默认模板。",
+    "copyName": "{{name}}（副本）"
+  },
+  "roles": {
+    "title": "角色",
+    "titleFor": "“{{name}}”中的角色",
+    "description": "角色适用于使用此模板的每个新迁移。MAT 会默认创建 Migration Admin 角色，并且不在此显示。",
+    "columns": {
+      "name": "角色",
+      "description": "用途",
+      "permissions": "权限"
+    },
+    "create": "创建角色",
+    "editPermissions": "编辑权限",
+    "delete": "删除",
+    "empty": "此模板当前没有任何角色。",
+    "noTemplateSelected": "选择一个模板以查看它的角色。",
+    "nameLabel": "名称",
+    "descriptionLabel": "用途",
+    "permissionsLabel": "权限",
+    "permissionsHint": "该角色在由此模板创建的迁移中可执行的操作，包括可运行的引擎任务。模板不属于任何迁移，因此这里不会列出某个迁移自有的自定义权限。",
+    "permissionsPlaceholder": "选择权限"
+  }
+}

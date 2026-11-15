@@ -1,0 +1,11 @@
+{
+  "name": "@mat/nx-plugin",
+  "main": "./src/index.js",
+  "generators": "./generators.json",
+  "dependencies": {
+    "@aws/nx-plugin": "0.118.0",
+    "@nx/devkit": "22.7.0",
+    "vitest": "4.1.5"
+  },
+  "license": "Apache-2.0"
+}

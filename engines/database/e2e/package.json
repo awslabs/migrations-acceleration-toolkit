@@ -1,0 +1,21 @@
+{
+  "name": "@mat/engine-database-e2e",
+  "version": "1.0.0",
+  "description": "Playwright end-to-end tests for the MAT database engine (Oracle & SQL Server assessment workflows).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "install-browsers": "playwright install --with-deps chromium",
+    "notify": "node scripts/notify-slack.mjs",
+    "cleanup:e2e-migrations": "node scripts/cleanup-e2e-migrations.mjs"
+  },
+  "devDependencies": {
+    "@aws-sdk/client-sns": "^3.700.0",
+    "@playwright/test": "^1.50.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.3.3"
+  }
+}

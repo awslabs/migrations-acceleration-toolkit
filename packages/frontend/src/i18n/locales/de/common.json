@@ -1,0 +1,124 @@
+{
+  "nav": {
+    "home": "Startseite",
+    "myTasks": "Meine Aufgaben",
+    "migrations": "Migrationen",
+    "allMigrations": "Alle Migrationen",
+    "admin": "Verwaltung",
+    "workflows": "Workflows",
+    "engines": "Migrations-Engines",
+    "roleTemplates": "Vorlagen für Migrationsrollen",
+    "versions": "Versionen",
+    "metrics": "Metriken",
+    "dashboards": "Dashboards",
+    "resources": "Ressourcen",
+    "systemAdmin": "System",
+    "breadcrumbs": "Navigationspfad"
+  },
+  "actions": {
+    "start": "Starten",
+    "stop": "Stoppen",
+    "reload": "Neu laden",
+    "delete": "Entfernen",
+    "cancel": "Abbrechen",
+    "submit": "Absenden",
+    "back": "Zurück",
+    "clear": "Leeren",
+    "refresh": "Aktualisieren",
+    "retry": "Erneut versuchen",
+    "actions": "Aktionen",
+    "viewAll": "Alle anzeigen",
+    "view": "Anzeigen",
+    "create": "Erstellen"
+  },
+  "status": {
+    "ready": "Bereit",
+    "updating": "Aktualisierung",
+    "stopped": "Gestoppt",
+    "error": "Fehler",
+    "started": "Gestartet",
+    "completed": "Abgeschlossen",
+    "failed": "Fehlgeschlagen",
+    "inProgress": "In Bearbeitung",
+    "running": "Wird ausgeführt",
+    "available": "Verfügbar",
+    "loading": "Laden..."
+  },
+  "drawer": {
+    "agentChat": "Agent-Chat",
+    "closeAgentChat": "Agent-Chat schließen",
+    "openAgentChat": "Agent-Chat öffnen",
+    "resizeAgentChat": "Agent-Chat-Größe ändern",
+    "help": "Hilfe",
+    "closeHelp": "Hilfe schließen",
+    "openHelp": "Hilfe öffnen",
+    "resizeHelp": "Hilfe-Größe ändern",
+    "infoFor": "Informationen zu {{name}}"
+  },
+  "filter": {
+    "match": "{{count}} Treffer",
+    "match_other": "{{count}} Treffer"
+  },
+  "port": {
+    "portNumber": "Port {{port}}",
+    "available": "Verfügbar",
+    "notAvailable": "Nicht verfügbar"
+  },
+  "tags": {
+    "keyPlaceholder": "Schlüssel eingeben",
+    "valuePlaceholder": "Wert eingeben",
+    "addButton": "Tag hinzufügen",
+    "removeButton": "Entfernen",
+    "undoButton": "Rückgängig",
+    "undoPrompt": "Dieses Tag wird wiederhergestellt",
+    "loading": "Laden...",
+    "keyHeader": "Schlüssel",
+    "valueHeader": "Wert",
+    "optional": "optional",
+    "keySuggestion": "Benutzerdefinierter Tag-Schlüssel",
+    "valueSuggestion": "Benutzerdefinierter Tag-Wert",
+    "emptyTags": "Noch keine Tags hinzugefügt",
+    "tagLimit_one": "Sie können bis zu 1 Tag hinzufügen",
+    "tagLimit_other": "Sie können bis zu {{count}} Tags hinzufügen",
+    "tagLimitReached": "Sie haben das Limit von {{count}} Tags erreicht.",
+    "tagLimitExceeded": "Sie haben das Limit von {{count}} Tags überschritten.",
+    "enteredKeyLabel": "\"{{key}}\" verwenden",
+    "enteredValueLabel": "\"{{value}}\" verwenden"
+  },
+  "notFound": {
+    "title": "Seite nicht gefunden",
+    "header": "Diese Seite konnte nicht gefunden werden",
+    "description": "Der Link ist veraltet, oder die Seite wurde möglicherweise verschoben oder gelöscht.",
+    "goToMigrations": "Zu Migrationen"
+  },
+  "noAccess": {
+    "title": "Zugriff verweigert",
+    "header": "Sie haben keinen Zugriff auf diese Seite",
+    "body": "Diese Seite gehört zur Plattformverwaltung. Bitten Sie einen MAT-Administrator, Ihnen die Berechtigung zu erteilen."
+  },
+  "permissionStoreUnavailable": {
+    "heading": "Rollendaten nicht verfügbar",
+    "description": "Berechtigungen können nicht gelesen werden, daher verweigert die Plattform jede Aktion, die eine Berechtigung benötigt. Den vollständigen Fehler finden Sie in den Backend-Protokollen.",
+    "recovery": "Durch das Entfernen von {{path}} wird der Berechtigungsspeicher neu aufgebaut, benutzerdefinierte Rollen und Rollenzuweisungen lassen sich jedoch nicht wiederherstellen."
+  },
+  "predefined": {
+    "rolePurpose": {
+      "users": "Diese Rolle wird jedem angemeldeten Benutzer automatisch zugewiesen. Sie legt die Berechtigungen in MAT fest, die vor jeder weiteren Rolle gelten.",
+      "system-admin": "Superuser: jede Plattformaktion und volle Kontrolle über jede Migration.",
+      "workflow-manager": "Workflows erstellen, bearbeiten, löschen und ausführen.",
+      "migration-manager": "Kann jede Migration auf der Plattform erstellen, starten, abbrechen und löschen und alle ansehen.",
+      "report-manager": "Kann Plattform-Dashboards erstellen, bearbeiten und löschen und aggregierte Metriken abfragen.",
+      "migration-admin": "Superuser für diese Migration. Kann alle Aktionen ausführen, einschließlich der Verwaltung ihrer Rollen."
+    },
+    "templatePurpose": {
+      "standard": "Bildet eine Standardmigration nach, bei der die Arbeit auf definierte Rollen verteilt ist. Diese Vorlage wird als Ausgangspunkt in neue Migrationen kopiert; Sie können sie bearbeiten oder eigene Vorlagen hinzufügen.",
+      "db-migration-roles": "Vorlage für Datenbankmigrationen: der Spezialist, der die Engine-Aufgaben ausführt, und der Prüfer, der die Review-Schritte abzeichnet."
+    },
+    "templateRolePurpose": {
+      "migration-operator": "Verantwortlich für das Ausführen der Wellen, das Protokollieren von Aktionen und das Aktuellhalten der Ressourcenliste.",
+      "reviewer": "Kann die Migration nur prüfen und kommentieren.",
+      "read-only": "Kann die Migration und ihren Fortschritt nur ansehen, aber keine Aufgaben bearbeiten.",
+      "db-specialist": "Verantwortlich für das Ausführen der Engine-Aufgaben der Migration, das Planen und Starten der Wellen und das Pflegen der Migrationsaufzeichnungen."
+    }
+  }
+}

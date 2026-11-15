@@ -1,0 +1,120 @@
+{
+  "dashboards": {
+    "title": "儀表板",
+    "description": "瀏覽已儲存的儀表板，將各次遷移中收集的指標視覺化。"
+  },
+  "engineDetails": {
+    "title": "引擎詳細資訊",
+    "description": "檢視引擎設定、狀態和活動。管理引擎設定並監控健康狀況。"
+  },
+  "engineRegister": {
+    "title": "註冊引擎",
+    "description": "提供引擎的設定和連線詳細資訊以註冊新引擎。"
+  },
+  "engines": {
+    "title": "引擎",
+    "description": "檢視和管理已註冊的引擎。引擎負責執行工作流程步驟和處理遷移任務。"
+  },
+  "fallback": {
+    "title": "說明",
+    "description": "從導覽列選擇頁面以查看特定情境的說明和指引。"
+  },
+  "metrics": {
+    "title": "指標",
+    "description": "依據登錄資料中的維度建立指標小工具，並在儲存至儀表板前預覽。"
+  },
+  "migrationAccess": {
+    "title": "存取權限",
+    "description": "適用於此遷移的角色及其關聯權限。所授予的存取權限僅適用於本遷移。",
+    "roles": "角色是一組具名的權限：可以執行哪些工作，以及可以編輯遷移的哪些部分。可針對特定的遷移工作自行建立角色。",
+    "members": "為使用者指派此遷移的角色，撤銷角色則將其移除。擁有者永遠擁有完整存取權限，不會被鎖在外面。"
+  },
+  "migrationCreate": {
+    "title": "啟動遷移",
+    "description": "設定並啟動新的遷移。選擇工作流程、提供所需的輸入內容，然後啟動遷移工作流程。"
+  },
+  "migrationDashboards": {
+    "title": "儀表板",
+    "description": "適用於此遷移的圖表與指標，資料來自引擎的回報。",
+    "applying": "套用已儲存的儀表板即可將其新增至此處。已套用的儀表板與原始儀表板保持連結，因此對原始儀表板的編輯會自動顯示在這裡。"
+  },
+  "migrationDetails": {
+    "title": "遷移詳細資訊",
+    "description": "監控遷移進度、檢閱步驟輸出，以及管理工作流程產生的任務。"
+  },
+  "migrationResources": {
+    "title": "資源",
+    "description": "此遷移發現的資源，包括資料庫、伺服器或應用程式。",
+    "filtering": "篩選或搜尋表格以聚焦某個子集，開啟資源可檢視評估記錄的相關屬性。"
+  },
+  "migrationTaskBoard": {
+    "title": "任務板",
+    "description": "此遷移產生的所有任務，依所屬階段與目前狀態整理。",
+    "rows": "每一列是一個階段：評估，以及每個批次一列。選擇標題可折疊該列，使用批次控制項可隱藏或顯示階段。",
+    "columns": "每一欄是一種狀態。「需要動作」中是等待你處理的任務；開啟卡片即可處理該任務。"
+  },
+  "migrationWorkflow": {
+    "title": "階段",
+    "description": "此遷移的各個階段：階段詳細資訊、顯示每個步驟所處狀態的工作流程圖，以及已執行的任務。",
+    "instances": "評估與每個已啟動的批次都作為獨立執行個體執行。選擇要檢視的執行個體，再選擇某個步驟即可檢視其輸入與輸出。"
+  },
+  "migrations": {
+    "title": "遷移",
+    "description": "瀏覽所有遷移及其目前狀態。啟動新遷移或監控現有遷移。"
+  },
+  "migrationsOverview": {
+    "title": "概覽",
+    "description": "平台上所有遷移的摘要，以及目前遷移的清單。",
+    "counters": "每個計數器顯示處於該狀態的遷移數量。使用計數器旁的篩選圖示可將清單縮小至這些遷移，清單也可依名稱或狀態排序。"
+  },
+  "platformDashboard": {
+    "title": "平台儀表板",
+    "description": "跨所有遷移收集的圖表與指標，提供平台整體檢視而非單一遷移檢視。"
+  },
+  "resources": {
+    "title": "資源",
+    "description": "瀏覽評估所發現的資源。可依狀態篩選以聚焦特定子集。"
+  },
+  "roleTemplates": {
+    "title": "遷移角色範本",
+    "description": "新建遷移開始時擁有的角色集合。建立遷移時選擇一個範本，MAT 便會在該遷移中建立其角色。",
+    "default": "建立遷移的表單中會預先選取一個預設範本。建立新遷移時可以另選其他範本。",
+    "copies": "角色是複製而非連結，因此編輯或刪除範本不會影響既有的遷移。MAT 一律會建立 Migration Admin 角色，確保每個遷移都有可管理它的擁有者。"
+  },
+  "systemAdmin": {
+    "title": "系統設定",
+    "description": "管理系統層級設定，包括 MAT 用於 AI 功能的憑證。"
+  },
+  "taskDetails": {
+    "title": "任務詳細資訊",
+    "description": "檢閱任務詳細資訊、更新狀態，以及完成指派的工作項目。"
+  },
+  "tasks": {
+    "title": "任務",
+    "description": "檢視和管理您指派的任務。使用狀態篩選器找到需要處理的任務。"
+  },
+  "workflowCreate": {
+    "title": "建立工作流程",
+    "description": "透過新增步驟、設定輸入內容和指派任務來定義新的工作流程。"
+  },
+  "workflowEdit": {
+    "title": "編輯工作流程",
+    "description": "修改工作流程定義。儲存時將建立新版本。"
+  },
+  "workflowVersion": {
+    "title": "工作流程版本",
+    "description": "檢閱特定工作流程版本的詳細資訊，包括其步驟和設定。"
+  },
+  "workflows": {
+    "title": "工作流程",
+    "description": "管理驅動遷移的工作流程定義。建立、編輯和版本控制您的工作流程。"
+  },
+  "agentChat": {
+    "title": "AI 代理",
+    "selectChat": "選擇對話",
+    "newChat": "新增對話",
+    "lastUpdated": "最後更新：{{date}}",
+    "inputPlaceholder": "輸入您的訊息...",
+    "errorMessage": "無法處理您的訊息。請重試。"
+  }
+}

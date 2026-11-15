@@ -1,0 +1,37 @@
+---
+title: "Stage 2: Review Inventory"
+description: Approve or reject submitted database inventory in MAT
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+After submitting, the **Review Inventory** task moves to ACTION REQUIRED. This is a governance checkpoint — a separate reviewer (or the same user) must explicitly approve the inventory before assessment begins.
+
+_TODO: Insert image_
+
+The review page shows:
+
+- **Migration ID and revision** — The unique migration identifier and the revision hash of the submitted inventory (for example, `052250e7-842c-44d3-a7d8-dc754b6023d1 · Revision: 89368f3f...`)
+- **All four inventory tabs** in read-only view — Review General info, Performance, User questionnaire, and Annotation data
+- **Approve** button — Accept the inventory and proceed to assessment
+- **Reject** button — Send inventory back for corrections
+- **Review message** field — Enter a reason for your approval or rejection decision. A message is required for rejection.
+
+## Approval workflow
+
+1. Review all data across each tab carefully. Check for:
+   - Missing or incorrect database identifiers
+   - Unrealistic performance metrics
+   - Incomplete user questionnaire responses
+   - Missing annotation data for wave planning
+2. If everything is correct, choose **Approve**.
+3. If corrections are needed, enter a detailed rejection reason in the Review message field and choose **Reject**. The [Discover Inventory](/userguide/migration-stage-1) task will re-enter ACTION REQUIRED for updates.
+
+_TODO: Insert image_
+
+After approval, the page updates to show:
+- A green **Inventory approved** badge
+- The status "Approved" with the decision timestamp (for example, "Decided at 24/07/2026, 13:48:59")
+- The inventory table in read-only mode labeled "Database inventory (read only)"
+
+From this point, the inventory data cannot be modified. MAT proceeds automatically to the [Assessment](/userguide/migration-stage-3) stage.

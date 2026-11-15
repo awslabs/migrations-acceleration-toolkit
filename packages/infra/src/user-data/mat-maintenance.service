@@ -1,0 +1,14 @@
+# Stops in reverse boot order: ordering after network-online keeps the network
+# up while ExecStop raises the ALB rule.
+[Unit]
+  Description=Raise the MAT maintenance page on shutdown
+  After=network-online.target
+  Wants=network-online.target
+[Service]
+  Type=oneshot
+  RemainAfterExit=yes
+  ExecStart=/bin/true
+  ExecStop=/bin/bash /usr/local/bin/mat-maintenance-on.sh
+  TimeoutStopSec=120
+[Install]
+  WantedBy=multi-user.target

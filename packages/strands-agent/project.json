@@ -1,0 +1,66 @@
+{
+  "name": "@mat/strands-agent",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/strands-agent/src",
+  "projectType": "library",
+  "tags": [],
+  "targets": {
+    "build": {
+      "dependsOn": ["lint", "compile", "test", "bundle"]
+    },
+    "bundle": {
+      "cache": true,
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/bundle"],
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "rolldown -c rolldown.config.ts",
+        "cwd": "{projectRoot}"
+      },
+      "dependsOn": ["compile"]
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/packages/strands-agent/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.lib.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch src/server.ts"],
+        "cwd": "packages/strands-agent"
+      },
+      "continuous": true,
+      "dependsOn": ["mcp-serve"]
+    },
+    "serve-proxy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch src/server.ts"],
+        "cwd": "packages/strands-agent",
+        "env": {
+          "MAT_PROXY_MODE": "traefik-process"
+        }
+      },
+      "continuous": true,
+      "dependsOn": ["mcp-serve"]
+    },
+    "mcp-serve": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": ["tsx --watch src/mcp-http.ts"],
+        "cwd": "packages/strands-agent"
+      },
+      "continuous": true
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../coverage/packages/strands-agent"
+      }
+    }
+  }
+}

@@ -1,0 +1,169 @@
+{
+  "panel": {
+    "title": "Properties",
+    "noElementSelected": "No element selected",
+    "noElementDescription": "Select an element to view and edit its properties",
+    "noElementShort": "No element selected"
+  },
+  "tabs": {
+    "general": "General",
+    "implementation": "Implementation",
+    "input": "Input",
+    "workflowReference": "Workflow Reference",
+    "inputSchema": "Input Schema",
+    "outputSchema": "Output Schema",
+    "outputMapping": "Output Mapping",
+    "conditions": "Conditions",
+    "gateway": "Gateway"
+  },
+  "general": {
+    "elementId": "Element ID",
+    "elementType": "Element Type",
+    "name": "Name",
+    "nameDescription": "A human-readable name for this element",
+    "namePlaceholder": "Enter element name",
+    "documentation": "Documentation",
+    "documentationDescription": "Additional notes or description for this element",
+    "documentationPlaceholder": "Enter documentation"
+  },
+  "implementation": {
+    "title": "Implementation configuration",
+    "noElementDescription": "Select an element to configure its implementation",
+    "unsupportedType": "This element type does not support implementation configuration. Select a Service Task, User Task, Send Task, or Receive Task to configure its implementation.",
+    "service": {
+      "label": "Service",
+      "description": "Select the sync service to execute when this task runs",
+      "placeholder": "Choose a service",
+      "empty": "No sync services available",
+      "loadError": "Failed to load services: {{error}}"
+    },
+    "userTask": {
+      "label": "User task",
+      "description": "Select the user task type for manual completion",
+      "placeholder": "Choose a user task",
+      "empty": "No user tasks available",
+      "loadError": "Failed to load user tasks: {{error}}"
+    },
+    "asyncService": {
+      "label": "Async service",
+      "description": "Select the async service to initiate (requires matching Receive Task)",
+      "placeholder": "Choose an async service",
+      "empty": "No async services available",
+      "loadError": "Failed to load async services: {{error}}",
+      "hint": "This Send Task will initiate an async operation. Add a matching Receive Task to wait for the result."
+    },
+    "receiveTask": {
+      "label": "Corresponding Send Task",
+      "description": "Select the Send Task that this Receive Task should wait for",
+      "placeholder": "Choose a Send Task",
+      "empty": "No Send Tasks available",
+      "notPredecessor": "Not a predecessor",
+      "noSendTasks": "No Send Tasks found in this workflow. Add a Send Task first to create an async operation that this Receive Task can wait for.",
+      "hint": "This Receive Task will wait for the callback from the selected Send Task. The output data will be automatically available in subsequent tasks."
+    },
+    "serviceDetails": {
+      "loadingSchema": "Loading schema...",
+      "inputSchema": "Input Schema",
+      "outputSchema": "Output Schema",
+      "parameters": "{{count}} parameters",
+      "fields": "{{count}} fields"
+    }
+  },
+  "conditions": {
+    "infoAlert": "Define a JavaScript expression that determines whether this flow should be taken. The expression should return a boolean value. You can reference workflow data using <code>data.*</code> syntax.",
+    "label": "Conditional expression",
+    "description": "JavaScript expression (e.g., data.amount > 100)",
+    "placeholder": "Enter JavaScript expression...",
+    "examplesTitle": "Expression examples:",
+    "exampleAmount": "Check if amount is greater than 100",
+    "exampleStatus": "Check if status is approved",
+    "exampleTaskOutput": "Check task output"
+  },
+  "gateway": {
+    "infoAlert": "Select a default flow that will be taken if no other conditions are met. This is useful for exclusive gateways to ensure at least one path is always taken.",
+    "defaultFlow": "Default Flow",
+    "defaultFlowDescription": "The flow to take if no conditions match",
+    "defaultFlowPlaceholder": "Select a default flow",
+    "none": "(None)",
+    "noOutgoingFlows": "This gateway has no outgoing flows. Add sequence flows from this gateway to configure the default flow."
+  },
+  "callActivity": {
+    "infoAlert": "Select a workflow to call from this CallActivity. The called workflow will execute as a sub-process and return its outputs to the parent workflow.",
+    "workflow": "Workflow",
+    "workflowDescription": "Select the workflow to call",
+    "workflowPlaceholder": "Select a workflow",
+    "loadingWorkflows": "Loading workflows...",
+    "version": "Version",
+    "versionDescription": "Select the workflow version to call",
+    "versionPlaceholder": "Select a version",
+    "loadingVersions": "Loading versions...",
+    "latest": "latest",
+    "selectedTitle": "Workflow Selected",
+    "selectedDescription": "This CallActivity will execute the selected workflow as a sub-process.",
+    "selectedHint": "Configure input mappings in the Input/Output tab.",
+    "phase": "Phase",
+    "phaseDescription": "Select which phase of the migration workflow to run",
+    "assessment": "Assessment",
+    "assessmentDescription": "Runs the assessment phase (resource discovery and analysis)",
+    "execution": "Execution",
+    "executionDescription": "Runs the execution phase (wave-based migration)",
+    "migrationWorkflowInfo": "This is a migration workflow with separate assessment and execution phases."
+  },
+  "taskInput": {
+    "title": "Input configuration",
+    "description": "Configure inputs for this task",
+    "noElementDescription": "Select an element to configure input mappings",
+    "noImplementation": "Select an implementation in the Implementation tab first.",
+    "infoAlert": "Configure each input parameter. You can either enter a direct value or map it from a previous task's output or a data variable.",
+    "loadingSchema": "Loading schema...",
+    "receiveTask": {
+      "title": "Receive Task configuration",
+      "description": "This Receive Task is waiting for a callback from Send Task: <strong>{{sendTaskName}}</strong>",
+      "outputStorage": "When the callback is received, the output data will be automatically stored at:",
+      "outputReference": "You can reference these outputs in subsequent tasks using the mapping dropdown."
+    },
+    "workflowInputs": "Workflow inputs",
+    "dataVariables": "Data variables"
+  },
+  "taskOutputMapping": {
+    "title": "Output Mapping to Data variables",
+    "description": "Map task outputs to top-level data variables for use in loops or subsequent tasks",
+    "noElementDescription": "Select an element to configure output mappings",
+    "noImplementation": "Select an implementation in the Implementation tab first.",
+    "noOutputSchema": "This task has no output schema defined. Output mappings are only available for tasks with defined output schemas.",
+    "infoAlert": "Map task output fields to top-level data keys. This enables loop patterns where a task's output can overwrite a variable that is used as input to an earlier task. For example, mapping <code>result</code> to <code>x</code> means after this task completes, <code>data.x</code> will contain the value of <code>output.result</code>.",
+    "outputField": "Output Field",
+    "outputFieldPlaceholder": "Select output field",
+    "targetVariable": "Target Variable",
+    "targetPlaceholder": "e.g., x, counter, result",
+    "addMapping": "Add Mapping",
+    "removeMapping": "Remove mapping",
+    "noMappings": "No output mappings configured",
+    "afterCompletes": "After task completes:"
+  },
+  "inputSchema": {
+    "noElementSelected": "No element selected",
+    "infoAlert": "Define the input schema for this workflow. This schema describes the data that must be provided when starting a workflow migration.",
+    "schemaEditor": "Schema Editor",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "placeholder": "Enter JSON Schema...",
+    "exampleTitle": "Example Schema"
+  },
+  "outputSchema": {
+    "noElementSelected": "No element selected",
+    "infoAlert": "Define the output schema for this workflow. This schema describes the data that will be returned when the workflow completes.",
+    "schemaEditor": "Schema Editor",
+    "saving": "Saving...",
+    "saved": "Saved",
+    "placeholder": "Enter JSON Schema...",
+    "exampleTitle": "Example Schema"
+  },
+  "outputMapping": {
+    "title": "Workflow Output mappings",
+    "description": "Map task outputs to workflow outputs",
+    "noElementDescription": "Select an End Event to configure workflow output mappings",
+    "noOutputSchema": "Define the workflow output schema in the Output Schema tab first. This will determine what outputs can be mapped.",
+    "infoAlert": "Configure each workflow output parameter. You can either enter a direct value or map it from a task's output."
+  }
+}

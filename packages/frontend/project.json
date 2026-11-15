@@ -1,0 +1,159 @@
+{
+  "name": "@mat/frontend",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/frontend/src",
+  "projectType": "application",
+  "tags": [],
+  "metadata": {
+    "generator": "ts#react-website"
+  },
+  "targets": {
+    "build": {
+      "dependsOn": ["lint", "compile", "bundle", "test"],
+      "options": {
+        "outputPath": "dist/packages/frontend/bundle"
+      }
+    },
+    "bundle": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "piral build {projectRoot} --target dist/{projectRoot}/bundle"
+        ]
+      }
+    },
+    "compile": {
+      "executor": "nx:run-commands",
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}/tsc"],
+      "options": {
+        "command": "tsc --build tsconfig.app.json",
+        "cwd": "{projectRoot}"
+      }
+    },
+    "preview": {
+      "dependsOn": ["build"],
+      "executor": "@nx/vite:preview-server",
+      "defaultConfiguration": "development",
+      "options": {
+        "buildTarget": "@mat/frontend:build"
+      },
+      "configurations": {
+        "development": {
+          "buildTarget": "@mat/frontend:build:development"
+        },
+        "production": {
+          "buildTarget": "@mat/frontend:build:production"
+        }
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "options": {
+        "commands": [
+          "piral debug {projectRoot} --target dist/{projectRoot}/bundle"
+        ],
+        "env": {
+          "VITE_MODE": "development"
+        }
+      }
+    },
+    "serve-local": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "piral debug {projectRoot} --target dist/{projectRoot}/bundle"
+        ],
+        "env": {
+          "VITE_MODE": "serve-local"
+        }
+      },
+      "continuous": true,
+      "dependsOn": [
+        {
+          "projects": ["@mat/backend"],
+          "target": "serve"
+        },
+        {
+          "projects": ["@mat/kiro-agent"],
+          "target": "serve"
+        }
+      ]
+    },
+    "serve-local-strands": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "piral debug {projectRoot} --target dist/{projectRoot}/bundle"
+        ],
+        "env": {
+          "VITE_MODE": "serve-local"
+        }
+      },
+      "continuous": true,
+      "dependsOn": [
+        {
+          "projects": ["@mat/backend"],
+          "target": "serve"
+        },
+        {
+          "projects": ["@mat/strands-agent"],
+          "target": "serve"
+        }
+      ]
+    },
+    "serve-local-proxy-strands": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "piral debug {projectRoot} --target dist/{projectRoot}/bundle"
+        ],
+        "env": {
+          "VITE_MODE": "serve-local",
+          "VITE_UNIFIED_PROXY": "1"
+        }
+      },
+      "continuous": true,
+      "dependsOn": [
+        {
+          "projects": ["@mat/backend"],
+          "target": "serve-proxy"
+        },
+        {
+          "projects": ["@mat/strands-agent"],
+          "target": "serve-proxy"
+        }
+      ]
+    },
+    "serve-local-proxy": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "piral debug {projectRoot} --target dist/{projectRoot}/bundle"
+        ],
+        "env": {
+          "VITE_MODE": "serve-local",
+          "VITE_UNIFIED_PROXY": "1"
+        }
+      },
+      "continuous": true,
+      "dependsOn": [
+        {
+          "projects": ["@mat/backend"],
+          "target": "serve-proxy"
+        },
+        {
+          "projects": ["@mat/kiro-agent"],
+          "target": "serve-proxy"
+        }
+      ]
+    },
+    "test": {
+      "executor": "@nx/vitest:test",
+      "outputs": ["{options.reportsDirectory}"],
+      "options": {
+        "reportsDirectory": "../../coverage/packages/frontend"
+      }
+    }
+  }
+}

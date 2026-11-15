@@ -1,0 +1,110 @@
+{
+  "page": {
+    "title": "Metriken",
+    "description": "Erstellen Sie ein Metrik-Widget aus der Registry und zeigen Sie eine Vorschau an, bevor Sie es in einem Dashboard speichern."
+  },
+  "tabs": {
+    "available": "Verfügbare Metriken",
+    "graphed": "Dargestellte Metriken ({{count}})",
+    "json": "JSON"
+  },
+  "available": {
+    "namespaceLabel": "Namespace",
+    "dimension": "Dimension",
+    "unit": "Einheit",
+    "numeric": "Numerisch",
+    "yes": "ja",
+    "no": "nein",
+    "empty": "Keine Dimensionen in diesem Namespace"
+  },
+  "graphed": {
+    "metric": "Metrik",
+    "resources": "Ressourcen",
+    "statistic": "Statistik",
+    "count": "Anzahl",
+    "breakDownBy": "Aufschlüsseln nach",
+    "noBreakdown": "Keine Aufschlüsselung",
+    "mode": "Modus",
+    "modeOccupancy": "Belegung (befinden sich im Status)",
+    "modeTransitions": "Übergänge (haben den Status erreicht)",
+    "filter": "Filter",
+    "removeMetric": "Metrik entfernen",
+    "empty": "Fügen Sie Metriken über den Tab „Verfügbare Metriken“ hinzu."
+  },
+  "controls": {
+    "title": "Titel",
+    "titlePlaceholder": "Optional",
+    "scope": "Bereich",
+    "scopePlaceholder": "global oder eine execution_id",
+    "view": "Ansicht",
+    "timeRange": "Zeitraum",
+    "timeRangePlaceholder": "Aktueller Zustand (kein Zeitfenster)",
+    "bucket": "Bucket"
+  },
+  "preview": {
+    "title": "Vorschau",
+    "noMetrics": "Wählen Sie eine Dimension aus dem Tab „Verfügbare Metriken“ für eine Vorschau",
+    "evaluateError": "Metrik konnte nicht ausgewertet werden"
+  },
+  "empty": {
+    "title": "Keine Daten verfügbar",
+    "description": "Für diese Metrik sind keine Daten vorhanden."
+  },
+  "chart": {
+    "group": "Gruppe",
+    "value": "Wert",
+    "time": "Zeit"
+  },
+  "table": {
+    "metric": "Metrik",
+    "value": "Wert"
+  },
+  "json": {
+    "invalidWidget": "Ungültiges Widget"
+  },
+  "modal": {
+    "title": "Metrik hinzufügen",
+    "cancel": "Abbrechen",
+    "add": "Hinzufügen"
+  },
+  "dashboards": {
+    "title": "Dashboards",
+    "subtitle": "Ein Dashboard anzeigen.",
+    "sectionTitle": "Dashboard",
+    "selectLabel": "Dashboard auswählen",
+    "selectPlaceholder": "Dashboard auswählen",
+    "savedSuffix": "{{name}} (gespeichert)",
+    "engineSuffix": "{{name}} ({{source}})",
+    "createOption": "Ein neues Dashboard erstellen",
+    "customOption": "Benutzerdefiniert (JSON)",
+    "customPlaceholder": "JSON-Definition des Dashboards einfügen",
+    "run": "Ausführen",
+    "invalidHeader": "Ungültiges Dashboard",
+    "invalidJson": "Ungültiges JSON",
+    "widgetsRequired": "Das Dashboard muss ein nicht leeres \"widgets\"-Array enthalten",
+    "timescaleLabel": "Zeitraum",
+    "timescalePlaceholder": "Eigenen Bereich jedes Widgets verwenden",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "deleteHeader": "Dashboard löschen",
+    "deleteConfirm": "„{{name}}“ löschen? Dies kann nicht rückgängig gemacht werden.",
+    "cancel": "Abbrechen",
+    "savedFlash": "Dashboard „{{name}}“ gespeichert.",
+    "deletedFlash": "Dashboard gelöscht.",
+    "selectLoading": "Dashboards werden geladen"
+  },
+  "builder": {
+    "newTitle": "Neues Dashboard",
+    "editTitle": "Dashboard bearbeiten",
+    "namePlaceholder": "Dashboard-Name",
+    "addMetric": "Metrik hinzufügen",
+    "save": "Dashboard speichern",
+    "cancel": "Abbrechen",
+    "saveErrorHeader": "Dashboard konnte nicht gespeichert werden",
+    "unknownError": "Unbekannter Fehler",
+    "empty": "Noch keine Metriken. Wählen Sie „Metrik hinzufügen“, um eine hinzuzufügen.",
+    "widgetActions": "Widget-Aktionen",
+    "editWidget": "Widget bearbeiten",
+    "removeWidget": "Widget entfernen"
+  }
+}

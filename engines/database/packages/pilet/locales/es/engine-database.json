@@ -1,0 +1,1672 @@
+{
+  "common": {
+    "actions": "Acciones",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "close": "Cerrar",
+    "edit": "Editar",
+    "submit": "Enviar",
+    "reset": "Restablecer",
+    "proceed": "Continuar",
+    "approve": "Aprobar",
+    "reject": "Rechazar",
+    "view": "Ver",
+    "yes": "Si",
+    "no": "No",
+    "none": "Ninguno",
+    "database": "Base de datos",
+    "included": "Incluido",
+    "loading": "Cargando...",
+    "errorLoadingTask": "Error al cargar la tarea",
+    "noTaskFound": "No se encontró ninguna tarea",
+    "stepCompleted": "Paso completado",
+    "reviewSubmitted": "Revisión enviada",
+    "errorLoadingGuidance": "Error al cargar la guía",
+    "noGuidanceAvailable": "No hay guía disponible.",
+    "editRecordAriaLabel": "Editar registro",
+    "viewRecordAriaLabel": "Ver detalles del registro",
+    "includedInMigrationAriaLabel": "Incluido en la migración",
+    "includeInMigrationAriaLabel": "Incluir en la migración",
+    "skippedRows": {
+      "header": "No se importaron {{count}} fila(s)",
+      "body": "Las demás filas se importaron. Corrija estas filas en el CSV y vuelva a cargarlo:"
+    },
+    "renamedRows": {
+      "header": "Se cambiaron {{count}} Database Identifier",
+      "body": "Un Database Identifier no puede contener una barra, por lo que se sustituyó por un guion bajo. Las bases de datos aparecen con los nombres nuevos:"
+    },
+    "guidanceCopy": {
+      "copyCode": "Copiar código",
+      "copyCommand": "Copiar comando",
+      "copied": "Copiado",
+      "copyFailed": "No se pudo copiar"
+    }
+  },
+  "stages": {
+    "discovery": "Descubrimiento",
+    "assessment": "Evaluación",
+    "reviewAssessmentIssues": "Resolver problemas",
+    "reviewRecommendations": "Revisar recomendaciones",
+    "generateIac": "Generar IaC",
+    "deployInfrastructure": "Desplegar infraestructura",
+    "migrateData": "Migrar datos",
+    "testAndValidate": "Probar y validar"
+  },
+  "migrationProgress": {
+    "label": "Progreso de la migración",
+    "description": "Progreso del flujo de trabajo de migración de base de datos"
+  },
+  "inventoryTable": {
+    "loadingText": "Cargando datos del inventario...",
+    "noInventoryData": "No hay datos de inventario",
+    "commaSeparatedValues": "Valores separados por comas",
+    "enterField": "Ingrese {{label}}",
+    "selectPlaceholder": "Seleccione una opción",
+    "tabs": {
+      "generalInfo": "Información general",
+      "performance": "Rendimiento",
+      "questionnaire": "Cuestionario del usuario",
+      "features": "Funcionalidades",
+      "compatibility": "Compatibilidad",
+      "annotationData": "Datos de anotación"
+    }
+  },
+  "editModal": {
+    "defaultHeader": "Editar registro de inventario",
+    "annotations": "Anotaciones",
+    "annotationsDescription": "Campos de anotación adicionales proporcionados por el usuario.",
+    "addAnnotationField": "Agregar campo de anotación",
+    "removeAnnotationField": "Eliminar campo de anotación",
+    "noAnnotationFields": "No hay campos de anotación. Elija \"Agregar campo de anotación\" para crear uno.",
+    "fieldName": "Nombre del campo",
+    "fieldNamePlaceholder": "Ingrese el nombre del campo",
+    "fieldValue": "Valor",
+    "fieldValuePlaceholder": "Ingrese el valor",
+    "validation": {
+      "fieldNameRequired": "El nombre del campo es obligatorio",
+      "fieldNameTooLong": "El nombre del campo debe tener 64 caracteres o menos",
+      "fieldNameInvalidChars": "El nombre del campo solo puede contener letras, números, espacios, guiones y guiones bajos",
+      "fieldNameConflictsBuiltIn": "Este nombre entra en conflicto con un campo integrado",
+      "fieldNameAlreadyInUse": "Este nombre de campo ya está en uso",
+      "commentRequired": "Se requiere un comentario para guardar los cambios"
+    },
+    "commentLabel": "Comentario de edición",
+    "commentDescription": "Proporcione una razón para este cambio.",
+    "commentPlaceholder": "Describa por qué está realizando este cambio...",
+    "tabs": {
+      "recommendations": "Recomendaciones"
+    },
+    "saveFailed": "No se guardaron los cambios"
+  },
+  "viewModal": {
+    "defaultHeader": "Ver registro",
+    "annotations": "Anotaciones",
+    "annotationsDescription": "Campos de anotación adicionales proporcionados por el usuario."
+  },
+  "tagEditor": {
+    "keyPlaceholder": "Ingrese etiqueta",
+    "valuePlaceholder": "Ingrese valor (opcional)",
+    "addButton": "Agregar etiqueta",
+    "removeButton": "Eliminar",
+    "undoButton": "Deshacer",
+    "undoPrompt": "Esta etiqueta será restaurada",
+    "loading": "Cargando...",
+    "keyHeader": "Etiqueta",
+    "valueHeader": "Valor",
+    "optional": "opcional",
+    "keySuggestion": "Etiqueta personalizada",
+    "valueSuggestion": "Valor personalizado",
+    "emptyTags": "No se han agregado etiquetas",
+    "tagLimit": "Puede agregar hasta {{count}} etiquetas más.",
+    "tagLimit_one": "Puede agregar hasta 1 etiqueta más.",
+    "tagLimitReached": "Ha alcanzado el límite de {{count}} etiquetas.",
+    "tagLimitExceeded": "Puede agregar hasta {{count}} etiquetas. Elimine una etiqueta para agregar otra.",
+    "enteredKeyLabel": "Usar \"{{key}}\"",
+    "enteredValueLabel": "Usar \"{{value}}\""
+  },
+  "discovery": {
+    "noTaskMessage": "No se encontró ninguna tarea de descubrimiento para este token.",
+    "inventorySubmitted": "Inventario enviado",
+    "inventorySubmittedMessage": "Este inventario ha sido enviado para revisión. Revisión: {{revision}}",
+    "databaseInventory": "Inventario de bases de datos",
+    "databaseInventoryReadOnly": "Inventario de bases de datos (Solo lectura)",
+    "uploadCsv": "Cargar CSV",
+    "submitInventory": "Enviar inventario",
+    "uploadPrompt": "Cargue un archivo CSV o XLSX para comenzar.",
+    "supportedFormats": "Formatos compatibles: .csv, .xlsx",
+    "uploadError": "Error de carga: {{message}}",
+    "xlsxNotSupported": "Los archivos XLSX aún no son compatibles. Conviértalos a CSV primero.",
+    "downloadTemplate": "Descargar plantilla CSV",
+    "formatInstructions": "El CSV de entrada debe contener datos combinados de los scripts de recopilación de instancia, base de datos y características de base de datos. Use el recopilador a continuación para ejecutar los scripts y producir el archivo combinado, o combínelos manualmente en un solo CSV con las columnas requeridas.",
+    "conflictAlertHeader": "Conflictos sin resolver",
+    "conflictAlertMessage": "Hay conflictos de campos sin resolver en los datos del inventario. Los campos resaltados en ámbar han sido editados manualmente pero posteriormente reemplazados por una carga de archivo. Resuelva todos los conflictos antes de enviar seleccionando las celdas resaltadas y eligiendo un valor.",
+    "uploadCsvComment": "Cargar CSV — Agregar comentario",
+    "uploadingFile": "Archivo: {{fileName}}",
+    "uploadCommentLabel": "Comentario de carga",
+    "uploadCommentDescription": "Proporcione una razón para esta carga.",
+    "uploadCommentPlaceholder": "Describa por qué está cargando este archivo...",
+    "uploadCommentRequired": "Se requiere un comentario para cargar",
+    "fileUpload": {
+      "uploadButtonText": "Seleccionar archivo",
+      "uploadButtonTextMultiple": "Seleccionar archivos",
+      "dropzoneText": "Suelte el archivo para cargar",
+      "dropzoneTextMultiple": "Suelte los archivos para cargar",
+      "removeFileAriaLabel": "Eliminar archivo {{index}}",
+      "limitShowFewer": "Mostrar menos archivos",
+      "limitShowMore": "Mostrar más archivos",
+      "errorIconAriaLabel": "Error"
+    }
+  },
+  "reviewInventory": {
+    "noTaskMessage": "No se encontró ninguna tarea de revisión de inventario para este token.",
+    "inventoryApproved": "Inventario aprobado",
+    "inventoryRejected": "Inventario rechazado",
+    "decidedAt": "Decidido el {{date}}",
+    "reviewDatabaseInventory": "Revisar inventario de bases de datos",
+    "reviewMessage": "Mensaje de revisión",
+    "reviewMessageDescription": "Proporcione un mensaje para su decisión de aprobación o rechazo. Se requiere un mensaje para el rechazo.",
+    "reviewMessagePlaceholder": "Ingrese el motivo de aprobación o rechazo...",
+    "approveSuccess": "Inventario aprobado exitosamente.",
+    "approveFailed": "Error en la aprobación: {{message}}",
+    "rejectSuccess": "Inventario rechazado. El paso de descubrimiento se repetirá.",
+    "rejectFailed": "Error en el rechazo: {{message}}",
+    "rejectValidation": "Proporcione un motivo para el rechazo.",
+    "defaultApproveMessage": "Aprobado"
+  },
+  "assessment": {
+    "progressLabel": "Progreso de la evaluación",
+    "progressDescription": "Evaluando registros del inventario de bases de datos...",
+    "progressInfo": "{{progress}}% completado",
+    "completed": "Completado",
+    "incomplete": "Incompleto",
+    "pendingAssessment": "Evaluación pendiente",
+    "completeMessage": "Evaluación completa — {{successCount}} aprobados, {{failureCount}} fallidos",
+    "failed": "Evaluación fallida",
+    "resultsHeader": "Resultados de la evaluación",
+    "resultsDescription": "Vista de solo lectura de los resultados de evaluación para todas las bases de datos.",
+    "loadingResults": "Cargando resultados de la evaluación...",
+    "noResults": "No hay resultados de evaluación",
+    "viewRecordDetails": "Ver detalles del registro",
+    "assessmentEventTrail": "Registro de eventos de evaluación"
+  },
+  "reviewAssessment": {
+    "reportTitle": "Informe de evaluación de migración de bases de datos",
+    "noTaskMessage": "No se encontró ninguna tarea de revisión de evaluación para este token.",
+    "submittedMessage": "Esta revisión ha sido enviada.",
+    "submittedEditedMessage": "El inventario fue editado — se activará una reevaluación.",
+    "submittedProceedMessage": "Evaluación completada. Continúe con la planificación de oleadas o inicie una oleada desde el tablero de tareas para comenzar la generación de IaC.",
+    "goToPlanWaves": "Continuar a la planificación de oleadas",
+    "goToTaskBoard": "Ir al tablero de tareas",
+    "generatingReport": "Generando informe de recomendaciones",
+    "generatingReportDescription": "Analizando los resultados de la evaluación y redactando las recomendaciones. Esto puede tardar unos minutos.",
+    "errorLoadingReport": "Error al cargar el informe",
+    "noReportAvailable": "Aún no hay informe disponible.",
+    "exportResults": "Exportar a CSV",
+    "undoEdits": "Deshacer cambios",
+    "reAssess": "Reevaluar",
+    "finalizeAssessment": "Finalizar evaluación",
+    "resultsHeader": "Resultados de la evaluación",
+    "resultsHeaderReadOnly": "Resultados de la evaluación (Solo lectura)",
+    "editRecord": "Editar registro"
+  },
+  "pricingCalculator": {
+    "columnHeader": "AWS Pricing Calculator",
+    "open": "Abrir en Pricing Calculator",
+    "openAriaLabel": "Abrir esta recomendación en AWS Pricing Calculator",
+    "fallbackNotice": "No se pudo generar un enlace precargado; se abrirá un AWS Pricing Calculator en blanco para que pueda introducir los valores manualmente.",
+    "loadingTab": "Abriendo AWS Pricing Calculator…"
+  },
+  "reviewAssessmentIssues": {
+    "noTaskMessage": "No se encontró ninguna tarea de revisión de problemas de evaluación para este token.",
+    "submittedMessage": "Esta revisión ha sido enviada. Revisión: {{revision}}",
+    "itemsToResolve": "Elementos por resolver",
+    "itemsToResolveReadOnly": "Elementos por resolver (Solo lectura)",
+    "itemsToResolveDescription": "Resuelva estos problemas de evaluación de bases de datos antes de continuar, o puede excluirlas.",
+    "noItemsToResolve": "No hay elementos por resolver",
+    "otherResultsHeader": "Otros resultados de evaluación",
+    "otherResultsDescription": "Resultados de evaluación para otras bases de datos no coincidentes con el filtro de esta tarea. Estos son de solo lectura.",
+    "noOtherResults": "No hay otros resultados de evaluación",
+    "assessmentStatusReason": "Motivo del estado de evaluación",
+    "editInventoryRecord": "Editar registro de inventario",
+    "excludeIncompleteAssessments": "Excluir evaluaciones incompletas",
+    "confirmReassessHeader": "¿Excluir las evaluaciones incompletas?",
+    "confirmReassessMessage": "Algunas bases de datos siguen teniendo una evaluación incompleta. ¿Desea excluir todas las bases de datos incompletas de esta reevaluación?"
+  },
+  "configureExecutionSettings": {
+    "title": "Migración de datos",
+    "noTaskMessage": "No se encontró ninguna tarea de configuración de migración de datos para este token.",
+    "noDatabases": "Esta oleada no incluye ninguna base de datos evaluada. No hay nada que configurar; envíe para continuar.",
+    "description": "Esta configuración se usa para generar la infraestructura y migrar los datos.",
+    "submittedHeader": "Configuración de migración de datos enviada",
+    "columns": {
+      "path": "Ruta de migración",
+      "recommendReason": "Motivo de la recomendación",
+      "targetRegion": "Región de destino",
+      "executionMode": "Migración de datos híbrida",
+      "cdcLagMax": "Retraso máximo de CDC (segundos)",
+      "cdcLagSustained": "Ventana sostenida del retraso de CDC (minutos)",
+      "targetAwsAccountId": "ID de cuenta de AWS de destino",
+      "targetVpcCidr": "Rango de la VPC de destino",
+      "backupTo": "Copia de seguridad en",
+      "sourceBackupFolder": "Carpeta de copias de seguridad de origen",
+      "logBackupInterval": "Intervalo de copia del registro (minutos)"
+    },
+    "backupTo": {
+      "sourceDisk": "Disco de origen",
+      "s3": "S3 (SQL Server 2022 o posterior)"
+    },
+    "path": {
+      "oracleDataPump": "Solo DataPump",
+      "oracleDataPumpAndDmsCdc": "DataPump + DMS",
+      "sqlServerNativeBackupRestore": "Copia de seguridad y restauración nativas",
+      "sqlServerManual": "Manual"
+    },
+    "executionMode": {
+      "hybrid": "Sí",
+      "dba": "No"
+    },
+    "notUsedWithoutCdc": "No se usa sin CDC",
+    "targetAwsAccountIdInvalid": "Debe tener exactamente 12 dígitos.",
+    "targetVpcCidrInvalid": "Debe ser un rango privado de /16 a /21, escrito con su primera dirección, por ejemplo 10.1.0.0/16.",
+    "targetAwsAccountIdRequired": "Introduzca un ID de cuenta de AWS de destino para cada base de datos con Migración de datos híbrida = Sí, y para cada base de datos migrada con copia de seguridad y restauración nativas, antes de enviar.",
+    "help": {
+      "executionMode": "Oracle: con Sí, MAT exporta la base de datos, la importa en RDS y configura y ejecuta CDC; con No, usted realiza todos los pasos de la migración manualmente. SQL Server migrado con copia de seguridad y restauración nativas: con Sí, MAT inicia sesión en el origen y hace las copias de seguridad por sí mismo; con No, usted hace las copias de seguridad con los comandos que le da MAT. En ambos casos, MAT comprueba los servidores, restaura las copias de seguridad en RDS, restaura los registros hasta la transición y finaliza la restauración. El resto de las rutas de SQL Server son manuales, así que siempre es No.",
+      "cdcLagMax": "El mayor retraso, en segundos, entre la base de datos de origen y RDS que aún se considera al día. Se comprueba en el informe «Evaluar la preparación para el cutover» (solo DataPump + DMS CDC).",
+      "cdcLagSustained": "Cuánto tiempo debe mantenerse el retraso en el retraso máximo de CDC o por debajo antes de que la replicación se notifique como estable. 0 comprueba solo el último valor.",
+      "targetAwsAccountId": "La cuenta de AWS en la que la IaC generada crea el RDS de destino. MAT inicia sesión en esta cuenta mediante un rol que crea la IaC para ejecutar los pasos automáticos de la migración. Con la copia de seguridad y restauración nativas, los comandos generados también nombran el bucket y los roles de esta cuenta, por lo que se necesita sea quien sea quien ejecute la migración.",
+      "targetVpcCidr": "El rango de direcciones de la VPC que la IaC generada crea para la base de datos de destino, por ejemplo 10.1.0.0/16. No debe solaparse con la VPC de MAT ni con la de otra base de datos, para que MAT llegue a la base de datos mediante emparejamiento de VPC, ni con su propia red, para que sus aplicaciones lleguen a ella después de la transición. MAT sugiere un rango libre; su equipo de redes sabe qué rangos usa su red. Cambiarlo después de implementar la IaC sustituye la VPC y la base de datos que contiene.",
+      "backupTo": "Solo para copia de seguridad y restauración nativas de SQL Server. Disco de origen: las copias de seguridad se escriben en una carpeta del servidor de origen, y usted programa el comando de carga que le da MAT para copiarlas a S3. S3: SQL Server 2022 o posterior escribe las copias de seguridad directamente en S3 con una clave de acceso que crea la IaC generada, así que no se carga nada a mano; el script de configuración le pide que pegue la clave una vez.",
+      "sourceBackupFolder": "Solo para la copia de seguridad y restauración nativas de SQL Server. La carpeta del servidor de origen en la que se escriben las copias de seguridad, por ejemplo D:\\Backups. MAT la incluye en los comandos de copia de seguridad y de carga que le proporciona.",
+      "logBackupInterval": "Solo para la copia de seguridad y restauración nativas de SQL Server. Con qué frecuencia el trabajo de copia del registro en el origen hace una copia del registro de transacciones de cada base de datos, y con qué frecuencia se suben las copias nuevas a S3. MAT restaura cada una en RDS. Un intervalo más corto deja menos por restaurar en la transición."
+    },
+    "recommendReason": {
+      "tablesWithoutPk": "{{count}} tabla(s) no tienen clave primaria, que DMS CDC necesita para replicar de forma fiable, por lo que MAT no ejecuta esta migración automáticamente. Siga los pasos manuales después de Desplegar infraestructura.",
+      "sqlServerManual": "MAT solo automatiza las migraciones de SQL Server con copia de seguridad y restauración nativas, así que usted migra este servidor por su cuenta.",
+      "dmsUnsupportedTypes": "{{count}} tabla(s) tienen una columna de un tipo que DMS no replica (BFILE, ROWID, UROWID, ANYDATA, REF o un tipo definido por el usuario): DMS CDC escribiría NULL en ella, por lo que MAT no ejecuta esta migración automáticamente. Siga los pasos manuales después de Desplegar infraestructura.",
+      "dmsUnsupportedTypesNotCollected": "MAT no ha comprobado si alguna tabla tiene una columna de un tipo que DMS no replica (el inventario es anterior a esta comprobación o el recuento está en blanco), por lo que no ejecuta esta migración automáticamente. Vuelva a recopilar los datos o siga los pasos manuales después de Desplegar infraestructura."
+    },
+    "mixedExecutionModes": "Las bases de datos Oracle de una oleada no pueden mezclar Migración de datos híbrida Sí y No. Use la columna Oleada para mover las bases de datos Oracle de uno de los dos tipos a otra oleada.",
+    "notUsed": "No se usa",
+    "notUsedWithS3": "No se usa con S3",
+    "s3LinuxRestartWarning": "En Linux, S3 requiere reiniciar SQL Server una vez, lo que supone tiempo de inactividad.",
+    "sourceBackupFolderRequired": "Antes de enviar, introduzca una carpeta de copias de seguridad de origen para cada base de datos de SQL Server cuya copia de seguridad se haga en el disco de origen.",
+    "sourceBackupFolderInvalid": "Empiece por / en Linux, o por una letra de unidad o \\\\ en Windows, como /var/opt/mssql/backup o D:\\Backups. Use solo letras ASCII, dígitos, espacios y _ . : ( ) -, con / entre las carpetas en Linux y \\ en Windows.",
+    "rerun": {
+      "description": "Esta oleada ya se ejecutó. Cada base de datos con un registro de esa ejecución muestra dónde se detuvo: elija si continúa desde ahí, empieza de nuevo desde el principio o queda fuera de esta ejecución.",
+      "columns": {
+        "previous": "Última ejecución",
+        "next": "Esta ejecución"
+      },
+      "notRunYet": "Aún no se ha ejecutado",
+      "choice": {
+        "continue": "Continuar donde se detuvo",
+        "restart": "Empezar de nuevo",
+        "exclude": "Excluir"
+      },
+      "excludesAll": "Mantenga al menos una base de datos en la oleada. Con todas excluidas no hay nada que ejecutar.",
+      "pathAContinue": "{{dbs}}: si la aplicación se volvió a iniciar en el origen después de la última ejecución, elija Empezar de nuevo; los datos exportados entonces ya no coinciden con el origen.",
+      "pathChanged": "La ruta de migración cambió desde la última ejecución, con la estrategia de migración o la migración de datos híbrida, para {{dbs}}. Elija Empezar de nuevo para ellas, o restablezca el valor para continuar donde se detuvieron.",
+      "targetLoaded": "{{dbs}} ya tiene datos en la instancia de RDS de destino de la última ejecución. Elimine sus esquemas de destino antes del Import, que no importa sobre tablas existentes.",
+      "cdcRunning": "{{dbs}} todavía tiene en ejecución una tarea de replicación de DMS de la última ejecución. Deténgala en la consola de DMS o con aws dms stop-replication-task.",
+      "sqlServerTargetLoaded": "{{dbs}} ya tiene bases de datos en el destino de RDS de la ejecución anterior. Elimínelas antes de Restaurar en RDS, que no restaura sobre una base de datos que ya existe.",
+      "sqlServerJobRunning": "{{dbs}}: el trabajo de copia de seguridad de registros de MAT de la ejecución anterior sigue ejecutándose en el origen. Empezar de nuevo lo sustituye; un servidor que excluya lo conserva hasta que lo elimine en el Agente SQL Server.",
+      "finishedContinue": "{{dbs}} terminó en la última ejecución, y continuar deja su destino como está. Si las aplicaciones se volvieron a iniciar en el origen desde entonces, elija Empezar de nuevo: lo que escribieron desde entonces no está en el destino."
+    }
+  },
+  "generateIac": {
+    "generatingHeader": "Generando infraestructura como código",
+    "progressLabel": "Progreso de generación de IaC",
+    "generationFailed": "Error en la generación",
+    "generationComplete": "Generación completa",
+    "failedHeader": "Error en la generación",
+    "failedMessage": "Ocurrió un error durante la generación de IaC. Revise los registros para más detalles.",
+    "statusInitializing": "Inicializando...",
+    "statusLoadingData": "Cargando datos de evaluación...",
+    "statusGeneratingStacks": "Generando stacks de CDK...",
+    "statusCreatingArchive": "Creando archivo comprimido...",
+    "statusFinalizing": "Finalizando...",
+    "completeStatus": "Generación de IaC completa",
+    "downloadZip": "Descargar .zip",
+    "filesGenerated": "{{count}} archivos generados en {{project}}"
+  },
+  "reviewRefineIac": {
+    "agentWorking": "Agente de IA trabajando...",
+    "agentComplete": "Agente de IA completado",
+    "agentError": "Error del agente de IA",
+    "closeAgentPanel": "Cerrar panel de IA",
+    "waitingForAgent": "Esperando respuesta del agente...",
+    "errorLoadingTask": "No se pudo cargar el estado de la tarea Revisar y refinar IaC.",
+    "submittedMessage": "El IaC refinado ha sido enviado. Continuando al siguiente paso.",
+    "tipHeader": "Consejo",
+    "tipMessage": "Puede solicitar al agente de IA que refine el código IaC generado a través del asistente de chat. El agente puede modificar archivos, agregar recursos, cambiar configuraciones y más.",
+    "agentModifyingFiles": "El agente de IA está modificando archivos — la edición está deshabilitada",
+    "filesDescription": "{{count}} archivos en {{project}} — edite los archivos a continuación, luego envíe cuando esté listo",
+    "resetToOriginal": "Restablecer al original",
+    "reviewRefineIac": "Revisar y refinar IaC",
+    "resetConfirmHeader": "Restablecer al original",
+    "resetConfirmMessage": "Esto descartará todas sus ediciones y restaurará el IaC original generado. Esta acción no se puede deshacer.",
+    "submitConfirmHeader": "Enviar IaC",
+    "submitConfirmMessage": "Enviar el IaC refinado para continuar al siguiente paso (Desplegar infraestructura). Asegúrese de haber revisado y estar conforme con el código generado.",
+    "tabs": {
+      "code": "Código",
+      "architecture": "Arquitectura"
+    }
+  },
+  "deployInfrastructure": {
+    "errorLoadingTask": "No se pudo cargar el estado de la tarea Desplegar infraestructura.",
+    "completedMessage": "El despliegue de infraestructura ha sido completado. Continuando al siguiente paso.",
+    "header": "Desplegar infraestructura",
+    "check": {
+      "header": "Despliegue de cada base de datos",
+      "description": "Lo que MAT encuentra en la cuenta de destino de cada base de datos: la pila de RDS y su punto de enlace, y si el Source DB secret está rellenado. Es lo mismo que leerán después el Export y el Import.",
+      "checkedAt": "Comprobado a las {{time}}. Despliegue o corrija y vuelva a comprobar.",
+      "button": "Comprobar el despliegue",
+      "failed": "No se pudo comprobar el despliegue",
+      "problemsHeader": "{{count}} base(s) de datos no están listas",
+      "problemsBody": "Puede continuar igualmente, pero el paso que necesita lo que falta fallará para esa base de datos. Corregirlo ahora sale más barato: en una base de datos que se migra solo con DataPump, la aplicación se detiene antes de la exportación.",
+      "dbaMode": "Modo DBA: MAT no se conecta",
+      "column": {
+        "account": "Cuenta de AWS de destino",
+        "stack": "Pila",
+        "result": "Resultado",
+        "endpoint": "Punto de enlace",
+        "sourceSecret": "Source DB secret"
+      },
+      "result": {
+        "ready": "Lista",
+        "problem": "No está lista",
+        "notChecked": "No se comprueba (modo DBA)"
+      },
+      "step": {
+        "account": "No hay ID de cuenta de AWS de destino",
+        "assumeRole": "MAT no puede asumir su rol en la cuenta",
+        "stack": "No se encontró la pila",
+        "outputs": "La pila no tiene punto de enlace",
+        "sourceSecret": "El Source DB secret no está rellenado"
+      },
+      "secret": {
+        "populated": "Rellenado",
+        "placeholders": "Aún contiene marcadores",
+        "missing": "No encontrado",
+        "unreadable": "No se pudo leer"
+      }
+    }
+  },
+  "dataMigration": {
+    "errorLoadingTask": "No se pudo cargar el estado de la tarea Migración de datos.",
+    "completedMessage": "La migración de datos ha sido completada. Continuando al siguiente paso.",
+    "header": "Migración de datos"
+  },
+  "testValidate": {
+    "errorLoadingTask": "No se pudo cargar el estado de la tarea Probar y validar.",
+    "completedMessage": "La prueba y validación ha sido completada. El flujo de trabajo de migración ha finalizado.",
+    "header": "Probar y validar"
+  },
+  "executionTask": {
+    "user": {
+      "autoProceeded": "Ninguna base de datos de la ola necesitaba este paso cuando empezó, así que continuó por sí solo.",
+      "dbaRunsThis": "Usted realiza este paso y después continúa.",
+      "stateMissing": "MAT no tiene estado registrado para esta tarea, por lo que no se puede completar desde aquí. Las instrucciones siguientes siguen siendo válidas. Normalmente significa que la tarea falló antes de iniciarse: revise los registros del contenedor del motor de base de datos.",
+      "completedMessage": "Este paso está completo. La migración ha avanzado a la siguiente tarea.",
+      "proceedFailed": "No se pudo completar este paso",
+      "lastAttemptFailed": "El último intento falló",
+      "inputHeader": "Sus datos"
+    },
+    "async": {
+      "matRunsThis": "MAT realiza este paso. No se requiere ninguna acción por su parte.",
+      "runningHeader": "En curso",
+      "runningMessage": "MAT está ejecutando este paso. El estado se actualiza automáticamente: puede dejar esta página abierta o volver más tarde.",
+      "completedHeader": "Paso completado",
+      "completedMessage": "Este paso está completo. La migración ha avanzado a la siguiente tarea.",
+      "failedHeader": "Este paso ha fallado",
+      "failedNoMessage": "La tarea falló sin registrar un motivo. Revise los registros del contenedor del motor de base de datos.",
+      "importStartedWarning": "La importación ya había comenzado cuando falló, por lo que los esquemas de destino pueden estar cargados parcialmente. No vuelva a intentarlo sin más: lea primero los pasos de recuperación que figuran a continuación.",
+      "recoveryHeader": "Este fallo no pone fin a la migración.",
+      "recoveryRetry": "MAT no descarta la oleada: le lleva a un paso que indica qué corregir, el anterior a este o un paso para corregir y reintentar. Corrija lo que indica el mensaje anterior y elija Continuar allí para volver a ejecutar este paso.",
+      "recoveryRerunWave": "Si la instancia de ejecución termina —falla un paso sin punto de retorno o se excluyen todas las bases de datos de la oleada—, la oleada aparece como Fallido en el panel de tareas de la migración. Eso también se puede recuperar y no implica empezar la migración de nuevo: Reejecutar oleada inicia allí una nueva instancia de ejecución desde el principio del flujo de trabajo y reutiliza el inventario, las credenciales y la IaC generada de esta migración. Los pasos que una base de datos ya completó no se vuelven a ejecutar: la primera tarea de la nueva ejecución muestra el último resultado de cada base de datos y permite continuarla, empezarla de nuevo o excluirla. Lea las instrucciones de esta tarea que figuran a continuación antes de empezar una de nuevo: un paso que ya había empezado a escribir en el destino no siempre se puede repetir de forma segura.",
+      "stateUnavailable": "Estado no disponible",
+      "stateUnavailableDetail": "MAT aún no tiene estado registrado para esta tarea. Es normal justo después de iniciarla; si persiste, la tarea puede haber fallado antes de poder registrar nada: revise los registros del contenedor del motor de base de datos.",
+      "status": {
+        "pending": "Pendiente",
+        "running": "En ejecución",
+        "completed": "Completado",
+        "failed": "Fallido"
+      }
+    },
+    "databases": {
+      "header": "Bases de datos de esta ola",
+      "description": "Decida qué ocurre con cada base de datos a la que se aplica este paso. La ola avanza en conjunto cuando todas tienen una decisión.",
+      "descriptionCompleted": "Lo que se decidió para cada base de datos en este paso.",
+      "asyncHeader": "Bases de datos",
+      "column": {
+        "database": "Base de datos",
+        "path": "Ruta",
+        "mode": "Modo",
+        "status": "Estado",
+        "previous": "Último error",
+        "decision": "Decisión",
+        "attempts": "Intentos",
+        "elapsed": "Tiempo transcurrido",
+        "message": "Mensaje"
+      },
+      "path": {
+        "A": "Solo DataPump",
+        "B": "DataPump + DMS",
+        "mat-backs-up": "Copia nativa por MAT",
+        "you-back-up": "Copia nativa por usted",
+        "other": "De otra forma"
+      },
+      "mode": {
+        "hybrid": "Híbrido",
+        "dba": "DBA"
+      },
+      "status": {
+        "applies": "Para este paso",
+        "retrying": "De vuelta aquí: {{step}} falló",
+        "notOnPath": "No está en la ruta de este paso",
+        "notDue": "Nada que hacer en este paso",
+        "excluded": "Excluida",
+        "excludedAt": "Excluida en {{step}}"
+      },
+      "stepStatus": {
+        "pending": "En espera",
+        "running": "En ejecución",
+        "succeeded": "Correcto",
+        "failed": "Error",
+        "skipped": "Omitido"
+      },
+      "decision": {
+        "completed": "Continuar",
+        "retry": "Reintentar",
+        "excluded": "Excluir de la ola",
+        "refresh": "Exportar e importar de nuevo",
+        "waive": "Continuar sin el informe"
+      },
+      "refreshNote": "{{dbs}} se exportará e importará de nuevo. Elimine sus esquemas de destino antes del Import, que no importa sobre tablas existentes.",
+      "refreshWaitNote": "Las bases de datos que apruebe esperan aquí hasta que estas vuelvan.",
+      "decisionFor": "Decisión para {{db}}",
+      "importStarted": "La importación había comenzado: elimine los esquemas de destino antes de reintentar",
+      "exclude": {
+        "header": "¿Excluir {{db}} de esta ola?",
+        "body": "Ningún paso posterior de esta ejecución de la ola se ejecutará para {{db}}, y no se puede deshacer en esta ejecución. Si vuelve a ejecutar la ola, podrá recuperarla.",
+        "leftBehindHeader": "MAT no elimina lo que ya está creado en AWS",
+        "targetLoaded": "Sus datos ya se importaron en la instancia de RDS de destino. Elimine usted mismo los esquemas de destino si no quiere conservarlos.",
+        "cdcRunning": "Su tarea de replicación de DMS sigue en ejecución y continúa aplicando los cambios del origen al destino. Deténgala en la consola de DMS o con aws dms stop-replication-task.",
+        "reasonLabel": "Motivo",
+        "reasonDescription": "Se guarda en el registro de la ola para que otros vean el motivo.",
+        "confirm": "Excluir",
+        "cancel": "Cancelar",
+        "sqlServerTargetLoaded": "Sus bases de datos están en el destino de RDS, en restauración o en línea. Elimínelas usted si no quiere conservarlas: RDS no restaura sobre una base de datos que ya existe.",
+        "sqlServerJobRunning": "El trabajo de copia de seguridad de registros de MAT sigue ejecutándose en su origen y copia los registros en S3. Elimínelo en el Agente SQL Server del origen si ya no migra el servidor."
+      },
+      "waveEmpty": {
+        "warningHeader": "Esto excluye las últimas bases de datos de la oleada",
+        "warning": "Con todas las bases de datos excluidas no queda nada que migrar: si continúa, la oleada termina aquí como fallida. Para migrar alguna, vuelva a ejecutar la oleada después.",
+        "endedHeader": "La oleada terminó como fallida",
+        "ended": "En este paso se excluyeron todas las bases de datos de la oleada, por lo que terminó aquí. Vuelva a ejecutar la oleada para recuperar una base de datos."
+      },
+      "choose": "Elegir"
+    },
+    "validation": {
+      "column": {
+        "result": "Comparación",
+        "name": "Objeto",
+        "detail": "Diferencia"
+      },
+      "none": "Sin comparar",
+      "verdict": {
+        "passed": "Todo coincide",
+        "unverified": "No todo verificado",
+        "failed": "No coincide"
+      },
+      "count": {
+        "rowCount": "Recuentos de filas: {{count}}",
+        "checksum": "Sumas de comprobación: {{count}}",
+        "checksumNotComputed": "Sin verificar: {{count}}",
+        "sequenceMissing": "Secuencias ausentes: {{count}}",
+        "sequenceNotRestarted": "Secuencias sin avanzar: {{count}}",
+        "identity": "Columnas identity: {{count}}",
+        "pk": "Claves primarias: {{count}}",
+        "identityRecordMissing": "Sin registro de las columnas identity"
+      },
+      "kind": {
+        "rowCount": "Recuentos de filas distintos",
+        "checksum": "Sumas de comprobación distintas",
+        "checksumNotComputed": "Tablas sin suma de comprobación calculable",
+        "sequenceMissing": "Secuencias ausentes en el destino",
+        "sequenceNotRestarted": "Secuencias sin avanzar",
+        "identity": "Columnas identity",
+        "pk": "Claves primarias"
+      },
+      "detail": {
+        "sourceTarget": "Origen {{source}} / Destino {{target}}",
+        "sequenceMissing": "No está en el destino: el esquema no se importó por completo.",
+        "sequenceNotRestarted": "Sin avanzar, porque algunos recuentos de filas difieren (Origen {{source}} / Destino {{target}}).",
+        "identityMissing": "Ya no es una columna identity en el destino.",
+        "identityKind": "El tipo es {{actual}}, registrado {{recorded}}.",
+        "identityNextTaken": "El siguiente id {{next}} no supera el máximo actual {{max}}.",
+        "pkDuplicates": "{{count}} valores de clave duplicados.",
+        "pkUnread": "No se pudieron comprobar los duplicados.",
+        "pkDisabled": "Restricción no habilitada.",
+        "pkIndexInvalid": "Índice no válido."
+      },
+      "matched": "Coinciden: {{tables}} tablas por recuento de filas, {{sequences}} secuencias avanzadas, {{identity}} columnas identity.",
+      "detailsHeader": "Resultados de la comparación",
+      "hazards": {
+        "header": "Cambiar ahora puede hacer que las inserciones colisionen tras el cambio",
+        "sequencesNotRestarted": "{{db}}: las secuencias no se avanzaron porque algunos recuentos de filas difieren — {{names}}.",
+        "identityNextTaken": "{{db}}: estas columnas identity emitirían un id que ya existe — {{names}}.",
+        "identityRecordMissing": "{{db}}: no se registraron los tipos de las columnas identity, así que se dejaron como BY DEFAULT ON NULL y sin avanzar. Elija «Exportar e importar de nuevo»."
+      },
+      "confirm": {
+        "header": "¿Continuar con {{db}} aunque la comparación no se superó?",
+        "body": "La aplicación pasará a un destino que no coincidió con el origen. Continúe solo si sabe por qué cada diferencia siguiente es inofensiva.",
+        "confirm": "Continuar",
+        "cancel": "Cancelar",
+        "more": "… y {{count}} más, enumerados en «Resultados de la comparación»."
+      }
+    },
+    "sourceHosts": {
+      "header": "Volcados en cada host de origen",
+      "description": "Lo que el siguiente Export escribe en DATA_PUMP_DIR de cada host, más los volcados de esta ola que siguen ahí hasta que su Import los elimina. Los tamaños son el Storage Used de cada base de datos, un límite superior: compruebe el espacio libre con df en la ruta de DATA_PUMP_DIR antes de continuar.",
+      "column": {
+        "host": "Host de origen",
+        "export": "Siguiente Export",
+        "leftover": "Ya en el disco",
+        "total": "Total",
+        "notes": "Notas"
+      },
+      "hostUnknown": "No está en el inventario",
+      "otherWaveCdc": "En este host se está ejecutando DMS CDC de otra ola: {{dbs}}",
+      "sizeUnknown": "Sin Storage Used en el inventario, no se cuenta: {{dbs}}"
+    },
+    "stage": {
+      "oraclePathA": "Solo DataPump",
+      "oraclePathB": "DataPump + DMS",
+      "oracleInitialLoad": "Carga inicial",
+      "oracleCutover": "Cutover y liberación",
+      "sqlServerAutomated": "SQL Server: copia de seguridad y restauración nativas",
+      "sqlServerManualBackup": "SQL Server: usted hace las copias de seguridad",
+      "sqlServerManual": "SQL Server: usted migra de otra forma",
+      "sqlServerWave": "SQL Server: toda la oleada"
+    },
+    "position": {
+      "stageStep": "Paso {{step}} de {{total}} en {{stage}}",
+      "conditional": "Solo se ejecuta si falla un paso",
+      "internalId": "ID {{id}}"
+    },
+    "glossary": {
+      "title": "Referencia de ID de tareas (UA1, A1, …)",
+      "description": "Qué significan los ID cortos del panel de tareas",
+      "scheme": "Las ID de Oracle se leen así: quién la ejecuta (U = usted, A = MAT), después la etapa (A = «Solo DataPump», B = «DataPump + DMS», Q7 = aprobación del cutover, F = pasos finales, sin letra = la carga inicial que ambos métodos comparten) y después su posición dentro de esa etapa.",
+      "numbering": "Los números no son una secuencia única de toda la migración: se reinician en cada etapa y algunos valores no aparecen nunca. «Solo DataPump» ejecuta UA1, después las compartidas A1, U2 y A2, y pasa directamente a AF3; no existe UA2. UA3 conserva su ID de «Solo DataPump», pero ambos métodos la ejecutan después de AF3. Consulte la columna «Etapa» para la posición real.",
+      "columnId": "ID",
+      "columnAction": "Qué hace",
+      "columnRunner": "Quién la ejecuta",
+      "columnStage": "Etapa",
+      "columnAlwaysRuns": "¿Se ejecuta siempre?",
+      "runnerYou": "Usted",
+      "runnerMat": "MAT",
+      "conditionalYes": "Solo si falla un paso",
+      "conditionalNo": "Siempre"
+    },
+    "tasks": {
+      "ua1DbaQuiesce": {
+        "header": "Detener la aplicación y preparar la BD de origen"
+      },
+      "ub1SourceDdl": {
+        "header": "Mantener la aplicación activa y registrar los cambios del origen"
+      },
+      "a1DataPumpExport": {
+        "header": "Escribir los datos de origen en un archivo"
+      },
+      "u2UploadDmp": {
+        "header": "Subir el archivo de datos a S3"
+      },
+      "a2ImportToRds": {
+        "header": "Cargar los datos en el RDS de destino"
+      },
+      "ua3AppTesting": {
+        "header": "Revisar los resultados y decidir el cutover",
+        "decisionPrimary": "Aprobar el cutover",
+        "decisionSecondary": "Repetir la exportación y la importación"
+      },
+      "ub2PauseTargetTriggers": {
+        "header": "Pausar los triggers y los jobs en el destino"
+      },
+      "ab3StartDmsCdc": {
+        "header": "Iniciar la sincronización de cambios con el destino"
+      },
+      "aq7ReadinessEval": {
+        "header": "Comprobar cuánto va retrasado el destino"
+      },
+      "uq7CutoverApproval": {
+        "header": "Aprobar el inicio del cutover"
+      },
+      "uq7qQuiesceSource": {
+        "header": "Detener la aplicación (empieza el tiempo de inactividad)"
+      },
+      "af1FinalCdcWait": {
+        "header": "Sincronizar los últimos cambios y detener la sincronización"
+      },
+      "f2BringOnline": {
+        "header": "Poner en línea la base de datos de destino"
+      },
+      "uf2aReportSourceValidation": {
+        "header": "Informar de las cifras de validación del origen"
+      },
+      "af3DataValidation": {
+        "header": "Comparar los datos de origen y destino"
+      },
+      "uf4Release": {
+        "header": "Cambiar la cadena de conexión de la aplicación"
+      },
+      "sqlServerSetUpServers": {
+        "header": "Configurar los servidores"
+      },
+      "sqlServerCheckServers": {
+        "header": "Comprobar los servidores"
+      },
+      "sqlServerFullBackup": {
+        "header": "Realizar las copias de seguridad completas"
+      },
+      "sqlServerRestore": {
+        "header": "Restaurar las copias completas en RDS"
+      },
+      "sqlServerRestoreLogs": {
+        "header": "Restaurar las copias de seguridad de registros"
+      },
+      "sqlServerReadyToCutOver": {
+        "header": "Listo para la transición"
+      },
+      "sqlServerRetryStep": {
+        "header": "Corregir y reintentar",
+        "stepHeaders": {
+          "fullBackup": "Corregir y reintentar la copia de seguridad completa",
+          "restore": "Corregir y reintentar la restauración",
+          "restoreLogs": "Corregir y reintentar la restauración de registros",
+          "finalLogBackup": "Corregir y reintentar la última copia de registros",
+          "finishRestore": "Corregir y reintentar la finalización de la restauración"
+        }
+      },
+      "sqlServerManualFullBackup": {
+        "header": "Haga sus copias de seguridad completas"
+      },
+      "sqlServerMigrateToCutover": {
+        "header": "Migrar hasta la transición"
+      },
+      "sqlServerStopApplications": {
+        "header": "Detener las aplicaciones"
+      },
+      "sqlServerFinalLogBackup": {
+        "header": "Realizar las últimas copias de registros"
+      },
+      "sqlServerFinishRestore": {
+        "header": "Finalizar la restauración"
+      },
+      "sqlServerManualFinalLogBackup": {
+        "header": "Haga sus últimas copias de seguridad de registros"
+      },
+      "sqlServerFinishMigration": {
+        "header": "Finalizar la migración"
+      },
+      "sqlServerSwitchApplications": {
+        "header": "Cambiar las aplicaciones a RDS"
+      },
+      "sqlServerCleanUp": {
+        "header": "Limpiar"
+      }
+    }
+  },
+  "migrationOverview": {
+    "databaseInventory": "Inventario de bases de datos",
+    "inventoryDescription": "Inventario de bases de datos para esta migración",
+    "version": "Versión",
+    "storageGb": "Almacenamiento (GB)",
+    "tables": "Tablas",
+    "assessmentColumn": "Evaluación",
+    "target": "Destino",
+    "instance": "Instancia",
+    "loadingInventory": "Cargando inventario...",
+    "noInventoryYet": "Aún no hay datos de inventario",
+    "discoverInventory": "Descubrir inventario",
+    "uploadCsvPrompt": "Cargue un archivo CSV en la tarea de Descubrimiento para completar esta tabla.",
+    "assessmentOutcomes": "Resultados de la evaluación",
+    "assessmentOutcomesDescription": "Las evaluaciones incompletas se muestran en rojo; los registros completados se agrupan por plataforma destino recomendada",
+    "noDataAvailable": "Aún no hay datos disponibles",
+    "pieChartAriaLabel": "Resultados de la migración",
+    "pieChartAriaDescription": "Gráfico circular que muestra los resultados de la migración: evaluaciones incompletas en rojo, registros exitosos por plataforma destino recomendada"
+  },
+  "pieChart": {
+    "detailsValue": "Cantidad",
+    "detailsPercentage": "Porcentaje",
+    "filterLabel": "Filtrar datos mostrados",
+    "filterPlaceholder": "Filtrar datos",
+    "filterSelectedAriaLabel": "seleccionado",
+    "detailPopoverDismissAriaLabel": "Descartar",
+    "legendAriaLabel": "Leyenda",
+    "chartAriaRoleDescription": "gráfico circular",
+    "segmentAriaRoleDescription": "segmento"
+  },
+  "codeEditor": {
+    "loadingState": "Cargando editor de código",
+    "errorState": "Ocurrió un error al cargar el editor de código.",
+    "errorStateRecovery": "Reintentar",
+    "editorGroupAriaLabel": "Editor de código",
+    "statusBarGroupAriaLabel": "Barra de estado",
+    "cursorPosition": "Ln {{row}}, Col {{column}}",
+    "errorsTab": "Errores",
+    "warningsTab": "Advertencias",
+    "preferencesButtonAriaLabel": "Preferencias",
+    "paneCloseButtonAriaLabel": "Cerrar",
+    "preferencesModalHeader": "Preferencias",
+    "preferencesModalCancel": "Cancelar",
+    "preferencesModalConfirm": "Confirmar",
+    "preferencesModalWrapLines": "Ajuste de línea",
+    "preferencesModalTheme": "Tema",
+    "preferencesModalLightThemes": "Temas claros",
+    "preferencesModalDarkThemes": "Temas oscuros"
+  },
+  "iacCodeViewer": {
+    "fileTreeAriaLabel": "Árbol de archivos IaC generados",
+    "selectFilePrompt": "Seleccione un archivo del árbol para ver su contenido."
+  },
+  "architectureDiagram": {
+    "title": "Arquitectura de infraestructura",
+    "vpc": "VPC",
+    "publicSubnet": "Subred pública",
+    "privateSubnet": "Subred privada",
+    "isolatedSubnet": "Subred aislada",
+    "rdsInstance": "RDS Oracle",
+    "rdsCustomInstance": "RDS Custom Oracle",
+    "ec2Instance": "EC2 Oracle",
+    "dmsReplication": "Replicación DMS",
+    "dmsSourceEndpoint": "Endpoint de origen DMS",
+    "dmsTargetEndpoint": "Endpoint de destino DMS",
+    "s3Bucket": "S3 Staging",
+    "natGateway": "NAT Gateway",
+    "sourceDatabase": "BD de origen (On-Premises)",
+    "noStacksDetected": "No se detectaron stacks de infraestructura en los archivos del proyecto."
+  },
+  "collector": {
+    "selectDbType": "Elegir tipo de base de datos",
+    "startButton": "Iniciar DB Collector",
+    "startButtonExisting": "Recopilar desde BD",
+    "startDescription": "Recopile automáticamente metadatos de la base de datos conectándose directamente a su base de datos.",
+    "dbTypes": {
+      "oracle": "Oracle Database"
+    }
+  },
+  "oracleCollector": {
+    "wizard": {
+      "title": "Oracle Data Collector",
+      "description": "Se conecta a su base de datos Oracle para recopilar metadatos.",
+      "stepNumberLabel": "Paso {{stepNumber}}",
+      "collapsedStepsLabel": "Paso {{stepNumber}} de {{stepsCount}}",
+      "previousButton": "Anterior",
+      "nextButton": "Siguiente",
+      "submitButton": "Listo",
+      "optional": "opcional"
+    },
+    "steps": {
+      "userSetup": "Crear usuario",
+      "connection": "Conectar y probar",
+      "permissionCheck": "Verificar permisos",
+      "collection": "Recopilar datos",
+      "reviewImport": "Revisar e importar"
+    },
+    "stepDescriptions": {
+      "userSetup": "Cree un usuario de Oracle dedicado que el recopilador usa para leer metadatos. Solo se leen las vistas del sistema, nunca los datos de la aplicación.",
+      "connection": "Verifique que el recopilador puede alcanzar la base de datos Oracle de origen con el usuario creado en el paso anterior.",
+      "permissionCheck": "Confirme que el usuario del recopilador puede leer todas las vistas del sistema necesarias para la recopilación de metadatos.",
+      "collection": "Ejecute la recopilación de metadatos de solo lectura en la base de datos de origen. Puede tardar unos minutos.",
+      "reviewImport": "Revise las instancias recopiladas e impórtelas al inventario de la migración."
+    },
+    "startButton": "Iniciar Oracle Collector",
+    "startButtonExisting": "Recopilar desde Oracle BD",
+    "separator": "o",
+    "startDescription": "Recopile automáticamente metadatos de la base de datos conectándose directamente a su base de datos Oracle.",
+    "userSetup": {
+      "infoAlert": "Cree un usuario de base de datos dedicado para el Oracle Data Collector. Este usuario necesita acceso de solo lectura a las vistas del sistema para la recopilación de metadatos.",
+      "connectionDetailsHeader": "Conexión a base de datos Oracle",
+      "connectionDetailsDescription": "Ingrese los detalles de conexión de la base de datos Oracle de origen donde se creará el usuario recopilador.",
+      "hostLabel": "Host",
+      "hostDescription": "Nombre de host o dirección IP del servidor de base de datos Oracle.",
+      "portLabel": "Puerto",
+      "portDescription": "Puerto de escucha de Oracle (predeterminado: 1521).",
+      "connectMethodLabel": "Método de conexión",
+      "serviceName": "Service Name",
+      "sid": "SID",
+      "serviceNameLabel": "Service Name",
+      "serviceNameDescription": "El Service Name de Oracle utilizado para conectarse a la base de datos.",
+      "sidLabel": "SID",
+      "sidDescription": "El identificador de sistema Oracle (SID) de la instancia de base de datos.",
+      "creationMethodHeader": "Configuración del usuario recopilador",
+      "creationMethodDescription": "Se creará un usuario Oracle dedicado con privilegios de solo lectura para la recopilación de metadatos. Elija cómo crear este usuario.",
+      "creationMethodLabel": "Método de creación",
+      "creationMethodFieldDescription": "Elija cómo crear el usuario recopilador.",
+      "methodScript": "Mostrar script SQL (manual)",
+      "methodScriptDescription": "Genere un script SQL. Cópielo y ejecútelo manualmente en SQL*Plus o SQL Developer como DBA.",
+      "methodAutomatic": "Ejecución automática",
+      "methodAutomaticDescription": "Proporcione las credenciales de DBA existentes a continuación. La herramienta se conectará y creará el usuario automáticamente.",
+      "collectorUsernameLabel": "Nombre de usuario recopilador",
+      "collectorUsernameDescription": "El nuevo usuario Oracle a crear para la recopilación de datos. Este usuario tendrá acceso de solo lectura a las vistas del sistema.",
+      "collectorPasswordLabel": "Contraseña del recopilador",
+      "collectorPasswordDescription": "Contraseña para el nuevo usuario recopilador. Debe cumplir los requisitos de la política de contraseñas de Oracle.",
+      "generateScript": "Generar script",
+      "copyScript": "Copiar script",
+      "scriptCopied": "¡Copiado!",
+      "dbaCredentialsHeader": "Credenciales de DBA",
+      "dbaCredentialsDescription": "Se requiere un usuario Oracle existente con privilegios de DBA (p. ej., SYS, SYSTEM) para crear el usuario recopilador.",
+      "dbaUsernameLabel": "Nombre de usuario DBA",
+      "dbaUsernameDescription": "Un usuario Oracle existente con privilegios CREATE USER y GRANT (p. ej., SYSTEM).",
+      "dbaPasswordLabel": "Contraseña de DBA",
+      "dbaPasswordDescription": "Contraseña para el usuario DBA indicado.",
+      "userScopeLabel": "Alcance del usuario",
+      "userScopeDescription": "Elija si crear un usuario local de PDB o un usuario común de CDB con acceso a todos los PDB.",
+      "scopePdb": "Usuario local de PDB",
+      "scopePdbDescription": "Crea un usuario en un único PDB. El Service Name debe apuntar al PDB de destino.",
+      "scopeCdb": "Usuario común de CDB (prefijo C##)",
+      "scopeCdbDescription": "Crea un usuario común en el root del CDB con acceso a todos los PDB. Útil para entornos multi-PDB.",
+      "cdbUsernamePreview": "El usuario se creará como: {{username}}",
+      "cdbWarningPdb": "El Service Name anterior debe apuntar a un PDB (p. ej., FREEPDB1), no al root del CDB (p. ej., FREE). Si necesita crear un usuario en el root del CDB, cambie al modo de usuario común de CDB.",
+      "cdbInfoCdb": "El Service Name debe apuntar al root del CDB (p. ej., FREE), no a un PDB. El usuario común será accesible desde todos los PDB.",
+      "executeProvision": "Crear usuario",
+      "provisionSuccess": "Usuario {{username}} creado exitosamente.",
+      "provisionFailed": "Error al crear el usuario",
+      "setupCompleteSuccess": "Configuración de usuario completa. Elija Siguiente para continuar.",
+      "setupIncompleteError": "Complete la configuración del usuario antes de continuar. Genere un script o cree el usuario primero.",
+      "setupIncompleteHint": "Genere un script SQL o cree el usuario automáticamente para continuar al siguiente paso.",
+      "validationRequired": "Este campo es obligatorio.",
+      "validationHostRequired": "El host es obligatorio",
+      "validationServiceRequired": "El Service Name / SID es obligatorio",
+      "validationPasswordRequired": "La contraseña del recopilador es obligatoria",
+      "validationDbaUsernameRequired": "El nombre de usuario DBA es obligatorio",
+      "validationDbaPasswordRequired": "La contraseña de DBA es obligatoria"
+    },
+    "connection": {
+      "detailsHeader": "Detalles de conexión",
+      "configHeader": "Configuración",
+      "oracleVersionLabel": "Versión de Oracle",
+      "version12c": "Oracle 12c o posterior",
+      "version11g": "Oracle 11g",
+      "usernameLabel": "Nombre de usuario",
+      "passwordLabel": "Contraseña",
+      "skipPdbDiscovery": "Omitir descubrimiento de PDB (para entornos sin CDB)",
+      "testConnection": "Probar conexión",
+      "testSuccess": "Conexión exitosa. Puede continuar al siguiente paso.",
+      "testFailed": "Error en la prueba de conexión",
+      "testFailedGeneric": "No es posible conectarse a la base de datos Oracle. Verifique los detalles de conexión y las credenciales.",
+      "setupCompleteSuccess": "Prueba de conexión exitosa. Elija Siguiente para continuar.",
+      "setupIncompleteError": "Pruebe la conexión antes de continuar. Elija \"Probar conexión\" primero.",
+      "setupIncompleteHint": "Pruebe la conexión para verificar su configuración antes de continuar al siguiente paso."
+    },
+    "permissionCheck": {
+      "noConnection": "No hay ninguna conexión configurada. Regrese y configure una conexión.",
+      "checking": "Verificando permisos...",
+      "errorHeader": "Error en la verificación de permisos",
+      "environmentHeader": "Información del entorno",
+      "version": "Versión de Oracle",
+      "instanceName": "Nombre de instancia",
+      "hostName": "Nombre de host",
+      "databaseName": "Nombre de base de datos",
+      "cdb": "Base de datos contenedora (CDB)",
+      "rac": "Real Application Clusters (RAC)",
+      "awr": "Automatic Workload Repository (AWR)",
+      "pdbs": "Pluggable Databases",
+      "permissionsHeader": "Permisos",
+      "viewColumn": "Vista / Tabla",
+      "requiredColumn": "Requerido",
+      "statusColumn": "Estado",
+      "allGranted": "Todos los permisos han sido concedidos. Puede continuar con la recopilación de datos.",
+      "optionalMissing": "{{count}} permisos opcionales no han sido concedidos. La recopilación continuará con datos limitados.",
+      "requiredMissing": "Faltan permisos requeridos",
+      "requiredMissingMessage": "{{count}} permisos requeridos no han sido concedidos. Conceda los permisos necesarios y vuelva a intentarlo."
+    },
+    "collection": {
+      "progressLabel": "Progreso de recopilación de datos",
+      "progressDescription": "{{phase}} — {{target}}",
+      "progressInfo": "{{progress}}% completado",
+      "completeSuccess": "Recopilación de datos completada exitosamente.",
+      "completeWithWarnings": "Recopilación completada con advertencias",
+      "completeWithWarningsMessage": "La recopilación se completó pero se encontraron {{errorCount}} errores.",
+      "failed": "Error en la recopilación",
+      "failedMessage": "La recopilación de datos encontró un error fatal. Revise la configuración de conexión e intente de nuevo.",
+      "errorsHeader": "Errores",
+      "connectionColumn": "Conexión",
+      "errorCodeColumn": "Código de error",
+      "errorMessageColumn": "Mensaje"
+    },
+    "review": {
+      "collectedDataHeader": "Datos recopilados",
+      "clusterNameColumn": "Nombre del clúster",
+      "dbIdentifierColumn": "Identificador de base de datos",
+      "versionColumn": "Versión",
+      "editionColumn": "Edición",
+      "clusterNameTip": "Puede editar el nombre del clúster para cada registro antes de importar. Este valor se usa para agrupar bases de datos por host o clúster.",
+      "importSettingsHeader": "Configuración de importación",
+      "targetRegionLabel": "Región de AWS destino",
+      "selectRegion": "Elija una región",
+      "totalRecords": "Total de registros",
+      "targetRegion": "Región destino",
+      "importInfo": "Al importar se cargarán los datos recopilados como una nueva revisión CSV en el inventario de Descubrimiento. Puede revisar y editar los datos después de la importación.",
+      "importButton": "Importar a Descubrimiento",
+      "importSuccess": "Importación exitosa",
+      "importSuccessMessage": "Los datos recopilados han sido importados al inventario de Descubrimiento.",
+      "importError": "Error al importar los datos recopilados",
+      "collectAgain": "Recopilar de nuevo",
+      "downloadCsv": "Descargar CSV",
+      "loadingData": "Cargando datos recopilados...",
+      "loadError": "Error al cargar los datos recopilados",
+      "noData": "No se recopilaron datos."
+    }
+  },
+  "fields": {
+    "dbIdentifier": {
+      "label": "Identificador de base de datos",
+      "description": "Identificador único de la base de datos: su nombre o, para una PDB, los nombres de la CDB y la PDB unidos con un guion bajo (ej. ORCLCDB_PDB1). Solo letras, dígitos, puntos, guiones bajos y guiones, porque el archivo de volcado de DataPump lleva su nombre; una barra (ORCLCDB/PDB1) se sustituye por un guion bajo al importar."
+    },
+    "clusterName": {
+      "label": "Nombre del clúster",
+      "description": "Nombre del clúster o host donde reside la instancia de base de datos."
+    },
+    "cdbName": {
+      "label": "Nombre del CDB",
+      "description": "Nombre de la base de datos contenedora (CDB). Deje en blanco si la base de datos no es un contenedor multitenant."
+    },
+    "sourceServiceName": {
+      "label": "Nombre de servicio de origen",
+      "description": "Nombre de servicio de Oracle al que se conecta el punto de enlace de origen de DMS generado (el nombre de la PDB en una base de datos contenedora). Discovery lo rellena con el nombre de la base de datos; no cambia si cambia el nombre del identificador de la base de datos. Deje en blanco para usar el identificador de la base de datos. Cambiarlo no requiere volver a evaluar."
+    },
+    "migrationSchemas": {
+      "label": "Esquemas de migración",
+      "description": "Propietarios de los esquemas de aplicación que se migrarán. Discovery los recopila (se excluyen los esquemas del sistema); determinan el filtro de exportación de DataPump y la validación de recuento de filas y suma de comprobación, por lo que un identificador de base de datos no sirve como sustituto."
+    },
+    "dbEngineVersion": {
+      "label": "Versión del motor de base de datos",
+      "description": "Cadena completa de la versión del motor de base de datos (ej. 19.0.0.0.0)."
+    },
+    "dbEngineEdition": {
+      "label": "Edición del motor de base de datos",
+      "description": "Edición del motor de base de datos, como Enterprise Edition o Standard Edition 2."
+    },
+    "isRacCluster": {
+      "label": "Es clúster RAC",
+      "description": "Si esta base de datos es parte de un despliegue de Oracle Real Application Clusters (RAC)."
+    },
+    "nodeCount": {
+      "label": "Número de nodos",
+      "description": "Número total de nodos en el clúster. Para bases de datos sin RAC, generalmente es 1."
+    },
+    "pdbCount": {
+      "label": "Cantidad total de PDB",
+      "description": "Número de bases de datos conectables (PDB) dentro de la base de datos contenedora."
+    },
+    "sgaPgaTotalGb": {
+      "label": "SGA + PGA total (GB)",
+      "description": "Asignación combinada de memoria del área global del sistema y el área global del programa en gigabytes."
+    },
+    "storageAllocatedGb": {
+      "label": "Almacenamiento asignado (GB)",
+      "description": "Almacenamiento total en disco asignado a la base de datos en gigabytes."
+    },
+    "storageUsedGb": {
+      "label": "Almacenamiento utilizado (GB)",
+      "description": "Almacenamiento real en disco consumido por la base de datos en gigabytes."
+    },
+    "tableCount": {
+      "label": "Cantidad de tablas",
+      "description": "Número total de tablas en la base de datos."
+    },
+    "viewCount": {
+      "label": "Cantidad de vistas",
+      "description": "Número total de vistas definidas en la base de datos."
+    },
+    "indexCount": {
+      "label": "Cantidad de índices",
+      "description": "Número total de índices en todas las tablas."
+    },
+    "storedProcCount": {
+      "label": "Cantidad de procedimientos almacenados",
+      "description": "Número de procedimientos almacenados en la base de datos."
+    },
+    "functionCount": {
+      "label": "Cantidad de funciones",
+      "description": "Número de funciones definidas por el usuario en la base de datos."
+    },
+    "triggerCount": {
+      "label": "Cantidad de disparadores",
+      "description": "Número de disparadores de base de datos."
+    },
+    "trustworthyProperty": {
+      "label": "Propiedad Trustworthy",
+      "description": "Si la propiedad TRUSTWORTHY de la base de datos está habilitada. Generalmente \"None\" cuando no está configurada."
+    },
+    "tablesWithoutPk": {
+      "label": "Tablas sin clave primaria",
+      "description": "Número de tablas que no tienen una clave primaria definida."
+    },
+    "tablesWithoutKeyCount": {
+      "label": "Tablas sin PK ni UK",
+      "description": "Número de tablas sin clave principal ni índice único sobre columnas NOT NULL. En blanco significa no recopilado."
+    },
+    "tablesWithoutKey": {
+      "label": "Tablas sin PK ni UK (lista)",
+      "description": "Las tablas contadas arriba, como OWNER.TABLE."
+    },
+    "dmsUnsupportedTypeTableCount": {
+      "label": "Tablas con tipos no admitidos por DMS",
+      "description": "Número de tablas con una columna de un tipo que AWS DMS no replica (BFILE, ROWID, UROWID, ANYDATA, REF o un tipo definido por el usuario). En blanco significa no recopilado."
+    },
+    "dmsUnsupportedTypeTables": {
+      "label": "Tablas con tipos no admitidos por DMS (lista)",
+      "description": "Las tablas contadas arriba, como OWNER.TABLE."
+    },
+    "featureUsage": {
+      "label": "Uso de funcionalidades",
+      "description": "Lista separada por comas de funcionalidades de Oracle en uso (ej. Oracle Multitenant, Parallel SQL Query Execution)."
+    },
+    "dbLinkCount": {
+      "label": "Cantidad de enlaces de base de datos",
+      "description": "Número de enlaces de base de datos configurados."
+    },
+    "saPrivilegeCount": {
+      "label": "Cantidad de privilegios SA",
+      "description": "Número de usuarios o roles con privilegios SYSDBA / administrador del sistema."
+    },
+    "jobCount": {
+      "label": "Cantidad de trabajos programados",
+      "description": "Número de trabajos programados (DBMS_SCHEDULER o DBMS_JOB) en la base de datos."
+    },
+    "biComponents": {
+      "label": "Componentes de BI",
+      "description": "Lista separada por comas de componentes de inteligencia de negocios en uso (ej. Oracle BI Publisher). Ingrese \"None\" si no aplica."
+    },
+    "haSetup": {
+      "label": "Configuración de HA",
+      "description": "Configuración de alta disponibilidad como Data Guard o Active Data Guard. Ingrese \"None\" si no está configurado."
+    },
+    "eeFeatureUsage": {
+      "label": "Uso de funcionalidades de Enterprise Edition",
+      "description": "Lista separada por comas de funcionalidades específicas de Enterprise Edition en uso (ej. Real Application Clusters, Partitioning)."
+    },
+    "clusterVcpuCount": {
+      "label": "Cantidad de vCPU del clúster",
+      "description": "Número agregado de CPU virtuales en todos los nodos del clúster."
+    },
+    "clusterTotalMemoryGb": {
+      "label": "Memoria total del clúster (GB)",
+      "description": "Memoria física total agregada en todos los nodos del clúster en gigabytes."
+    },
+    "clusterFreeMemoryGb": {
+      "label": "Memoria libre del clúster (GB)",
+      "description": "Memoria libre (disponible) agregada en todos los nodos del clúster en gigabytes."
+    },
+    "clusterTotalStorageGb": {
+      "label": "Almacenamiento total del clúster (GB)",
+      "description": "Capacidad total de almacenamiento agregada en todos los nodos del clúster en gigabytes."
+    },
+    "clusterCpuAvgP99": {
+      "label": "CPU promedio — percentil 99",
+      "description": "Uso promedio de vCPU a nivel de clúster en el percentil 99."
+    },
+    "clusterCpuMaxP90": {
+      "label": "CPU máximo — percentil 90",
+      "description": "Uso máximo de vCPU a nivel de clúster en el percentil 90."
+    },
+    "clusterIopsAvgP99": {
+      "label": "IOPS promedio — percentil 99",
+      "description": "Promedio de operaciones de E/S por segundo a nivel de clúster en el percentil 99."
+    },
+    "clusterIopsMaxP50": {
+      "label": "IOPS máximo — percentil 50",
+      "description": "Máximo de operaciones de E/S por segundo a nivel de clúster en el percentil 50."
+    },
+    "clusterThroughputAvgP99": {
+      "label": "Rendimiento promedio — percentil 99 (MB/s)",
+      "description": "Rendimiento promedio de datos a nivel de clúster en el percentil 99 en megabytes por segundo."
+    },
+    "clusterThroughputMaxP50": {
+      "label": "Rendimiento máximo — percentil 50 (MB/s)",
+      "description": "Rendimiento máximo de datos a nivel de clúster en el percentil 50 en megabytes por segundo."
+    },
+    "clusterNetThroughputAvg": {
+      "label": "Rendimiento de red promedio (MB/s)",
+      "description": "Rendimiento promedio de red a nivel de clúster en megabytes por segundo."
+    },
+    "clusterNetThroughputMax": {
+      "label": "Rendimiento de red máximo (MB/s)",
+      "description": "Rendimiento máximo de red a nivel de clúster en megabytes por segundo."
+    },
+    "dbCpuAvgP99": {
+      "label": "CPU promedio — percentil 99",
+      "description": "Uso promedio de vCPU a nivel de base de datos en el percentil 99. Opcional."
+    },
+    "dbCpuMaxP90": {
+      "label": "CPU máximo — percentil 90",
+      "description": "Uso máximo de vCPU a nivel de base de datos en el percentil 90. Opcional."
+    },
+    "dbIopsAvgP99": {
+      "label": "IOPS promedio — percentil 99",
+      "description": "Promedio de operaciones de E/S por segundo a nivel de base de datos en el percentil 99. Opcional."
+    },
+    "dbIopsMaxP50": {
+      "label": "IOPS máximo — percentil 50",
+      "description": "Máximo de operaciones de E/S por segundo a nivel de base de datos en el percentil 50. Opcional."
+    },
+    "dbThroughputAvgP99": {
+      "label": "Rendimiento promedio — percentil 99 (MB/s)",
+      "description": "Rendimiento promedio de datos a nivel de base de datos en el percentil 99 en megabytes por segundo. Opcional."
+    },
+    "dbThroughputMaxP50": {
+      "label": "Rendimiento máximo — percentil 50 (MB/s)",
+      "description": "Rendimiento máximo de datos a nivel de base de datos en el percentil 50 en megabytes por segundo. Opcional."
+    },
+    "dbRedoRateAvgP99": {
+      "label": "Tasa de redo promedio — percentil 99 (MB/s)",
+      "description": "Tasa promedio de generación de redo log en el percentil 99 en megabytes por segundo."
+    },
+    "dbRedoRateMaxP50": {
+      "label": "Tasa de redo máxima — percentil 50 (MB/s)",
+      "description": "Tasa máxima de generación de redo log en el percentil 50 en megabytes por segundo."
+    },
+    "isIsvCotsApplication": {
+      "label": "Aplicación ISV / COTS",
+      "description": "¿Esta base de datos es utilizada por una aplicación de un proveedor de software independiente (ISV) o una aplicación comercial lista para usar (COTS)?"
+    },
+    "isCompatibleWithMinimumVersion": {
+      "label": "Compatible con la versión mínima",
+      "description": "¿La aplicación es compatible con la versión mínima soportada del motor de base de datos en la plataforma destino?"
+    },
+    "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+      "label": "Aplicación COTS compatible con la versión mínima soportada",
+      "description": "Si esta es una aplicación COTS, ¿está certificada para ejecutarse en la versión mínima soportada del motor de base de datos destino?"
+    },
+    "osLevelAccessRequired": {
+      "label": "Acceso a nivel de SO requerido",
+      "description": "¿La aplicación o el flujo de trabajo del DBA requiere acceso directo a nivel de sistema operativo en el host de la base de datos?"
+    },
+    "systemAccessRequired": {
+      "label": "Acceso SYSTEM requerido",
+      "description": "¿La aplicación requiere privilegios SYSDBA o a nivel SYSTEM en la base de datos?"
+    },
+    "preferLicenseIncluded": {
+      "label": "Preferir modelo con licencia incluida",
+      "description": "¿El despliegue destino debe utilizar un modelo de precios con licencia incluida en lugar de Traiga su propia licencia (BYOL)?"
+    },
+    "optimiseForLicense": {
+      "label": "Optimizar para licencia",
+      "description": "¿La evaluación debe optimizar la recomendación de destino para la reducción de costos de licencia?"
+    },
+    "isReadReplicaRequired": {
+      "label": "Réplica de lectura requerida",
+      "description": "¿La aplicación requiere funcionalidad de réplica de lectura en la plataforma destino?"
+    },
+    "readReplicaCount": {
+      "label": "Número de instancias de réplica de lectura",
+      "description": "Cuántas instancias de réplica de lectura se requieren (1-100). Se desactiva y se establece en 0 cuando no se requiere réplica de lectura."
+    },
+    "preferEnterpriseEdition": {
+      "label": "Preferir Enterprise Edition",
+      "description": "¿El despliegue destino debe utilizar un nivel de servicio equivalente a Enterprise Edition?"
+    },
+    "minimalCutoverDowntimeRequired": {
+      "label": "Tiempo de inactividad mínimo en el corte requerido",
+      "description": "¿Se requiere un tiempo de inactividad mínimo durante el corte de la migración?"
+    },
+    "preferGoldenGate": {
+      "label": "Preferir GoldenGate",
+      "description": "¿Oracle GoldenGate es el método de replicación preferido para la migración?"
+    },
+    "requireMultiAZ": {
+      "label": "Requerir Multi-AZ",
+      "description": "¿Se requiere una implementación Multi-AZ para alta disponibilidad?"
+    },
+    "targetAWSRegion": {
+      "label": "Región de AWS destino",
+      "description": "Región de AWS donde se migrará la base de datos (ej. ap-southeast-2, us-east-1).",
+      "notEnabled": "No habilitada para esta cuenta (región de suscripción)",
+      "unknownRegion": "Región no reconocida"
+    },
+    "targetVpcCidr": {
+      "label": "CIDR de la VPC de destino",
+      "description": "CIDR de la VPC de destino que crea la IaC generada (p. ej., 10.50.0.0/16). La configuración de migración de datos toma este rango la primera vez que muestra esta base de datos, salvo que otra migración ya haya dado un rango al mismo destino, que conserva su VPC desplegada; después, cámbielo allí. Si se deja en blanco, MAT propone uno allí. Elija un rango que no se solape con la red local, con la red de MAT ni con otra VPC de destino a la que se conecte esta VPC (consulte el README generado). Cambiarlo no requiere una nueva evaluación.",
+      "invalid": "Introduzca un CIDR de red IPv4 privada de /16 a /21 con la parte de host a cero (p. ej., 10.50.0.0/16)."
+    },
+    "environment": {
+      "label": "Entorno",
+      "description": "¿Esta base de datos se implementa en un entorno de producción o no productivo? (Opcional)"
+    },
+    "tags": {
+      "label": "Etiquetas",
+      "description": "Etiquetas separadas por comas para categorización. Las etiquetas no afectan la evaluación ni la reevaluación."
+    },
+    "included": {
+      "label": "Incluido",
+      "description": "Si esta base de datos está incluida en la evaluación y generación de IaC. Desactive para excluir."
+    },
+    "assessmentStatus": {
+      "label": "Estado de la evaluación",
+      "description": "Estado actual de la evaluación de migración (ej. éxito, fallo)."
+    },
+    "assessmentErrorCode": {
+      "label": "Código de error",
+      "description": "Código de error legible por máquina que identifica el motivo del fallo de la evaluación (ej. VERSION_UPGRADE_COTS_VERSION_INCOMPATIBLE)."
+    },
+    "assessmentStatusReason": {
+      "label": "Motivo del estado de evaluación",
+      "description": "Explicación legible del motivo por el cual falló la evaluación."
+    },
+    "assessmentEventTrail": {
+      "label": "Registro de eventos de evaluación",
+      "description": "Registro de decisiones y eventos durante el proceso de evaluación."
+    },
+    "recTargetPlatform": {
+      "label": "Plataforma destino recomendada",
+      "description": "Plataforma destino de AWS recomendada (ej. rds-li, rds-byol, rds-custom, ec2)."
+    },
+    "recTargetVersion": {
+      "label": "Versión destino recomendada",
+      "description": "Versión de base de datos Oracle recomendada para el destino."
+    },
+    "recIsUpgradeRequired": {
+      "label": "Actualización requerida",
+      "description": "Si se requiere una actualización de versión para la migración."
+    },
+    "recUpgradeNotes": {
+      "label": "Notas de actualización",
+      "description": "Notas sobre la recomendación de actualización de versión."
+    },
+    "recEdition": {
+      "label": "Edición recomendada",
+      "description": "Edición de Oracle recomendada (enterprise-edition o standard-edition)."
+    },
+    "recMigrationStrategy": {
+      "label": "Estrategia de migración",
+      "description": "Estrategia de migración recomendada (ej. oracle-data-pump, xtts, oracle-data-pump-and-aws-dms)."
+    },
+    "recInstanceType": {
+      "label": "Tipo de instancia recomendado",
+      "description": "Tipo de instancia de AWS RDS recomendado por la evaluación."
+    },
+    "recReadReplicaInstanceType": {
+      "label": "Tipo de instancia de réplica de lectura",
+      "description": "Tipo de instancia recomendado para las instancias de réplica de lectura (derivado como el tamaño xlarge de la familia del maestro; anular para fijar una clase específica)."
+    },
+    "recReadReplicaCount": {
+      "label": "Número de instancias de réplica de lectura",
+      "description": "Número de instancias de réplica de lectura incluidas en el costo (anular para cambiar; 0 cuando no se requiere réplica de lectura)."
+    },
+    "recInstanceVcpu": {
+      "label": "vCPU de instancia recomendada",
+      "description": "Cantidad de vCPU de la instancia recomendada."
+    },
+    "recInstanceMemoryGib": {
+      "label": "Memoria de instancia recomendada (GiB)",
+      "description": "Memoria en GiB de la instancia recomendada."
+    },
+    "recPricingYearlyUSD": {
+      "label": "Costo anual bajo demanda (USD)",
+      "description": "Costo anual estimado en USD para la instancia recomendada con precios bajo demanda."
+    },
+    "recPricingRi1yrFullUpfrontYearlyUSD": {
+      "label": "RI 1 año pago total anticipado costo anual (USD)",
+      "description": "Costo anual estimado en USD para la instancia recomendada con instancia reservada de 1 año, pago total anticipado."
+    },
+    "recPricingRi3yrFullUpfrontYearlyUSD": {
+      "label": "RI 3 años pago total anticipado costo anual (USD)",
+      "description": "Costo anual estimado en USD para la instancia recomendada con instancia reservada de 3 años, pago total anticipado."
+    },
+    "recPricingRi3yrPartialUpfrontYearlyUSD": {
+      "label": "RI 3 años pago parcial anticipado costo anual (USD)",
+      "description": "Costo anual estimado en USD para la instancia recomendada con instancia reservada de 3 años, pago parcial anticipado."
+    },
+    "recPricingRi3yrPartialUpfrontRecurringYearlyUSD": {
+      "label": "RI 3 años pago parcial anticipado costo recurrente anual (USD)",
+      "description": "El costo recurrente anual en USD que se paga mensualmente para la instancia reservada de 3 años con pago parcial anticipado (excluye el pago anticipado)."
+    },
+    "recPricingSavingsPlan1yrYearlyUSD": {
+      "label": "Savings Plan 1 año costo anual (USD)",
+      "description": "Costo anual estimado en USD para la instancia recomendada con un RDS Database Savings Plan de 1 año, sin pago inicial. El plan descuenta solo el precio de la instancia (cómputo); el almacenamiento y cualquier licencia de SQL Server facturada por separado se añaden por encima a tarifas bajo demanda. Solo se muestra para instancias no agrupadas (unbundled) (las instancias agrupadas con licencia incluida no son elegibles)."
+    },
+    "recStorageYearlyUSD": {
+      "label": "Costo anual de almacenamiento (USD)",
+      "description": "Costo anual estimado de almacenamiento en USD incluyendo IOPS aprovisionadas y cargos de rendimiento."
+    },
+    "recLicenseYearlyUSD": {
+      "label": "Costo anual de licencia (USD)",
+      "description": "Costo anual estimado de licencia en USD para instancias de SQL Server no agrupadas (licencias de Windows OS y SQL Server facturadas por separado). Ya incluido en cada total anual de On-Demand / RI / Savings Plan."
+    },
+    "recUnbundledLicensing": {
+      "label": "Licenciamiento no agrupado",
+      "description": "Indica si la instancia de SQL Server recomendada usa licenciamiento no agrupado (las licencias de SQL Server y Windows OS se facturan por separado por vCPU-hora en lugar de incluirse en la tarifa por hora de la instancia)."
+    },
+    "recSourceLaborYearlyUSD": {
+      "label": "Costo anual de mano de obra del origen (USD)",
+      "description": "Costo anual estimado de mano de obra (USD) para operar esta base de datos en su plataforma de origen actual, según la calculadora multiorigen de DBC. Disponible solo cuando MAT está desplegado en AWS."
+    },
+    "recTargetLaborYearlyUSD": {
+      "label": "Costo anual de mano de obra del destino (USD)",
+      "description": "Costo anual estimado de mano de obra (USD) para operar el destino de AWS recomendado (equivalente de RDS más cercano), según la calculadora multiorigen de DBC. Disponible solo cuando MAT está desplegado en AWS."
+    },
+    "recStorageType": {
+      "label": "Tipo de almacenamiento recomendado",
+      "description": "El tipo de almacenamiento EBS recomendado (gp3, gp2, io1 o io2)."
+    },
+    "recStorageSizeGB": {
+      "label": "Tamaño de almacenamiento recomendado (GB)",
+      "description": "El tamaño de almacenamiento recomendado en GB."
+    },
+    "recStorageIOPS": {
+      "label": "IOPS recomendadas",
+      "description": "Las IOPS aprovisionadas recomendadas para el volumen de almacenamiento."
+    },
+    "recStorageThroughputMiBps": {
+      "label": "Rendimiento recomendado (MiB/s)",
+      "description": "El rendimiento aprovisionado recomendado en MiB/s para el volumen de almacenamiento."
+    },
+    "recStorageVolumeCount": {
+      "label": "Número de volúmenes recomendado",
+      "description": "Número de volúmenes de almacenamiento de RDS."
+    },
+    "recStoragePerVolumeGiB": {
+      "label": "Tamaño recomendado por volumen (GiB)",
+      "description": "Tamaño de almacenamiento por volumen en GiB cuando se utiliza un diseño de varios volúmenes."
+    },
+    "recRequireMultiAZ": {
+      "label": "Requerir Multi-AZ",
+      "description": "Si se requiere una implementación Multi-AZ para alta disponibilidad."
+    },
+    "sqlserver": {
+      "serverName": {
+        "label": "Nombre del servidor",
+        "description": "Nombre de la instancia de SQL Server."
+      },
+      "currentEdition": {
+        "label": "Edición actual",
+        "description": "Edición actual de SQL Server (p. ej., Enterprise, Standard)."
+      },
+      "currentVersion": {
+        "label": "Versión actual",
+        "description": "Cadena completa de versión de SQL Server."
+      },
+      "editionShort": {
+        "label": "Edición (código corto)",
+        "description": "Código corto de edición de SQL Server (SE, EE, EX, DE)."
+      },
+      "majorVersion": {
+        "label": "Versión principal",
+        "description": "Número de versión principal de SQL Server."
+      },
+      "replication": {
+        "label": "Replicación",
+        "description": "Replicación de SQL Server habilitada."
+      },
+      "heterogeneousLinkedServer": {
+        "label": "Servidor vinculado heterogéneo",
+        "description": "Servidor vinculado heterogéneo configurado."
+      },
+      "databaseLogShipping": {
+        "label": "Trasvase de registros de base de datos",
+        "description": "Trasvase de registros de base de datos habilitado."
+      },
+      "filestream": {
+        "label": "FILESTREAM",
+        "description": "Funcionalidad FILESTREAM habilitada."
+      },
+      "resourceGovernor": {
+        "label": "Resource Governor",
+        "description": "Resource Governor habilitado."
+      },
+      "serviceBrokerEndpoints": {
+        "label": "Endpoints de Service Broker",
+        "description": "Endpoints de Service Broker configurados."
+      },
+      "polyBase": {
+        "label": "PolyBase",
+        "description": "Funcionalidad PolyBase habilitada."
+      },
+      "fileTable": {
+        "label": "FileTable",
+        "description": "Funcionalidad FileTable habilitada."
+      },
+      "stretchDb": {
+        "label": "Stretch DB",
+        "description": "Funcionalidad Stretch Database habilitada."
+      },
+      "clrEnabled": {
+        "label": "CLR habilitado",
+        "description": "Integración CLR habilitada (solo compatible con versión 2016+)."
+      },
+      "rAndMachineLearning": {
+        "label": "R y Machine Learning",
+        "description": "R y Machine Learning Services habilitados."
+      },
+      "dataQualityServices": {
+        "label": "Data Quality Services",
+        "description": "Data Quality Services habilitado."
+      },
+      "enterpriseLevelFeatureUsed": {
+        "label": "Funcionalidades Enterprise en uso",
+        "description": "Funcionalidades de nivel Enterprise en uso."
+      },
+      "dbCount": {
+        "label": "Cantidad de bases de datos",
+        "description": "Número de bases de datos en este servidor."
+      },
+      "totalDbSizeGb": {
+        "label": "Tamaño total de BD (GB)",
+        "description": "Tamaño total de la base de datos en GB."
+      },
+      "totalStorageGb": {
+        "label": "Almacenamiento total (GB)",
+        "description": "Almacenamiento total en GB."
+      },
+      "alwaysOnAgEnabled": {
+        "label": "Always On AG habilitado",
+        "description": "Grupos de disponibilidad Always On habilitados."
+      },
+      "alwaysOnFciEnabled": {
+        "label": "Always On FCI habilitado",
+        "description": "Instancia de clúster de conmutación por error Always On habilitada."
+      },
+      "serverRoleDesc": {
+        "label": "Rol del servidor",
+        "description": "Descripción del rol del servidor."
+      },
+      "readOnlyReplica": {
+        "label": "Réplica de solo lectura",
+        "description": "Réplica de solo lectura configurada."
+      },
+      "rdsCompatible": {
+        "label": "Compatible con RDS",
+        "description": "Compatible con Amazon RDS."
+      },
+      "rdsCustomCompatible": {
+        "label": "Compatible con RDS Custom",
+        "description": "Compatible con Amazon RDS Custom."
+      },
+      "ec2Compatible": {
+        "label": "Compatible con EC2",
+        "description": "Compatible con Amazon EC2."
+      },
+      "logicalCpuCount": {
+        "label": "Cantidad de CPU lógicas",
+        "description": "Número de CPU lógicas."
+      },
+      "maxMemorySettingsGb": {
+        "label": "Configuración de memoria máxima (GB)",
+        "description": "Configuración de memoria máxima en GB."
+      },
+      "cpuPressureUtilization": {
+        "label": "Utilización de CPU bajo presión (%)",
+        "description": "Porcentaje de utilización de CPU bajo presión."
+      },
+      "cpu95Percentile": {
+        "label": "CPU percentil 95",
+        "description": "Uso de CPU en el percentil 95."
+      },
+      "totalCpuUtilization": {
+        "label": "Utilización total de CPU (%)",
+        "description": "Porcentaje total de utilización de CPU."
+      },
+      "serverMemoryUtilization": {
+        "label": "Utilización de memoria del servidor (%)",
+        "description": "Porcentaje de utilización de memoria del servidor."
+      },
+      "maxTotalIops": {
+        "label": "IOPS totales máximas",
+        "description": "IOPS totales máximas."
+      },
+      "maxThroughputMb": {
+        "label": "Rendimiento máximo (MB)",
+        "description": "Rendimiento máximo en MB."
+      },
+      "minTotalIops": {
+        "label": "IOPS totales mínimas",
+        "description": "IOPS totales mínimas."
+      },
+      "avgTotalIops": {
+        "label": "IOPS totales promedio",
+        "description": "IOPS totales promedio."
+      },
+      "avgThroughputMb": {
+        "label": "Rendimiento promedio (MB)",
+        "description": "Rendimiento promedio en MB."
+      },
+      "isCOTSApplication": {
+        "label": "Aplicación COTS",
+        "description": "¿Es esta una aplicación comercial lista para usar (COTS)?"
+      },
+      "isCompatibleWithMinimumVersion": {
+        "label": "Compatible con la versión mínima",
+        "description": "¿La aplicación es compatible con la versión mínima soportada de SQL Server?"
+      },
+      "isCOTSApplicationCompatibleWithMinimumSupportedVersion": {
+        "label": "COTS compatible con versión mínima",
+        "description": "¿La aplicación COTS es compatible con la versión mínima soportada?"
+      },
+      "osLevelAccessRequired": {
+        "label": "Acceso a nivel de SO requerido",
+        "description": "¿Se requiere acceso a nivel de sistema operativo para la aplicación?"
+      },
+      "systemAccessRequired": {
+        "label": "Acceso al sistema requerido",
+        "description": "¿Se requiere acceso al sistema (sysadmin)?"
+      },
+      "softwareAssuranceAvailable": {
+        "label": "Software Assurance disponible",
+        "description": "¿Está disponible Microsoft Software Assurance para esta licencia?"
+      },
+      "isReadReplicaRequired": {
+        "label": "Réplica de lectura requerida",
+        "description": "¿Se requiere una réplica de lectura?"
+      },
+      "isRebuildingIndexesOnlineRequired": {
+        "label": "Reconstrucción de índices en línea requerida",
+        "description": "¿Se requiere la reconstrucción de índices en línea?"
+      },
+      "isUpgradeTo2019OrNewerPlanned": {
+        "label": "Actualización a 2019+ planeada",
+        "description": "¿Está planeada una actualización a SQL Server 2019 o más reciente?"
+      },
+      "minimalCutoverDowntimeRequired": {
+        "label": "Tiempo de inactividad mínimo en el corte requerido",
+        "description": "¿Se requiere un tiempo de inactividad mínimo durante el corte de la migración?"
+      },
+      "migrationDatabases": {
+        "label": "Bases de datos que se migran",
+        "description": "Bases de datos de usuario de este servidor que se migran. La detección enumera todas las bases de datos de usuario; quite las que no se migran. Se omiten las bases de datos cuyo nombre contiene una coma: esta lista no puede incluirlas, así que MAT no puede migrarlas. Cada una se copia y se restaura con este nombre."
+      }
+    }
+  },
+  "fieldGroups": {
+    "databaseIdentification": {
+      "title": "Identificación de base de datos",
+      "description": "Información básica de identificación de la base de datos y el clúster."
+    },
+    "engineClusterConfig": {
+      "title": "Configuración del motor y clúster",
+      "description": "Detalles del motor de base de datos y topología del clúster."
+    },
+    "memoryStorage": {
+      "title": "Memoria y almacenamiento",
+      "description": "Asignación de memoria y métricas de almacenamiento."
+    },
+    "databaseObjects": {
+      "title": "Objetos de base de datos",
+      "description": "Cantidad de objetos y estructuras de base de datos."
+    },
+    "databaseFeatures": {
+      "title": "Funcionalidades y componentes de base de datos",
+      "description": "Uso de funcionalidades, enlaces, privilegios y componentes de BI."
+    },
+    "clusterResourceMetrics": {
+      "title": "Métricas de recursos del clúster",
+      "description": "Asignación agregada de recursos del clúster."
+    },
+    "clusterCpuMetrics": {
+      "title": "Métricas de CPU del clúster",
+      "description": "Percentiles de uso de vCPU a nivel de clúster."
+    },
+    "clusterIopsMetrics": {
+      "title": "Métricas de IOPS del clúster",
+      "description": "Percentiles de operaciones de E/S por segundo a nivel de clúster."
+    },
+    "clusterThroughputMetrics": {
+      "title": "Métricas de rendimiento del clúster",
+      "description": "Percentiles de rendimiento de datos a nivel de clúster."
+    },
+    "databaseCpuMetrics": {
+      "title": "Métricas de CPU de base de datos",
+      "description": "Percentiles de uso de vCPU a nivel de base de datos."
+    },
+    "databaseIopsMetrics": {
+      "title": "Métricas de IOPS de base de datos",
+      "description": "Percentiles de operaciones de E/S por segundo a nivel de base de datos."
+    },
+    "databaseThroughputMetrics": {
+      "title": "Métricas de rendimiento de base de datos",
+      "description": "Percentiles de rendimiento de datos a nivel de base de datos."
+    },
+    "databaseRedoRateMetrics": {
+      "title": "Métricas de tasa de redo de base de datos",
+      "description": "Percentiles de tasa de generación de redo log."
+    },
+    "questionnaire": {
+      "title": "Cuestionario",
+      "description": "Preguntas sobre compatibilidad de la aplicación y preferencias de despliegue."
+    },
+    "assessmentRecommendation": {
+      "title": "Evaluación y recomendación",
+      "description": "Estado de la evaluación y configuración recomendada."
+    },
+    "tags": {
+      "title": "Etiquetas",
+      "description": "Etiquetas definidas por el usuario para categorización. Las etiquetas no afectan la evaluación ni la reevaluación."
+    },
+    "sqlserver": {
+      "serverIdentification": {
+        "title": "Identificación del servidor"
+      },
+      "engineInfo": {
+        "title": "Información del motor"
+      },
+      "features": {
+        "title": "Funcionalidades"
+      },
+      "databaseScope": {
+        "title": "Alcance de la base de datos"
+      },
+      "availability": {
+        "title": "Alta disponibilidad"
+      },
+      "compatibility": {
+        "title": "Compatibilidad"
+      },
+      "performance": {
+        "title": "Métricas de rendimiento"
+      }
+    }
+  }
+}

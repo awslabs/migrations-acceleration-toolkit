@@ -1,0 +1,110 @@
+{
+  "page": {
+    "title": "指标",
+    "description": "基于注册表构建指标微件，并在保存到仪表板前进行预览。"
+  },
+  "tabs": {
+    "available": "可用指标",
+    "graphed": "已绘制指标 ({{count}})",
+    "json": "JSON"
+  },
+  "available": {
+    "namespaceLabel": "命名空间",
+    "dimension": "维度",
+    "unit": "单位",
+    "numeric": "数值",
+    "yes": "是",
+    "no": "否",
+    "empty": "此命名空间中没有维度"
+  },
+  "graphed": {
+    "metric": "指标",
+    "resources": "资源",
+    "statistic": "统计量",
+    "count": "计数",
+    "breakDownBy": "细分依据",
+    "noBreakdown": "无细分",
+    "mode": "模式",
+    "modeOccupancy": "占用（处于状态中）",
+    "modeTransitions": "转换（进入状态）",
+    "filter": "筛选",
+    "removeMetric": "移除指标",
+    "empty": "从“可用指标”选项卡添加指标。"
+  },
+  "controls": {
+    "title": "标题",
+    "titlePlaceholder": "可选",
+    "scope": "范围",
+    "scopePlaceholder": "global 或 execution_id",
+    "view": "视图",
+    "timeRange": "时间范围",
+    "timeRangePlaceholder": "当前状态（无时间窗口）",
+    "bucket": "分桶"
+  },
+  "preview": {
+    "title": "预览",
+    "noMetrics": "尚无指标。",
+    "evaluateError": "指标评估失败"
+  },
+  "empty": {
+    "title": "无可用数据",
+    "description": "此指标没有可显示的数据。"
+  },
+  "chart": {
+    "group": "分组",
+    "value": "值",
+    "time": "时间"
+  },
+  "table": {
+    "metric": "指标",
+    "value": "值"
+  },
+  "json": {
+    "invalidWidget": "无效的小组件"
+  },
+  "modal": {
+    "title": "添加指标",
+    "cancel": "取消",
+    "add": "添加"
+  },
+  "dashboards": {
+    "title": "仪表板",
+    "subtitle": "查看仪表板。",
+    "sectionTitle": "仪表板",
+    "selectLabel": "选择仪表板",
+    "selectPlaceholder": "请选择仪表板",
+    "savedSuffix": "{{name}}（已保存）",
+    "engineSuffix": "{{name}}（{{source}}）",
+    "createOption": "创建新仪表板",
+    "customOption": "自定义 (JSON)",
+    "customPlaceholder": "粘贴仪表板 JSON 定义",
+    "run": "运行",
+    "invalidHeader": "无效的仪表板",
+    "invalidJson": "无效的 JSON",
+    "widgetsRequired": "仪表板必须包含非空的 \"widgets\" 数组",
+    "timescaleLabel": "时间范围",
+    "timescalePlaceholder": "使用每个小组件自己的范围",
+    "edit": "编辑",
+    "delete": "删除",
+    "deleteHeader": "删除仪表板",
+    "deleteConfirm": "删除“{{name}}”？此操作无法撤销。",
+    "cancel": "取消",
+    "savedFlash": "仪表板“{{name}}”已保存。",
+    "deletedFlash": "仪表板已删除。",
+    "selectLoading": "正在加载仪表板"
+  },
+  "builder": {
+    "newTitle": "新建仪表板",
+    "editTitle": "编辑仪表板",
+    "namePlaceholder": "仪表板名称",
+    "addMetric": "添加指标",
+    "save": "保存仪表板",
+    "cancel": "取消",
+    "saveErrorHeader": "保存仪表板失败",
+    "unknownError": "未知错误",
+    "empty": "尚无指标。选择“添加指标”即可添加。",
+    "widgetActions": "小组件操作",
+    "editWidget": "编辑小组件",
+    "removeWidget": "移除小组件"
+  }
+}

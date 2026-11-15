@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:process id="Process_1" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1">
+      <bpmn:outgoing>Flow_0klrhsk</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_0klrhsk" sourceRef="StartEvent_1" targetRef="Activity_1o8rnpx"/>
+    <bpmn:userTask id="Activity_1o8rnpx" name="Discover inventory" implementation="mat-database:discovery">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="sourceEngine">oracle</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_0klrhsk</bpmn:incoming>
+      <bpmn:incoming>Flow_1rc0xir</bpmn:incoming>
+      <bpmn:outgoing>Flow_0feh454</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_0feh454" sourceRef="Activity_1o8rnpx" targetRef="Activity_0z2v3cg"/>
+    <bpmn:userTask id="Activity_0z2v3cg" name="Review inventory" implementation="mat-database:reviewInventory">
+      <bpmn:incoming>Flow_0feh454</bpmn:incoming>
+      <bpmn:incoming>Flow_1qk8r5e</bpmn:incoming>
+      <bpmn:outgoing>Flow_1wi0wjf</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Event_1d1y75e" attachedToRef="Activity_0z2v3cg">
+      <bpmn:outgoing>Flow_1rc0xir</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_0oz0830"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_1rc0xir" sourceRef="Event_1d1y75e" targetRef="Activity_1o8rnpx"/>
+    <bpmn:sequenceFlow id="Flow_1wi0wjf" sourceRef="Activity_0z2v3cg" targetRef="Activity_0tk79g3"/>
+    <bpmn:sendTask id="Activity_0tk79g3" name="Start assessment" implementation="mat-database:assessment" messageRef="Message_mat-database:assessment_Activity_0tk79g3">
+      <bpmn:incoming>Flow_1wi0wjf</bpmn:incoming>
+      <bpmn:incoming>Flow_1l99bu6</bpmn:incoming>
+      <bpmn:incoming>Flow_0nk2ut9</bpmn:incoming>
+      <bpmn:outgoing>Flow_19kbwwk</bpmn:outgoing>
+    </bpmn:sendTask>
+    <bpmn:sequenceFlow id="Flow_19kbwwk" sourceRef="Activity_0tk79g3" targetRef="Activity_1adkvw5"/>
+    <bpmn:receiveTask id="Activity_1adkvw5" name="Complete&#10;assessment" implementation="Activity_0tk79g3" messageRef="Message_mat-database:assessment_Activity_0tk79g3">
+      <bpmn:extensionElements/>
+      <bpmn:incoming>Flow_19kbwwk</bpmn:incoming>
+      <bpmn:outgoing>Flow_0om97th</bpmn:outgoing>
+    </bpmn:receiveTask>
+    <!-- Without this boundary event, a failure delivered to the Complete
+         Assessment callback ends the instance at state=error and there is no
+         workflow left to advance, so a later successful callback has nowhere to
+         go: the only recovery is to recreate the migration. Assessment itself is
+         re-runnable, and the failures observed here are transient and external
+         (expired AWS credentials producing `RequestExpired`, network loss), so
+         the error is routed back into the process rather than out of it.
+         It returns to Review inventory — a User Task — not straight to Start
+         Assessment: an automatic retry against expired credentials would just
+         loop. Landing on a User Task gives the operator the decision point
+         (fix and Proceed, or abandon), and Proceed already flows onward to
+         Start Assessment via Flow_1wi0wjf. This mirrors Event_1d1y75e, which
+         recovers Review inventory the same way. -->
+    <bpmn:boundaryEvent id="Event_0asmretry" attachedToRef="Activity_1adkvw5">
+      <bpmn:outgoing>Flow_1qk8r5e</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_1asmretry"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_1qk8r5e" sourceRef="Event_0asmretry" targetRef="Activity_0z2v3cg"/>
+    <bpmn:exclusiveGateway id="Gateway_0vc4tpk" default="Flow_1nbt2j3">
+      <bpmn:incoming>Flow_0om97th</bpmn:incoming>
+      <bpmn:outgoing>Flow_1nbt2j3</bpmn:outgoing>
+      <bpmn:outgoing>Flow_0qjtywr</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_0om97th" sourceRef="Activity_1adkvw5" targetRef="Gateway_0vc4tpk"/>
+    <!-- Any failed/incomplete row is reviewed in a single task, regardless of error code. -->
+    <bpmn:sequenceFlow id="Flow_1nbt2j3" name="Some databases&#10;failed assessment" sourceRef="Gateway_0vc4tpk" targetRef="Activity_09m5b5d"/>
+    <bpmn:userTask id="Activity_09m5b5d" name="Review assessment&#10;issues" implementation="mat-database:reviewAssessmentIssues">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="status">failure</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1nbt2j3</bpmn:incoming>
+      <bpmn:outgoing>Flow_1l99bu6</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_1l99bu6" sourceRef="Activity_09m5b5d" targetRef="Activity_0tk79g3"/>
+    <bpmn:sequenceFlow id="Flow_0qjtywr" name="Successful&#10;assessment" sourceRef="Gateway_0vc4tpk" targetRef="Activity_18uhevh">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">data.Activity_1adkvw5.output.failureCountTotal
+                === 0</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_08ubsf9" sourceRef="Activity_18uhevh" targetRef="Gateway_0rgfq99"/>
+    <bpmn:userTask id="Activity_18uhevh" name="Review&#10;recommended&#10;migration" implementation="mat-database:reviewAssessment">
+      <bpmn:incoming>Flow_0qjtywr</bpmn:incoming>
+      <bpmn:outgoing>Flow_08ubsf9</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_1drssz2" name="Confirmed" sourceRef="Gateway_0rgfq99" targetRef="EndEvent_Assessment"/>
+    <bpmn:sequenceFlow id="Flow_0nk2ut9" name="Edited inventory" sourceRef="Gateway_0rgfq99" targetRef="Activity_0tk79g3">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">data.Activity_18uhevh.output.inventoryEdited</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:exclusiveGateway id="Gateway_0rgfq99" default="Flow_1drssz2">
+      <bpmn:incoming>Flow_08ubsf9</bpmn:incoming>
+      <bpmn:outgoing>Flow_1drssz2</bpmn:outgoing>
+      <bpmn:outgoing>Flow_0nk2ut9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_Assessment" name="Assessment complete">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:outputParameter name="entities">
+            <camunda:script>data.Activity_18uhevh.output.entities</camunda:script>
+          </camunda:outputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1drssz2</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmn:message id="Message_mat-database:assessment_Activity_0tk79g3" name="Message_mat-database:assessment_Activity_0tk79g3"/>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1">
+      <bpmndi:BPMNShape id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1">
+        <dc:Bounds x="139" y="159" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1m2nhs0_di" bpmnElement="Activity_1o8rnpx">
+        <dc:Bounds x="230" y="137" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_04x9pmp_di" bpmnElement="Activity_0z2v3cg">
+        <dc:Bounds x="390" y="137" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0xe9a0b_di" bpmnElement="Activity_0tk79g3">
+        <dc:Bounds x="560" y="137" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1i9y57p_di" bpmnElement="Activity_1adkvw5">
+        <dc:Bounds x="750" y="137" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_0vc4tpk_di" bpmnElement="Gateway_0vc4tpk" isMarkerVisible="true">
+        <dc:Bounds x="915" y="152" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1o3ftiv_di" bpmnElement="Activity_09m5b5d">
+        <dc:Bounds x="700" y="290" width="100" height="80"/>
+        <bpmndi:BPMNLabel/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1jdxdrw_di" bpmnElement="Activity_18uhevh">
+        <dc:Bounds x="1150" y="137" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1gpl092_di" bpmnElement="Gateway_0rgfq99" isMarkerVisible="true">
+        <dc:Bounds x="1345" y="152" width="50" height="50"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Assessment_di" bpmnElement="EndEvent_Assessment">
+        <dc:Bounds x="1482" y="159" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1457" y="202" width="86" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_0f9alf3_di" bpmnElement="Event_1d1y75e">
+        <dc:Bounds x="422" y="199" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_0asmretry_di" bpmnElement="Event_0asmretry">
+        <dc:Bounds x="782" y="119" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1qk8r5e_di" bpmnElement="Flow_1qk8r5e">
+        <di:waypoint x="800" y="119"/>
+        <di:waypoint x="800" y="105"/>
+        <di:waypoint x="440" y="105"/>
+        <di:waypoint x="440" y="137"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0klrhsk_di" bpmnElement="Flow_0klrhsk">
+        <di:waypoint x="175" y="177"/>
+        <di:waypoint x="230" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0feh454_di" bpmnElement="Flow_0feh454">
+        <di:waypoint x="330" y="177"/>
+        <di:waypoint x="390" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1rc0xir_di" bpmnElement="Flow_1rc0xir">
+        <di:waypoint x="440" y="235"/>
+        <di:waypoint x="440" y="255"/>
+        <di:waypoint x="280" y="255"/>
+        <di:waypoint x="280" y="217"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1wi0wjf_di" bpmnElement="Flow_1wi0wjf">
+        <di:waypoint x="490" y="177"/>
+        <di:waypoint x="560" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19kbwwk_di" bpmnElement="Flow_19kbwwk">
+        <di:waypoint x="660" y="177"/>
+        <di:waypoint x="750" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0om97th_di" bpmnElement="Flow_0om97th">
+        <di:waypoint x="850" y="177"/>
+        <di:waypoint x="915" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1nbt2j3_di" bpmnElement="Flow_1nbt2j3">
+        <di:waypoint x="970" y="177"/>
+        <di:waypoint x="970" y="282.8385772913817"/>
+        <di:waypoint x="695" y="282.8385772913817"/>
+        <di:waypoint x="695" y="330"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="811" y="253" width="85" height="40"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1l99bu6_di" bpmnElement="Flow_1l99bu6">
+        <di:waypoint x="805" y="330"/>
+        <di:waypoint x="805" y="380.9343365253078"/>
+        <di:waypoint x="555" y="380.9343365253078"/>
+        <di:waypoint x="555" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0qjtywr_di" bpmnElement="Flow_0qjtywr">
+        <di:waypoint x="965" y="177"/>
+        <di:waypoint x="1150" y="177"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1025" y="146" width="60" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08ubsf9_di" bpmnElement="Flow_08ubsf9">
+        <di:waypoint x="1250" y="177"/>
+        <di:waypoint x="1345" y="177"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1drssz2_di" bpmnElement="Flow_1drssz2">
+        <di:waypoint x="1395" y="177"/>
+        <di:waypoint x="1482" y="177"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1414" y="163" width="51" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0nk2ut9_di" bpmnElement="Flow_0nk2ut9">
+        <di:waypoint x="1370" y="152"/>
+        <di:waypoint x="1370" y="80"/>
+        <di:waypoint x="610" y="80"/>
+        <di:waypoint x="610" y="137"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="950" y="62" width="80" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,36 @@
+FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
+
+# Install Node.js runtime (nodejs20; align with the platform image).
+RUN microdnf update -y && microdnf install -y nodejs20 && \
+  microdnf clean all
+
+WORKDIR /app
+
+# Create data directory
+RUN mkdir -p /data/mat
+
+# Copy pre-built artifacts from workspace build context. The Strands SDK is
+# bundled, so nothing is installed at image build time.
+COPY --from=workspace dist/packages/strands-agent/bundle ./strands-agent
+
+# Set MAT data directory for deployed containers
+ENV MAT_DATA_DIR=/data/mat
+
+# BYO LLM on Amazon Bedrock using the container's AWS credentials (instance
+# role / AWS_* env). Override MAT_CHAT_MODEL per deploy.
+ENV MAT_CHAT_MODEL=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+
+ARG MAT_PLATFORM_VERSION=dev
+ARG MAT_GIT_COMMIT_SHORT=
+ENV MAT_PLATFORM_VERSION=${MAT_PLATFORM_VERSION}
+ENV MAT_GIT_COMMIT_SHORT=${MAT_GIT_COMMIT_SHORT}
+LABEL org.opencontainers.image.version=${MAT_PLATFORM_VERSION}
+LABEL org.opencontainers.image.revision=${MAT_GIT_COMMIT_SHORT}
+
+# Expose ports
+EXPOSE 8080 8088
+
+# Run both servers; if either exits the container must restart (the host run
+# loop restarts on any non-zero code), so never report success when a server
+# has stopped.
+CMD ["sh", "-c", "node strands-agent/index.js & API_PID=$!; node strands-agent/mcp.js & MCP_PID=$!; wait -n; status=$?; kill $API_PID $MCP_PID 2>/dev/null; [ \"$status\" -ne 0 ] && exit \"$status\"; exit 1"]

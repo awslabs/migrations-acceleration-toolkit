@@ -1,0 +1,29 @@
+---
+title: Concepts
+description: Understanding the fundamental concepts of MAT and AWS migration strategies.
+---
+
+### Inventory
+
+An *inventory* is the set of infrastructure resources and assets that are candidates for migration. 
+These assets can include databases, applications, and virtual machines. 
+You can version your inventory and group assets by using tags. 
+
+### Migration
+
+A *migration* represents the overall migration activity. It comprises of an assessment task, and an execution task with metadata such as project or program data, timeframe, and owner. A migration consists of one or more waves.
+
+### Wave
+
+A *wave* is a unit of migration that results in a set of inventory assets being migrated to a target state. You organize migrations into waves to control the scope and sequencing of each migration batch. One or more waves make up a migration.
+
+### Migration engines
+
+*Migration engines* are independent migration tools packaged in Docker containers. 
+Each engine implements specific migration capabilities, such as database migration or application modernization. 
+
+Every engine exposes the following 3 interfaces:
+
+- An User Interface (UI) component that integrates into the MAT platform,
+- An Application Programming Interface (API) for programmatic access, and 
+- An optional Model Context Protocol (MCP) server for AI agent integration.

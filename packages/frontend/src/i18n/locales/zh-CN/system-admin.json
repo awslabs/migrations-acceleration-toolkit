@@ -1,0 +1,56 @@
+{
+  "pageTitle": "系统",
+  "pageDescription": "管理系统级的管理任务和设置",
+  "tabs": {
+    "credentials": "管理凭证",
+    "systemRoles": "角色"
+  },
+  "credentials": {
+    "title": "Kiro CLI 凭证",
+    "description": "输入您的 Kiro API 密钥以启用 AI 功能。请在 app.kiro.dev 生成 API 密钥。",
+    "noCredentials": "尚未配置 Kiro API 密钥。",
+    "apiKeyLabel": "API 密钥",
+    "apiKeyPlaceholder": "输入您的 Kiro API 密钥",
+    "apiKeyDescription": "粘贴从 app.kiro.dev 生成的 API 密钥",
+    "saveButton": "保存 API 密钥",
+    "configured": "API 密钥已配置",
+    "notConfigured": "API 密钥未配置",
+    "validationEmpty": "API 密钥不能为空"
+  },
+  "systemRoles": {
+    "title": "系统角色",
+    "description": "平台级角色及权限。除“Users”之外的所有角色均由代码定义，不可编辑。",
+    "membersTitle": "角色持有者",
+    "membersHint": "为用户授予或撤销系统角色。没有系统角色的用户可在单个迁移中被授予角色。",
+    "columns": {
+      "role": "角色",
+      "description": "用途",
+      "permissions": "权限",
+      "holders": "持有者",
+      "user": "用户"
+    },
+    "selectRole": "选择角色",
+    "selectUser": "选择用户",
+    "grant": "授予角色",
+    "revoke": "撤销",
+    "noRoles": "未找到系统角色。",
+    "noMembers": "尚无用户持有系统角色。",
+    "loadingRoles": "正在加载角色",
+    "loadingMembers": "正在加载角色持有者",
+    "directoryPartial": "无法读取用户目录，因此此列表仅显示曾登录过 MAT 的用户。",
+    "groupMappingsTitle": "来自身份提供者组的角色",
+    "groupMapping": "{{group}} 组的成员持有 {{role}}。您无法撤销由组分配的角色。",
+    "everyone": "所有人",
+    "editPermissions": "编辑权限",
+    "codeOwned": "由代码定义",
+    "editHeader": "“{{role}}”的权限",
+    "editIntro": "每位登录用户都拥有“{{role}}”角色，因此这些权限将对所有用户生效。",
+    "baselineHint": "每位已登录用户创建自己的迁移时必须具备。这些权限无法移除。",
+    "permissionsPlaceholder": "选择权限",
+    "cancel": "取消",
+    "save": "保存",
+    "alwaysGranted": "始终授予",
+    "addedPermissions": "附加权限",
+    "addedHint": "所选权限将对每位已登录用户生效。"
+  }
+}

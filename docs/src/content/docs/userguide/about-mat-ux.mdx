@@ -1,0 +1,84 @@
+---
+title: Navigating the MAT interface
+description: Understanding the MAT user experience
+---
+
+import { Steps } from '@astrojs/starlight/components';
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+The user experience in MAT includes four components that work together across the migration lifecycle. The following sections describe each component, its capabilities, and how you use it within the MAT UI.
+
+## MAT navigation
+The MAT UI provides consistent navigation elements throughout the workflow.
+
+### Left navigation panel
+
+- **MAT**
+  - Migrations: Central location for monitoring and managing all migration projects.
+  - Metrics: Build your customized metric widget to explore your migration data.
+  - Dashboards: Browse saved dashboards to visualize metrics collected across your migrations.
+- **Admin**
+  - Workflows: Manage workflow definitions
+  - Migration Engines: View and manage migration engines
+  - System Admin: Platform administration settings
+
+### Breadcrumb navigation
+
+The breadcrumb trail at the top of each page shows your current location (for example: *Migrations > [migration-id] > tasks > [task-id]*), and helps you navigate back to migration overview page.
+
+### AI-powered chat interface
+
+An integrated AI agent helps you discover resources, answer questions, and orchestrate migration tasks through natural language.
+:::tip
+You can use the chat interface from anywhere in the MAT web interface to ask questions, perform actions, and get contextual help without leaving your current view.
+:::
+
+**Migration queries**
+
+You can ask natural language questions about any stage of your migration. The chat interface returns multi-modal responses that can include text, infographics, and charts. 
+For example, it can answer:
+
+- "What is the status of my migration?"
+- "Why is Wave 2 blocked? How can I get it moving?"
+- "What is the estimated cost of upgrading my Oracle database to Amazon RDS?"
+
+The chat interface formats its answers to best fit the response. For example, a status query may return a progress chart, although a cost estimate might return a comparison table with text explanation.
+
+**Actions**
+
+The chat interface can perform actions on your behalf in addition to answering questions. 
+For example, if a migration activity is blocked, you can instruct the chat interface to "notify escalation path", and initiate the escalation workflow for that activity. Resolve issues directly from the chat interface.
+
+**Discovery**
+
+Use the chat interface to conduct discovery activities through conversations. 
+For example, it can guide you through a business value questionnaire by asking questions, and recording your responses. This approach replaces static forms with an interactive experience.
+
+**UI explanations**
+
+The chat interface is context-aware. If you see an unfamiliar element in the MAT UI, you can ask it for an explanation. 
+For example, you can ask "I don't understand what the bar chart on this page is showing", and it provides a contextual explanation of the visualization and the data it represents.
+
+**Interact through Kiro CLI**
+
+You can interact with chat interface through the Kiro CLI for command-line access outside the MAT UI. 
+Use this option when you want to query migration status, or perform actions without opening a browser.
+
+## Designing your own workflows
+
+Users with `Admin` across can use the **Admin > Workflow** to assemble migration workflows by combining pre-built engine workflows with optional standard actions. 
+Use the Workflow orchestrator to customize how your migration progresses through each stage.
+
+### Workflow design
+
+You can design workflows by connecting pre-built engine workflows with standard actions between them. These include:
+
+- **Escalate**: Automatically escalate an activity if it meets specified conditions.
+- **Seek approval**: Pause the workflow until a designated approver grants approval.
+- **Conditional actions**: Run actions based on conditions that you define.
+
+The Workflow orchestrator uses [Business Process Model and Notation (BPMN)](https://bpmn.io/) internally, although the interface fully abstracts this complexity. 
+
+:::note
+You do not require prior knowledge of BPMN to assemble and manage workflows.
+:::

@@ -1,0 +1,30 @@
+{
+  "name": "@mat/engine-core-pilet",
+  "version": "1.0.0",
+  "devDependencies": {
+    "piral-cli": "^1.9.2",
+    "piral-cli-vite7": "^1.0.0"
+  },
+  "peerModules": [
+    "react/jsx-runtime",
+    "react/jsx-dev-runtime"
+  ],
+  "importmap": {
+    "inherit": [
+      "piral-base",
+      "piral-core"
+    ]
+  },
+  "dependencies": {
+    "piral": "^1.9.2",
+    "vitest": "^3.0.0",
+    "react": "^18.0.0",
+    "@tanstack/react-query": "5.90.2",
+    "@trpc/tanstack-react-query": "11.6.0",
+    "@trpc/client": "11.8.1",
+    "@cloudscape-design/components": "3.0.1107"
+  },
+  "source": "src/main.tsx",
+  "app": "index.html",
+  "license": "Apache-2.0"
+}
