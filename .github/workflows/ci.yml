@@ -1,0 +1,253 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy after a successful build
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build-mat:
+    name: MAT platform and core engine
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # cdk synth needs a certificate and an admin email even when nothing is deployed.
+      - name: Placeholder CDK context
+        run: |
+          cat > packages/infra/cdk.context.json <<'EOF'
+          {
+            "tlsCertificateArn": "arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000",
+            "adminUserEmail": "admin@example.com"
+          }
+          EOF
+      - run: pnpm build:all
+
+  build-database:
+    name: Database engine
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: engines/database
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engines/database/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # The deploy job builds the engine image from these bundles.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: database-engine-dist
+          path: engines/database/dist
+          retention-days: 1
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to AWS
+    needs: [build-mat, build-database]
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    outputs:
+      url: ${{ steps.outputs.outputs.url }}
+      user_pool_id: ${{ steps.outputs.outputs.user_pool_id }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: echo "MAT_GIT_COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: database-engine-dist
+          path: engines/database/dist
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      # Unset variables are dropped so the stack applies its defaults.
+      - name: Write CDK context
+        env:
+          MAT_ADMIN_USER_EMAIL: ${{ vars.MAT_ADMIN_USER_EMAIL }}
+          MAT_TLS_CERTIFICATE_ARN: ${{ vars.MAT_TLS_CERTIFICATE_ARN }}
+          MAT_HOSTED_ZONE_ID: ${{ vars.MAT_HOSTED_ZONE_ID }}
+          MAT_HOSTED_ZONE_NAME: ${{ vars.MAT_HOSTED_ZONE_NAME }}
+          MAT_DOMAIN_NAME: ${{ vars.MAT_DOMAIN_NAME }}
+          MAT_CHAT_AGENT: ${{ vars.MAT_CHAT_AGENT }}
+          MAT_CHAT_MODEL: ${{ vars.MAT_CHAT_MODEL }}
+          MAT_INSTANCE_CLASS: ${{ vars.MAT_INSTANCE_CLASS }}
+          MAT_INSTANCE_SIZE: ${{ vars.MAT_INSTANCE_SIZE }}
+          MAT_EBS_VOLUME_SIZE: ${{ vars.MAT_EBS_VOLUME_SIZE }}
+          MAT_DATA_STORAGE: ${{ vars.MAT_DATA_STORAGE }}
+        run: |
+          jq -n '{
+            adminUserEmail:    env.MAT_ADMIN_USER_EMAIL,
+            tlsCertificateArn: env.MAT_TLS_CERTIFICATE_ARN,
+            hostedZoneId:      env.MAT_HOSTED_ZONE_ID,
+            hostedZoneName:    env.MAT_HOSTED_ZONE_NAME,
+            domainName:        env.MAT_DOMAIN_NAME,
+            chatAgent:         env.MAT_CHAT_AGENT,
+            chatModel:         env.MAT_CHAT_MODEL,
+            instanceClass:     env.MAT_INSTANCE_CLASS,
+            instanceSize:      env.MAT_INSTANCE_SIZE,
+            ebsVolumeSize:     env.MAT_EBS_VOLUME_SIZE,
+            dataStorage:       env.MAT_DATA_STORAGE
+          } | with_entries(select(.value != null and .value != ""))' \
+            > packages/infra/cdk.context.json
+      - run: pnpm nx run @mat/infra:synth
+      - run: pnpm nx run @mat/infra:deploy-ci
+      - name: Read stack outputs
+        id: outputs
+        run: |
+          output() { aws cloudformation describe-stacks --stack-name mat \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          url=$(output maturl)
+          case "$url" in http*) ;; *) url="https://$url" ;; esac
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "user_pool_id=$(output userpoolidoutput)" >> "$GITHUB_OUTPUT"
+          echo "MAT is at $url"
+
+  e2e-database:
+    name: E2E database engine
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: engines/database/e2e
+    env:
+      MAT_E2E_MODE: deployed
+      MAT_E2E_BASE_URL: ${{ needs.deploy.outputs.url }}
+      MAT_E2E_USERNAME: ${{ secrets.MAT_E2E_USERNAME }}
+      MAT_E2E_PASSWORD: ${{ secrets.MAT_E2E_PASSWORD }}
+      MAT_E2E_REGION: ${{ vars.AWS_REGION }}
+      MAT_E2E_ARTIFACT_DIR: test-results
+    outputs:
+      result: ${{ steps.tests.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: engines/database/e2e/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - id: tests
+        continue-on-error: true
+        run: npm run test:e2e
+      - if: always()
+        run: npm run cleanup:e2e-migrations -- --keep-from test-results/failed-migrations.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-database-report
+          path: engines/database/e2e/test-results
+          retention-days: 14
+
+  e2e-platform:
+    name: E2E platform access control
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MAT_E2E_BASE_URL: ${{ needs.deploy.outputs.url }}
+      MAT_E2E_USER_POOL_ID: ${{ needs.deploy.outputs.user_pool_id }}
+      MAT_E2E_ADMIN_USERNAME: ${{ secrets.MAT_E2E_USERNAME }}
+      MAT_E2E_ADMIN_PASSWORD: ${{ secrets.MAT_E2E_PASSWORD }}
+      MAT_E2E_REGION: ${{ vars.AWS_REGION }}
+      MAT_E2E_ARTIFACT_DIR: test-results
+    outputs:
+      result: ${{ steps.tests.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # global-setup creates the test users in Cognito.
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: tests
+        continue-on-error: true
+        run: pnpm nx run @mat/e2e:e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-platform-report
+          path: packages/e2e/test-results
+          retention-days: 14
+
+  notify:
+    name: Notify Slack
+    needs: [deploy, e2e-database, e2e-platform]
+    if: always() && needs.deploy.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
+          DEPLOY: ${{ needs.deploy.result }}
+          E2E_DATABASE: ${{ needs.e2e-database.outputs.result || needs.e2e-database.result }}
+          E2E_PLATFORM: ${{ needs.e2e-platform.outputs.result || needs.e2e-platform.result }}
+          MAT_URL: ${{ needs.deploy.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMMIT: ${{ github.sha }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ "$DEPLOY" = success ] && [ "$E2E_DATABASE" = success ] && [ "$E2E_PLATFORM" = success ]; then
+            status=success
+          else
+            status=failure
+          fi
+          jq -n '{
+            status: $status,
+            deploy: env.DEPLOY,
+            e2e_database: env.E2E_DATABASE,
+            e2e_platform: env.E2E_PLATFORM,
+            mat_url: env.MAT_URL,
+            run_url: env.RUN_URL,
+            commit: env.COMMIT[0:7],
+            message: (env.MESSAGE | split("\n")[0])
+          }' --arg status "$status" | tee /dev/stderr \
+            | curl -sSf -X POST -H 'Content-Type: application/json' --data @- "$WEBHOOK"

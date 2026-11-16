@@ -1,0 +1,35 @@
+name: AI code review
+
+# pull_request_target runs from main with secrets. Safe here only because the
+# job never checks out or executes pull request code: it reads the diff and
+# posts comments through the API.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install kiro-cli
+        run: |
+          curl -fsSL https://cli.kiro.dev/install | bash
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Review pull request
+        env:
+          SCRIPT: ${{ vars.AI_REVIEW_SCRIPT }}
+          KIRO_API_KEY: ${{ secrets.KIRO_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          printf '%s' "$SCRIPT" > "$RUNNER_TEMP/ai-review.py"
+          python3 "$RUNNER_TEMP/ai-review.py"

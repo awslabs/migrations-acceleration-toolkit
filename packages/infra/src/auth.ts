@@ -10,6 +10,7 @@ import * as path from 'path';
 
 import { CustomResource, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 
+import { CfnOutput } from 'aws-cdk-lib/core';
 import { Construct } from 'constructs';
 import { NagSuppressions } from 'cdk-nag';
 import { fileURLToPath } from 'url';
@@ -228,6 +229,9 @@ export function createAuthentication(
     ],
     true,
   );
+
+  // The access-control e2e suite creates its test users in this pool.
+  new CfnOutput(scope, 'user-pool-id-output', { value: userPool.userPoolId });
 
   return { userPool, userPoolClient, userPoolDomain };
 }
