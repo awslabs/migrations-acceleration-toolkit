@@ -147,14 +147,19 @@ stack replaces the VPC and everything in it, including the Target database.
 
 ## Stacks
 
-| Stack | Description |
-|---|---|
-| `<%= projectName %>-network` | VPC, subnets<% if (needsEgressSubnets) { %> (with a NAT gateway for the subnets with internet egress)<% } %>, the database's security group |
-| `<%= migrationStackName %>` | What MAT migrates the database with: `<%= executorRoleName %>` (the role MAT assumes cross-account to run the migration steps), the landing S3 bucket, the KMS key `<%= landingBucketKeyAlias %>` it is encrypted with, and the role RDS reads it with<% if (needsBackupUploadRole) { %>, `<%= backupUploadRoleName %>` (the role whoever uploads the backups assumes)<% } %><% if (backupToS3) { %>, the `<%= backupWriterUserName %>` user whose access key in `<%= s3BackupKeySecretName %>` SQL Server backs up with<% } %><% if (needsSourceDbSecret) { %>, the Source DB secret<% } %><% if (matVpcCidr) { %>, MAT's rule on the database's security group<% } %>, and the Client VPN endpoint when deployed with `clientVpnCertificateArn`. Deployed before the database stack, and deleted at [Clean up](#clean-up) |
-<% if (target === 'rds-li' || target === 'rds-byol') { %>| `<%= databaseStackName %>` | RDS <%= engineLabel %> instance (<%= edition %>, <%= licenseModel %>) |
-<% } %><% if (target === 'rds-custom') { %>| `<%= databaseStackName %>` | RDS Custom <%= engineLabel %> instance |
-<% } %><% if (target === 'ec2') { %>| `<%= databaseStackName %>` | EC2 <%= engineLabel %> instance |
-<% } %><% if (needsSyncStack) { const syncParts = [needsDms && 'DMS', needsVpcWorker && 'MAT worker', needsGoldenGate && 'GoldenGate Hub', needsStagingEc2 && 'XTTS Staging'].filter(Boolean); %>| `<%= migrationSyncStackName %>` | <%= syncParts.join(', ') %>. Deployed after the database stack<% if (needsDms) { %>, whose Target DB secret the DMS Target endpoint names<% } %>, and deleted at [Clean up](#clean-up) |
+- `<%= projectName %>-network`: VPC, subnets<% if (needsEgressSubnets) { %> (with a NAT gateway for the subnets with internet egress)<% } %>, the database's security group.
+- `<%= migrationStackName %>`: What MAT migrates the database with, deployed before the database stack and deleted at [Clean up](#clean-up):
+  - `<%= executorRoleName %>`, the role MAT assumes cross-account to run the migration steps;
+  - the landing S3 bucket, the KMS key `<%= landingBucketKeyAlias %>` it is encrypted with, and the role RDS reads it with;
+<% if (needsBackupUploadRole) { %>  - `<%= backupUploadRoleName %>`, the role whoever uploads the backups assumes;
+<% } %><% if (backupToS3) { %>  - the `<%= backupWriterUserName %>` user whose access key in `<%= s3BackupKeySecretName %>` SQL Server backs up with;
+<% } %><% if (needsSourceDbSecret) { %>  - the Source DB secret;
+<% } %><% if (matVpcCidr) { %>  - MAT's rule on the database's security group;
+<% } %>  - the Client VPN endpoint, when deployed with `clientVpnCertificateArn`.
+<% if (target === 'rds-li' || target === 'rds-byol') { %>- `<%= databaseStackName %>`: RDS <%= engineLabel %> instance (<%= edition %>, <%= licenseModel %>).
+<% } %><% if (target === 'rds-custom') { %>- `<%= databaseStackName %>`: RDS Custom <%= engineLabel %> instance.
+<% } %><% if (target === 'ec2') { %>- `<%= databaseStackName %>`: EC2 <%= engineLabel %> instance.
+<% } %><% if (needsSyncStack) { const syncParts = [needsDms && 'DMS', needsVpcWorker && 'MAT worker', needsGoldenGate && 'GoldenGate Hub', needsStagingEc2 && 'XTTS Staging'].filter(Boolean); %>- `<%= migrationSyncStackName %>`: <%= syncParts.join(', ') %>. Deployed after the database stack<% if (needsDms) { %>, whose Target DB secret the DMS Target endpoint names<% } %>, and deleted at [Clean up](#clean-up).
 <% } %>
 
 <% if (isUpgradeRequired) { %>

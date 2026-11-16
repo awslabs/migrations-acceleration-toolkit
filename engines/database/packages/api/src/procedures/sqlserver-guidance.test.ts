@@ -156,6 +156,12 @@ describe('SQL Server pages', () => {
       sql3,
     } = await guidance('SetUp', ['sql1', 'sql_2', 'sql3']);
 
+    expect(steps(sql1)[0]).toBe('Open its network paths.');
+    expect(sql1).toContain(
+      '`sql1-landing-123456789012.s3.eu-west-1.amazonaws.com`',
+    );
+    expect(sql1).toContain('`sts.eu-west-1.amazonaws.com`');
+    expect(sql1).toContain('SQL Server port');
     expect(sql1).toContain('mat_backup');
     expect(sql1).toContain('D:\\Backups\\mat-upload-sql1.cmd');
     expect(sql1).toContain('Odd\\*Name');
@@ -171,6 +177,7 @@ describe('SQL Server pages', () => {
     const { sql1, sql4 } = await guidance('SetUp', ['sql1', 'sql4']);
 
     expect(sql4).not.toContain('mat_backup');
+    expect(sql4).not.toContain('SQL Server port');
     expect(sql4).not.toContain('put-secret-value');
     expect(steps(sql4)).toContainEqual(
       expect.stringMatching(/^Check that sql4 can be migrated/),
@@ -389,12 +396,15 @@ describe('SQL Server pages', () => {
   it("peers MAT running in AWS with each server's VPC, with no VPN to set up or remove", async () => {
     vi.stubEnv('AWS_DEPLOYMENT', '1');
 
-    const deploy = await deployGuidance(['sql1']);
-    const { sql1 } = await guidance('CleanUp', ['sql1']);
+    const deploy = await deployGuidance(['sql1', 'sql5']);
+    const { sql1, sql5 } = await guidance('CleanUp', ['sql1', 'sql5']);
 
-    expect(deploy).toContain("MAT's VPC");
+    expect(
+      deploy.match(/^2\. \*\*Let MAT reach its database\*\*/gm),
+    ).toHaveLength(1);
     expect(deploy).not.toContain('clientVpnCertificateArn');
     expect(deploy).not.toContain('openssl');
     expect(sql1).toContain('delete-vpc-peering-connection');
+    expect(sql5).not.toContain('delete-vpc-peering-connection');
   });
 });

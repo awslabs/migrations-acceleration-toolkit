@@ -219,6 +219,11 @@ export function connectsThroughClientVpn({
   });
 }
 
+/** MAT in AWS reaches the database it restores through a peering with its own VPC. */
+export function peersWithMat(server: IWaveServer): boolean {
+  return server.usesNativeBackup && !connectsThroughClientVpn(server);
+}
+
 export function clientVpnContext(server: IWaveServer): string {
   return connectsThroughClientVpn(server)
     ? ' -c clientVpnCertificateArn=<certificate ARN>'

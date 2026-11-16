@@ -13,6 +13,7 @@ import {
 import { TaskTokenInputSchema } from '../schema/task.js';
 import { TRPCError } from '@trpc/server';
 import { createTaskStateStore } from './task-state-store.js';
+import { END_OF_SECTIONS } from '../utils/markdown.js';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
   createTaskStateStore<ITestValidateTaskState>('test-validate');
@@ -107,7 +108,7 @@ In this step you will comprehensively test and validate the migrated Oracle data
 
 Verify you can connect to the target database from all required locations:
 
-\`\`\`bash
+\`\`\`bash edit
 # Test connectivity using SQL*Plus
 sqlplus admin/<password>@<rds-endpoint>:1521/orcl
 
@@ -129,7 +130,7 @@ Verify the following connection paths work:
 
 Run the following on both source and target databases and compare results:
 
-\`\`\`sql
+\`\`\`sql edit
 -- Generate row counts for all tables in a schema
 SELECT table_name, num_rows
 FROM dba_tables
@@ -150,7 +151,7 @@ ORDER BY table_name;
 
 Compare database object counts between source and target:
 
-\`\`\`sql
+\`\`\`sql edit
 -- Compare object counts by type
 SELECT object_type, COUNT(*) as count
 FROM dba_objects
@@ -177,7 +178,7 @@ Verify the following object types match between source and target:
 
 ### Invalid Objects Check
 
-\`\`\`sql
+\`\`\`sql edit
 -- Check for invalid objects (should be zero after recompilation)
 SELECT owner, object_type, object_name, status
 FROM dba_objects
@@ -190,7 +191,7 @@ All invalid objects must be resolved before proceeding.
 
 ### Sequence Validation
 
-\`\`\`sql
+\`\`\`sql edit
 -- Verify sequences are ahead of source values (to prevent PK conflicts)
 SELECT sequence_name, last_number, increment_by, max_value
 FROM dba_sequences
@@ -199,7 +200,7 @@ ORDER BY sequence_name;
 \`\`\`
 
 If any sequence on the target is behind the source, advance it:
-\`\`\`sql
+\`\`\`sql edit
 -- Advance a sequence to a safe value
 ALTER SEQUENCE SCHEMA1.MY_SEQ INCREMENT BY 10000;
 SELECT SCHEMA1.MY_SEQ.NEXTVAL FROM DUAL;
@@ -210,7 +211,7 @@ ALTER SEQUENCE SCHEMA1.MY_SEQ INCREMENT BY 1;
 
 For business-critical tables, validate data integrity with checksums:
 
-\`\`\`sql
+\`\`\`sql edit
 -- Compare checksums for critical tables
 SELECT SUM(ORA_HASH(col1 || col2 || col3)) as checksum
 FROM SCHEMA1.CRITICAL_TABLE;
@@ -236,7 +237,7 @@ SELECT sessiontimezone FROM dual;
 
 ### Database Links
 
-\`\`\`sql
+\`\`\`sql edit
 -- Test all database links
 SELECT db_link, username, host FROM dba_db_links;
 
@@ -246,7 +247,7 @@ SELECT * FROM dual@<db_link_name>;
 
 ### Constraints and Indexes
 
-\`\`\`sql
+\`\`\`sql edit
 -- Check for disabled constraints
 SELECT owner, table_name, constraint_name, constraint_type, status
 FROM dba_constraints
@@ -263,7 +264,7 @@ ORDER BY table_name;
 \`\`\`
 
 Rebuild any unusable indexes:
-\`\`\`sql
+\`\`\`sql edit
 ALTER INDEX SCHEMA1.MY_INDEX REBUILD;
 \`\`\`
 
@@ -275,7 +276,7 @@ ALTER INDEX SCHEMA1.MY_INDEX REBUILD;
 
 Ensure statistics are up to date for the query optimiser:
 
-\`\`\`sql
+\`\`\`sql edit
 -- Gather schema statistics
 exec DBMS_STATS.GATHER_SCHEMA_STATS(
   ownname => 'SCHEMA1',
@@ -291,7 +292,7 @@ exec DBMS_STATS.GATHER_DICTIONARY_STATS();
 
 Compare execution plans and performance for critical queries between source and target:
 
-\`\`\`sql
+\`\`\`sql edit
 -- Check execution plan on target
 EXPLAIN PLAN FOR <your_critical_query>;
 SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY());
@@ -368,7 +369,7 @@ Via AWS Console:
 
 ### Test Failover (Multi-AZ)
 
-\`\`\`bash
+\`\`\`bash edit
 # Trigger a Multi-AZ failover test (RDS will fail over to standby)
 aws rds reboot-db-instance --db-instance-identifier <db-identifier> --force-failover
 \`\`\`
@@ -380,7 +381,7 @@ Verify:
 
 ### Backup and Restore Test
 
-\`\`\`bash
+\`\`\`bash edit
 # Verify automated backups are running
 aws rds describe-db-snapshots --db-instance-identifier <db-identifier> --snapshot-type automated
 
@@ -401,7 +402,7 @@ Before cutover, ensure monitoring is in place:
 
 Set up the following CloudWatch alarms for the RDS instance:
 
-\`\`\`bash
+\`\`\`bash edit
 # High CPU alarm
 aws cloudwatch put-metric-alarm \\
   --alarm-name "<db>-HighCPU" \\
@@ -476,9 +477,7 @@ If critical issues are found during testing:
 2. **Document all issues found** with severity and resolution status
 3. **For DMS/GoldenGate migrations**: reverse CDC replication can be configured to sync changes back to source if needed
 4. **Escalate unresolved issues** to your AWS account team or AWS Support
-
----
-
+${END_OF_SECTIONS}
 When all validation checks pass and application teams have signed off, click **Proceed** to complete the migration workflow.
 `;
 

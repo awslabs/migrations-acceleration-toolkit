@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { IServerBackupPlan } from '../execution-runtime/native-backup-plan.js';
+import { codeFence } from '../schema/guidance-code-fence.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   backsUpToS3,
@@ -27,11 +28,19 @@ export function renderWaveSections(
 }
 
 /** Text alone, or text and the code that follows it. */
-export interface ICommandBlock {
-  readonly intro?: string;
-  readonly language?: string;
-  readonly build?: (plan: IServerBackupPlan) => string;
-}
+export type ICommandBlock =
+  | {
+      readonly intro: string;
+      readonly language?: never;
+      readonly build?: never;
+      readonly placeholders?: never;
+    }
+  | {
+      readonly intro?: string;
+      readonly language: string;
+      readonly build: (plan: IServerBackupPlan) => string;
+      readonly placeholders?: readonly string[];
+    };
 
 export function numbered(steps: ICommandBlock[][]): ICommandBlock[] {
   return steps.flatMap(([first, ...rest], index) => [
@@ -55,9 +64,18 @@ export function commandLines(
   plan: IServerBackupPlan,
   blocks: ICommandBlock[],
 ): string[] {
-  return blocks.flatMap(({ intro, language, build }) => [
-    ...(intro ? [intro, ''] : []),
-    ...(build ? [`\`\`\`${language}`, build(plan).trimEnd(), '```', ''] : []),
+  return blocks.flatMap((block) => [
+    ...(block.intro ? [block.intro, ''] : []),
+    ...(block.build
+      ? [
+          codeFence(
+            block.language,
+            block.build(plan).trimEnd(),
+            block.placeholders,
+          ),
+          '',
+        ]
+      : []),
   ]);
 }
 

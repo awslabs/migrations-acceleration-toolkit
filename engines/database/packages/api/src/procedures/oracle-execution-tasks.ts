@@ -26,6 +26,7 @@ import { ORACLE_STEPS } from '../execution-runtime/oracle-steps.js';
 import { PROJECT_PLACEHOLDER } from '../execution-runtime/project-scoped-names.js';
 import { landingBucketKeyAlias } from '../execution-runtime/landing-bucket.js';
 import { REGION_PLACEHOLDER } from '../schema/execution-settings.js';
+import { END_OF_SECTIONS } from '../utils/markdown.js';
 
 const ON_ORACLE_ROUTE = { route: ORACLE_EXECUTION_ROUTE };
 
@@ -77,7 +78,7 @@ const REPEATABLE_ON_ORACLE_ROUTE = {
  * its lines are indented by three.
  */
 const EXPORT_USER_SETUP = `**Create the DataPump-export user** MAT will connect as, granted \`DATAPUMP_EXP_FULL_DATABASE\`, \`DATA_PUMP_DIR\` write access, and a tablespace quota for DataPump's own bookkeeping — every statement here is load-bearing:
-   \`\`\`sql
+   \`\`\`sql edit
    CREATE USER mat_export IDENTIFIED BY "<password>";
    GRANT CREATE SESSION TO mat_export;
    GRANT CREATE TABLE TO mat_export;
@@ -132,8 +133,6 @@ MAT connects to the Source and runs the Export itself:
 3. ${EXPORT_USER_SETUP}
 4. **Put those credentials in the Source DB secret** — MAT reads them from Secrets Manager at \`<project>-source-db-credentials\`, never from this screen. The secret's JSON is \`{host, port, connectType, connectValue, username, password}\`, where \`connectType\` is \`SID\` or \`SERVICE_NAME\`. Write the password with \`aws secretsmanager put-secret-value\`, supplying it on **stdin** rather than as a command-line argument so it does not land in shell history.
 
-When the application is stopped and the DataPump user is created, click **Proceed** — MAT then copies the source data to a file by itself.
-
 ## Before you click Proceed
 
 - The application is stopped (or read-only) and no user sessions remain.
@@ -150,6 +149,8 @@ When the application is stopped and the DataPump user is created, click **Procee
    WHERE owner = 'SYS' AND object_name = 'DBMS_CRYPTO';    -- one row
   \`\`\`
   A quota row on the default tablespace **or** \`UNLIMITED TABLESPACE\` in \`session_privs\` satisfies the first requirement — a user holding \`UNLIMITED TABLESPACE\` has no rows in \`user_ts_quotas\` at all, and that is fine.
+${END_OF_SECTIONS}
+When the application is stopped and the DataPump user is created, click **Proceed** — MAT then copies the source data to a file by itself.
 `,
   { ...ON_ORACLE_ROUTE, describeTask: showSourceHosts },
 );
@@ -178,7 +179,7 @@ SELECT log_mode FROM v$database;
 
 Ensure **24–72 hours of archive logs** are retained on the source during migration.
 
-\`\`\`sql
+\`\`\`sql edit
 CREATE USER dms_user IDENTIFIED BY "<password>";
 GRANT CREATE SESSION TO dms_user;
 GRANT SELECT ANY TABLE TO dms_user;
@@ -207,7 +208,7 @@ If the redo logs are in ASM, DMS also needs \`SELECT ON V_$TRANSPORTABLE_PLATFOR
 
 **Register \`dms_user\` with DMS.** The DMS source endpoint reads Secrets Manager's \`<project>-dms-source-credentials\`, which is created with placeholders and a generated password; write the real values over both:
 
-\`\`\`bash
+\`\`\`bash edit
 aws secretsmanager put-secret-value \\
   --secret-id <project>-dms-source-credentials \\
   --secret-string file:///dev/stdin <<'EOF'
@@ -224,7 +225,7 @@ This secret holds no database name: the endpoint carries it, starting as the ser
 1. ${EXPORT_USER_SETUP}
 2. **Register \`mat_export\` with MAT.** MAT connects to the Source for the export using Secrets Manager's \`<project>-source-db-credentials\` — never this screen, and never the connection you used in the Data Collector:
 
-   \`\`\`bash
+   \`\`\`bash edit
    aws secretsmanager put-secret-value \\
      --secret-id <project>-source-db-credentials \\
      --secret-string file:///dev/stdin <<'EOF'
@@ -287,7 +288,7 @@ The wave comes back here when the DMS CDC task could not start, and the table be
 - **Retry the sync** — once the cause is fixed on the Source or in AWS (a grant, the DMS secret, the endpoint), MAT starts CDC again from the same SCN. The Export and the Import are not run again.
 - **Export and import again** — when the error is \`Failed to add the REDO sequence\` (1022318): the redo of the Export's SCN is no longer in the archived logs, and only a newer SCN can start CDC. Raise the archived-log retention above first, and drop the Target schemas (\`DROP USER … CASCADE\`) before MAT loads the data into the target again.
 - **Exclude** it. No later step of this run acts on it again: re-run the wave to bring it back, or migrate it in a new migration. Wave planning cannot move it to another wave.
-
+${END_OF_SECTIONS}
 Click **Proceed** once the DDL has been executed.
 `,
   {
@@ -327,7 +328,7 @@ With DataPump + DMS the **Source stays up throughout**: the application keeps wr
 
 Connect to the Source as the master user:
 
-\`\`\`sql
+\`\`\`sql edit
 SELECT job_name, state, degree FROM dba_datapump_jobs
  WHERE job_name = 'mat-export-<project>-<migration-id>';
 \`\`\`
@@ -356,7 +357,7 @@ export const u2UploadDmp = makeUserTask(
 
 The dump is a file in \`DATA_PUMP_DIR\` on the source host, so copy it up directly:
 
-\`\`\`bash
+\`\`\`bash edit
 aws s3 cp <db-identifier>-<migration-id>.dmp s3://<project>-landing-<account>/
 \`\`\`
 
@@ -370,13 +371,13 @@ The \`.sha256\` checksum file is already there: MAT wrote it when it copied the 
 
 When MAT loads the data into the target RDS, it checks that the \`.dmp\` and its \`.sha256\` both exist, but it does **not** compare them — the hash is a record of what the Source produced, not a gate. If the transfer is worth verifying, do it here, while the Source dump is still around. Reading the dump back needs \`s3:GetObject\` on \`<bucket>/*\` too:
 
-\`\`\`bash
+\`\`\`bash edit
 aws s3 cp s3://<project>-landing-<account>/<dmp-name> /tmp/check.dmp
 shasum -a 256 /tmp/check.dmp
 aws s3 cp s3://<project>-landing-<account>/<dmp-name>.sha256 -   # compare
 rm /tmp/check.dmp
 \`\`\`
-
+${END_OF_SECTIONS}
 Click **Proceed** once every dump file has finished uploading.
 `,
   ON_ORACLE_ROUTE,
@@ -411,7 +412,7 @@ A database migrated with DataPump only has no CDC — its application has been s
 
 Against the **Target**:
 
-\`\`\`sql
+\`\`\`sql edit
 SELECT job_name, state FROM dba_datapump_jobs
  WHERE job_name = 'mat-import-<project>-<migration-id>';
 
@@ -461,7 +462,7 @@ The Import itself did not fire them: DataPump creates triggers after it has load
 Run these against the **Target** as the master user (the credentials are in \`<project>-target-db-credentials\`), with the schemas this database migrates in place of \`'<SCHEMA>'\` — for several, \`'APP', 'APP_AUDIT'\`.
 
 1. **Disable them:**
-   \`\`\`sql
+   \`\`\`sql edit
    BEGIN
      FOR t IN (SELECT owner, trigger_name FROM dba_triggers
                 WHERE ${TRIGGER_FILTER}
@@ -477,7 +478,7 @@ Run these against the **Target** as the master user (the credentials are in \`<p
    \`\`\`
    The jobs include the ones created with the older \`DBMS_JOB\`: on the Target they are scheduler jobs named \`DBMS_JOB$_<n>\`. \`force => TRUE\` disables a job even while it runs, and lets that run finish.
 2. **Wait for any job still running to finish**, or stop it with \`DBMS_SCHEDULER.STOP_JOB\`:
-   \`\`\`sql
+   \`\`\`sql edit
    SELECT owner, job_name, elapsed_time FROM dba_scheduler_running_jobs
     WHERE ${JOB_FILTER};
    \`\`\`
@@ -488,7 +489,7 @@ Leave them disabled until "Bring the target database online", which shows how to
 
 Each of these should print \`0\`:
 
-\`\`\`sql
+\`\`\`sql edit
 SELECT COUNT(*) FROM dba_triggers
  WHERE ${TRIGGER_FILTER} AND status = 'ENABLED';
 SELECT COUNT(*) FROM dba_scheduler_jobs
@@ -503,7 +504,7 @@ Do not leave this step waiting for long. Syncing starts from the SCN of the expo
 
 - **After "Export and import again"** — the new Import created the triggers and jobs again, enabled. Run the steps again.
 - **After syncing could not start, and it is being retried** — nothing was imported again, so they are still disabled. Check with the queries above and proceed.
-
+${END_OF_SECTIONS}
 Click **Proceed** once the triggers and jobs are disabled.
 `,
   ON_ORACLE_ROUTE,
@@ -546,7 +547,7 @@ The output reports both sides so the two are never confused:
 
 ## Watching it from outside MAT
 
-\`\`\`bash
+\`\`\`bash edit
 aws dms describe-replication-tasks \\
   --filters Name=replication-task-arn,Values=<task-arn> \\
   --query 'ReplicationTasks[0].[Status,ReplicationTaskStats]'
@@ -631,7 +632,7 @@ Its row in the table below says so, with the error. Decide it one of three ways 
 - **Exclude** it. No later step of this run acts on it again: re-run the wave to bring it back, or migrate it in a new migration. Wave planning cannot move it to another wave.
 
 A database you approve waits here for the ones checked again, and is not asked a second time.
-
+${END_OF_SECTIONS}
 Click **Proceed** to approve the cutover and move to quiescing the source application.
 `,
   { ...ON_ORACLE_ROUTE, waiveAfterFailed: ORACLE_STEPS.readinessEval },
@@ -652,7 +653,7 @@ export const uq7qQuiesceSource = makeUserTask(
    A single missed writer is the failure this step exists to prevent: a write after the frozen SCN is not replicated and is silently lost at cutover.
 
 MAT reads and freezes the Source \`CURRENT_SCN\` itself in the next step, so there is nothing to enter here.
-
+${END_OF_SECTIONS}
 Click **Proceed** once the application is quiesced.
 `,
   { ...ON_ORACLE_ROUTE, onInit: forgetFrozenScns },
@@ -681,7 +682,7 @@ After this, CDC is over: the Source and Target no longer track each other, and a
 
 How far DMS has applied, on the Target (as the master user). The SCN is the first two dot-separated hex fields after the second \`#\` (wrap × 2^32 + base):
 
-\`\`\`sql
+\`\`\`sql edit
 SELECT state_time, checkpoint FROM "ADMIN"."awsdms_txn_state";
 \`\`\`
 
@@ -774,7 +775,7 @@ For a database migrated with DataPump + DMS this is a different decision from "A
    - The endpoint is in the \`<project>-rds\` stack Outputs, and the master credentials are in the \`<project>-target-db-credentials\` secret.
    - Point a test copy of the application (or a validation script) at it, and exercise its read/write paths and any interfaces that depend on this database. Worth checking specifically: object counts and invalid objects, and anything that depends on a database link or a directory object, which do not survive a move unchanged.
    - This is the real Target, not a copy. Anything a test writes is still there after you approve, so prefer read-only checks, or remove what you wrote before proceeding.
-   \`\`\`sql
+   \`\`\`sql edit
    SELECT object_type, status, COUNT(*) FROM all_objects
     WHERE owner = '<schema>' GROUP BY object_type, status ORDER BY 1;
    \`\`\`
@@ -806,7 +807,7 @@ You approved the switch in "Review the results and decide on cutover", on the co
 ## Steps
 
 1. **DataPump + DMS only: turn the triggers and jobs back on** that were disabled in "Pause triggers and jobs on the target". Syncing has stopped, so nothing applies rows to the Target any more. Turn on only what the Source has enabled — a trigger or job the Source keeps disabled stays disabled. On the **Source** (as \`mat_export\`, or any user that can read the \`DBA_\` views), list the statements:
-   \`\`\`sql
+   \`\`\`sql edit
    SET HEADING OFF FEEDBACK OFF PAGESIZE 0 LINESIZE 300
    SELECT 'ALTER TRIGGER "' || owner || '"."' || trigger_name || '" ENABLE;'
      FROM dba_triggers
@@ -820,7 +821,7 @@ You approved the switch in "Review the results and decide on cutover", on the co
 2. **Update Route 53 / security group / endpoint configuration** to point application traffic at the target RDS instance, per the runbook MAT provided. The Target endpoint is in the \`<project>-rds\` stack Outputs.
 3. **Open up connectivity** to the target database — the security group must allow the application's subnets/security groups on port 1521.
 4. **Confirm you can actually reach it** from where the application runs, not just from your workstation:
-   \`\`\`bash
+   \`\`\`bash edit
    nc -zv <target-endpoint> 1521
    \`\`\`
 5. **Keep the Source closed.** Leave the application's Source credentials revoked, or the Source's security group closed to the application, so nothing reconnects to it by accident.
@@ -834,13 +835,13 @@ You approved the switch in "Review the results and decide on cutover", on the co
   \`\`\`
 - The Source can no longer be written to by the application.
 - DataPump + DMS: the Target has the same triggers and jobs enabled as the Source — both of these list the same names on each side:
-  \`\`\`sql
+  \`\`\`sql edit
   SELECT owner, trigger_name FROM dba_triggers
    WHERE ${TRIGGER_FILTER} AND status = 'ENABLED' ORDER BY 1, 2;
   SELECT owner, job_name FROM dba_scheduler_jobs
    WHERE ${JOB_FILTER} AND enabled = 'TRUE' ORDER BY 1, 2;
   \`\`\`
-
+${END_OF_SECTIONS}
 Click **Proceed** once the target database is reachable and ready to accept application traffic. Switching the application's connection string follows.
 `,
   ON_ORACLE_ROUTE,
@@ -864,11 +865,11 @@ This is not part of this task, but it is easy to forget:
 
 - **The Source is still running**, and still holds the pre-cutover data. Keep it for as long as your rollback window requires, then decommission it deliberately.
 - **The migration's stacks are still deployed.** Once you no longer need them, delete them with credentials for the target account: \`<project>-migration-sync\` first, where the project has one, with the replication or staging resources; then \`<project>-migration\`, with MAT's role, the \`<project>-landing-<account>\` bucket and the dump in it, the bucket's KMS key, the Source DB secret and MAT's network path to the database. MAT can no longer reach this migration's databases after that:
-  \`\`\`bash
+  \`\`\`bash edit
   ${migrationStacksDeletionCommands(PROJECT_PLACEHOLDER, REGION_PLACEHOLDER, { withSyncStack: true }).replaceAll('\n', '\n  ')}
   \`\`\`
   The database stacks and the database's admin secret stay. To deploy the database again later, deploy only its stack, so the migration's stacks are not created again: \`npx cdk deploy --exclusively <project>-rds\` (or \`-rds-custom\` / \`-ec2\`), ${ADD_REQUIRED_CONTEXT}.
-
+${END_OF_SECTIONS}
 Click **Proceed** to mark the migration as released.
 `,
   ON_ORACLE_ROUTE,

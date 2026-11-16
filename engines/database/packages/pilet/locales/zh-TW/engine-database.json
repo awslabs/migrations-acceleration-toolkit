@@ -40,6 +40,10 @@
       "copyCommand": "複製命令",
       "copied": "已複製",
       "copyFailed": "無法複製"
+    },
+    "guidanceCodeEdit": {
+      "edit": "執行前請編輯：填入您自己的值",
+      "editThese": "執行前請編輯："
     }
   },
   "stages": {

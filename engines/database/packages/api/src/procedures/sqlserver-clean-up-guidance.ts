@@ -22,6 +22,7 @@ import {
   backsUpToS3,
   connectsThroughClientVpn,
   onWindows,
+  peersWithMat,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   wavePaths,
@@ -103,9 +104,7 @@ export function cleanUpSection(server: IWaveServer): string {
               ],
             ]
           : []),
-        ...(connectsThroughClientVpn(server)
-          ? []
-          : [peeringRemovalStep(server)]),
+        ...(peersWithMat(server) ? [peeringRemovalStep(server)] : []),
         migrationStackRemovalStep(server),
       ]),
     ),
@@ -172,6 +171,7 @@ function peeringRemovalStep(server: IWaveServer): ICommandBlock[] {
     {
       intro: `**Remove MAT's peering with ${escapeMarkdown(serverName)}'s VPC**: delete the peering connection you made between the two VPCs, then the routes to it in both VPCs' route tables:`,
       language: 'bash',
+      placeholders: ['<peering connection ID>'],
       build: () =>
         `aws ec2 delete-vpc-peering-connection --region ${region} --vpc-peering-connection-id <peering connection ID>`,
     },
@@ -231,9 +231,7 @@ export function leftUntilCleanUp(wave: IWave): string {
     ({ usesNativeBackup, plan }) => usesNativeBackup && backsUpToS3(plan),
   );
   const vpn = has(connectsThroughClientVpn);
-  const peering = has(
-    (server) => server.usesNativeBackup && !connectsThroughClientVpn(server),
-  );
+  const peering = has(peersWithMat);
   const networkPath = [
     ...(vpn ? ['VPN'] : []),
     ...(peering ? ['peering'] : []),
