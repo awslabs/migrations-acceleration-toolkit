@@ -33,6 +33,7 @@ import {
 } from './services/proxy-process.js';
 
 import { IMiddlewareContext } from './middleware/index.js';
+import { installCrashGuard } from './crash-guard.js';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
 import { ensureCoreEngineRegistered } from './services/core-engine.js';
@@ -43,6 +44,13 @@ import {
   ENGINE_AUTHZ_PATH,
   handleEngineAuthz,
 } from './middleware/engine-authz.js';
+
+// Before anything else does async work: log every unhandled fault with its
+// stack, so the faulting path is findable. A stray *rejection* must not take the
+// platform (and every in-flight migration) down with it; an uncaught *exception*
+// still exits, so systemd restarts us rather than leaving a process that faulted
+// during startup alive and never listening. See crash-guard.ts.
+const crashGuard = installCrashGuard();
 
 if (!IS_AWS_DEPLOYMENT && !process.env.KIRO_API_KEY) {
   try {
@@ -114,7 +122,11 @@ if (MAT_PROXY_MODE === 'traefik-host') {
     );
 }
 
-server.listen(BACKEND_PORT);
+// Only once we are actually accepting connections does "log a stray rejection
+// and keep serving" become the right trade — before that, a rejected bootstrap
+// promise must exit so systemd restarts us instead of leaving a process that
+// never listens. See crash-guard.ts.
+server.listen(BACKEND_PORT, () => crashGuard.markStarted());
 
 console.log(`TRPC server listening on port ${BACKEND_PORT}`);
 
@@ -159,7 +171,9 @@ relaunchRegisteredEngines()
     console.error('[Engine] Failed to relaunch registered engines:', error);
   })
   .finally(() => {
-    ensureCoreEngineRegistered();
+    ensureCoreEngineRegistered().catch((error) =>
+      console.error('[Engine] Failed to register the core engine:', error),
+    );
     // Engines get fresh host ports on each relaunch — regenerate the proxy's
     // dynamic config so its routes point at the new ports.
     if (MAT_PROXY_MODE === 'traefik-process') {
