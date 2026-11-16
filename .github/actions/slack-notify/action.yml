@@ -1,0 +1,47 @@
+name: Slack notify
+description: Post a pipeline event to the Slack workflow webhook
+inputs:
+  webhook:
+    required: true
+  stage:
+    description: deploy-started | deploy | e2e
+    required: true
+  status:
+    description: started | success | failure | cancelled
+    required: true
+  deploy:
+    default: ''
+  e2e_database:
+    default: ''
+  e2e_platform:
+    default: ''
+  mat_url:
+    default: ''
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        WEBHOOK: ${{ inputs.webhook }}
+        STAGE: ${{ inputs.stage }}
+        STATUS: ${{ inputs.status }}
+        DEPLOY: ${{ inputs.deploy }}
+        E2E_DATABASE: ${{ inputs.e2e_database }}
+        E2E_PLATFORM: ${{ inputs.e2e_platform }}
+        MAT_URL: ${{ inputs.mat_url }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        COMMIT: ${{ github.sha }}
+        MESSAGE: ${{ github.event.head_commit.message }}
+      run: |
+        jq -n '{
+          stage: env.STAGE,
+          status: env.STATUS,
+          deploy: env.DEPLOY,
+          e2e_database: env.E2E_DATABASE,
+          e2e_platform: env.E2E_PLATFORM,
+          mat_url: env.MAT_URL,
+          run_url: env.RUN_URL,
+          commit: env.COMMIT[0:7],
+          message: (env.MESSAGE | split("\n")[0])
+        }' | tee /dev/stderr \
+          | curl -sSf -X POST -H 'Content-Type: application/json' --data @- "$WEBHOOK"
