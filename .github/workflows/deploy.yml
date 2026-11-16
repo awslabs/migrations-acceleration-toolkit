@@ -1,0 +1,121 @@
+# Deploys MAT to the AWS account after the Build workflow succeeds on main.
+#
+# Credentials come from GitHub's OIDC provider: the job assumes the IAM role in
+# the AWS_DEPLOY_ROLE_ARN repository variable, whose trust policy only accepts
+# tokens for this repository's main branch. The role may only assume the CDK
+# bootstrap roles, which do the actual deployment.
+#
+# Deployment settings are repository variables (Settings > Secrets and
+# variables > Actions > Variables). Required: AWS_REGION, AWS_DEPLOY_ROLE_ARN,
+# MAT_ADMIN_USER_EMAIL, and either MAT_TLS_CERTIFICATE_ARN or the pair
+# MAT_HOSTED_ZONE_ID + MAT_HOSTED_ZONE_NAME. Optional: MAT_DOMAIN_NAME,
+# MAT_CHAT_AGENT (kiro|strands), MAT_CHAT_MODEL, MAT_INSTANCE_CLASS,
+# MAT_INSTANCE_SIZE, MAT_EBS_VOLUME_SIZE, MAT_DATA_STORAGE (ebs|efs).
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+# One deployment at a time, and never cancel one that is running: CloudFormation
+# would be left mid-update.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to AWS
+    # A manual run always deploys; a Build-triggered run deploys only on success.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      # Stamped into the images and the stack (see application-stack.ts).
+      - name: Record the short commit hash
+        run: echo "MAT_GIT_COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The database engine is a separate npm workspace. Its Dockerfile copies
+      # pre-built bundles from engines/database/dist, so build those first. CDK
+      # builds and pushes the image itself, so skip the local docker:build.
+      - name: Build database engine bundles
+        working-directory: engines/database
+        run: |
+          npm ci
+          npm run build --workspaces
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      # cdk.context.json is what deploy.sh writes for a manual deployment. Only
+      # variables that are set are written, so the stack applies its defaults
+      # for the rest.
+      - name: Write CDK context from repository variables
+        env:
+          MAT_ADMIN_USER_EMAIL: ${{ vars.MAT_ADMIN_USER_EMAIL }}
+          MAT_TLS_CERTIFICATE_ARN: ${{ vars.MAT_TLS_CERTIFICATE_ARN }}
+          MAT_HOSTED_ZONE_ID: ${{ vars.MAT_HOSTED_ZONE_ID }}
+          MAT_HOSTED_ZONE_NAME: ${{ vars.MAT_HOSTED_ZONE_NAME }}
+          MAT_DOMAIN_NAME: ${{ vars.MAT_DOMAIN_NAME }}
+          MAT_CHAT_AGENT: ${{ vars.MAT_CHAT_AGENT }}
+          MAT_CHAT_MODEL: ${{ vars.MAT_CHAT_MODEL }}
+          MAT_INSTANCE_CLASS: ${{ vars.MAT_INSTANCE_CLASS }}
+          MAT_INSTANCE_SIZE: ${{ vars.MAT_INSTANCE_SIZE }}
+          MAT_EBS_VOLUME_SIZE: ${{ vars.MAT_EBS_VOLUME_SIZE }}
+          MAT_DATA_STORAGE: ${{ vars.MAT_DATA_STORAGE }}
+        run: |
+          jq -n '{
+            adminUserEmail:   env.MAT_ADMIN_USER_EMAIL,
+            tlsCertificateArn: env.MAT_TLS_CERTIFICATE_ARN,
+            hostedZoneId:     env.MAT_HOSTED_ZONE_ID,
+            hostedZoneName:   env.MAT_HOSTED_ZONE_NAME,
+            domainName:       env.MAT_DOMAIN_NAME,
+            chatAgent:        env.MAT_CHAT_AGENT,
+            chatModel:        env.MAT_CHAT_MODEL,
+            instanceClass:    env.MAT_INSTANCE_CLASS,
+            instanceSize:     env.MAT_INSTANCE_SIZE,
+            ebsVolumeSize:    env.MAT_EBS_VOLUME_SIZE,
+            dataStorage:      env.MAT_DATA_STORAGE
+          } | with_entries(select(.value != null and .value != ""))' \
+            > packages/infra/cdk.context.json
+          echo "Context keys: $(jq -r 'keys | join(", ")' packages/infra/cdk.context.json)"
+
+      # synth bundles every platform package first (its nx dependsOn), then
+      # writes the cloud assembly to dist/packages/infra/cdk.out.
+      - name: Synthesize
+        run: pnpm nx run @mat/infra:synth
+
+      # Builds the five arm64 images, pushes them to the CDK bootstrap bucket and
+      # ECR, and updates the CloudFormation stack from the synthesized assembly.
+      - name: Deploy
+        run: pnpm nx run @mat/infra:deploy-ci
+
+      - name: Show MAT URL
+        run: |
+          aws cloudformation describe-stacks --stack-name mat \
+            --query "Stacks[0].Outputs[?OutputKey=='maturl'].OutputValue" --output text
