@@ -17,6 +17,24 @@ import { readFile } from 'node:fs/promises';
  *    that the endpoint refuses too (acceptance criterion 1). A spec that only clicked
  *    around could not tell the difference.
  */
+/**
+ * How long one API call may take.
+ *
+ * Playwright's default for a request context is 30s, and against the deployed
+ * instance that is not enough: these calls go through the ALB to a backend that
+ * may be cold, and `tasks.list` for a seeded migration has been observed taking
+ * over 30s once and ~17s on the immediate retry. A plain timeout then surfaces
+ * as `apiRequestContext.get: Timeout 30000ms exceeded` — which reads like a
+ * broken endpoint rather than a slow one, and only a CI retry told the two
+ * apart.
+ *
+ * Matched to the suite's `navigationTimeout` (playwright.config.ts): both are
+ * "reach the deployed instance over the ALB" waits, so they should not disagree.
+ * Comfortably inside the 3-minute per-test timeout, so a genuinely dead endpoint
+ * still fails the test with its own error rather than a bare test timeout.
+ */
+const API_TIMEOUT_MS = 60_000;
+
 export class MatApi {
   private constructor(
     private readonly context: APIRequestContext,
@@ -33,6 +51,8 @@ export class MatApi {
     const context = await request.newContext({
       baseURL: baseUrl,
       storageState: state,
+      // Applies to every request this context makes — query, mutate and raw.
+      timeout: API_TIMEOUT_MS,
     });
     return new MatApi(context, baseUrl);
   }

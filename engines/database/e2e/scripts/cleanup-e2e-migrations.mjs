@@ -238,11 +238,26 @@ async function login(page, username, password) {
   await page.waitForURL((u) => u.origin === origin, { timeout: 90_000 });
 }
 
+/**
+ * How long one tRPC call may take.
+ *
+ * Playwright's 30s default is not enough here. `migrations.delete` cancels and
+ * removes a migration server-side, and on the deployed instance one of eight
+ * deletes took longer than that and failed with `apiRequestContext.post:
+ * Timeout 30000ms exceeded` — so the sweep reported `7/8 deleted` and exited 1,
+ * which is what turned the whole `E2E database engine` job red in run
+ * 43985746185 even though the sweep had done almost all of its work. A single
+ * slow delete is not a reason to fail CI, and it is not the 403 the diagnostic
+ * below guesses at either.
+ */
+const REQUEST_TIMEOUT_MS = 90_000;
+
 // ── tRPC helpers (plain batch protocol; NO superjson {json:} wrapper) ────────
 async function trpcGet(page, proc, input) {
   const q = encodeURIComponent(JSON.stringify({ 0: input }));
   const res = await page.request.get(
     `${baseUrl}/api/${proc}?batch=1&input=${q}`,
+    { timeout: REQUEST_TIMEOUT_MS },
   );
   const body = await res.json().catch(() => null);
   return {
@@ -256,6 +271,7 @@ async function trpcPost(page, proc, input) {
   const res = await page.request.post(`${baseUrl}/api/${proc}?batch=1`, {
     headers: { 'content-type': 'application/json' },
     data: { 0: input },
+    timeout: REQUEST_TIMEOUT_MS,
   });
   const body = await res.json().catch(() => null);
   return {
