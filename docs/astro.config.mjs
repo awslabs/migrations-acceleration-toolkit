@@ -106,8 +106,16 @@ export default defineConfig({
                   },
                 },
                 {
-                  label: 'Working on migration tasks',
-                  link: 'userguide/manage-migration-tasks/',
+                  label: 'Starting a new migration',
+                  link: 'userguide/start-new-migration/',
+                  translations: {
+                    ja: '概要',
+                    ko: '개요'
+                  }
+                },
+                {
+                  label: 'Viewing migration details',
+                  link: 'userguide/view-migration-details/',
                   translations: {
                     ja: '概要',
                     ko: '개요'

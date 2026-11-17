@@ -1,18 +1,14 @@
 ---
-title: Overview
-description: Instructions on how to create a new migration and use the task board to progress migration tasks
+title: Starting a new migration
+description: Instructions on how to create a new migration and progress migration tasks
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-This tutorial walks you through a complete migration workflow in MAT, from creating a migration to progressing your migration tasks.
+This page describes a complete migration workflow in MAT, from creating a migration to progressing your migration tasks.
 
 ## New migration
-This section describes how to enter new migration details, and select the workflow associated with the migration. 
-
-:::note
-The example follows an Oracle database migration, but the same process applies to SQL Server and other supported database types.
-:::
+This section describes how to enter new migration details, and select the workflow associated with the migration.
 
 ### Before you start
 
@@ -39,53 +35,7 @@ Before you create a new migration, make sure you have:
     - **Migration Name**: Enter a descriptive name for this migration. If you leave this blank, MAT generates a default name combining the workflow type and a timestamp. For example: `Oracle DB Migration - 2026-07-24 13:26`. A meaningful name helps identify migrations when you manage several concurrently.
     - **Description**: Enter a description to describe the scope or purpose of this migration.
     - **Tags** (Optional): Add key-value pair tags to categorize this migration. You can use tags to organize migrations based on parameters such as user, business unit, or organisation.
-4. Choose **Create migration**. MAT creates the migration and opens the [Task Board](#task-board) page. The Task Board is a kanban-style interface for tracking your migration progress. It is the main workspace for the entire migration.
-
-## Whats on the task board?
-
-### Task board layout
-
-The board is organized into four columns that represent task states:
-
-| Column | Description |
-|--------|-------------|
-| **Requires action** | Tasks waiting for your input. These are highlighted with an orange border. Each card shows the task name, elapsed time, and start timestamp. |
-| **Now running** | Tasks currently executing automatically. MAT processes these tasks without user intervention. |
-| **Coming up** | Tasks queued for future execution. These cards show a refresh icon indicating they haven't started yet. |
-| **Completed** | Finished tasks. These tasks show a green background with the completion timestamp. |
-
-:::note
-You cannot drag task cards between columns manually. Tasks will progress automatically based on the migration workflow logic and interaction with the Task board.
-:::
-
-### Tasks and phases
-
-Tasks are grouped by **phase** on the left side of the board. Each phase shows:
-
-- **Phase name** (for example, Assessment, Wave 1)
-- **Status badge**: Running (blue), Completed (green), or Planned (grey)
-- **Task count**: Number of tasks in this phase
-- **Duration**: How long the phase has been running or took to complete
-
-For example, the pre-defined (by the `workflow`) **Assessment** phase contains five tasks that run sequentially:
-
-1. **Discover inventory**: Upload or automatically collect your database inventory data.
-2. **Review inventory**: Approve or reject the submitted inventory.
-3. **Assessment**: MAT evaluates the databases and generates recommendations (automated).
-4. **Review recommended migration**: Review the full assessment report, and accept or re-assess.
-
-### Task board actions
-
-- **Search tasks**: Filter tasks by name using the search bar.
-- **All Types** dropdown: Filter tasks by type.
-- **Waves** dropdown: Filter by wave (only appears after you start wave planning).
-- **Wave tags**: Quick-filter chips (for example, "Assessment ×", "Wave 1 ×") that you can remove to adjust the view.
-- **Settings** gear icon: Configure board display preferences.
-- **Cancel Migration** button: Stops the entire migration. 
-    :::caution
-    You cannot undo a **Cancel migration** action, so use this option carefully.
-    :::
-
+4. Choose **Create migration**. MAT creates the migration and opens the **Task Board** page. The Task Board is a kanban-style interface for tracking your migration progress. It is the main workspace for the entire migration.
 
 ## Migration tasks
 
