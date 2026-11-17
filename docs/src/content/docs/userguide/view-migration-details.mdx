@@ -1,0 +1,211 @@
+---
+title: View migration details
+description: View migration details such as task board, phases, resources, access control and dashboards
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+This page describes the various tabs you can access for every migration, for performing migration specific actions.
+
+- **[Task board](#task-board)**: The Task Board is a kanban-style interface for tracking your migration progress. It serves as the primary workspace throughout the migration lifecycle.
+- **[Phases](#phases)**: Migration phase details across Assessment and Execution (Waves), including the workflow diagram and task timeline.
+- **[Resources](#resources)**: List of resources this migration discovered, including databases, servers, or applications.
+- **[Access](#access)**: Roles applicable to this migration and associated permissions. Access granted only applies to this migration.
+- **[Dashboards](#dashboards)**: Charts and metrics applicable to this migration, drawn from the engine-reported data.
+
+![MAT Migration tabs](../assets/mat-migration-tabs.png)
+
+## Task board
+
+The board is organized into four columns that represent task states:
+
+| Column | Description |
+|--------|-------------|
+| **Requires action** | Tasks waiting for your input. These are highlighted with an orange border. Each card shows the task name, elapsed time, and start timestamp. |
+| **Now running** | Tasks currently executing automatically. MAT processes these tasks without user intervention. |
+| **Coming up** | Tasks queued for future execution. These cards show a refresh icon indicating they haven't started yet. |
+| **Completed** | Finished tasks. These tasks show a green background with the completion timestamp. |
+
+:::note
+You cannot drag task cards between columns manually. Tasks will progress automatically based on the migration workflow logic and interaction with the Task board.
+:::
+
+### Tasks and phases
+
+Tasks are grouped by **phase** on the left side of the board. Each phase shows:
+
+- **Phase name** (for example, Assessment, Wave 1)
+- **Status badge**: Running (blue), Completed (green), or Planned (grey)
+- **Task count**: Number of tasks in this phase
+- **Duration**: How long the phase has been running or took to complete
+
+For example, the pre-defined (by the `workflow`) **Assessment** phase contains these tasks that run sequentially:
+
+1. **Discover inventory**: Upload or automatically collect your database inventory data.
+2. **Review inventory**: Approve or reject the submitted inventory.
+3. **Assessment**: MAT evaluates the databases and generates recommendations (automated).
+4. **Review recommended migration**: Review the full assessment report, and accept or re-assess.
+
+### Task board actions
+
+- **Search tasks**: Filter tasks by name using the search bar.
+- **All Types** dropdown: Filter tasks by type.
+- **Waves** dropdown: Filter by wave (only appears after you start wave planning).
+- **Wave tags**: Quick-filter chips (for example, "Assessment ×", "Wave 1 ×") that you can remove to adjust the view.
+- **Settings** gear icon: Configure board display preferences.
+- **Cancel Migration** button: Stops the entire migration. 
+    
+    :::caution
+    You cannot undo a **Cancel migration** action, so use this option carefully.
+    :::
+
+## Phases
+
+The **Phases** tab shows each phase of your migration: the phase details, a workflow diagram with the status each step has reached, and the tasks the phase ran. The assessment and every started wave run as separate instances. Select the instance you want to inspect, then choose a step to see its inputs and outputs.
+
+Use the instance dropdown at the top right (for example, **Assessment**) to switch between the assessment and each wave.
+
+### Phase details
+
+The **Phase details** card summarizes the selected instance.
+
+| Field | Description |
+|-------|-------------|
+| Status | Current state of the phase, such as **Completed** (green check) or **Running**. |
+| Workflow | The workflow driving the phase (for example, Oracle DB Migration). |
+| Execution ID | Unique identifier for this phase run. |
+| Version | Version of the workflow that ran (for example, 1.0.0). |
+| Started | Date and time the phase began. |
+| Ended | Date and time the phase finished. |
+| Duration | Total elapsed time for the phase. |
+| Tasks executed | Number of tasks the phase ran. |
+| Tags | Key-value tags applied to the phase (for example, `owner:donghual`). |
+
+### Workflow diagram
+
+The **Workflow diagram** renders the migration workflow, with the status reached by each step. 
+
+Steps appear in sequence (for example, Discover inventory, Review inventory, Start assessment, Complete assessment, and Review recommended migration), and the connectors are labeled with the condition that routes between them, such as *Successful assessment* or *Some databases failed assessment*. 
+
+:::tip
+Use the diagram to see how far each phase progressed and which path it took.
+:::
+
+### Task timeline
+
+The **Task timeline** lists every task executed during the phase, ordered by most recent.
+
+| Column | Description |
+|--------|-------------|
+| Status | Task outcome, such as **Completed**. |
+| Task name | Name of the task (for example, Review recommended migration). Select the name to open the task details. |
+| Type | How the task ran: **user** for a task that needs your input, or **async** for a task MAT runs automatically. |
+| Started | Date and time the task began. |
+| Finished | Date and time the task completed. |
+| Duration | Elapsed time for the task. |
+
+## Resources
+
+The **Resources** tab lists the resources this migration discovered, such as databases, servers, or applications. Resources are grouped by engine (for example, `mat-database`), with the resource count shown next to the group name.
+
+Choose **Edit tags** to add or change tags on the listed resources.
+
+Each row represents one resource. The core columns identify the resource:
+
+| Column | Description |
+|--------|-------------|
+| Resource ID | Unique identifier for the resource. |
+| Name | Resource name (for example, ORCLEE). |
+| Type | Resource type (for example, database). |
+| Status | Migration status of the resource, such as **in_progress**. |
+| Wave | The wave the resource is assigned to. |
+
+The `metadata.*` columns report the attributes discovered and the recommendations generated by the engine. The exact set depends on the engine and resource type. For a database resource, they include the following.
+
+| Column | Description |
+|--------|-------------|
+| metadata.assessmentStatus | Outcome of the assessment (for example, success). |
+| metadata.clusterVcpuCount | Number of vCPUs across the source cluster. |
+| metadata.dbEngineEdition | Source database edition (for example, Enterprise Edition). |
+| metadata.dbEngineVersion | Source database version (for example, 19.0.0.0). |
+| metadata.environment | Environment classification (for example, non-prod). |
+| metadata.haSetup | High-availability configuration of the source (for example, None). |
+| metadata.isRacCluster | Whether the source is an Oracle RAC cluster. |
+| metadata.recEdition | Recommended target edition (for example, enterprise-edition). |
+| metadata.recInstanceMemoryGib | Recommended instance memory, in GiB. |
+| metadata.recInstanceType | Recommended instance type (for example, db.t3.medium). |
+| metadata.recInstanceVcpu | Recommended instance vCPU count. |
+| metadata.recIsUpgradeRequired | Whether a database version upgrade is recommended. |
+| metadata.recMigrationStrategy | Recommended migration strategy (for example, oracle-data-pump-and-aws-dms). |
+| metadata.recPricingRItyrFullUpfrontYearlyUSD | Estimated yearly cost with a 1-year full-upfront Reserved Instance, in USD. |
+| metadata.recPricingYearlyUSD | Estimated on-demand yearly cost of the recommended target, in USD. |
+| metadata.recStorageYearlyUSD | Estimated yearly storage cost of the recommended target, in USD. |
+| metadata.recTargetPlatform | Recommended AWS target platform (for example, rds-byol). |
+| metadata.sourceEngine | Source database engine (for example, oracle). |
+| metadata.storageAllocatedGb | Storage allocated on the source, in GB. |
+| metadata.storageUsedGb | Storage used on the source, in GB. |
+| metadata.tableCount | Number of tables in the source database. |
+| metadata.targetRegion | Recommended AWS Region for the target (for example, ap-southeast-2). |
+
+:::note
+The columns shown vary by engine and resource type. A database resource reports the `metadata.*` fields above; other resource types report a different set.
+:::
+
+## Access
+
+The **Access** tab shows the roles that apply to this migration and the permissions each grants. 
+Access granted here applies only to this migration. 
+
+A role is a named set of permissions: the tasks it can run and the parts of the migration it can edit. 
+
+:::caution
+The **Migration Admin** role always holds full access and cannot be locked out.
+:::
+
+### Roles
+
+The **Roles** table lists each role, its purpose, its permissions, and the number of users who hold it. Predefined roles come from the platform templates and are reconciled on every deployment, so you cannot edit them. 
+
+Choose **Create role** to define your own role for specific migration tasks.
+
+| Role | Purpose | Permissions |
+|------|---------|-------------|
+| Migration Admin (Predefined) | Super user for this migration. Can perform all actions, including managing its roles. | `migration:*` |
+| Migration Operator | Responsible for migration tasks: running the waves, recording what happened, and keeping the resource list current. | `migration:details.view`, `migration:note.view`, `migration:note.write`, `migration:resource.tag`, `migration:resource.view`, `migration:wave.plan`, `migration:wave.start` |
+| Read only | Can only view the migration and its progress, but cannot make any changes. | `migration:details.view`, `migration:resource.view` |
+| Reviewer | Can read the migration and comment on it, without making any changes. | `migration:details.view`, `migration:note.view`, `migration:note.write`, `migration:resource.view` |
+
+For each editable role, choose **Edit permissions** to change its permissions or **Delete** to remove it. These actions are unavailable for predefined roles. The **Holders** column shows how many users currently hold each role.
+
+### Members
+
+The **Members** section lists the users who can access this migration and the role assigned to each. To grant access, choose a role and a user, then choose **Add member**. You can revoke a role to remove a user's access.
+
+:::note
+Custom permissions for this migration are declared through the API. Once declared, they appear in the permission list above.
+:::
+
+## Dashboards
+
+The **Dashboards** tab shows charts and metrics for this migration, derived from the engine-reported data. 
+
+:::tip
+You can apply a saved dashboard to add it here. Applied dashboards stay linked to the original, so edits to the original appear here automatically.
+:::
+
+Each applied dashboard appears on its own tab (for example, `mat-database`). Use **Dashboard actions** to manage the applied dashboard. A dashboard groups several charts. For example, the **mat-database** dashboard includes the following charts.
+
+| Chart | Description |
+|-------|-------------|
+| Databases by wave and status | Count of databases grouped by wave and migration status. |
+| Databases by status | Share of databases in each status (for example, in_progress). |
+| By source engine | Share of databases by source engine (for example, oracle). |
+| By recommended target platform | Count of databases by recommended target platform (for example, rds-byol). |
+| By migration strategy | Count of databases by recommended migration strategy (for example, oracle-data-pump-and-aws-dms). |
+| Storage to migrate by wave (GB) | Total storage to migrate, grouped by wave. |
+| Estimated yearly cost by target platform (USD) | Estimated yearly cost, grouped by recommended target platform. |
+| Databases by status over time | Count of databases in each status over time. |
+
+:::note
+For the difference between per-migration dashboards and migration metrics, see [Working with Dashboards](/userguide/dashboards/).
+:::
