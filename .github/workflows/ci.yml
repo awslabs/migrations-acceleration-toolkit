@@ -188,14 +188,15 @@ jobs:
         continue-on-error: true
         run: npm run test:e2e
       # Best-effort housekeeping sweep, so its exit code must not fail the job.
-      # cleanup-e2e-migrations.mjs exits 1 whenever a delete was refused, and
-      # the e2e user is deliberately a plain signed-in user without the global
-      # `platform:migration.delete` permission — so every delete comes back 403
-      # and it always exits 1, on green runs too (each spec's teardown leaves
-      # its migration cancelled but undeleted). That made this the only step
-      # able to hard-fail the job, which is why `E2E database engine` went red
-      # regardless of the test outcome. The script's diagnostics are the point
-      # of running it; they still surface as a warning annotation.
+      # cleanup-e2e-migrations.mjs exits 1 if ANY migration could not be
+      # deleted, and the `tests` step above is continue-on-error, so this was
+      # the only step able to hard-fail the job. In run 43985746185 that is
+      # exactly what happened: 7 of 8 deletes succeeded and the eighth hit a
+      # 30s request timeout, so the sweep exited 1 and `E2E database engine`
+      # went red over housekeeping rather than over any test result. (The
+      # timeout itself is addressed in the script; this keeps a future slow
+      # delete from doing the same.) The script's diagnostics are the point of
+      # running it; they still surface as a warning annotation.
       - if: always()
         continue-on-error: true
         run: npm run cleanup:e2e-migrations -- --keep-from test-results/failed-migrations.log
