@@ -86,6 +86,12 @@ jobs:
       user_pool_id: ${{ steps.outputs.outputs.user_pool_id }}
     steps:
       - uses: actions/checkout@v7
+      - uses: ./.github/actions/slack-notify
+        continue-on-error: true
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          stage: deploy-started
+          status: started
       - run: echo "MAT_GIT_COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
@@ -142,6 +148,15 @@ jobs:
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "user_pool_id=$(output userpoolidoutput)" >> "$GITHUB_OUTPUT"
           echo "MAT is at $url"
+      - if: always()
+        continue-on-error: true
+        uses: ./.github/actions/slack-notify
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          stage: deploy
+          status: ${{ job.status }}
+          deploy: ${{ job.status }}
+          mat_url: ${{ steps.outputs.outputs.url }}
 
   e2e-database:
     name: E2E database engine
@@ -222,32 +237,20 @@ jobs:
   notify:
     name: Notify Slack
     needs: [deploy, e2e-database, e2e-platform]
-    if: always() && needs.deploy.result != 'skipped'
+    if: always() && needs.deploy.result == 'success'
     runs-on: ubuntu-latest
+    env:
+      E2E_DATABASE: ${{ needs.e2e-database.outputs.result || needs.e2e-database.result }}
+      E2E_PLATFORM: ${{ needs.e2e-platform.outputs.result || needs.e2e-platform.result }}
     steps:
-      - env:
-          WEBHOOK: ${{ secrets.SLACK_WEBHOOK_URL }}
-          DEPLOY: ${{ needs.deploy.result }}
-          E2E_DATABASE: ${{ needs.e2e-database.outputs.result || needs.e2e-database.result }}
-          E2E_PLATFORM: ${{ needs.e2e-platform.outputs.result || needs.e2e-platform.result }}
-          MAT_URL: ${{ needs.deploy.outputs.url }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          COMMIT: ${{ github.sha }}
-          MESSAGE: ${{ github.event.head_commit.message }}
-        run: |
-          if [ "$DEPLOY" = success ] && [ "$E2E_DATABASE" = success ] && [ "$E2E_PLATFORM" = success ]; then
-            status=success
-          else
-            status=failure
-          fi
-          jq -n '{
-            status: $status,
-            deploy: env.DEPLOY,
-            e2e_database: env.E2E_DATABASE,
-            e2e_platform: env.E2E_PLATFORM,
-            mat_url: env.MAT_URL,
-            run_url: env.RUN_URL,
-            commit: env.COMMIT[0:7],
-            message: (env.MESSAGE | split("\n")[0])
-          }' --arg status "$status" | tee /dev/stderr \
-            | curl -sSf -X POST -H 'Content-Type: application/json' --data @- "$WEBHOOK"
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/slack-notify
+        continue-on-error: true
+        with:
+          webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
+          stage: e2e
+          status: ${{ (env.E2E_DATABASE == 'success' && env.E2E_PLATFORM == 'success') && 'success' || 'failure' }}
+          deploy: ${{ needs.deploy.result }}
+          e2e_database: ${{ env.E2E_DATABASE }}
+          e2e_platform: ${{ env.E2E_PLATFORM }}
+          mat_url: ${{ needs.deploy.outputs.url }}
