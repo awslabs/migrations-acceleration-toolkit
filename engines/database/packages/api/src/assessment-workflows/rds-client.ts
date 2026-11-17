@@ -24,6 +24,7 @@ import {
   getPricingMap,
   getSqlServerInstanceClassesForEdition,
   getStoragePricing,
+  type RdsInstancePrice,
 } from './pricing-client';
 import {
   getSavingsPlanLoadError,
@@ -166,6 +167,40 @@ export function isSavingsPlanEligible(
   const isBundledLicenseIncluded =
     licenseModel === 'License included' && unbundledLicensing !== true;
   return !isBundledLicenseIncluded;
+}
+
+/**
+ * Whether a price row is an unused-capacity rate rather than the rate for a
+ * running instance.
+ *
+ * AWS publishes, for most classes, an `UnusedBox:<size>` SKU beside the
+ * `InstanceUsage:<size>` one, matching on every attribute this module selects
+ * by (instanceType, engine, edition, licenseModel, deploymentOption). It is the
+ * charge for *unused* reserved/committed capacity — never what a cost estimate
+ * for a running database should be built from.
+ *
+ * It matters beyond tidiness because the two rows are NOT equivalent: they
+ * carry the same hourly price, but the `UnusedBox` row omits the
+ * `unbundledLicensing` attribute. Selecting it therefore makes an unbundled SQL
+ * Server instance look bundled, which drops the separately billed Windows + SQL
+ * Server license from every pricing scenario and silently omits the Savings
+ * Plan one — while the compute figure still looks right. Which row came first
+ * in the offer file decided it, so the same family could be costed correctly at
+ * one size and under-reported at the next, and AWS republishing the file could
+ * flip either.
+ *
+ * `usagetype` is `<kind>:<size>`, and the kind is REGION-PREFIXED everywhere
+ * except us-east-1: `UnusedBox:db.r7i.2xl` in us-east-1, but
+ * `APS2-UnusedBox:db.r7i.2xl` in ap-southeast-2 (likewise `EU-`, `USW2-`, …).
+ * So the prefix has to be tolerated rather than assumed absent — matching only
+ * the bare form would leave this a no-op in every region but one, including the
+ * ap-southeast-2 instance CI deploys to and runs the e2e suite against.
+ *
+ * Exported for unit testing.
+ */
+export function isUnusedCapacityPrice(price: { usagetype?: string }): boolean {
+  const kind = price.usagetype?.split(':')[0];
+  return kind === 'UnusedBox' || (kind?.endsWith('-UnusedBox') ?? false);
 }
 
 /**
@@ -1368,15 +1403,42 @@ export async function getInstancePricing(
     // deployment multiplier below is applied manually, so prefer the Single-AZ
     // SKU for the requested SQL Server edition; fall back to the first item to
     // preserve the previous behaviour (e.g. Oracle, or when no edition match).
+    //
+    // Within each of those preference levels, a running-instance row beats an
+    // `UnusedBox` one: the two match on everything selected by here and carry
+    // the same hourly price, but `UnusedBox` omits `unbundledLicensing`, so
+    // choosing it makes an unbundled instance look bundled (see
+    // `isUnusedCapacityPrice`).
+    //
+    // The running/unused preference is applied PER LEVEL rather than by
+    // filtering the unused rows out up front. Filtering first would rank "any
+    // running row" above "the Single-AZ row for the right edition", so a class
+    // whose Single-AZ+edition row is UnusedBox-only could be priced from a
+    // Multi-AZ running row instead — which the manual multiplier below would
+    // then double, overstating the price. (No class is shaped that way in
+    // us-east-1 or ap-southeast-2 today, but the ordering of this very lookup
+    // is what caused the bug this guards against.)
+    //
+    // `UnusedBox` stays a last resort rather than being excluded outright:
+    // some classes publish nothing else (SQL Server "Bring your own media"
+    // Single-AZ — 114 such groups in us-east-1, 90 in ap-southeast-2), and
+    // dropping those would leave them with no price at all instead of today's
+    // compute-only estimate.
+    const preferRunning = (
+      matches: (item: RdsInstancePrice) => boolean,
+    ): RdsInstancePrice | undefined =>
+      items.find((item) => matches(item) && !isUnusedCapacityPrice(item)) ??
+      items.find(matches);
+
+    const matchesEdition = (item: RdsInstancePrice): boolean =>
+      !sqlEdition || item.databaseEdition === sqlEdition;
+
     const baseItem =
-      items.find(
-        (item) =>
-          item.deploymentOption === 'Single-AZ' &&
-          (!sqlEdition || item.databaseEdition === sqlEdition),
+      preferRunning(
+        (item) => item.deploymentOption === 'Single-AZ' && matchesEdition(item),
       ) ??
-      items.find(
-        (item) => !sqlEdition || item.databaseEdition === sqlEdition,
-      ) ??
+      preferRunning(matchesEdition) ??
+      items.find((item) => !isUnusedCapacityPrice(item)) ??
       items[0];
 
     // Look up dynamic storage pricing based on region, storage type, and engine

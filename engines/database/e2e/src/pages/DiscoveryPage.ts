@@ -36,11 +36,32 @@ export class DiscoveryPage {
     await expect(modal).toBeHidden({ timeout: 60_000 });
   }
 
-  /** Assert the inventory grid populated with the expected identifiers. */
+  /**
+   * Assert the inventory grid populated with the expected identifiers.
+   *
+   * Matched as a row containing a CELL whose accessible name is exactly the
+   * identifier, which pins down both ways this check can lie:
+   *
+   * - Not page text. A page-wide `getByText` also matched the upload's
+   *   "renamed rows" alert, which lists every identifier the engine rewrote as
+   *   `Row 3: 'RACEXA/PDB1' → 'RACEXA_PDB1'` — so an identifier no row carried
+   *   was still "visible", and the Oracle spec passed this check on
+   *   pre-normalisation ids before failing later on a `data-testid` built from
+   *   the stored one.
+   * - Not a substring. A row's accessible name is every cell's text joined, so
+   *   an unanchored match on it would accept `RACEXA_PDB10` (or a value in some
+   *   other column) for `RACEXA_PDB1` — passing while the expected row is
+   *   absent, the same false positive in a new place.
+   */
   async expectRows(ids: string[]): Promise<void> {
     for (const id of ids) {
       await expect(
-        this.page.getByText(id, { exact: false }).first(),
+        this.page
+          .getByRole('row')
+          .filter({
+            has: this.page.getByRole('cell', { name: id, exact: true }),
+          })
+          .first(),
       ).toBeVisible({ timeout: 60_000 });
     }
   }

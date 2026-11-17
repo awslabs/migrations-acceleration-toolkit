@@ -12,7 +12,10 @@
  *   - packages/pilet/src/EditInventoryModal.tsx
  *
  * Per-row ids are suffixed with the record's dbIdentifier (Oracle) or Server
- * Name (SQL Server), e.g. `cell-recInstanceType-TESTCDB/PDB1`.
+ * Name (SQL Server) **as the engine stores it**, e.g.
+ * `cell-recInstanceType-TESTCDB_PDB1`. For Oracle that is the normalised form:
+ * a slash written in the inventory CSV (`TESTCDB/PDB1`) is rewritten to an
+ * underscore on upload, so an id taken straight from the CSV matches nothing.
  */
 
 // ── Discovery (inventory upload) ──────────────────────────────────────────────
