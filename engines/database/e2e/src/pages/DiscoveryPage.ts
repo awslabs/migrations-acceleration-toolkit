@@ -36,11 +36,22 @@ export class DiscoveryPage {
     await expect(modal).toBeHidden({ timeout: 60_000 });
   }
 
-  /** Assert the inventory grid populated with the expected identifiers. */
+  /**
+   * Assert the inventory grid populated with the expected identifiers.
+   *
+   * Scoped to table ROWS, not to page text. A page-wide `getByText` also
+   * matched the upload's "renamed rows" alert, which lists every identifier the
+   * engine rewrote as `Row 3: 'RACEXA/PDB1' → 'RACEXA_PDB1'` — so an identifier
+   * that no row carried was still "visible", and the Oracle spec passed this
+   * check on pre-normalisation ids before failing later on a `data-testid`
+   * built from the stored one.
+   */
   async expectRows(ids: string[]): Promise<void> {
     for (const id of ids) {
       await expect(
-        this.page.getByText(id, { exact: false }).first(),
+        this.page
+          .getByRole('row', { name: new RegExp(s.escapeRegExp(id)) })
+          .first(),
       ).toBeVisible({ timeout: 60_000 });
     }
   }

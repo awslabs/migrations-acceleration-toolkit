@@ -12,7 +12,7 @@ type LicenseModel =
   | 'NA'
   | 'No license required';
 
-interface RdsInstancePrice {
+export interface RdsInstancePrice {
   sku: string;
   instanceType: string;
   region: string;
@@ -37,6 +37,19 @@ interface RdsInstancePrice {
    * RDS Custom license models a price row represents.
    */
   engineMediaType?: string;
+  /**
+   * The `usagetype` product attribute, e.g. `InstanceUsage:db.r7i.2xl` or
+   * `UnusedBox:db.r7i.2xl`.
+   *
+   * AWS publishes an `UnusedBox:*` row alongside the `InstanceUsage:*` one for
+   * most classes: the rate charged for *unused* reserved/committed capacity,
+   * never for a running instance. It carries the same hourly price but NOT the
+   * `unbundledLicensing` attribute, so picking it silently drops the separately
+   * billed SQL Server license and the Savings Plan scenario. Kept here so the
+   * price-row selection can prefer the running-instance row — see
+   * `isUnusedCapacityPrice` in `rds-client.ts`.
+   */
+  usagetype?: string;
   /**
    * Whether the instance price is "unbundled" — i.e. the hourly rate covers
    * compute ONLY and the OS / SQL Server license is billed separately via the
@@ -499,6 +512,7 @@ function buildInstancePriceMap(
       deploymentOption: attributes.deploymentOption,
       deploymentModel: attributes.deploymentModel,
       engineMediaType: attributes.engineMediaType,
+      usagetype: attributes.usagetype,
       unbundledLicensing:
         attributes.unbundledLicensing === undefined
           ? undefined

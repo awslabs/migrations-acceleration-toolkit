@@ -391,6 +391,89 @@ describe('getInstancePricing', () => {
     expect(result?.onDemandHourlyUSD).toBe(1);
   });
 
+  // ─── UnusedBox vs InstanceUsage SKU selection ─────────────────────────────
+  //
+  // AWS publishes an `UnusedBox:<size>` SKU beside the `InstanceUsage:<size>`
+  // one for most classes, matching on every attribute selected by above. It is
+  // the unused-reserved-capacity rate, and it carries the SAME hourly price but
+  // NOT the `unbundledLicensing` attribute — so choosing it makes an unbundled
+  // SQL Server instance look bundled, dropping the separately billed
+  // Windows + SQL Server license from every scenario and omitting the Savings
+  // Plan one, while the compute figure still looks correct. Offer-file order
+  // decided which won, so `db.r7i.xlarge` was costed correctly and
+  // `db.r7i.2xlarge` was under-reported by the whole license fee.
+
+  // The region prefix is exercised as well as the bare us-east-1 form: outside
+  // us-east-1 every usagetype is prefixed (`APS2-UnusedBox:…`), and CI's own
+  // instance is ap-southeast-2, so a matcher that only handled the bare form
+  // would pass every us-east-1 test and still do nothing where it mattered.
+  it.each([
+    ['UnusedBox first, us-east-1', true, ''],
+    ['InstanceUsage first, us-east-1', false, ''],
+    ['UnusedBox first, ap-southeast-2', true, 'APS2-'],
+    ['InstanceUsage first, ap-southeast-2', false, 'APS2-'],
+  ])(
+    'prefers the InstanceUsage SKU over UnusedBox regardless of order (%s)',
+    async (_label, unusedFirst, prefix) => {
+      const unusedBox = priceEntry({
+        usagetype: `${prefix}UnusedBox:db.r8i.lg`,
+        // The attribute AWS omits on this row — the whole point.
+        unbundledLicensing: undefined,
+        vcpu: 2,
+      });
+      const instanceUsage = priceEntry({
+        usagetype: `${prefix}InstanceUsage:db.r8i.lg`,
+        unbundledLicensing: true,
+        vcpu: 2,
+      });
+      getPricingMap.mockResolvedValue(
+        pricingMapOf(
+          unusedFirst ? [unusedBox, instanceUsage] : [instanceUsage, unusedBox],
+        ),
+      );
+      getOcpuLicenseRates.mockResolvedValue({
+        windowsPerVCpuHourUSD: 0.02,
+        sqlServerPerVCpuHourUSD: 0.15,
+      });
+
+      const result = await getInstancePricing(
+        'us-east-1',
+        'db.r8i.large',
+        'sqlserver-se',
+        'License included',
+      );
+
+      // The running-instance row won, so the instance reads as unbundled and
+      // the license is costed and the Savings Plan stays in scope.
+      expect(result?.unbundledLicensing).toBe(true);
+      expect(result?.licensePricing).toBeDefined();
+      expect(result?.savingsPlanEligible).toBe(true);
+    },
+  );
+
+  it('still prices a class that publishes ONLY an UnusedBox SKU', async () => {
+    // Some classes have no other row at all (SQL Server "Bring your own media"
+    // Single-AZ). Excluding UnusedBox outright would leave them with no price,
+    // so it stays a last resort.
+    getPricingMap.mockResolvedValue(
+      pricingMapOf([
+        priceEntry({
+          usagetype: 'UnusedBox:db.r8i.lg',
+          licenseModel: 'Bring your own media',
+          unbundledLicensing: undefined,
+          onDemandHourlyUSD: 2.5,
+        }),
+      ]),
+    );
+    const result = await getInstancePricing(
+      'us-east-1',
+      'db.r8i.large',
+      'sqlserver-se',
+      'Bring your own media',
+    );
+    expect(result?.onDemandHourlyUSD).toBe(2.5);
+  });
+
   it('looks up and attaches storage pricing when a storage type is given', async () => {
     getPricingMap.mockResolvedValue(pricingMapOf([priceEntry({})]));
     getStoragePricing.mockResolvedValue({

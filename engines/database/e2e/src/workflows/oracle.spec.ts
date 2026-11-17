@@ -44,10 +44,19 @@ import { fixtures, workflows } from '../helpers/paths';
 
 import { runToAssessment } from '../helpers/flows';
 
-const RAC = 'RACEXA/PDB1';
-const DROP = 'DROPME/PDB1';
-const HAPPY = 'HAPPY/PDB1';
-const EXPECTED_IDS = [HAPPY, RAC, DROP, 'MULTIAZ/PDB1', 'UPGRADE/PDB1'];
+// The identifiers as the engine STORES them, which is what every page and
+// `data-testid` carries — not as the CSV writes them.
+//
+// `oracle-scenarios.csv` writes the CDB/PDB pair with a slash (`RACEXA/PDB1`),
+// and the engine rewrites the slash to an underscore on upload and stores it
+// that way, so the DataPump dump file named after it and every screen agree
+// (`normalizeOracleDbIdentifier`, applied in `discovery.ts`'s CSV parse). The
+// CSV deliberately keeps the slashes so that path stays covered; the constants
+// below have to be the normalised form or no row matches them.
+const RAC = 'RACEXA_PDB1';
+const DROP = 'DROPME_PDB1';
+const HAPPY = 'HAPPY_PDB1';
+const EXPECTED_IDS = [HAPPY, RAC, DROP, 'MULTIAZ_PDB1', 'UPGRADE_PDB1'];
 
 // This spec runs TWO sequential assessment cycles (initial → specialist fix →
 // re-assess), each up to ~8 min on the deployed instance (9-row Oracle inventory
