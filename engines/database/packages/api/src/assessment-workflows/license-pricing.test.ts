@@ -408,13 +408,13 @@ describe('getInstancePricing', () => {
   // instance is ap-southeast-2, so a matcher that only handled the bare form
   // would pass every us-east-1 test and still do nothing where it mattered.
   it.each([
-    ['UnusedBox first, us-east-1', true, ''],
-    ['InstanceUsage first, us-east-1', false, ''],
-    ['UnusedBox first, ap-southeast-2', true, 'APS2-'],
-    ['InstanceUsage first, ap-southeast-2', false, 'APS2-'],
+    ['UnusedBox first, us-east-1', true, '', 'us-east-1'],
+    ['InstanceUsage first, us-east-1', false, '', 'us-east-1'],
+    ['UnusedBox first, ap-southeast-2', true, 'APS2-', 'ap-southeast-2'],
+    ['InstanceUsage first, ap-southeast-2', false, 'APS2-', 'ap-southeast-2'],
   ])(
     'prefers the InstanceUsage SKU over UnusedBox regardless of order (%s)',
-    async (_label, unusedFirst, prefix) => {
+    async (_label, unusedFirst, prefix, region) => {
       const unusedBox = priceEntry({
         usagetype: `${prefix}UnusedBox:db.r8i.lg`,
         // The attribute AWS omits on this row — the whole point.
@@ -436,8 +436,13 @@ describe('getInstancePricing', () => {
         sqlServerPerVCpuHourUSD: 0.15,
       });
 
+      // The region is a case parameter, matched to the usagetype prefix, so the
+      // ap-southeast-2 cases stay honest if the matcher is ever reworked to
+      // derive the expected prefix from the requested region. (It does not
+      // today — it tolerates any `<PREFIX>-` — but a region-aware matcher would
+      // otherwise pass these cases for the wrong reason.)
       const result = await getInstancePricing(
-        'us-east-1',
+        region,
         'db.r8i.large',
         'sqlserver-se',
         'License included',
@@ -448,8 +453,42 @@ describe('getInstancePricing', () => {
       expect(result?.unbundledLicensing).toBe(true);
       expect(result?.licensePricing).toBeDefined();
       expect(result?.savingsPlanEligible).toBe(true);
+      expect(getOcpuLicenseRates).toHaveBeenCalledWith(region, 'Standard');
     },
   );
+
+  it('keeps the Single-AZ/edition preference ABOVE the running-vs-unused one', async () => {
+    // The running/unused preference is applied per level, not by filtering the
+    // unused rows out first. Filtering first ranks "any running row" above "the
+    // Single-AZ row for the right edition", so this shape — Single-AZ+edition
+    // available only as UnusedBox, alongside a running Multi-AZ row — would be
+    // priced from the Multi-AZ row, which the manual deployment multiplier then
+    // doubles.
+    getPricingMap.mockResolvedValue(
+      pricingMapOf([
+        priceEntry({
+          usagetype: 'Multi-AZUsage:db.r8i.lg',
+          deploymentOption: 'Multi-AZ',
+          onDemandHourlyUSD: 99,
+        }),
+        priceEntry({
+          usagetype: 'UnusedBox:db.r8i.lg',
+          deploymentOption: 'Single-AZ',
+          onDemandHourlyUSD: 1,
+        }),
+      ]),
+    );
+    const result = await getInstancePricing(
+      'us-east-1',
+      'db.r8i.large',
+      'sqlserver-se',
+      'License included',
+      undefined,
+      'Single-AZ',
+    );
+    // The Single-AZ UnusedBox row (1), not the running Multi-AZ one (99).
+    expect(result?.onDemandHourlyUSD).toBe(1);
+  });
 
   it('still prices a class that publishes ONLY an UnusedBox SKU', async () => {
     // Some classes have no other row at all (SQL Server "Bring your own media"

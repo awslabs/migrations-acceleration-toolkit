@@ -1403,29 +1403,43 @@ export async function getInstancePricing(
     // deployment multiplier below is applied manually, so prefer the Single-AZ
     // SKU for the requested SQL Server edition; fall back to the first item to
     // preserve the previous behaviour (e.g. Oracle, or when no edition match).
-    const pickBaseItem = (
-      candidates: RdsInstancePrice[],
-    ): RdsInstancePrice | undefined =>
-      candidates.find(
-        (item) =>
-          item.deploymentOption === 'Single-AZ' &&
-          (!sqlEdition || item.databaseEdition === sqlEdition),
-      ) ??
-      candidates.find(
-        (item) => !sqlEdition || item.databaseEdition === sqlEdition,
-      ) ??
-      candidates[0];
-
-    // Run that preference over the running-instance rows FIRST, so an
-    // `UnusedBox` row can never be chosen while a real one exists — it would
-    // make an unbundled instance look bundled (see `isUnusedCapacityPrice`).
-    // `UnusedBox` is still a valid last resort rather than excluded outright:
+    //
+    // Within each of those preference levels, a running-instance row beats an
+    // `UnusedBox` one: the two match on everything selected by here and carry
+    // the same hourly price, but `UnusedBox` omits `unbundledLicensing`, so
+    // choosing it makes an unbundled instance look bundled (see
+    // `isUnusedCapacityPrice`).
+    //
+    // The running/unused preference is applied PER LEVEL rather than by
+    // filtering the unused rows out up front. Filtering first would rank "any
+    // running row" above "the Single-AZ row for the right edition", so a class
+    // whose Single-AZ+edition row is UnusedBox-only could be priced from a
+    // Multi-AZ running row instead — which the manual multiplier below would
+    // then double, overstating the price. (No class is shaped that way in
+    // us-east-1 or ap-southeast-2 today, but the ordering of this very lookup
+    // is what caused the bug this guards against.)
+    //
+    // `UnusedBox` stays a last resort rather than being excluded outright:
     // some classes publish nothing else (SQL Server "Bring your own media"
     // Single-AZ — 114 such groups in us-east-1, 90 in ap-southeast-2), and
     // dropping those would leave them with no price at all instead of today's
     // compute-only estimate.
-    const runningItems = items.filter((item) => !isUnusedCapacityPrice(item));
-    const baseItem = pickBaseItem(runningItems) ?? pickBaseItem(items)!;
+    const preferRunning = (
+      matches: (item: RdsInstancePrice) => boolean,
+    ): RdsInstancePrice | undefined =>
+      items.find((item) => matches(item) && !isUnusedCapacityPrice(item)) ??
+      items.find(matches);
+
+    const matchesEdition = (item: RdsInstancePrice): boolean =>
+      !sqlEdition || item.databaseEdition === sqlEdition;
+
+    const baseItem =
+      preferRunning(
+        (item) => item.deploymentOption === 'Single-AZ' && matchesEdition(item),
+      ) ??
+      preferRunning(matchesEdition) ??
+      items.find((item) => !isUnusedCapacityPrice(item)) ??
+      items[0];
 
     // Look up dynamic storage pricing based on region, storage type, and engine
     let storagePricing = undefined;
