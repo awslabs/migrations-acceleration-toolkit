@@ -279,7 +279,13 @@ export class MigrationsPage {
   private async trpcMutate(
     proc: string,
     input: Record<string, unknown>,
-  ): Promise<{ ok: boolean; status: number; data?: { success?: boolean } }> {
+  ): Promise<{
+    ok: boolean;
+    status: number;
+    data?: { success?: boolean };
+    /** The server's own message, so a refusal can be told from a fault. */
+    error?: string;
+  }> {
     const response = await this.page.request.post(`/api/${proc}?batch=1`, {
       headers: { 'content-type': 'application/json' },
       data: { 0: input },
@@ -287,11 +293,13 @@ export class MigrationsPage {
     });
     const body = (await response.json().catch(() => null)) as Array<{
       result?: { data?: { success?: boolean } };
+      error?: { message?: string };
     }> | null;
     return {
       ok: response.ok(),
       status: response.status(),
       data: body?.[0]?.result?.data,
+      error: body?.[0]?.error?.message,
     };
   }
 
@@ -322,6 +330,16 @@ export class MigrationsPage {
     // running. The outcome is deliberately ignored — a migration that is already
     // terminal refuses the cancel, which is not a problem, and the delete below
     // is what actually has to succeed.
+    //
+    // No wait between the two, and none is needed: `updateMigration` persists
+    // `status: 'cancelled'` BEFORE it unwinds the executions, specifically so
+    // nothing observes a non-terminal status afterwards
+    // (`packages/backend/src/procedures/migrations/migrations.ts`), and
+    // `deleteMigration` gates on exactly that entity status. So the migration is
+    // deletable the moment the cancel returns. What takes longer than 90s is the
+    // EXECUTION unwinding — which is what the old UI path was really waiting on,
+    // because the "Delete migration" button only appears once the details page
+    // re-renders from it. That distinction is the whole point of this change.
     const cancel = (): Promise<unknown> =>
       this.trpcMutate('migrations.update', {
         migrationId,
@@ -342,8 +360,13 @@ export class MigrationsPage {
     }
 
     if (!deleted.ok || deleted.data?.success !== true) {
+      // Carry the server's message, not just the status. The caller logs this
+      // and moves on, so this string is the only account of what went wrong —
+      // and "403 you lack platform:migration.delete" and "500 the store blew
+      // up" want very different responses from whoever reads the log.
       throw new Error(
-        `migrations.delete for ${migrationId} failed: HTTP ${deleted.status}`,
+        `migrations.delete for ${migrationId} failed: HTTP ${deleted.status}` +
+          `${deleted.error ? ` — ${deleted.error.split('\n')[0].slice(0, 200)}` : ''}`,
       );
     }
   }
