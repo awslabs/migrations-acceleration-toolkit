@@ -119,6 +119,7 @@ function makeContext(overrides: Record<string, unknown>) {
       BACKUP_UPLOAD_ROLE_PREFIX,
       projectName,
     ),
+    usesNativeBackup: false,
     needsBackupUploadRole: false,
     backupToS3: false,
     backupWriterUserName: scopedRoleName(
@@ -561,6 +562,33 @@ describe('generateCdkProject template smoke test', () => {
     expect(migrationSyncStack).not.toContain('custom-resources');
   });
 
+  it('warns before the backups in the bucket go only in a project restored from them', async () => {
+    const readme = async (recMigrationStrategy: string) =>
+      (
+        await renderProject(
+          iacContext(
+            makeRecord({
+              dbIdentifier: 'test-project',
+              sourceEngine: 'sqlserver',
+              dbEngineVersion: '15.0',
+              recTargetPlatform: 'rds-custom',
+              recTargetVersion: 15,
+              recMigrationStrategy,
+              migrationSchemas: ['dbo'],
+            }),
+            { executionMode: 'hybrid' },
+          ),
+        )
+      )('README.md');
+
+    expect(await readme('native-backup-restore')).toContain(
+      "MAT's **Clean up** page",
+    );
+    expect(await readme('native-backup-restore-dms')).not.toContain(
+      "MAT's **Clean up** page",
+    );
+  });
+
   it('restores SQL Server backups through the option group, with a role that can only read the bucket', async () => {
     const read = await renderProject(sqlServerContext());
 
@@ -583,8 +611,8 @@ describe('generateCdkProject template smoke test', () => {
     ).toEqual(['landingBucket.grantRead']);
   });
 
-  // The restores still need every log backup up to the cutover.
-  it('lets whoever uploads the backups write them, but never read them or delete a log backup', async () => {
+  // MAT deletes no backup: the restores still need them, and so may the customer's own backup policy.
+  it('lets whoever uploads the backups write them, but never read or delete them', async () => {
     const read = await renderProject(sqlServerContext());
 
     const upload = policyStatements(
@@ -595,11 +623,25 @@ describe('generateCdkProject template smoke test', () => {
       ),
     );
     expectBackupsOnly(upload);
+    expect(upload.flatMap(({ actions }) => actions)).not.toContain(
+      's3:DeleteObject',
+    );
+  });
+
+  // What to keep is the customer's call, so nothing expires a backup or its earlier versions.
+  it('keeps every version of every file in the landing bucket until the stack is deleted', async () => {
+    const read = await renderProject(sqlServerContext());
+
+    const bucket = propsOf(
+      await read('src/stacks/migration-stack.ts'),
+      'LandingBucket',
+    );
+    expect(bucket.versioned).toBe(true);
     expect(
-      upload.find(({ resources }) =>
-        resources.includes("landingBucket.arnForObjects('*/logs/*')"),
-      )?.actions,
-    ).not.toContain('s3:DeleteObject');
+      (bucket.lifecycleRules as Record<string, unknown>[])
+        .flatMap(Object.keys)
+        .filter((rule) => /^(expiration|noncurrentVersion)/.test(rule)),
+    ).toEqual([]);
   });
 
   it('gives SQL Server backing up straight to S3 a key that can only write the backups, and no key otherwise', async () => {

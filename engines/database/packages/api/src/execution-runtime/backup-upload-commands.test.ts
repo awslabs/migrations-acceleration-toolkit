@@ -24,43 +24,25 @@ describe('buildUploadCommands', () => {
     databaseNames: ['Sales Archive'],
   };
 
-  // forfiles counts whole days: /d -1 would delete a log from just before midnight not yet uploaded.
   it.each([
-    ['Windows', windows, '/d -2'],
-    ['Linux', linux, '-mtime +0'],
+    ['Windows', windows],
+    ['Linux', linux],
   ])(
-    'quotes every path on %s, mirrors the full folder, keeps every log in S3, and deletes a log only once it uploaded and is over a day old',
-    (_, uploadPlan, age) => {
+    'quotes every path on %s, and only copies the backups, deleting none',
+    (_, uploadPlan) => {
       const commands = buildUploadCommands(uploadPlan);
-      const [full, logs] = commands.split('\n');
-      const [logUpload, ...logDeletion] = logs.split(' && ');
+      const [full, logs, ...others] = commands.split('\n');
 
-      expect(commands.match(/Sales Archive/g)).toHaveLength(5);
-      expect(commands.match(/"[^"]*Sales Archive[^"]*"/g)).toHaveLength(5);
-      expect(full).toContain('--delete');
-      expect(logUpload).not.toContain('--delete');
-      expect(logDeletion.join(' && ')).toContain(age);
+      expect(commands.match(/Sales Archive/g)).toHaveLength(4);
+      expect(commands.match(/"[^"]*Sales Archive[^"]*"/g)).toHaveLength(4);
+      expect(full).not.toContain('--delete');
+      expect(logs).toBe(buildLogUploadCommand(uploadPlan, 'Sales Archive'));
+      expect(logs).not.toContain('--delete');
+      expect(others).toEqual([]);
     },
   );
 
-  // forfiles takes no UNC path, and the 2>nul that hides "no file matched" hides that too.
-  it.each([
-    ['a drive', 'D:\\SQL Backups'],
-    ['a share', '\\\\nas01\\sqlbackups'],
-  ])(
-    'deletes the old logs of a Windows folder on %s from inside it',
-    (_, backupFolder) => {
-      const [, logs] = buildUploadCommands({ ...windows, backupFolder }).split(
-        '\n',
-      );
-
-      expect(logs).toContain(
-        ` && pushd "${backupFolder}\\Sales Archive\\logs" && ((forfiles /m *.trn /d -2 /c "cmd /c del @path" 2>nul || ver >nul) & popd)`,
-      );
-    },
-  );
-
-  // Taken for the other system, its old logs would never be deleted.
+  // Taken for the other system, its upload would be a script for the wrong shell.
   it.each([
     ['a Windows folder written with /', 'C:/Backups'],
     ['a Linux folder written with \\', '/var/opt/mssql/back\\up'],

@@ -6,7 +6,6 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { S3Client } from '@aws-sdk/client-s3';
 import { fakeBucket, fakeS3 } from './fake-s3.test-support.js';
 import {
-  filesNotInBackup,
   listFullBackups,
   listFullBackupUploads,
   listLogBackupObjects,
@@ -110,35 +109,5 @@ describe('stripesNotUploaded', () => {
         uploadedJustBefore,
       ),
     ).toEqual([expect.stringMatching(/^Sales_1\.bak in S3 was uploaded at/)]);
-  });
-});
-
-describe('filesNotInBackup', () => {
-  it('names the other files in the full folder, and where to delete them from', () => {
-    const stripes = ['Sales_1.bak'];
-    const listed = ['Sales_1.bak', 'Sales_9.bak'];
-
-    expect(
-      filesNotInBackup(
-        { backupTo: 'source-disk', bucketName: 'bucket' },
-        'Sales',
-        stripes,
-        listed,
-      ),
-    ).toEqual([
-      expect.stringMatching(
-        /^Sales_9\.bak is in S3 but not part of this backup\. Delete it from its full folder on the source/,
-      ),
-    ]);
-    expect(
-      filesNotInBackup(
-        { backupTo: 's3', bucketName: 'bucket' },
-        'Sales',
-        stripes,
-        listed,
-      ),
-    ).toEqual([
-      expect.stringContaining('Delete it from s3://bucket/Sales/full'),
-    ]);
   });
 });

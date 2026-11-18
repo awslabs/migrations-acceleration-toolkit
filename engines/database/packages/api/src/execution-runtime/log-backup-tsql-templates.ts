@@ -80,7 +80,7 @@ function buildLogBackupSql(
   const withoutLogChain =
     kind === 'manual-final'
       ? `THROW 50000, ${safeSqlString(`No final log backup of ${databaseName}: its log chain has not started. ${NO_LOG_CHAIN_FIX}`)}, 1;`
-      : `PRINT ${safeSqlString(`Skipped ${databaseName}: its log chain has not started yet.`)};`;
+      : `PRINT ${safeSqlString(`Skipped ${databaseName}: its log chain has not started yet. The migration's full backup starts it.`)};`;
   return [
     `IF DB_ID(${databaseNameLiteral(databaseName)}) IS NULL THROW 50000, ${safeSqlString(`${databaseName} does not exist on this server.`)}, 1;`,
     `IF ${lastLogBackupLsnSql(databaseName)} IS NOT NULL`,

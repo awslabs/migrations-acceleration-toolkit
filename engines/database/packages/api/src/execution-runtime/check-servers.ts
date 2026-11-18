@@ -222,16 +222,16 @@ async function s3PathFindings(
   { majorVersion, databases }: IBackupPreflight,
 ): Promise<IFinding[]> {
   if (plan.backupTo !== 's3' || majorVersion < SQL_SERVER_2022) return [];
-  const withLog = databases.find(
-    (database) =>
-      database.state === 'ONLINE' &&
-      database.canBackUp &&
-      database.logChainStarted,
+  const backUpable = databases.filter(
+    (database) => database.state === 'ONLINE' && database.canBackUp,
   );
+  const withLog = backUpable.find((database) => database.logChainStarted);
   if (!withLog) {
     return [
       warning(
-        "MAT could not check that this server can back up to S3: the check backs up a log, and no migration database is ONLINE, with its log chain started, for MAT's login to back up. The full backup is the first to use S3.",
+        backUpable.length > 0
+          ? "MAT could not check that this server can back up to S3: the check backs up a log, and no migration database has a log chain yet. That is expected before a database's first full backup, or its first since it was switched to FULL. Nothing needs fixing: the migration's full backup starts the chain, and is the first to use S3."
+          : "MAT could not check that this server can back up to S3: the check backs up a log, and no migration database is ONLINE for MAT's login to back up. The full backup is the first to use S3.",
       ),
     ];
   }

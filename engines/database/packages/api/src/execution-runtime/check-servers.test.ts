@@ -211,6 +211,27 @@ describe('runServerChecks', () => {
     expect(source.events).toEqual(['check S3 with Hr']);
   });
 
+  it('says nothing needs fixing when the path to S3 goes unchecked only because no log chain has started', async () => {
+    const server = await sqlServer('sql1', { backupTo: 's3' });
+    server.rds({}, 16);
+
+    server.source({
+      majorVersion: 16,
+      databases: { Sales: { logChainStarted: false } },
+    });
+    expect((await checkServer(server)).warnings).toEqual([
+      expect.stringMatching(/could not check .* S3.* Nothing needs fixing/),
+    ]);
+
+    server.source({
+      majorVersion: 16,
+      databases: { Sales: { state: 'RESTORING' } },
+    });
+    const failure = await failureOf(checkServer(server));
+    expect(failure).toMatch(/could not check .* S3/);
+    expect(failure).not.toContain('Nothing needs fixing');
+  });
+
   // The check holds all the log since the last log backup, which can take
   // hours once the customer's own log backups are paused.
   it('gives the check of the path to S3 as long as a backup, and only warns when it runs out of time', async () => {

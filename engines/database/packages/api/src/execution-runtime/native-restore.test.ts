@@ -414,19 +414,55 @@ describe(
       );
     });
 
-    // RDS would restore every file in the folder as one backup.
-    it('does not restore a backup you took while another file is in its full folder', async () => {
+    // RDS would restore every file in the folder as one backup, and the upload deletes nothing in S3.
+    it('does not restore a backup you took while other files are in its full folder, and says to move them off the source, then delete them from S3', async () => {
       const server = await sqlServer('sql1', { mode: 'dba' });
       server.bucket.fullBackup('Sales');
-      server.bucket.put('Sales/full/Sales_5.bak');
+      server.bucket.put('Sales/full/Sales_5 (1).bak');
+      server.bucket.put('Sales/full/Sales_6$(touch x).bak');
       const rds = server.rds();
 
       const failure = await failureOf(
         fullRestore(server, rosterEntity('sql1', { path: 'you-back-up' })),
       );
 
-      expect(failure).toContain(
-        'Sales_5.bak is in S3 but not part of this backup',
+      expect(failure).toMatch(
+        /Sales_5 \(1\)\.bak, Sales_6\$\(touch x\)\.bak are in S3 but not part of this backup.* D:\\Backups\\Sales\\full .* s3:\/\/[^ ]+\/Sales\/full\//,
+      );
+      expect(
+        [
+          ...failure.matchAll(
+            /aws s3 rm "s3:\/\/[^"]+\/Sales\/full\/([^"]+)"/g,
+          ),
+        ].map(([, fileName]) => fileName),
+      ).toEqual(['Sales_5 (1).bak']);
+      expect(
+        [...failure.matchAll(/^ {4}aws s3 (rm|sync) /gm)].map(
+          ([, command]) => command,
+        ),
+      ).toEqual(['rm', 'sync', 'sync']);
+      expect(failure).toMatch(
+        / {4}aws s3 rm .*\n\n.*as the user it runs as.*\n\n {4}aws s3 sync /,
+      );
+      expect(rds.requests).toEqual([]);
+    });
+
+    it('does not restore a backup SQL Server wrote to S3 while another file is in its full folder, and says to delete it there', async () => {
+      const server = await sqlServer('sql1', { mode: 'dba', backupTo: 's3' });
+      server.bucket.fullBackup('Sales');
+      server.bucket.put('Sales/full/Sales_11.bak');
+      const rds = server.rds();
+
+      const failure = await failureOf(
+        fullRestore(server, rosterEntity('sql1', { path: 'you-back-up' })),
+      );
+
+      expect(failure).toMatch(
+        /Sales_11\.bak is in S3 but not part of this backup.* Delete it from s3:\/\/[^ ]+\/Sales\/full\//,
+      );
+      expect(failure).not.toContain('Move it out');
+      expect(failure).toMatch(
+        /aws s3 rm "s3:\/\/[^"]+\/Sales\/full\/Sales_11\.bak"/,
       );
       expect(rds.requests).toEqual([]);
     });

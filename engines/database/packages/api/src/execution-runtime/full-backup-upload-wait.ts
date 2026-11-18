@@ -6,7 +6,9 @@ import { sleep } from '../utils/sleep.js';
 import { utcTime } from '../utils/time.js';
 import {
   buildAbortUploadCommand,
+  buildFullFolderFileRemovalCommand,
   buildUploadCommands,
+  fitsInQuotes,
   uploadIntervalMinutes,
 } from './backup-upload-commands.js';
 import { withCommands } from './failure-markdown.js';
@@ -17,7 +19,8 @@ import {
 } from './full-backup-store.js';
 import {
   CLOCK_SKEW_MS,
-  filesNotInBackup,
+  FULL_BACKUP_FOLDER,
+  fullBackupUri,
   listFullBackupObjects,
   listFullBackupUploads,
   reasonForFiles,
@@ -26,7 +29,11 @@ import {
   type IBackupObject,
   type IBackupUpload,
 } from './native-backup-layout.js';
-import { stripeFileNames } from './native-backup-locations.js';
+import {
+  localBackupFolder,
+  pathSeparator,
+  stripeFileNames,
+} from './native-backup-locations.js';
 import type { IServerBackupPlan } from './native-backup-plan.js';
 import {
   exportPollAttempts,
@@ -95,14 +102,10 @@ export async function waitForUpload(
             server.backupsRequestedAt,
           )
         : [];
+    const others = filesNotInBackup(stripes, objects);
     const reasons = [
       ...notUploaded(objects),
-      ...filesNotInBackup(
-        server.plan,
-        databaseName,
-        stripes,
-        objects.map((object) => object.fileName),
-      ),
+      ...notInBackupReasons(server.plan, databaseName, others),
       ...underway.map(
         ({ fileName, startedAt }) =>
           `${fileName} has been uploading to S3 since ${utcTime(startedAt)}.`,
@@ -119,11 +122,43 @@ export async function waitForUpload(
         ? `MAT's full backup from ${utcTime(matBackup.finishedAt)}`
         : 'Its full backup';
       throw new Error(
-        `${taken} is not complete in S3 after ${pollWindowHours(attempt)}h: ${reasons.join(' ')} ${uploadAdvice(server.plan, databaseName, underway)}`,
+        `${taken} is not complete in S3 after ${pollWindowHours(attempt)}h: ${reasons.join(' ')} ${uploadAdvice(server.plan, databaseName, underway, others)}`,
       );
     }
     await sleep(POLL_INTERVAL_MS);
   }
+}
+
+function filesNotInBackup(
+  stripes: readonly string[],
+  objects: IBackupObject[],
+): string[] {
+  return objects
+    .map((object) => object.fileName)
+    .filter((fileName) => !stripes.includes(fileName));
+}
+
+/** RDS restores every file in a database's full folder as one backup, so any other there spoils it. */
+function notInBackupReasons(
+  plan: IServerBackupPlan,
+  databaseName: string,
+  others: string[],
+): string[] {
+  const them = others.length === 1 ? 'it' : 'them';
+  const fromS3 = `delete ${them} from ${fullBackupUri(plan.bucketName, databaseName)}`;
+  return reasonForFiles(
+    others,
+    plan.backupTo === 's3'
+      ? `in S3 but not part of this backup, and RDS restores every file in the folder as one backup. ${capitalized(fromS3)}.`
+      : `in S3 but not part of this backup, and RDS restores every file in the folder as one backup. Move ${them} out of ${localFullFolder(plan, databaseName)} on the source first, or the upload copies ${them} back, then ${fromS3}.`,
+  );
+}
+
+function localFullFolder(
+  plan: IServerBackupPlan,
+  databaseName: string,
+): string {
+  return localBackupFolder(plan.backupFolder, databaseName, FULL_BACKUP_FOLDER);
 }
 
 /**
@@ -212,9 +247,14 @@ function uploadAdvice(
   plan: IServerBackupPlan,
   databaseName: string,
   underway: IBackupUpload[],
+  others: string[],
 ): string {
+  const removals = removalBlock(plan, databaseName, others);
   if (plan.backupTo === 's3') {
-    return 'SQL Server writes it to S3 itself, so check that the backup finished.';
+    return [
+      'SQL Server writes the backup to S3 itself, so check that it finished.',
+      ...(removals ? [removals] : []),
+    ].join(' ');
   }
   const aborts = stripeFileNames(plan, databaseName).flatMap((stripe) =>
     underway
@@ -223,10 +263,18 @@ function uploadAdvice(
         buildAbortUploadCommand(plan, databaseName, stripe, uploadId),
       ),
   );
-  return withCommands(
+  const rerun =
     aborts.length > 0
-      ? "Check that the upload is running on the source. If it isn't, abort the uploads S3 still lists and run it again:"
-      : "Check that the upload is running on the source. If it isn't, run it now:",
+      ? 'abort the uploads S3 still lists and run it again'
+      : 'run it';
+  const shell =
+    pathSeparator(plan.backupFolder) === '\\' ? 'a Command Prompt' : 'a shell';
+  const check = `check that the upload is running on the source. If it isn't, ${rerun} there, as the user it runs as, in ${shell}:`;
+  const files = others.length === 1 ? 'that file is' : 'those files are';
+  const uploads = withCommands(
+    others.length > 0
+      ? `Only once ${files} out of ${localFullFolder(plan, databaseName)} and gone from S3, ${check}`
+      : capitalized(check),
     [
       ...aborts,
       ...buildUploadCommands({ ...plan, databaseNames: [databaseName] }).split(
@@ -234,4 +282,31 @@ function uploadAdvice(
       ),
     ],
   );
+  return removals ? `${removals}\n\n${uploads}` : uploads;
+}
+
+/** Nothing when no file's name fits in a command. */
+function removalBlock(
+  plan: IServerBackupPlan,
+  databaseName: string,
+  others: string[],
+): string | undefined {
+  const named = others.filter(fitsInQuotes);
+  if (named.length === 0) return undefined;
+  const removed =
+    named.length < others.length
+      ? `the ${named.length === 1 ? 'one whose name fits' : 'ones whose names fit'} in a command`
+      : others.length === 1
+        ? 'it'
+        : 'them';
+  return withCommands(
+    `In a bash or zsh terminal, or AWS CloudShell, with credentials for the target account, ${named.length === 1 ? 'this deletes' : 'these delete'} ${removed} from S3:`,
+    named.map((fileName) =>
+      buildFullFolderFileRemovalCommand(plan, databaseName, fileName),
+    ),
+  );
+}
+
+function capitalized(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

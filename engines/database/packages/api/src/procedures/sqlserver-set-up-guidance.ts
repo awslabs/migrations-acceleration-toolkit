@@ -13,9 +13,9 @@ import {
 import {
   buildOtherLogBackupsSql,
   OTHER_LOG_BACKUPS_DAYS,
+  OTHER_LOG_BACKUPS_STEP,
 } from '../execution-runtime/backup-history-tsql-templates.js';
 import { buildSourceChecksSql } from '../execution-runtime/backup-preflight-tsql-templates.js';
-import { localLogBackupPeriod } from '../execution-runtime/backup-upload-commands.js';
 import { logBackupJobName } from '../execution-runtime/log-backup-tsql-templates.js';
 import {
   assertSafePlan,
@@ -28,8 +28,12 @@ import { matVpcCidr } from './target-vpc.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   assertSafeServer,
+  backsUpStraightToS3,
   backsUpToS3,
   onWindows,
+  uploadsFromItsDisk,
+  waveHas,
+  type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
 import {
@@ -68,7 +72,8 @@ export function setUpServerSection(server: IWaveServer): string {
       : scheduledUploadStep(server),
     // MAT checks a source it logs in to itself, in Check the servers.
     ...(server.backedUpByMat ? [] : [sourceChecksStep(server)]),
-    otherLogBackupsStep(server),
+    findOtherLogBackupsStep(server),
+    turnOffOtherLogBackupsStep(server),
   ];
   return serverSection(server, numbered(steps), backupDestination(server));
 }
@@ -116,18 +121,34 @@ const RUNNING_THE_SCRIPTS = `## Running the scripts
 Run each script and query in SQL Server Management Studio, connected to the server as a login in the sysadmin role, such as \`sa\`: choose **New Query**, paste it, and choose **Execute**. The **Messages** tab shows \`Commands completed successfully.\` when a script works. Without Management Studio, save it in a file and run \`sqlcmd -S <host> -U <sysadmin login> -b -i <file>\`, which asks for the login's password; \`-E\` instead of \`-U <sysadmin login>\` uses your Windows login, and \`-C\` accepts the self-signed certificate SQL Server makes for itself.
 `;
 
-const OTHER_LOG_BACKUPS = `## The other log backups
-
-Until the cutover, only the migration's log backup job may back up these databases' logs: RDS restores them in order, and any other log backup that is not COPY_ONLY breaks that chain. Each server's last step lists what else backed them up in the last ${OTHER_LOG_BACKUPS_DAYS} days. Turn it off, or set it to take COPY_ONLY log backups, right before you click **Proceed**: until the job starts, nothing backs up their logs. To turn off a SQL Server Agent job, in **Object Explorer** open **SQL Server Agent**, then **Jobs**, right-click it and choose **Disable**. A maintenance plan runs as a job named after it, such as \`<plan>.Subplan_1\`.
-
-If those log backups feed log shipping for disaster recovery, it stops until the cutover. If disaster recovery has to keep working until then, migrate that server another way: move it to another wave, with another **Migration strategy** in **Review Inventory**.
-`;
+function logBackupsSection(wave: IWave): string {
+  const whereTheyStay = [
+    ...(waveHas(wave, uploadsFromItsDisk)
+      ? [
+          "- Servers that back up to disk keep them in each database's `logs` folder, and you manage that space. The scheduled upload also copies them to the landing bucket.",
+        ]
+      : []),
+    ...(waveHas(wave, backsUpStraightToS3)
+      ? [
+          '- Servers that back up to S3 write them straight to the landing bucket.',
+        ]
+      : []),
+  ];
+  return [
+    "## MAT's log backups replace yours until the cutover",
+    '',
+    `From the full backup until the cutover, only MAT's job may back up these databases' logs. RDS restores them in order, and any other log backup that isn't COPY_ONLY breaks the chain. MAT never deletes them${whereTheyStay.length > 0 ? ':' : '.'}`,
+    ...(whereTheyStay.length > 0 ? ['', ...whereTheyStay] : []),
+    '',
+    '**Clean up** deletes the bucket, and says how to copy them out first. If these log backups feed log shipping for disaster recovery, it stops until the cutover.',
+    '',
+  ].join('\n');
+}
 
 /** What every server's steps have in common, said once above them. */
-export const SET_UP_SHARED_SECTIONS = [
-  RUNNING_THE_SCRIPTS,
-  OTHER_LOG_BACKUPS,
-].join('\n');
+export function setUpSharedSections(wave: IWave): string {
+  return [logBackupsSection(wave), RUNNING_THE_SCRIPTS].join('\n');
+}
 
 function sourceChecksStep(server: IWaveServer): ICommandBlock[] {
   const { serverName, plan, targetMajorVersion } = server;
@@ -147,7 +168,7 @@ function sourceChecksStep(server: IWaveServer): ICommandBlock[] {
       ? []
       : [
           {
-            intro: `The \`INFO\` rows say how much space the full backups can take at most, and how much more the log backups need, as the upload keeps each on ${name} for up to ${localLogBackupPeriod(plan)}. Check that \`${plan.backupFolder}\` has that much free, with ${freeSpace} on ${name}.`,
+            intro: `The \`INFO\` row \`Space for the full backups in ${plan.backupFolder}\` says how much space the full backups can take at most. Check that \`${plan.backupFolder}\` has that much free, with ${freeSpace} on ${name}. Where msdb has a database's log backups from the last day, a \`Log backups of … in the last day\` row says how much they came to: roughly what MAT's log backups add to its \`logs\` folder each day. They stay there until you remove them, so keep room for them too.`,
           },
         ]),
   ];
@@ -284,14 +305,16 @@ function linuxCertificateStep({ serverName }: IWaveServer): ICommandBlock[] {
   ];
 }
 
-function otherLogBackupsStep({
+const FIND_OTHER_LOG_BACKUPS_STEP = 'Find the other log backups';
+
+function findOtherLogBackupsStep({
   serverName,
   plan,
   backedUpByMat,
 }: IWaveServer): ICommandBlock[] {
   return [
     {
-      intro: `**Last, turn off everything else that backs up the logs of ${databaseList(plan)}**, as **The other log backups** above says. This query, on ${escapeMarkdown(serverName)}, lists the log backups something else took in the last ${OTHER_LOG_BACKUPS_DAYS} days, with the login and the tool:`,
+      intro: `**${FIND_OTHER_LOG_BACKUPS_STEP}.** This query, on ${escapeMarkdown(serverName)}, lists the log backups of ${databaseList(plan)} that something else took in the last ${OTHER_LOG_BACKUPS_DAYS} days, with the login and the tool:`,
       language: 'sql',
       build: buildOtherLogBackupsSql,
     },
@@ -302,5 +325,16 @@ function otherLogBackupsStep({
           },
         ]
       : []),
+  ];
+}
+
+function turnOffOtherLogBackupsStep({
+  serverName,
+  plan,
+}: IWaveServer): ICommandBlock[] {
+  return [
+    {
+      intro: `**${OTHER_LOG_BACKUPS_STEP}**, right before you click **Proceed**: until MAT's log backup job starts, nothing backs up the logs of ${databaseList(plan)}. On ${escapeMarkdown(serverName)}, turn off each one **${FIND_OTHER_LOG_BACKUPS_STEP}** listed, or set it to take COPY_ONLY log backups. To turn off a SQL Server Agent job, in **Object Explorer** open **SQL Server Agent**, then **Jobs**, right-click it and choose **Disable**. A maintenance plan runs as a job named after it, such as \`<plan>.Subplan_1\`.`,
+    },
   ];
 }

@@ -10,6 +10,7 @@ import {
   backedUpBy,
   buildLogBackupsAfterFullSql,
   isOwnLogBackup,
+  OTHER_LOG_BACKUPS_STEP,
   parseLogBackups,
 } from './backup-history-tsql-templates.js';
 import type { IBackupPreflight } from './backup-preflight-tsql-templates.js';
@@ -270,7 +271,7 @@ async function otherLogBackupSinceFull(
     ),
   ).filter((backup) => !isOwnLogBackup(plan, backup));
   if (!other) return undefined;
-  return `After MAT's full backup, ${backedUpBy(other)} backed up its log to ${other.device} at ${other.finishedAt}, breaking the chain MAT restores. Pause the other log backups, then retry this step.`;
+  return `After MAT's full backup, ${backedUpBy(other)} backed up its log to ${other.device} at ${other.finishedAt}, breaking the chain MAT restores. Turn it off, as the "${OTHER_LOG_BACKUPS_STEP}" step of Set up the servers says, then retry this step.`;
 }
 
 async function takeFinalLogBackups(

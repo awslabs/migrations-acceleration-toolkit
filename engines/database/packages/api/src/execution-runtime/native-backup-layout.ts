@@ -11,7 +11,6 @@ import {
 } from '@aws-sdk/client-s3';
 import { utcTime } from '../utils/time.js';
 import type { IFullBackupRecord } from './full-backup-store.js';
-import type { IServerBackupPlan } from './native-backup-plan.js';
 import { DATABASE_NAME_CHARACTERS } from './tsql-literals.js';
 import { oneLine } from '../utils/markdown.js';
 
@@ -102,12 +101,20 @@ export function logBackupUri(bucketName: string, databaseName: string): string {
   return backupUri(bucketName, databaseName, LOG_BACKUP_FOLDER);
 }
 
+/** Everything of the database's in the bucket: its full backups and its log backups. */
+export function databaseBackupsUri(
+  bucketName: string,
+  databaseName: string,
+): string {
+  return `s3://${bucketName}/${databaseName}/`;
+}
+
 function backupUri(
   bucketName: string,
   databaseName: string,
   folder: string,
 ): string {
-  return `s3://${bucketName}/${databaseName}/${folder}/`;
+  return `${databaseBackupsUri(bucketName, databaseName)}${folder}/`;
 }
 
 export interface IFullBackup {
@@ -279,25 +286,6 @@ export function stripesNotUploaded(
     }),
     ...stripesMissingFromS3(expectedFileNames, listed),
   ];
-}
-
-/** RDS restores every file in a database's full folder as one backup, so any other there spoils it. */
-export function filesNotInBackup(
-  { backupTo, bucketName }: Pick<IServerBackupPlan, 'backupTo' | 'bucketName'>,
-  databaseName: string,
-  expectedFileNames: readonly string[],
-  listed: readonly string[],
-): string[] {
-  const unexpected = listed.filter(
-    (fileName) => !expectedFileNames.includes(fileName),
-  );
-  const them = unexpected.length === 1 ? 'it' : 'them';
-  return reasonForFiles(
-    unexpected,
-    backupTo === 's3'
-      ? `in S3 but not part of this backup. Delete ${them} from ${fullBackupUri(bucketName, databaseName)}.`
-      : `in S3 but not part of this backup. Delete ${them} from its full folder on the source, and the upload removes ${them} from S3.`,
-  );
 }
 
 export function stripesMissingFromS3(

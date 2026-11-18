@@ -6,6 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'crypto';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import type { IExecutionAsyncTaskState } from '../schema/execution-tasks.js';
+import { OTHER_LOG_BACKUPS_STEP } from '../execution-runtime/backup-history-tsql-templates.js';
 import { restoreLogsUntilStopped } from '../execution-runtime/log-restore-loop.js';
 import {
   rosterEntity,
@@ -157,6 +158,7 @@ describe('SQL Server pages', () => {
     } = await guidance('SetUp', ['sql1', 'sql_2', 'sql3']);
 
     expect(steps(sql1)[0]).toBe('Open its network paths.');
+    expect(steps(sql1)).toContain(OTHER_LOG_BACKUPS_STEP);
     expect(sql1).toContain(
       '`sql1-landing-123456789012.s3.eu-west-1.amazonaws.com`',
     );
@@ -257,6 +259,41 @@ describe('SQL Server pages', () => {
     ).toEqual(['sql5-migration-sync', 'sql5-migration']);
   });
 
+  // A log backup restores only on top of a full backup, so both are copied out.
+  it("warns before each restored server's stack goes, with its backups to copy out of the bucket, and its local copies kept", async () => {
+    const pages = await guidance('CleanUp', ['sql1', 'sql_2', 'sql3', 'sql5']);
+    const copiedOut = (section: string) =>
+      [
+        ...section.matchAll(/aws s3 cp --recursive "(\S+)" "<destination>\//g),
+      ].map(([, prefix]) => prefix);
+
+    for (const [server, backups, local] of [
+      [
+        'sql1',
+        's3://sql1-landing-123456789012/Sales/',
+        'D:\\Backups\\Sales\\logs',
+      ],
+      ['sql\\_2', 's3://sql-2-landing-123456789012/Hr/', undefined],
+      [
+        'sql3',
+        's3://sql3-landing-123456789012/Ops/',
+        '/var/opt/mssql/backup/Ops/logs',
+      ],
+    ]) {
+      const section = pages[server as string];
+      expect(steps(section).slice(-2)).toEqual([
+        expect.stringMatching(/^Copy out the backups you keep/),
+        "Delete the migration's stack in AWS",
+      ]);
+      expect(copiedOut(section)).toEqual([backups]);
+      if (local) expect(section).toContain(`\`${local}\``);
+      else expect(section).not.toMatch(/rmdir|rm -r/);
+    }
+    expect(steps(pages.sql5)).not.toContainEqual(
+      expect.stringMatching(/^Copy out/),
+    );
+  });
+
   it('says on Clean up what stays until then only of what the wave has', async () => {
     async function leftUntilCleanUp(entityIds: string[]): Promise<string> {
       const token = await startTask({ init: caller.initCleanUp }, migrationId, {
@@ -274,7 +311,7 @@ describe('SQL Server pages', () => {
     expect(toS3).toContain('the access key it wrote with');
     expect(toS3).not.toContain('backed up to disk');
     expect(youBackUp).not.toContain("MAT's login");
-    expect(youBackUp).toContain('backed up to disk');
+    expect(youBackUp).toMatch(/backed up to disk[^;]*until you remove them/);
     expect(anotherWay).toContain('mat-migration-executor-<project>');
     expect(anotherWay).not.toContain('landing bucket');
     expect(anotherWay).not.toContain('VPN');

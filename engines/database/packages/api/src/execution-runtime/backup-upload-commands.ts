@@ -8,16 +8,14 @@ import {
   LOG_BACKUP_FOLDER,
   logBackupUri,
 } from './native-backup-layout.js';
-import {
-  assertSafePlan,
-  backupLocation,
-  pathSeparator,
-} from './native-backup-locations.js';
+import { assertSafePlan, backupLocation } from './native-backup-locations.js';
 import type { IServerBackupPlan } from './native-backup-plan.js';
 import { assertRestorableDatabaseName } from './tsql-literals.js';
 
 /** Nothing a shell reads inside double quotes, which S3's upload IDs never hold. */
 const UPLOAD_ID_RE = /^[\w.~+=/-]+$/;
+/** What bash and zsh still read inside double quotes. */
+const UNQUOTABLE_RE = /["$`\\!\p{Cc}]/u;
 
 /**
  * How often the scheduled upload copies a source's backups to S3: as often as
@@ -30,10 +28,7 @@ export function uploadIntervalMinutes({
   return Math.min(logBackupIntervalMinutes, 60);
 }
 
-/**
- * Each log backup is deleted from the source once its folder's upload has
- * succeeded and it is more than a day old, many uploads after it was written.
- */
+/** Only copies: deletes nothing on the source or in S3. */
 export function buildUploadCommands(plan: IServerBackupPlan): string {
   assertSafePlan(plan);
   if (plan.backupTo === 's3') {
@@ -41,8 +36,8 @@ export function buildUploadCommands(plan: IServerBackupPlan): string {
   }
   return plan.databaseNames
     .flatMap((databaseName) => [
-      `aws s3 sync "${backupLocation(plan, databaseName, FULL_BACKUP_FOLDER)}" "${fullBackupUri(plan.bucketName, databaseName)}" --delete --profile ${plan.uploadProfile}`,
-      `${buildLogUploadCommand(plan, databaseName)} && ${deleteOldLogBackupsCommand(plan, backupLocation(plan, databaseName, LOG_BACKUP_FOLDER))}`,
+      `aws s3 sync "${backupLocation(plan, databaseName, FULL_BACKUP_FOLDER)}" "${fullBackupUri(plan.bucketName, databaseName)}" --profile ${plan.uploadProfile}`,
+      buildLogUploadCommand(plan, databaseName),
     ])
     .join('\n');
 }
@@ -72,34 +67,21 @@ export function buildAbortUploadCommand(
   return `aws s3api abort-multipart-upload --bucket ${plan.bucketName} --key "${databaseName}/${FULL_BACKUP_FOLDER}/${stripe}" --upload-id "${uploadId}" --profile ${plan.uploadProfile}`;
 }
 
-/**
- * How long a log backup can stay in its folder on the source. forfiles counts
- * whole days, so on Windows a log goes once it is from the day before
- * yesterday.
- */
-export function localLogBackupDays({
-  backupFolder,
-}: Pick<IServerBackupPlan, 'backupFolder'>): number {
-  return pathSeparator(backupFolder) === '\\' ? 2 : 1;
+export function fitsInQuotes(fileName: string): boolean {
+  return !UNQUOTABLE_RE.test(fileName);
 }
 
-export function localLogBackupPeriod(
-  plan: Pick<IServerBackupPlan, 'backupFolder'>,
-): string {
-  const days = localLogBackupDays(plan);
-  return days === 1 ? 'a day' : `${days} days`;
-}
-
-/**
- * forfiles fails when no file matches, which here is no error. It takes no UNC
- * path, so it runs in the folder pushd maps to a drive.
- */
-function deleteOldLogBackupsCommand(
+/** Run with credentials for the target account: the upload's role cannot delete. */
+export function buildFullFolderFileRemovalCommand(
   plan: IServerBackupPlan,
-  folder: string,
+  databaseName: string,
+  fileName: string,
 ): string {
-  const days = localLogBackupDays(plan);
-  return pathSeparator(plan.backupFolder) === '\\'
-    ? `pushd "${folder}" && ((forfiles /m *.trn /d -${days} /c "cmd /c del @path" 2>nul || ver >nul) & popd)`
-    : `find "${folder}" -name '*.trn' -type f -mtime +${days - 1} -delete`;
+  assertSafePlan({ ...plan, databaseNames: [databaseName] });
+  if (!fitsInQuotes(fileName)) {
+    throw new Error(
+      `MAT cannot put the name of ${fileName}, in S3, into a command.`,
+    );
+  }
+  return `aws s3 rm "${fullBackupUri(plan.bucketName, databaseName)}${fileName}" --region ${plan.region}`;
 }

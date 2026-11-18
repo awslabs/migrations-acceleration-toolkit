@@ -15,6 +15,7 @@ import { FINAL_LOG_BACKUP_SUFFIX } from '../execution-runtime/native-backup-layo
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   backsUpToS3,
+  uploadsFromItsDisk,
   type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
@@ -104,9 +105,7 @@ export function finalLogUploadSection(
   { servers = [] }: IWave,
   when: string,
 ): string {
-  const onDisk = servers.filter(
-    ({ usesNativeBackup, plan }) => usesNativeBackup && !backsUpToS3(plan),
-  );
+  const onDisk = servers.filter(uploadsFromItsDisk);
   if (onDisk.length === 0) return '';
   return [
     '## Upload the final log backups',
