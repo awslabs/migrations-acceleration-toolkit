@@ -522,12 +522,6 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     type: 'number',
   },
   {
-    key: 'trustworthyProperty',
-    labelKey: 'fields.trustworthyProperty.label',
-    descriptionKey: 'fields.trustworthyProperty.description',
-    type: 'string',
-  },
-  {
     key: 'tablesWithoutPk',
     labelKey: 'fields.tablesWithoutPk.label',
     descriptionKey: 'fields.tablesWithoutPk.description',
@@ -811,7 +805,6 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'storedProcCount',
       'functionCount',
       'triggerCount',
-      'trustworthyProperty',
       'tablesWithoutPk',
       'tablesWithoutKeyCount',
       'tablesWithoutKey',
@@ -1377,7 +1370,6 @@ export const INVENTORY_TAB_COLUMNS = {
     'storedProcCount',
     'functionCount',
     'triggerCount',
-    'trustworthyProperty',
     'tablesWithoutPk',
     'tablesWithoutKeyCount',
     'tablesWithoutKey',

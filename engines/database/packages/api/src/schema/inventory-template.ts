@@ -152,12 +152,6 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
     purpose: 'Number of database triggers.',
     example: '0',
   },
-  trustworthyProperty: {
-    scope: 'Database',
-    purpose:
-      'Whether the TRUSTWORTHY database property is enabled. Typically "None" when not set.',
-    example: 'None',
-  },
   tablesWithoutPk: {
     scope: 'Database',
     purpose: 'Number of tables that do not have a primary key defined.',

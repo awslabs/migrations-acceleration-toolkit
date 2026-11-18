@@ -56,6 +56,23 @@ describe('buildSqlServerFeatureUsage', () => {
     expect(featureUsage).toContain('Always On Availability Groups');
   });
 
+  // TRUSTWORTHY is a SQL Server database property with no Oracle equivalent, so
+  // the Oracle inventory carries no field for it — this is the one place it is
+  // read from.
+  it('maps the TRUSTWORTHY boolean column into featureUsage', () => {
+    const { featureUsage } = buildSqlServerFeatureUsage(
+      record({ trustWorthyOn: true }),
+    );
+    expect(featureUsage).toContain('TRUSTWORTHY database property');
+  });
+
+  it('omits the TRUSTWORTHY property when the column is not set', () => {
+    const { featureUsage } = buildSqlServerFeatureUsage(
+      record({ trustWorthyOn: false }),
+    );
+    expect(featureUsage).not.toContain('TRUSTWORTHY database property');
+  });
+
   it('does not map Always On AG to an enterprise-only feature name', () => {
     const { featureUsage } = buildSqlServerFeatureUsage(
       record({ alwaysOnAgEnabled: true }),

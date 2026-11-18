@@ -12,10 +12,17 @@ const DATABASE_SUFFIX = '_oracle_database_level_data.csv';
 const FEATURES_SUFFIX = '_oracle_database_features.csv';
 const MERGED_FILENAME = 'oracle_collection_merged.csv';
 
-/** Columns to drop from database_level CSV (duplicates of instance_level) */
+/**
+ * Columns to drop from database_level CSV (duplicates of instance_level).
+ * "Trustworthy property" is a SQL Server database property with no Oracle
+ * equivalent — the current collector no longer emits it, so it is listed here
+ * only to drop it from output produced by an earlier collector release rather
+ * than carry it through as an unknown annotation column.
+ */
 const DATABASE_DROP_COLUMNS: ReadonlyArray<string> = [
   'Server Name',
   'CDB/DB Name',
+  'Trustworthy property',
 ];
 
 /** Columns to drop from features CSV (duplicates of instance_level + database_level) */
@@ -69,7 +76,6 @@ const DATABASE_HEADER_MAP: ReadonlyMap<string, string> = new Map([
   ['SP Count', 'storedProcCount'],
   ['Function Count', 'functionCount'],
   ['Triggers Count', 'triggerCount'],
-  ['Trustworthy property', 'trustworthyProperty'],
   ['Table w/o PK', 'tablesWithoutPk'],
   ['RedoRate Average 99th Percentile (MB/s)', 'dbRedoRateAvgP99'],
   ['RedoRate Maximum 50th Percentile (MB/s)', 'dbRedoRateMaxP50'],

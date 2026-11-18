@@ -25,7 +25,7 @@ FROM V$DATABASE d;
 SPOOL &spool_file
 
 -- CSV Header
-PROMPT Server Name,CDB/DB Name,Database Name,CPU Average 99th Percentile,CPU Maximum 90th Percentile,IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),SGA+PGA Total (GB),Storage Allocated (GB),Storage Used (GB),Table Count,Views Count,Index Count,SP Count,Function Count,Triggers Count,Trustworthy property,Table w/o PK,RedoRate Average 99th Percentile (MB/s),RedoRate Maximum 50th Percentile (MB/s),Log Mode,Supplemental Log Data Min,Supplemental Log Data PK,Supplemental Log Data UI,Supplemental Log Data All,Table Level Supplemental Log Group Count,Identifiers Over 30 Bytes,LOB Column Count,RMAN Retention Policy,RMAN Archivelog Deletion Policy,FRA Size (GB),FRA Used (GB),Oldest Archived Log SCN,Oldest Archived Log Age (Days),Migration Schemas,Tables w/o PK or UK,Tables w/o PK or UK List,Tables w/ DMS-Unsupported Types,Tables w/ DMS-Unsupported Types List
+PROMPT Server Name,CDB/DB Name,Database Name,CPU Average 99th Percentile,CPU Maximum 90th Percentile,IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),SGA+PGA Total (GB),Storage Allocated (GB),Storage Used (GB),Table Count,Views Count,Index Count,SP Count,Function Count,Triggers Count,Table w/o PK,RedoRate Average 99th Percentile (MB/s),RedoRate Maximum 50th Percentile (MB/s),Log Mode,Supplemental Log Data Min,Supplemental Log Data PK,Supplemental Log Data UI,Supplemental Log Data All,Table Level Supplemental Log Group Count,Identifiers Over 30 Bytes,LOB Column Count,RMAN Retention Policy,RMAN Archivelog Deletion Policy,FRA Size (GB),FRA Used (GB),Oldest Archived Log SCN,Oldest Archived Log Age (Days),Migration Schemas,Tables w/o PK or UK,Tables w/o PK or UK List,Tables w/ DMS-Unsupported Types,Tables w/ DMS-Unsupported Types List
 
 -- Database Level Data Collection
 DECLARE
@@ -644,7 +644,6 @@ BEGIN
         v_sp_count || ',' ||
         v_function_count || ',' ||
         v_trigger_count || ',' ||
-        'N/A,' ||
         v_table_no_pk || ',' ||
         v_redo_rate_avg_99 || ',' ||
         v_redo_rate_max_50 || ',' ||

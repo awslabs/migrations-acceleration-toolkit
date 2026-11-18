@@ -932,10 +932,6 @@
       "label": "Trigger count",
       "description": "Number of database triggers."
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy property",
-      "description": "Whether the TRUSTWORTHY database property is enabled. Typically \"None\" when not set."
-    },
     "tablesWithoutPk": {
       "label": "Tables without primary key",
       "description": "Number of tables that do not have a primary key defined."

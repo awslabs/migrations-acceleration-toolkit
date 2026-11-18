@@ -1042,10 +1042,6 @@
       "label": "觸發程序數量",
       "description": "資料庫觸發程序的數量。"
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy 屬性",
-      "description": "TRUSTWORTHY 資料庫屬性是否已啟用。未設定時通常為「None」。"
-    },
     "tablesWithoutPk": {
       "label": "無主鍵的資料表",
       "description": "未定義主鍵的資料表數量。"

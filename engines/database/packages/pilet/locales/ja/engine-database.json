@@ -1065,10 +1065,6 @@
       "label": "トリガー数",
       "description": "データベーストリガーの数です。"
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy プロパティ",
-      "description": "TRUSTWORTHY データベースプロパティが有効かどうかを示します。未設定の場合は通常「None」です。"
-    },
     "tablesWithoutPk": {
       "label": "主キーのないテーブル数",
       "description": "主キーが定義されていないテーブルの数です。"

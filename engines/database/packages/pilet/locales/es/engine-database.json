@@ -1042,10 +1042,6 @@
       "label": "Cantidad de disparadores",
       "description": "Número de disparadores de base de datos."
     },
-    "trustworthyProperty": {
-      "label": "Propiedad Trustworthy",
-      "description": "Si la propiedad TRUSTWORTHY de la base de datos está habilitada. Generalmente \"None\" cuando no está configurada."
-    },
     "tablesWithoutPk": {
       "label": "Tablas sin clave primaria",
       "description": "Número de tablas que no tienen una clave primaria definida."

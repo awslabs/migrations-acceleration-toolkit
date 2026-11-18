@@ -1042,10 +1042,6 @@
       "label": "Triggeranzahl",
       "description": "Anzahl der Datenbanktrigger."
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy-Eigenschaft",
-      "description": "Ob die TRUSTWORTHY-Datenbankeigenschaft aktiviert ist. Typischerweise \"None\", wenn nicht gesetzt."
-    },
     "tablesWithoutPk": {
       "label": "Tabellen ohne Primärschlüssel",
       "description": "Anzahl der Tabellen, für die kein Primärschlüssel definiert ist."

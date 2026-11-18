@@ -1042,10 +1042,6 @@
       "label": "触发器数量",
       "description": "数据库触发器的数量。"
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy 属性",
-      "description": "TRUSTWORTHY 数据库属性是否已启用。未设置时通常为「无」。"
-    },
     "tablesWithoutPk": {
       "label": "无主键的表",
       "description": "未定义主键的表数量。"
