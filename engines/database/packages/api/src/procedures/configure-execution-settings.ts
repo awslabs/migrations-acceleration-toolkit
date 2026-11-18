@@ -851,6 +851,11 @@ export const submitConfigureExecutionSettings = publicProcedure
     if (mixedModesRefusal) {
       throw new TRPCError({ code: 'BAD_REQUEST', message: mixedModesRefusal });
     }
+    refuseBroken(
+      records.map((record, i) => ({ record, row: rows[i] })),
+      ({ record }) => record,
+      (rules) => rules.submitChecks,
+    );
     const missingAccount = rows
       .filter(
         (row) =>
@@ -863,11 +868,6 @@ export const submitConfigureExecutionSettings = publicProcedure
         message: `Target AWS account ID is required for: ${missingAccount.join(', ')}`,
       });
     }
-    refuseBroken(
-      rows,
-      (row) => row,
-      (rules) => rules.submitChecks,
-    );
     const missingVpcCidr = rows
       .filter((row) => !row.targetVpcCidr)
       .map((row) => row.dbIdentifier);

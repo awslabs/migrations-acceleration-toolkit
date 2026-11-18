@@ -42,6 +42,8 @@ export interface IExecutionRoute {
   readonly targetLoaded: (entity: IRosterEntity) => boolean;
   /** Its change sync still runs, so it cannot leave the wave as it is. */
   readonly syncRunning: (entity: IRosterEntity) => boolean;
+  /** It has nothing of this database to migrate, so it only assesses it. */
+  readonly onlyAssessed?: (record: IInventoryRecord) => boolean;
 }
 
 /** Where a User Task stands on a route. */

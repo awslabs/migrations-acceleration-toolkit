@@ -55,6 +55,12 @@ export interface IDatabaseStartingOver {
   readonly entity: IRosterEntity;
 }
 
+/** A database staying on the wave, as a submit gives it. */
+export interface IDatabaseOnWave {
+  readonly record: IInventoryRecord;
+  readonly row: IConfigureExecutionSettingsRow;
+}
+
 /** A database's settings as a save gives them. */
 export interface IDatabaseSettingsUpdate {
   readonly record: IInventoryRecord;
@@ -91,8 +97,8 @@ export interface IExecutionSettingsRules<
   readonly mixedModesRefusal?: string;
   /** Checked of its databases' settings on save. */
   readonly saveChecks?: readonly ISettingsCheck<IDatabaseSettingsUpdate>[];
-  /** Checked of its databases staying on the wave, after their target account. */
-  readonly submitChecks?: readonly ISettingsCheck<IConfigureExecutionSettingsRow>[];
+  /** Checked of its databases staying on the wave, before their target account. */
+  readonly submitChecks?: readonly ISettingsCheck<IDatabaseOnWave>[];
   /** Asked last of a submit, of its databases started over; throwing
    * refuses the submit. */
   readonly checkStartOver?: (

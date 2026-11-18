@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { z } from 'zod';
-import { InventoryRecordSchema } from './inventory.js';
+import { EditedInventoryRecordSchema } from './sqlserver-inventory.js';
 import {
   TaskActivityIdSchema,
   TaskEnvelopeSchema,
@@ -116,7 +116,7 @@ export const UpdateReviewAssessmentRecordInputSchema =
       .int()
       .min(0)
       .describe('Index of the record to update'),
-    record: InventoryRecordSchema.describe('Updated record data'),
+    record: EditedInventoryRecordSchema.describe('Updated record data'),
     /** Which section was edited: 'inventory' or 'assessment_output' */
     editSection: z
       .enum(['inventory', 'assessment_output'])

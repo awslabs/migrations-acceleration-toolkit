@@ -5,6 +5,7 @@
 import { usesNativeBackup } from '../procedures/sqlserver-execution-settings-rules.js';
 import { backedUpByMat } from '../schema/execution-settings.js';
 import { ServerRestoreResultSchema } from '../schema/native-restore.js';
+import { asSqlServerRecord } from '../schema/sqlserver-inventory.js';
 import type { IRosterEntity } from '../schema/wave-roster.js';
 import { restoreFinished } from './restore-finished.js';
 import { SQLSERVER_STEPS } from './sqlserver-steps.js';
@@ -75,6 +76,8 @@ export const SQLSERVER_EXECUTION_ROUTE: IExecutionRoute = {
       SQLSERVER_STEPS.manualFinalLogBackup,
       SQLSERVER_STEPS.finishRestore,
     ]),
+  onlyAssessed: (record) =>
+    asSqlServerRecord(record).migrationDatabases?.length === 0,
 };
 
 /**

@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { InventoryRecordSchema } from './inventory.js';
+import { EditedInventoryRecordSchema } from './sqlserver-inventory.js';
 import {
   TaskActivityIdSchema,
   TaskEnvelopeSchema,
@@ -117,7 +118,7 @@ export const UpdateReviewAssessmentIssuesRecordInputSchema =
       .int()
       .min(0)
       .describe('Index of the record to update (in the full unfiltered list)'),
-    record: InventoryRecordSchema.describe('Updated record data'),
+    record: EditedInventoryRecordSchema.describe('Updated record data'),
     comment: z.string().min(1).describe('Mandatory edit comment'),
     resolvedField: z
       .string()

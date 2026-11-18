@@ -1612,7 +1612,7 @@
       },
       "migrationDatabases": {
         "label": "Bases de datos que se migran",
-        "description": "Bases de datos de usuario de este servidor que se migran. La detección enumera todas las bases de datos de usuario; quite las que no se migran. Se omiten las bases de datos cuyo nombre contiene una coma: esta lista no puede incluirlas, así que MAT no puede migrarlas. Cada una se copia y se restaura con este nombre."
+        "description": "Bases de datos de usuario de este servidor que se migran, separadas por comas. Déjelo en blanco o escriba None para solo evaluar este servidor, que así queda fuera de las oleadas. MAT solo copia y restaura las bases de datos que se indican aquí, cada una con este nombre. El recopilador enumera todas las bases de datos de usuario en línea; quite las que no se migran. Omite las bases de datos cuyo nombre contiene una coma o es None: esta lista no puede incluirlas, así que MAT no puede migrarlas."
       }
     }
   },

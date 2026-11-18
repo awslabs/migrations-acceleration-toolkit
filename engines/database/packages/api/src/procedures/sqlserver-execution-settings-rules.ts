@@ -11,6 +11,7 @@ import {
   SQLSERVER_EXECUTION_ROUTE,
   type SqlServerPath,
 } from '../execution-runtime/sqlserver-execution-route.js';
+import { listedMigrationDatabases } from '../execution-runtime/resolve-record.js';
 import { nativeBackupSettings } from '../schema/execution-settings.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import {
@@ -97,8 +98,15 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   ],
   submitChecks: [
     {
+      refusal:
+        "Native backup and restore has nothing to migrate on a server whose inventory row lists no Migration Databases, and this migration's inventory can no longer change. To migrate the server, list its databases in its row, or None to only assess it, in a new migration's inventory. No Migration Databases are listed for",
+      breaks: ({ record }) =>
+        usesNativeBackup(record) &&
+        listedMigrationDatabases(record).length === 0,
+    },
+    {
       refusal: 'Source backup folder is required for',
-      breaks: ({ nativeBackup }) =>
+      breaks: ({ row: { nativeBackup } }) =>
         nativeBackup?.backupTo === 'source-disk' &&
         !nativeBackup.sourceBackupFolder,
     },

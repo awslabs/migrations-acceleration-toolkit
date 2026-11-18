@@ -1612,7 +1612,7 @@
       },
       "migrationDatabases": {
         "label": "Zu migrierende Datenbanken",
-        "description": "Benutzerdatenbanken auf diesem Server, die migriert werden. Die Ermittlung listet alle Benutzerdatenbanken auf; entfernen Sie die, die nicht migriert werden. Datenbanken, deren Name ein Komma enthält, werden ausgelassen: Diese Liste kann sie nicht aufnehmen, daher kann MAT sie nicht migrieren. Jede wird unter diesem Namen gesichert und wiederhergestellt."
+        "description": "Benutzerdatenbanken auf diesem Server, die migriert werden, durch Kommas getrennt. Lassen Sie das Feld leer oder geben Sie None ein, um diesen Server nur zu bewerten; er bleibt dann außerhalb der Wellen. MAT sichert nur die hier aufgeführten Datenbanken und stellt sie wieder her, jede unter diesem Namen. Der Collector listet alle Online-Benutzerdatenbanken auf; entfernen Sie die, die nicht migriert werden. Datenbanken, deren Name ein Komma enthält oder None lautet, lässt er aus: Diese Liste kann sie nicht aufnehmen, daher kann MAT sie nicht migrieren."
       }
     }
   },

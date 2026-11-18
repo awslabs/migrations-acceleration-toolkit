@@ -38,9 +38,10 @@ DECLARE @migrationDatabases NVARCHAR(MAX) = ISNULL(STUFF((
     AND source_database_id IS NULL
     AND is_distributor = 0
     AND name NOT LIKE '%,%'
+    AND LOWER(LTRIM(RTRIM(name))) <> 'none'
   ORDER BY name
   FOR XML PATH(''), TYPE
-).value('.', 'NVARCHAR(MAX)'), 1, 1, ''), '');
+).value('.', 'NVARCHAR(MAX)'), 1, 1, ''), 'None');
 
 DECLARE @totalSizeGb DECIMAL(18,2) =
   (SELECT ISNULL(CONVERT(DECIMAL(18,2), SUM(CONVERT(BIGINT, size)) * 8.0 / 1024 / 1024), 0)

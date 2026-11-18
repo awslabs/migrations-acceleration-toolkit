@@ -69,6 +69,17 @@ describe('entityStatusOf', () => {
       ),
     ).toBe('skipped');
   });
+
+  it('marks a SQL Server server whose Migration Databases are None as skipped, as it is only assessed, but not one without the list', () => {
+    const server = { sourceEngine: 'sqlserver', assessmentStatus: 'success' };
+    expect(
+      entityStatusOf({ ...server, migrationDatabases: [] }, 'assessed'),
+    ).toBe('skipped');
+    expect(
+      entityStatusOf({ ...server, migrationDatabases: ['Sales'] }, 'assessed'),
+    ).toBe('assessed');
+    expect(entityStatusOf(server, 'assessed')).toBe('assessed');
+  });
 });
 
 describe('toInventoryEntities', () => {

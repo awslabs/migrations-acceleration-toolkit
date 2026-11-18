@@ -35,6 +35,11 @@ const csvListSchema = z
   }, z.array(z.string()))
   .describe('Comma-separated list of values');
 
+/** A list written as None lists nothing. */
+export function saysNone(text: string): boolean {
+  return text.trim().toLowerCase() === 'none';
+}
+
 /**
  * Coerce a value to boolean.
  * Accepts: boolean (pass-through), string "true"/"false"/"yes"/"no"/"y"/"n"/

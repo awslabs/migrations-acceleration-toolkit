@@ -91,6 +91,7 @@ function sqlServer(
   return assessedRecord(dbIdentifier, {
     sourceEngine: 'sqlserver',
     recMigrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+    migrationDatabases: ['Sales'],
     ...overrides,
   });
 }
@@ -592,10 +593,13 @@ describe('configureExecutionSettings task', () => {
 
     it('requires a source backup folder for a native backup and restore server, and refuses one that is not a plain path', async () => {
       const migrationId = randomUUID();
-      await writeInventoryRevision(migrationId, [sqlServer('mss-1')]);
+      await writeInventoryRevision(migrationId, [
+        sqlServer('mss-0'),
+        sqlServer('mss-1'),
+      ]);
       const token = await startTask(caller, migrationId, {
         waveId: randomUUID(),
-        entityIds: ['mss-1'],
+        entityIds: ['mss-0', 'mss-1'],
       });
       const save = (sourceBackupFolder?: string) =>
         caller.update({
@@ -604,10 +608,19 @@ describe('configureExecutionSettings task', () => {
             { ...settingsFor('mss-1'), nativeBackup: { sourceBackupFolder } },
           ],
         });
+      await caller.update({
+        token,
+        databases: [
+          {
+            ...settingsFor('mss-0'),
+            nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
+          },
+        ],
+      });
 
       await save();
       expect(await refusal(caller.submit({ token }))).toMatch(
-        /backup folder.*mss-1/,
+        /backup folder.*: mss-1$/,
       );
 
       for (const folder of [
@@ -626,6 +639,41 @@ describe('configureExecutionSettings task', () => {
         (await loadExecutionSettings(migrationId, 'mss-1'))?.nativeBackup
           ?.sourceBackupFolder,
       ).toBe('D:\\Backups');
+    });
+
+    it('refuses a native backup and restore server whose inventory row has no Migration Databases, before asking for its account, but not one migrated another way', async () => {
+      const migrationId = randomUUID();
+      await writeInventoryRevision(migrationId, [
+        sqlServer('mss-listed'),
+        sqlServer('mss-native', { migrationDatabases: undefined }),
+        sqlServer('mss-dms', {
+          recMigrationStrategy: 'native-backup-restore-dms',
+          migrationDatabases: undefined,
+        }),
+      ]);
+      const token = await startTask(caller, migrationId, {
+        waveId: randomUUID(),
+        entityIds: ['mss-listed', 'mss-native', 'mss-dms'],
+      });
+      await caller.update({
+        token,
+        databases: [
+          {
+            ...settingsFor('mss-listed'),
+            nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
+          },
+          {
+            dbIdentifier: 'mss-native',
+            executionMode: 'hybrid',
+            nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
+          },
+          { dbIdentifier: 'mss-dms', executionMode: 'dba' },
+        ],
+      });
+
+      expect(await refusal(caller.submit({ token }))).toMatch(
+        /Migration Databases.*: mss-native$/,
+      );
     });
 
     it('backs a SQL Server 2022 server up straight to S3 without a backup folder, but not an older one or Express', async () => {
