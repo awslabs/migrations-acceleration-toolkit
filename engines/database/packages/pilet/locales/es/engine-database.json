@@ -465,7 +465,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "Para este paso",
+        "applies": "Esperando a que complete este paso",
+        "applied": "Parte de este paso",
         "retrying": "De vuelta aquí: {{step}} falló",
         "notOnPath": "No está en la ruta de este paso",
         "notDue": "Nada que hacer en este paso",

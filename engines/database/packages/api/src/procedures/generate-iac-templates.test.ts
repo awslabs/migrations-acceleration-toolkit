@@ -149,12 +149,11 @@ function makeContext(overrides: Record<string, unknown>) {
     dmsExtraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
     isUpgradeRequired: false,
     instanceType: 'db.r5.large',
-    instanceClass: 'R5',
-    instanceSize: 'LARGE',
     ec2InstanceType: 'r5.large',
     storageType: 'gp3',
     totalStorageGiB: 100,
     primaryStorageGiB: 100,
+    maxAllocatedStorageGiB: undefined,
     primaryIops: undefined,
     primaryThroughputMBps: undefined,
     additionalVolumes: [],
@@ -507,6 +506,64 @@ describe('generateCdkProject template smoke test', () => {
     });
     const main = await read('src/main.ts');
     expect(main).toContain('databaseStack.addDependency(migrationStack)');
+  });
+
+  // Building the class from CDK's InstanceClass/InstanceSize enums dropped
+  // `.tpc2.mem2x`: the stack created db.r5.xlarge, half the memory sized.
+  it('creates the recommended instance class whole, optimized CPU included', async () => {
+    const read = await renderProject(
+      makeContext({
+        instanceType: 'db.r5.xlarge.tpc2.mem2x',
+        ec2InstanceType: 'r5.xlarge.tpc2.mem2x',
+        readReplica: true,
+      }),
+    );
+    const rdsStack = await read('src/stacks/rds-stack.ts');
+    expect(rdsStack).not.toContain('InstanceType.of(');
+    expect(
+      rdsStack.match(/new ec2\.InstanceType\('r5\.xlarge\.tpc2\.mem2x'\)/g),
+    ).toHaveLength(2);
+    expect(await read('README.md')).toContain('`db.r5.xlarge.tpc2.mem2x`');
+  });
+
+  it('turns storage autoscaling on only when given a threshold', async () => {
+    const withThreshold = await renderProject(
+      makeContext({ maxAllocatedStorageGiB: 200 }),
+    );
+    expect(
+      propsOf(await withThreshold('src/stacks/rds-stack.ts'), 'db-1'),
+    ).toMatchObject({
+      allocatedStorage: 100,
+      maxAllocatedStorage: 200,
+    });
+    expect(await withThreshold('README.md')).toContain('`up to 200 GiB`');
+
+    const without = await renderProject(
+      makeContext({ storageType: 'io2', maxAllocatedStorageGiB: undefined }),
+    );
+    expect(await without('src/stacks/rds-stack.ts')).not.toContain(
+      'maxAllocatedStorage',
+    );
+    expect(await without('README.md')).toMatch(
+      /Storage autoscaling\*\* \| off/,
+    );
+  });
+
+  // Oracle passwords are at most 30 characters; Secrets Manager generates 32.
+  it('generates Source passwords Oracle accepts', async () => {
+    const read = await renderProject(makeContext({}));
+    expect(
+      propsOf(
+        await read('src/stacks/migration-stack.ts'),
+        'SourceDbCredentials',
+      ),
+    ).toMatchObject({ generateSecretString: { passwordLength: 30 } });
+    expect(
+      propsOf(
+        await read('src/stacks/migration-sync-stack.ts'),
+        'DmsSourceCredentials',
+      ),
+    ).toMatchObject({ generateSecretString: { passwordLength: 30 } });
   });
 
   // Measured on a DataPump + DMS deploy: with the migration stack ahead of the

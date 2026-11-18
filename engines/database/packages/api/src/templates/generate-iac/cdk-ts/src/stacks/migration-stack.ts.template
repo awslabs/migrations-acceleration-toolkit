@@ -415,6 +415,9 @@ export class MigrationStack extends Stack {
         secretStringTemplate: JSON.stringify(<%- JSON.stringify(sourceDbSecret.placeholders) %>),
         generateStringKey: 'password',
         excludePunctuation: true,
+        // Oracle passwords are at most 30 characters (ORA-00972 beyond that);
+        // Secrets Manager generates 32 unless told otherwise.
+        passwordLength: 30,
       },
     });
 

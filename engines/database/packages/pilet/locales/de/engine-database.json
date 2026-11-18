@@ -465,7 +465,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "Für diesen Schritt",
+        "applies": "Wartet darauf, dass Sie diesen Schritt abschließen",
+        "applied": "Teil dieses Schritts",
         "retrying": "Zurück hier: {{step}} ist fehlgeschlagen",
         "notOnPath": "Nicht auf dem Pfad dieses Schritts",
         "notDue": "In diesem Schritt nichts zu tun",

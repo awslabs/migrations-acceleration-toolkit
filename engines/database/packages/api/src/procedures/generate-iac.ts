@@ -186,12 +186,13 @@ interface IacGenerationContext {
   dmsExtraConnectionAttributes: string;
   isUpgradeRequired: boolean;
   instanceType: string;
-  instanceClass: string;
-  instanceSize: string;
+  /** {@link instanceType} without its `db.` prefix, as `ec2.InstanceType` takes it. */
   ec2InstanceType: string;
   storageType: 'gp3' | 'io2';
   totalStorageGiB: number;
   primaryStorageGiB: number;
+  /** Storage autoscaling's threshold for the primary volume; unset leaves it off. */
+  maxAllocatedStorageGiB?: number;
   primaryIops?: number;
   primaryThroughputMBps?: number;
   additionalVolumes: AdditionalStorageVolume[];
@@ -436,28 +437,57 @@ function clampToStorageMinimum(
   return Math.max(value, minimum);
 }
 
-function parseInstanceType(dbInstanceType: string): {
-  class: string;
-  size: string;
-} {
-  const parts = dbInstanceType.replace('db.', '').split('.');
-  const sizeMap: Record<string, string> = {
-    small: 'SMALL',
-    medium: 'MEDIUM',
-    large: 'LARGE',
-    xlarge: 'XLARGE',
-    '2xlarge': 'XLARGE2',
-    '4xlarge': 'XLARGE4',
-    '8xlarge': 'XLARGE8',
-    '12xlarge': 'XLARGE12',
-    '16xlarge': 'XLARGE16',
-    '24xlarge': 'XLARGE24',
-    '48xlarge': 'XLARGE48',
-  };
-  return {
-    class: (parts[0] || 'r5').toUpperCase(),
-    size: sizeMap[parts[1] || 'large'] || 'LARGE',
-  };
+/**
+ * An RDS instance class such as `db.r5.large` or `db.r5.xlarge.tpc2.mem2x`.
+ * The generated stacks pass it whole to `new ec2.InstanceType(...)`: building
+ * it from CDK's InstanceClass and InstanceSize enums dropped the
+ * `.tpc2.mem2x` of an optimized-CPU class, creating an instance with half the
+ * memory the recommendation sized, and turned any size missing from the
+ * lookup into LARGE. It is rendered into the stack's source, so it must be a
+ * plain class name.
+ */
+const RDS_INSTANCE_CLASS_RE = /^db\.[a-z0-9]+(?:\.[a-z0-9-]+)+$/;
+
+function rdsInstanceClassOf(
+  dbIdentifier: string,
+  instanceType: string,
+): string {
+  if (!RDS_INSTANCE_CLASS_RE.test(instanceType)) {
+    throw new Error(
+      `The recommended instance type of ${dbIdentifier}, '${instanceType}', is not an RDS instance class such as db.r5.large. ` +
+        'Correct it in Review recommended migration and generate the IaC again.',
+    );
+  }
+  return instanceType;
+}
+
+/**
+ * How far storage autoscaling may grow the primary volume, as a multiple of
+ * what is allocated. The recommendation sizes the Target from the inventory's
+ * Storage Used, which can be stale, and the DataPump Import holds the whole
+ * dump in DATA_PUMP_DIR on top of the data it loads: a dump larger than the
+ * free space fills the instance (storage-full) mid-Import.
+ */
+export const STORAGE_AUTOSCALING_FACTOR = 2;
+
+/**
+ * The autoscaling threshold for the primary volume, or undefined to leave
+ * autoscaling off. Only for gp3: on io2 RDS also requires the IOPS to stay
+ * within a ratio of the threshold, which a doubled threshold can break, and a
+ * stack that fails to deploy is worse than one that does not autoscale. RDS
+ * refuses a threshold under 10% above the allocated storage.
+ */
+export function storageAutoscalingThreshold(
+  storageType: 'gp3' | 'io2',
+  allocatedGiB: number,
+  engineMaxGiB: number,
+): number | undefined {
+  if (storageType !== 'gp3') return undefined;
+  const threshold = Math.min(
+    allocatedGiB * STORAGE_AUTOSCALING_FACTOR,
+    engineMaxGiB,
+  );
+  return threshold >= Math.ceil(allocatedGiB * 1.1) ? threshold : undefined;
 }
 
 export interface RuInfo {
@@ -482,8 +512,10 @@ export function buildIacGenerationContext(
   );
 
   // Use the rec* (recommendation) fields populated by the assessment pipeline
-  const instanceType = record.recInstanceType || 'db.r5.large';
-  const parsed = parseInstanceType(instanceType);
+  const instanceType = rdsInstanceClassOf(
+    record.dbIdentifier,
+    record.recInstanceType || 'db.r5.large',
+  );
   const target = iacTargetOf(record);
   const edition = (record.recEdition ||
     'enterprise-edition') as IacGenerationContext['edition'];
@@ -504,6 +536,11 @@ export function buildIacGenerationContext(
   const totalVolumes = record.recStorageVolumeCount ?? 1;
   const primaryStorageGiB =
     (record.recStoragePerVolumeGiB ?? record.storageAllocatedGb) || 100;
+  const maxAllocatedStorageGiB = storageAutoscalingThreshold(
+    storageType,
+    primaryStorageGiB,
+    profile.maxAutoscaledStorageGiB,
+  );
   const totalIops = record.recStorageIOPS ?? 0;
   const totalThroughputMBps = record.recStorageThroughputMiBps ?? 0;
   // The recommendation describes the Source's measured load; the IaC sets
@@ -583,12 +620,11 @@ export function buildIacGenerationContext(
     dmsExtraConnectionAttributes: profile.dms?.extraConnectionAttributes ?? '',
     isUpgradeRequired: record.recIsUpgradeRequired || false,
     instanceType,
-    instanceClass: parsed.class,
-    instanceSize: parsed.size,
-    ec2InstanceType: instanceType.replace('db.', ''),
+    ec2InstanceType: instanceType.slice('db.'.length),
     storageType,
     totalStorageGiB: primaryStorageGiB * totalVolumes,
     primaryStorageGiB,
+    maxAllocatedStorageGiB,
     primaryIops,
     primaryThroughputMBps,
     additionalVolumes,

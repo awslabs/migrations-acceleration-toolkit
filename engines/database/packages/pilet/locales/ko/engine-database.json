@@ -465,7 +465,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "이 단계의 대상",
+        "applies": "이 단계의 작업 완료 대기 중",
+        "applied": "이 단계의 대상",
         "retrying": "다시 돌아옴: {{step}} 실패",
         "notOnPath": "이 단계의 경로가 아님",
         "notDue": "이 단계에서는 할 일 없음",

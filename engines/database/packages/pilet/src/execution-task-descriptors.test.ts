@@ -626,6 +626,7 @@ const DATABASE_KEYS = [
   'mode.dba',
   ...[
     'applies',
+    'applied',
     'retrying',
     'notOnPath',
     'notDue',
