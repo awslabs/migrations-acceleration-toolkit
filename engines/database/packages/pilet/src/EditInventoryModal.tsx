@@ -26,6 +26,7 @@ import type { IRevisionHistory } from '@mat/engine-database-api';
 import { isTargetVpcCidr } from '@mat/engine-database-api/dist/schema/execution-settings.js';
 import {
   COLLECTOR_ONLY_FIELDS,
+  findTypedText,
   getAnnotationFieldKeys,
   getFieldGroupsForEngine,
   getFieldsForEngine,
@@ -33,9 +34,11 @@ import {
   getTabColumnsForEngine,
   isBooleanFieldValueTruthy,
   parseBooleanFieldValue,
+  typedListTextOf,
   validateAnnotationFieldName,
   type FieldDef,
   type FieldGroup,
+  type ITypedListText,
   type InventoryRecord,
   type SourceEngine,
 } from './inventory-fields';
@@ -77,10 +80,8 @@ function parseNumericValue(raw: string): number {
 }
 
 /**
- * Convert a native value from the record into the display string
- * needed by the Cloudscape Input component. Numbers and strings
- * are shown as-is; booleans and arrays are NOT handled here
- * because they use dedicated components (RadioGroup, TagEditor).
+ * The text a Cloudscape Input shows for a record value: blank for none, a
+ * list's items joined by ", ", and anything else as a string.
  */
 function toInputString(value: unknown): string {
   if (value === undefined || value === null) return '';
@@ -201,6 +202,27 @@ const TagFieldInput: React.FC<{
         }}
       />
     </FormField>
+  );
+};
+
+// ─── List Field ──────────────────────────────────────────────────────────────
+
+const ListFieldInput: React.FC<{
+  value: unknown;
+  onChange: (value: string[]) => void;
+  placeholder: string;
+}> = ({ value, onChange, placeholder }) => {
+  const [typed, setTyped] = useState<ITypedListText>();
+  return (
+    <Input
+      value={findTypedText(typed, value) ?? toInputString(value)}
+      onChange={({ detail }) => {
+        const next = typedListTextOf(detail.value);
+        setTyped(next);
+        onChange(next.list);
+      }}
+      placeholder={placeholder}
+    />
   );
 };
 
@@ -361,9 +383,6 @@ const FieldInput: React.FC<FieldInputProps> = ({
 
   // For list fields, display as comma-separated string but store as string[]
   if (field.type === 'list') {
-    const displayValue = Array.isArray(value)
-      ? value.join(', ')
-      : toInputString(value);
     return (
       <FormField
         label={fieldLabel}
@@ -371,18 +390,9 @@ const FieldInput: React.FC<FieldInputProps> = ({
         data-testid={`field-${field.key}`}
       >
         {wrapInput(
-          <Input
-            value={displayValue}
-            onChange={({ detail }) => {
-              // Convert comma-separated string to string[]
-              const arr = detail.value
-                ? detail.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : [];
-              onChange(arr);
-            }}
+          <ListFieldInput
+            value={value}
+            onChange={onChange}
             placeholder={t('inventoryTable.commaSeparatedValues')}
           />,
         )}

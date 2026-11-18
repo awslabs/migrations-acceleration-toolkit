@@ -29,6 +29,7 @@ import {
   getKnownFieldKeysForEngine,
   getTabColumnsForEngine,
   detectSourceEngine,
+  parseListFieldText,
   type InventoryRecord,
   type FieldDef,
   type SourceEngine,
@@ -229,10 +230,7 @@ function buildFieldColumn(
         const tagArr = Array.isArray(val)
           ? (val as string[])
           : typeof val === 'string'
-            ? val
-                .split(',')
-                .map((s) => s.trim())
-                .filter(Boolean)
+            ? parseListFieldText(val)
             : [];
         if (tagArr.length === 0) {
           content = '-';
