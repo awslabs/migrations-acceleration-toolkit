@@ -102,8 +102,11 @@ export class FilesystemDataStore implements IDataStore {
    * - tokens (execution pointers)
    * - items (all tasks/events with their status, input, output)
    * - loops (loop state)
-   * - logs (execution logs)
    * - source (BPMN XML)
+   *
+   * The engine's execution logs are not persisted. Nothing reads them, and the
+   * engine appends a copy of the whole instance data to them on every save, so
+   * a long-running wave grew to 15 MB of logs and under 1 MB of state.
    */
   async saveInstance(
     state: IInstanceData,
@@ -114,7 +117,8 @@ export class FilesystemDataStore implements IDataStore {
     // first saveInstance call can race it. Make the dir synchronously here.
     await fs.mkdir(dir, { recursive: true });
     const filePath = path.join(dir, `${state.id}.json`);
-    await atomicWriteFile(filePath, JSON.stringify(state, null, 2));
+    const stateWithoutLogs = { ...state, logs: [] };
+    await atomicWriteFile(filePath, JSON.stringify(stateWithoutLogs, null, 2));
   }
 
   // Alias for compatibility with IDataStore interface
