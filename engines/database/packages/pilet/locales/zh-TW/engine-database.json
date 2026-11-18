@@ -284,9 +284,9 @@
       "logBackupInterval": "僅適用於 SQL Server 原生備份與還原。來源上的記錄備份作業備份每個資料庫交易記錄的頻率，以及將新備份上傳到 S3 的頻率。MAT 會將每個備份還原到 RDS。間隔越短，切換時需要還原的內容越少。"
     },
     "recommendReason": {
-      "tablesWithoutPk": "有 {{count}} 個資料表沒有主鍵，DMS CDC 無法可靠地複寫這些資料表，因此 MAT 不會自動執行此遷移。請在部署基礎架構之後依照手動步驟操作。",
+      "tablesWithoutPk": "有 {{count}} 個資料表沒有主鍵，DMS CDC 無法可靠地複寫這些資料表，因此 MAT 不會自動執行此遷移。請在部署基礎架構之後依照手動步驟操作。如果清單列出了這些資料表，則只計算移轉結構描述中的資料表，否則計算所有應用程式結構描述。",
       "sqlServerManual": "MAT 僅自動執行透過原生備份與還原進行的 SQL Server 遷移，因此此伺服器需由您自行遷移。",
-      "dmsUnsupportedTypes": "有 {{count}} 個資料表含有 DMS 不複寫的類型（BFILE、ROWID、UROWID、ANYDATA、REF 或使用者定義類型）的欄位，DMS CDC 會將該欄位寫為 NULL，因此 MAT 不會自動執行此遷移。請在部署基礎架構之後依照手動步驟操作。",
+      "dmsUnsupportedTypes": "有 {{count}} 個資料表含有 DMS 不複寫的類型（BFILE、ROWID、UROWID、ANYDATA、REF 或使用者定義類型）的欄位，DMS CDC 會將該欄位寫為 NULL，因此 MAT 不會自動執行此遷移。請在部署基礎架構之後依照手動步驟操作。如果清單列出了這些資料表，則只計算移轉結構描述中的資料表，否則計算所有應用程式結構描述。",
       "dmsUnsupportedTypesNotCollected": "MAT 尚未檢查是否有資料表含有 DMS 不複寫的類型的欄位（清單早於此檢查，或該數量為空），因此不會自動執行此遷移。請重新收集資料進行檢查，或在部署基礎架構之後依照手動步驟操作。"
     },
     "mixedExecutionModes": "一個波次中的 Oracle 資料庫不能同時包含混合資料遷移為「是」和「否」的資料庫。請使用「波次」欄將其中一類 Oracle 資料庫移到其他波次。",
@@ -1045,6 +1045,10 @@
     "tablesWithoutPk": {
       "label": "無主鍵的資料表",
       "description": "未定義主鍵的資料表數量。"
+    },
+    "tablesWithoutPkTables": {
+      "label": "無主鍵的資料表（清單）",
+      "description": "上面計算的資料表，格式為 OWNER.TABLE。全部列出時，混合式資料移轉只計算移轉結構描述中的資料表。"
     },
     "tablesWithoutKeyCount": {
       "label": "沒有 PK 或 UK 的資料表數",

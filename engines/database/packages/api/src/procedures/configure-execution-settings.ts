@@ -57,6 +57,10 @@ import {
   type IExecutionSettingsRules,
   type ISettingsCheck,
 } from './execution-settings-rules.js';
+import {
+  scopedDmsUnsupportedTypeTableCount,
+  scopedTablesWithoutPk,
+} from './oracle-dms-scope.js';
 import { createTaskStateStore } from './task-state-store.js';
 import {
   freeClientVpnCidr,
@@ -226,8 +230,10 @@ function toRow(
       : undefined,
     targetVpcCidr: values.targetVpcCidr,
     ...strategySettingsOf(record, values),
-    tablesWithoutPk: record.tablesWithoutPk,
-    dmsUnsupportedTypeTableCount: record.dmsUnsupportedTypeTableCount ?? null,
+    // The counts the Hybrid lock decides on: those in the migration schemas.
+    tablesWithoutPk: scopedTablesWithoutPk(record),
+    dmsUnsupportedTypeTableCount:
+      scopedDmsUnsupportedTypeTableCount(record) ?? null,
     canBackUpToS3: rules.canBackUpToS3?.(record) ?? false,
     hybridLocked,
     ...(previous ? { previous } : {}),

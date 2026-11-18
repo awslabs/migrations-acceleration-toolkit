@@ -467,6 +467,25 @@ describe('mergeCsvFiles', () => {
     expect(merged.rows[0][pdbIdx]).toBe('2');
   });
 
+  it('maps the Table w/o PK List column onto the inventory field', async () => {
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_instance_level_data.csv',
+      `${INSTANCE_HEADERS}\n${INSTANCE_ROW}\n`,
+    );
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_database_level_data.csv',
+      `${DB_HEADERS},Table w/o PK List\n` +
+        `${makeDbRow('PDB1')},"CO.WL_LOG, HR.WL_LOG"\n`,
+    );
+
+    const outputPath = await mergeCsvFiles(tmpDir);
+    const merged = parseCsv(await fs.readFile(outputPath, 'utf-8'));
+
+    const listIdx = merged.headers.indexOf('tablesWithoutPkTables');
+    expect(listIdx).toBeGreaterThan(-1);
+    expect(merged.rows[0][listIdx]).toBe('CO.WL_LOG, HR.WL_LOG');
+  });
+
   it('handles missing features file gracefully', async () => {
     await writeFixture(
       'dbhost01_orcl_oracle_instance_level_data.csv',

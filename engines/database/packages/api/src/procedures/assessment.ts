@@ -58,6 +58,7 @@ import {
 } from '../assessment-workflows/types';
 import { TRPCError } from '@trpc/server';
 import { createTaskStateStore } from './task-state-store.js';
+import { scopedTablesWithoutPk } from './oracle-dms-scope.js';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
   createTaskStateStore<IAssessmentTaskState>('assessment');
@@ -637,8 +638,10 @@ export async function assessOracleRecord(
     isReadReplicaRequired: record.isReadReplicaRequired ?? false,
     readReplicaCount: record.readReplicaCount ?? 0,
     preferEnterpriseEdition: record.preferEnterpriseEdition ?? false,
-    allTableHavePK: record.tablesWithoutPk === 0,
-    tablesWithoutPK: record.tablesWithoutPk,
+    // In the migration schemas only, as the Hybrid lock counts them
+    // (oracle-execution-settings-rules.ts), so the two never disagree.
+    allTableHavePK: scopedTablesWithoutPk(record) === 0,
+    tablesWithoutPK: scopedTablesWithoutPk(record),
     minimalCutoverDowntimeRequired:
       record.minimalCutoverDowntimeRequired ?? false,
     preferGoldenGate: record.preferGoldenGate ?? false,
