@@ -269,77 +269,105 @@ export class MigrationsPage {
   }
 
   /**
-   * Clean up a test migration: cancel it (if still running) so it becomes
-   * terminal, then delete it. "Cancel migration" is only offered while running
-   * and requires a Justification; "Delete migration" is only offered once the
-   * migration is terminal. Best-effort — used in teardown for passing tests, so
-   * it tolerates a migration that is already terminal / already gone.
+   * One tRPC mutation over the page's session, in the plain batch protocol the
+   * suite already uses to read a migration (`AssessmentPage.deadReason`).
+   *
+   * The generous timeout matters for `migrations.delete`, which cancels and
+   * removes the migration server-side and is the slowest call the suite makes;
+   * Playwright's 30s default is not enough for it on a deployed instance.
+   */
+  private async trpcMutate(
+    proc: string,
+    input: Record<string, unknown>,
+  ): Promise<{
+    ok: boolean;
+    status: number;
+    data?: { success?: boolean };
+    /** The server's own message, so a refusal can be told from a fault. */
+    error?: string;
+  }> {
+    const response = await this.page.request.post(`/api/${proc}?batch=1`, {
+      headers: { 'content-type': 'application/json' },
+      data: { 0: input },
+      timeout: 90_000,
+    });
+    const body = (await response.json().catch(() => null)) as Array<{
+      result?: { data?: { success?: boolean } };
+      error?: { message?: string };
+    }> | null;
+    return {
+      ok: response.ok(),
+      status: response.status(),
+      data: body?.[0]?.result?.data,
+      error: body?.[0]?.error?.message,
+    };
+  }
+
+  /**
+   * Clean up a test migration: cancel it so it becomes terminal, then delete it.
+   *
+   * Done over tRPC rather than through the UI. The UI path drove
+   * "Cancel migration" → Justification → Confirm and then waited up to 90s for
+   * "Delete migration" to appear, which only renders once the migration is
+   * *terminal*. On the deployed instance, unwinding a running assessment takes
+   * longer than that, so the wait expired, the delete never happened, and every
+   * such teardown burned the full 90s — 2-4 times per run (~4.5 min of the
+   * 25-min job in run 44049123089) while the post-job sweep had to collect the
+   * leftovers anyway. Nothing was broken, just slow: migrations that "failed"
+   * this wait were already `terminated` by the time the sweep looked.
+   *
+   * The sweep (`scripts/cleanup-e2e-migrations.mjs`) does it over the API and
+   * removes everything in seconds, so this now uses the same two calls. It also
+   * drops a dependency on the details page rendering at all, which is the wrong
+   * thing for teardown to be sensitive to.
+   *
+   * Best-effort by contract: the caller (the `tracker` fixture) logs and
+   * continues, so a migration that is already gone or refuses to delete does not
+   * fail an otherwise-green test — and the post-job sweep remains the backstop.
    */
   async cancelAndDelete(migrationId: string): Promise<void> {
-    await this.gotoMigration(migrationId);
-    // The checks below use count(), which does not wait, so wait for whichever
-    // action this migration's state offers before probing for it.
-    await expect(
-      this.page
-        .getByRole('button', { name: /cancel migration|delete migration/i })
-        .first(),
-    ).toBeVisible({ timeout: 60_000 });
+    // Cancel first: `migrations.delete` refuses a migration that is still
+    // running. The outcome is deliberately ignored — a migration that is already
+    // terminal refuses the cancel, which is not a problem, and the delete below
+    // is what actually has to succeed.
+    //
+    // No wait between the two, and none is needed: `updateMigration` persists
+    // `status: 'cancelled'` BEFORE it unwinds the executions, specifically so
+    // nothing observes a non-terminal status afterwards
+    // (`packages/backend/src/procedures/migrations/migrations.ts`), and
+    // `deleteMigration` gates on exactly that entity status. So the migration is
+    // deletable the moment the cancel returns. What takes longer than 90s is the
+    // EXECUTION unwinding — which is what the old UI path was really waiting on,
+    // because the "Delete migration" button only appears once the details page
+    // re-renders from it. That distinction is the whole point of this change.
+    const cancel = (): Promise<unknown> =>
+      this.trpcMutate('migrations.update', {
+        migrationId,
+        status: 'cancelled',
+        statusReason: 'e2e cleanup',
+      });
 
-    // Cancel if the running-only "Cancel migration" button is present.
-    const cancelBtn = this.page.getByRole('button', {
-      name: 'Cancel migration',
-    });
-    if (await cancelBtn.count()) {
-      await cancelBtn.first().click();
-      // Cancel modal: Justification is mandatory.
-      const reason = this.page.getByRole('textbox').first();
-      await reason.fill('e2e cleanup');
-      await this.page.getByRole('button', { name: 'Confirm' }).first().click();
-      // Wait until the migration reaches a terminal state (Delete appears).
-      await expect(
-        this.page.getByRole('button', { name: 'Delete migration' }),
-      ).toBeVisible({ timeout: 90_000 });
+    await cancel().catch(() => undefined);
+
+    let deleted = await this.trpcMutate('migrations.delete', { migrationId });
+
+    // The status on the migration *entity* and on its execution instance can
+    // diverge, so rather than guess which governs, let the server say: if the
+    // delete is refused for still being live, cancel again and retry once.
+    if (!deleted.ok && deleted.status === 400) {
+      await cancel().catch(() => undefined);
+      deleted = await this.trpcMutate('migrations.delete', { migrationId });
     }
 
-    // Delete (only offered once terminal).
-    //
-    // The button renders for everyone but is `disabled` unless the signed-in
-    // user can call `migrations.delete`, which the policy table makes a GLOBAL
-    // action (`platform:migration.delete`, granted only by a system-scoped role
-    // such as Migration Manager) — owning the migration does not grant it. The
-    // deployed suite runs as a plain Cognito user with no admin permission *by
-    // design* (see global-setup's waitForEngineReady), so there it is never
-    // enabled; locally, where auth is bypassed, it is.
-    //
-    // Probing with `count()` alone therefore found a visible-but-disabled button
-    // and handed it to `click()`, which retried until the full 30s action
-    // timeout expired — on EVERY teardown, passing tests included, so no
-    // migration was ever deleted and each spec paid 30s for the privilege. Wait
-    // for it to actually become enabled, briefly, and otherwise leave the
-    // migration cancelled: it is terminal, which is the most this role can do.
-    const deleteBtn = this.page
-      .getByRole('button', { name: 'Delete migration' })
-      .first();
-    if (!(await deleteBtn.count())) return;
-
-    const deletable = await expect(deleteBtn)
-      .toBeEnabled({ timeout: 10_000 })
-      .then(() => true)
-      .catch(() => false);
-
-    if (!deletable) {
-      console.warn(
-        `[cleanup] "Delete migration" stayed disabled for ${migrationId} — ` +
-          `left cancelled (this role has no platform:migration.delete grant)`,
+    if (!deleted.ok || deleted.data?.success !== true) {
+      // Carry the server's message, not just the status. The caller logs this
+      // and moves on, so this string is the only account of what went wrong —
+      // and "403 you lack platform:migration.delete" and "500 the store blew
+      // up" want very different responses from whoever reads the log.
+      throw new Error(
+        `migrations.delete for ${migrationId} failed: HTTP ${deleted.status}` +
+          `${deleted.error ? ` — ${deleted.error.split('\n')[0].slice(0, 200)}` : ''}`,
       );
-      return;
     }
-
-    await deleteBtn.click();
-    await this.page.getByRole('button', { name: 'Confirm' }).first().click();
-    // Deletion navigates back to the migrations list.
-    await this.page
-      .waitForURL(/\/migrations\/?($|\?)/, { timeout: 60_000 })
-      .catch(() => {});
   }
 }
