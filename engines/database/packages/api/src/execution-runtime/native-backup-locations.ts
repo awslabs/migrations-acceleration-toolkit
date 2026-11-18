@@ -122,13 +122,19 @@ export function deviceType(plan: IServerBackupPlan): 'DISK' | 'URL' {
 }
 
 /** Also the name of the SQL Server credential for the bucket. */
-export function s3Endpoint({
+export function s3Endpoint(
+  plan: Pick<IServerBackupPlan, 'bucketName' | 'region'>,
+): string {
+  return `s3://${s3Host(plan)}`;
+}
+
+export function s3Host({
   bucketName,
   region,
 }: Pick<IServerBackupPlan, 'bucketName' | 'region'>): string {
   assertBucketName(bucketName);
   assertCommandRegion(region);
-  return `s3://${bucketName}.s3.${region}.amazonaws.com`;
+  return `${bucketName}.s3.${region}.amazonaws.com`;
 }
 
 /** SQL Server takes MAXTRANSFERSIZE only with COMPRESSION. */

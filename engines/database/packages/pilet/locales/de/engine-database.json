@@ -40,6 +40,10 @@
       "copyCommand": "Befehl kopieren",
       "copied": "Kopiert",
       "copyFailed": "Kopieren nicht möglich"
+    },
+    "guidanceCodeEdit": {
+      "edit": "Vor dem Ausführen bearbeiten: Tragen Sie Ihre eigenen Werte ein",
+      "editThese": "Vor dem Ausführen bearbeiten:"
     }
   },
   "stages": {

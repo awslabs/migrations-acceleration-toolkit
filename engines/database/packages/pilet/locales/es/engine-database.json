@@ -40,6 +40,10 @@
       "copyCommand": "Copiar comando",
       "copied": "Copiado",
       "copyFailed": "No se pudo copiar"
+    },
+    "guidanceCodeEdit": {
+      "edit": "Editar antes de ejecutar: introduzca sus propios valores",
+      "editThese": "Editar antes de ejecutar:"
     }
   },
   "stages": {

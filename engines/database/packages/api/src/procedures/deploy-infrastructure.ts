@@ -22,6 +22,7 @@ import { TRPCError } from '@trpc/server';
 import { createTaskStateStore } from './task-state-store.js';
 import { sqlServerDeployInfrastructureGuidance } from './sqlserver-execution-tasks.js';
 import { DUMP_UPLOAD_GRANTS } from './oracle-execution-tasks.js';
+import { END_OF_SECTIONS } from '../utils/markdown.js';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
   createTaskStateStore<IDeployInfrastructureTaskState>('deploy-infrastructure');
@@ -194,19 +195,12 @@ Ensure you have the following ready:
 
 Navigate to the downloaded IaC project directory and review the generated CDK stacks before deploying:
 
-\`\`\`bash
+\`\`\`bash edit
 cd <your-iac-project-directory>
 npm install
 \`\`\`
 
-The project contains the following stacks:
-
-| Stack | Purpose |
-|-------|---------|
-| \`<project>-network\` | VPC, subnets and the database's security group, with a NAT gateway where the migration tooling or an EC2 target needs one |
-| \`<project>-migration\` | What only the migration needs: MAT's execution role, the S3 bucket for Data Pump and the role the RDS instance reads it with, the Source DB secret, and MAT's network path to the database. Deployed before the target database stack, and deleted after the release |
-| \`<project>-rds\` / \`<project>-rds-custom\` / \`<project>-ec2\` | Target Oracle database instance and its admin secret |
-| \`<project>-migration-sync\` | Migration tooling that needs the target database (DMS replication instance, GoldenGate hub, or XTTS staging instance — depending on your migration method), where the migration has any. Deployed after the target database stack, and deleted after the release, before \`<project>-migration\` |
+The **Appendix** below lists the stacks the project contains.
 
 > **Important:** Review \`src/main.ts\` to confirm the AWS account and region are correct for your deployment.
 
@@ -216,7 +210,7 @@ The project contains the following stacks:
 
 If this is the first CDK deployment in this account/region, bootstrap the CDK toolkit:
 
-\`\`\`bash
+\`\`\`bash edit
 cdk bootstrap aws://<ACCOUNT_ID>/<REGION>
 \`\`\`
 
@@ -249,7 +243,7 @@ cdk deploy --all --require-approval broadening
 
 Or deploy individual stacks:
 
-\`\`\`bash
+\`\`\`bash edit
 # Deploy network first
 cdk deploy <project>-network
 
@@ -284,7 +278,7 @@ After deployment completes, verify the infrastructure:
 1. Open the [EC2 Console](https://console.aws.amazon.com/ec2/) and confirm the instance is **Running**
 2. Verify the instance is accessible via **AWS Systems Manager Session Manager** (no SSH key required)
 3. Connect to the instance and install Oracle Database software:
-   \`\`\`bash
+   \`\`\`bash edit
    aws ssm start-session --target <instance-id>
    \`\`\`
 4. Note the **private IP address** for use in the data migration step
@@ -313,17 +307,6 @@ For Amazon RDS for Oracle, use the \`rdsadmin\` package for administrative tasks
 
 ---
 
-## Licensing Reminder
-
-- **RDS License Included (SE2)**: No separate Oracle license required — licensing is included in the hourly instance cost
-- **RDS BYOL / RDS Custom / EC2**: You must apply your existing Oracle licenses. Under Oracle's cloud licensing policy for AWS:
-  - With multi-threading enabled: **2 vCPUs = 1 Oracle Processor license**
-  - Standard Edition 2: maximum **8 vCPUs** per instance
-  - The Oracle Processor Core Factor Table does **not** apply in cloud environments
-- Use **AWS License Manager** to track Oracle license usage
-
----
-
 ## Rollback
 
 If deployment fails or you need to tear down the infrastructure:
@@ -333,10 +316,30 @@ cdk destroy --all
 \`\`\`
 
 > **Note:** RDS instances are deployed with \`deletionProtection: true\` and \`removalPolicy: SNAPSHOT\`. You must manually disable deletion protection in the RDS console before \`cdk destroy\` can remove the database instance. Destroying the stacks also deletes the Data Pump bucket with every file in it.
-
----
-
+${END_OF_SECTIONS}
 When the target infrastructure is deployed and verified, click **Proceed** to continue to the Data Migration step.
+
+## Appendix
+
+### The stacks
+
+- \`<project>-network\`: The VPC, its subnets and the database's security group, with a NAT gateway where the migration tooling or an EC2 target needs one.
+- \`<project>-migration\`: What only the migration needs, deployed before the target database stack and deleted after the release:
+  - MAT's execution role;
+  - the S3 bucket for Data Pump, and the role the RDS instance reads it with;
+  - the Source DB secret;
+  - MAT's network path to the database.
+- \`<project>-rds\`, \`<project>-rds-custom\` or \`<project>-ec2\`: The target Oracle database instance and its admin secret.
+- \`<project>-migration-sync\`: Migration tooling that needs the target database, where the migration has any: the DMS replication instance, GoldenGate hub or XTTS staging instance, depending on your migration method. Deployed after the target database stack, and deleted after the release, before \`<project>-migration\`.
+
+### Licensing reminder
+
+- **RDS License Included (SE2)**: No separate Oracle license required — licensing is included in the hourly instance cost
+- **RDS BYOL / RDS Custom / EC2**: You must apply your existing Oracle licenses. Under Oracle's cloud licensing policy for AWS:
+  - With multi-threading enabled: **2 vCPUs = 1 Oracle Processor license**
+  - Standard Edition 2: maximum **8 vCPUs** per instance
+  - The Oracle Processor Core Factor Table does **not** apply in cloud environments
+- Use **AWS License Manager** to track Oracle license usage
 `;
 
 /**

@@ -17,9 +17,14 @@ import {
 import { buildSourceChecksSql } from '../execution-runtime/backup-preflight-tsql-templates.js';
 import { localLogBackupPeriod } from '../execution-runtime/backup-upload-commands.js';
 import { logBackupJobName } from '../execution-runtime/log-backup-tsql-templates.js';
-import { assertSafePlan } from '../execution-runtime/native-backup-locations.js';
+import {
+  assertSafePlan,
+  s3Host,
+} from '../execution-runtime/native-backup-locations.js';
 import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
+import type { IServerBackupPlan } from '../execution-runtime/native-backup-plan.js';
 import { isAwsDeployment } from '../dbc-calculator/config.js';
+import { matVpcCidr } from './target-vpc.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   assertSafeServer,
@@ -54,6 +59,7 @@ const AMAZON_ROOT_CA_URL =
 
 export function setUpServerSection(server: IWaveServer): string {
   const steps = [
+    networkPathsStep(server),
     ...(backsUpToS3(server.plan) ? [s3BackupKeyStep(server)] : []),
     setupScriptStep(server),
     ...(server.backedUpByMat ? [sourceSecretStep(server)] : []),
@@ -65,6 +71,44 @@ export function setUpServerSection(server: IWaveServer): string {
     otherLogBackupsStep(server),
   ];
   return serverSection(server, numbered(steps), backupDestination(server));
+}
+
+const STS_ENDPOINTS_DOC =
+  'https://docs.aws.amazon.com/sdkref/latest/guide/feature-sts-regionalized-endpoints.html';
+const PRIVATE_AWS_ACCESS_DOC =
+  'https://docs.aws.amazon.com/vpc/latest/privatelink/privatelink-access-aws-services.html';
+const VPC_CONNECTIVITY_DOC =
+  'https://docs.aws.amazon.com/whitepapers/latest/aws-vpc-connectivity-options/network-to-amazon-vpc-connectivity-options.html';
+const SQL_SERVER_FIREWALL_DOC =
+  'https://learn.microsoft.com/en-us/sql/sql-server/install/configure-the-windows-firewall-to-allow-sql-server-access';
+
+function networkPathsStep({
+  serverName,
+  plan,
+  backedUpByMat,
+}: IWaveServer): ICommandBlock[] {
+  const name = escapeMarkdown(serverName);
+  const sts = backsUpToS3(plan)
+    ? ''
+    : `, and [AWS STS](${STS_ENDPOINTS_DOC}) at \`sts.${plan.region}.amazonaws.com\`, through which its upload takes on its role`;
+  const mat = backedUpByMat
+    ? ` MAT logs in to it to back it up, so also let ${matPathToSource(plan)}. Never expose SQL Server to the internet.`
+    : '';
+  return [
+    {
+      intro: `**Open its network paths.** ${name} sends its backups to S3 over HTTPS, port 443: let it reach \`${s3Host(plan)}\`${sts}. Without internet access, it can reach AWS through [interface endpoints](${PRIVATE_AWS_ACCESS_DOC}) over a VPN or Direct Connect.${mat}`,
+    },
+  ];
+}
+
+function matPathToSource(plan: IServerBackupPlan): string {
+  const port =
+    !backsUpToS3(plan) && onWindows(plan)
+      ? `[its SQL Server port](${SQL_SERVER_FIREWALL_DOC})`
+      : 'its SQL Server port';
+  if (!isAwsDeployment()) return `this computer reach ${port}`;
+  const range = matVpcCidr();
+  return `MAT's VPC${range ? `, \`${range}\`,` : ''} reach ${port} through [a VPN or Direct Connect](${VPC_CONNECTIVITY_DOC}), or peering`;
 }
 
 const RUNNING_THE_SCRIPTS = `## Running the scripts
@@ -147,6 +191,10 @@ function setupScriptStep({
     {
       intro: `**Run this setup script on ${name}.** It creates ${creates}. It also ${recoveryModel}. Running it again is safe:`,
       language: 'sql',
+      placeholders: [
+        ...(backedUpByMat ? ['<password>'] : []),
+        ...(toS3 ? ['<access key id>', '<secret access key>'] : []),
+      ],
       build: backedUpByMat ? buildServerSetupSql : buildBackupDestinationSql,
     },
     ...(replacements.length > 0
@@ -189,6 +237,12 @@ function sourceSecretStep(server: IWaveServer): ICommandBlock[] {
     {
       intro: `**Give MAT its login.** Save this in a file named \`${SOURCE_LOGIN_FILE}\`, with these values for ${escapeMarkdown(serverName)}:`,
       language: 'json',
+      placeholders: [
+        '<source host>',
+        '<password>',
+        'port',
+        'trustServerCertificate',
+      ],
       build: () => SOURCE_LOGIN_JSON,
     },
     {

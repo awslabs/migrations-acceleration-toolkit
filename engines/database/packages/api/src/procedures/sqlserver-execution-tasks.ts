@@ -13,7 +13,7 @@ import {
   applicationsAccessItem,
   clientVpnCertificateItem,
   clientVpnCertificateRemoval,
-  deployedStacksTable,
+  deployedStacksSection,
   deployServerSection,
   matNetworkPathsSection,
   ROLLBACK_DEPLOYMENT_INTRO,
@@ -95,6 +95,7 @@ import {
   logRestoresStoppedNote,
   waveProgressStatus,
 } from './sqlserver-execution-status.js';
+import { END_OF_SECTIONS } from '../utils/markdown.js';
 
 const ON_SQLSERVER_ROUTE = { route: SQLSERVER_EXECUTION_ROUTE };
 
@@ -151,16 +152,19 @@ ${applicationsAccessItem()}${clientVpnCertificateItem(wave)}
 ## Deploy each server
 
 ${renderWaveSections(wave, deployServerSection, DEPLOY_FALLBACK)}
-${deployedStacksTable(wave)}
-
-${matNetworkPathsSection(wave)}
 ## Roll back the deployment
 
 ${ROLLBACK_DEPLOYMENT_INTRO}
 
 ${renderWaveSections(wave, rollbackDeploymentSection, ROLLBACK_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once every server is deployed. ${whatFollowsDeploy(wavePaths(wave))}
-`;
+
+## Appendix
+
+${deployedStacksSection(wave)}
+
+${matNetworkPathsSection(wave)}`;
 }
 
 /**
@@ -201,6 +205,7 @@ ${SET_UP_SHARED_SECTIONS}
 ## Set up each server
 
 ${renderWaveSections(wave, setUpServerSection, SET_UP_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once every server is set up. MAT then checks each RDS target, and each source it backs up; if anything is missing, you come back here with what to fix.
 `;
   },
@@ -270,6 +275,7 @@ ${renderWaveSections(wave, readyToCutOverLine, READY_FALLBACK)}
 ${await logRestoresStoppedNote(state)}${await logRestoreStatus(state)}
 ${preDowntimeIntro(wave.servers, { whileMatRestores: true })}
 ${renderWaveSections(wave, readyToCutOverSection, READY_SERVERS_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** right before you stop the applications: MAT stops restoring logs here, and restores every later log backup during the downtime. You then stop the applications.
 `;
   },
@@ -360,6 +366,7 @@ export const sqlServerManualFullBackup = makeUserTask(
   ) => `**Your step**, for the servers you back up yourself. The applications keep running.
 
 ${renderWaveSections(await loadWave(state, { userStep: SQLSERVER_STEPS.manualFullBackup }), manualFullBackupSection, MANUAL_FULL_BACKUP_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once every full backup has finished. MAT then restores them into RDS, once every file is in S3.
 `,
   {
@@ -377,6 +384,7 @@ export const sqlServerMigrateToCutover = makeUserTask(
 
 ${preDowntimeIntro(wave.servers, { whileMatRestores: false })}
 ${renderWaveSections(wave, otherStrategyToCutoverSection, OTHER_TO_CUTOVER_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once they are ready to cut over. You then stop the applications.
 `;
   },
@@ -406,6 +414,7 @@ export const sqlServerStopApplications = makeUserTask(
     return `**Your step**, for every server in the wave. The maintenance window starts here: from now until you switch the applications over, nothing should write to these databases.
 
 ${matBacksUp || youBackUp ? `${STOP_APPLICATIONS_INTRO}\n\n` : ''}${renderWaveSections(wave, stopApplicationsSection, STOP_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once nothing can write to the source databases. ${next.join(' ')}
 `;
   },
@@ -455,6 +464,7 @@ export const sqlServerManualFinalLogBackup = makeUserTask(
   ) => `**Your step**, for the servers you back up yourself, now that the applications have stopped.
 
 ${renderWaveSections(await loadWave(state, { userStep: SQLSERVER_STEPS.manualFinalLogBackup }), manualFinalLogBackupSection, MANUAL_FINAL_LOG_BACKUP_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once the final log backups are taken. MAT then restores each database up to its final log backup, once it reaches S3, and brings it online.
 `,
   {
@@ -473,6 +483,7 @@ export const sqlServerFinishMigration = makeUserTask(
   async (state) => `**Your step**, for the servers you migrate another way.
 
 ${renderWaveSections(await loadWave(state), otherStrategyFinishSection, OTHER_FINISH_FALLBACK)}
+${END_OF_SECTIONS}
 Click **Proceed** once every database is online. You then switch the applications.
 `,
   ON_SQLSERVER_ROUTE,
@@ -488,6 +499,7 @@ ${switchApplicationsIntro(wave.servers)}
 
 ${renderWaveSections(wave, switchApplicationsSection, SWITCH_FALLBACK)}
 ${rollbackSection(wavePaths(wave))}
+${END_OF_SECTIONS}
 Click **Proceed** once the applications are running against their new databases. You then clean up, once you no longer need to roll back to the source servers.
 `;
   },
@@ -508,7 +520,7 @@ ${leftUntilCleanUp(wave)}
       `## What stays in AWS
 
 ${whatStaysInAws(wave)}
-
+${END_OF_SECTIONS}
 Click **Proceed** when you are done. This completes the wave.
 `,
     );

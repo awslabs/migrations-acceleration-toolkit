@@ -37,21 +37,25 @@ Let those credentials use \`${plan.uploadRoleArn}\`, the role that can only add 
     {
       intro: `Then, in the same folder, run the command for what the \`Arn\` showed, with \`<role>\` or \`<name>\` replaced, in a terminal with credentials for the target account that are allowed \`iam:PutRolePolicy\` or \`iam:PutUserPolicy\`. For a role:`,
       language: 'bash',
+      placeholders: ['<role>'],
       build: () => uploadPolicyCommand(plan, 'role'),
     },
     {
       intro: 'For an IAM user:',
       language: 'bash',
+      placeholders: ['<name>'],
       build: () => uploadPolicyCommand(plan, 'user'),
     },
     {
       intro: `As that user, add this profile to \`${windows ? '%USERPROFILE%\\.aws\\config' : '~/.aws/config'}\`, creating the file if it is missing. \`credential_source\` is for the EC2 instance's role. For an IAM user, replace that line with \`source_profile = default\`, or with the profile its access key is in if you chose another:`,
       language: 'ini',
+      placeholders: ['credential_source'],
       build: () =>
         [
           `[profile ${plan.uploadProfile}]`,
           `role_arn = ${plan.uploadRoleArn}`,
           'credential_source = Ec2InstanceMetadata',
+          `region = ${plan.region}`,
         ].join('\n'),
     },
     ...(windows
@@ -76,6 +80,7 @@ function windowsUploadBlocks(
 
 Then, in a Command Prompt run as administrator, schedule it every ${minutes} minutes as that user, with \`<user>\` replaced by \`<domain>\\<name>\`, or \`.\\<name>\` for a local user. It asks for the user's password, which Task Scheduler needs to run the task while nobody is signed in. Task Scheduler skips a run while the last one is still going:`,
       language: 'bat',
+      placeholders: ['<user>'],
       build: () =>
         `schtasks /create /tn "${uploadTaskName(plan)}" /tr "\\"${script}\\"" /sc minute /mo ${minutes} /ru "<user>" /rp *`,
     },
@@ -181,11 +186,13 @@ export function uploadRemovalStep({
     {
       intro: `Remove the \`[profile ${plan.uploadProfile}]\` section from the AWS config of the user the upload ran as. Then remove the policy that let its credentials use the upload role, in a terminal with credentials for the target account that are allowed \`iam:DeleteRolePolicy\` or \`iam:DeleteUserPolicy\`, or delete the IAM user if you created it for the upload. For a role:`,
       language: 'bash',
+      placeholders: ['<role>'],
       build: () => uploadPolicyRemovalCommand(plan, 'role'),
     },
     {
       intro: 'For an IAM user:',
       language: 'bash',
+      placeholders: ['<name>'],
       build: () => uploadPolicyRemovalCommand(plan, 'user'),
     },
   ];

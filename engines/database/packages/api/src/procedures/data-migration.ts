@@ -14,6 +14,7 @@ import { TRPCError } from '@trpc/server';
 import { createTaskStateStore } from './task-state-store.js';
 import type { SourceEngine } from '../schema/source-engine.js';
 import { TaskTokenInputSchema } from '../schema/task.js';
+import { END_OF_SECTIONS } from '../utils/markdown.js';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
   createTaskStateStore<IDataMigrationTaskState>('data-migration');
@@ -147,7 +148,7 @@ Use this method for a straightforward offline migration with a planned maintenan
    SELECT current_scn FROM v$database;
    \`\`\`
 4. **Create a Data Pump export directory** (if not already present):
-   \`\`\`sql
+   \`\`\`sql edit
    CREATE OR REPLACE DIRECTORY DATA_PUMP_DIR AS '/u01/datapump';
    GRANT READ, WRITE ON DIRECTORY DATA_PUMP_DIR TO migration_user;
    \`\`\`
@@ -156,7 +157,7 @@ Use this method for a straightforward offline migration with a planned maintenan
 
 Export schema by schema for better manageability. Use parallel mode for performance:
 
-\`\`\`bash
+\`\`\`bash edit
 # Export a schema (repeat for each schema)
 expdp migration_user/password \\
   directory=DATA_PUMP_DIR \\
@@ -168,7 +169,7 @@ expdp migration_user/password \\
 \`\`\`
 
 > **Tip:** Export tables with LOBs separately for better performance:
-> \`\`\`bash
+> \`\`\`bash edit
 > expdp ... tables=SCHEMA1.LOB_TABLE1,SCHEMA1.LOB_TABLE2 dumpfile=lob_tables.dmp
 > \`\`\`
 
@@ -176,14 +177,14 @@ expdp migration_user/password \\
 
 **Via Amazon S3 (recommended):**
 
-\`\`\`bash
+\`\`\`bash edit
 # Upload dump files to the S3 bucket created when you deployed the infrastructure
 aws s3 cp export_schema1_01.dmp s3://<project>-landing-<account>/
 aws s3 cp export_schema1_02.dmp s3://<project>-landing-<account>/
 \`\`\`
 
 Then on the target RDS instance, use the RDS S3 integration to download:
-\`\`\`sql
+\`\`\`sql edit
 -- Grant S3 access to RDS instance (done via option group in RDS console)
 exec rdsadmin.rdsadmin_s3_tasks.download_from_s3(
   p_bucket_name => '<project>-landing-<account>',
@@ -193,7 +194,7 @@ exec rdsadmin.rdsadmin_s3_tasks.download_from_s3(
 \`\`\`
 
 **Via AWS Direct Connect / DBMS_FILE_TRANSFER:**
-\`\`\`sql
+\`\`\`sql edit
 -- Create database link to target RDS
 CREATE DATABASE LINK target_rds
   CONNECT TO admin IDENTIFIED BY "password"
@@ -207,7 +208,7 @@ exec DBMS_FILE_TRANSFER.PUT_FILE('DATA_PUMP_DIR', 'export_schema1_01.dmp', 'DATA
 
 Before importing, optimise the target for faster data load:
 
-\`\`\`sql
+\`\`\`sql edit
 -- Disable Multi-AZ during import (via RDS console — modify instance, disable Multi-AZ)
 -- Set backup retention to 0 temporarily (disables archive logging)
 exec rdsadmin.rdsadmin_util.set_configuration('archivelog retention hours', 0);
@@ -222,7 +223,7 @@ GRANT CONNECT, RESOURCE TO SCHEMA1;
 
 ### 5. Import Data to Target
 
-\`\`\`bash
+\`\`\`bash edit
 # Import schema (repeat for each schema)
 impdp admin/password@<rds-endpoint>/orcl \\
   directory=DATA_PUMP_DIR \\
@@ -235,7 +236,7 @@ impdp admin/password@<rds-endpoint>/orcl \\
 
 ### 6. Post-Import Steps
 
-\`\`\`sql
+\`\`\`sql edit
 -- Check for invalid objects
 SELECT owner, object_type, object_name, status
 FROM dba_objects
@@ -270,7 +271,7 @@ If Data Migration Settings showed a **Recommend reason** for this database, some
 
 List the tables without a primary key in the migrated schemas:
 
-\`\`\`sql
+\`\`\`sql edit
 SELECT t.owner, t.table_name
   FROM dba_tables t
  WHERE t.owner IN ('<SCHEMA1>', '<SCHEMA2>')
@@ -286,7 +287,7 @@ SELECT t.owner, t.table_name
 
 #### Self-managed Oracle source (EC2 / on-premises)
 
-\`\`\`sql
+\`\`\`sql edit
 -- Enable ARCHIVELOG mode (if not already enabled)
 -- Enable supplemental logging at database level
 ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
@@ -301,7 +302,7 @@ SELECT log_mode FROM v$database;
 
 Grant the DMS user the LogMiner privileges (the generated source endpoint uses LogMiner unless the Source is a CDB — see "Configure DMS Endpoints" below):
 
-\`\`\`sql
+\`\`\`sql edit
 GRANT CREATE SESSION TO dms_user;
 GRANT SELECT ANY TABLE TO dms_user;
 GRANT SELECT ANY TRANSACTION TO dms_user;
@@ -319,7 +320,7 @@ GRANT SELECT ON V_$TRANSACTION TO dms_user;
 
 If the Source is a CDB (the database being migrated is a PDB), the generated endpoint uses Binary Reader, which also needs:
 
-\`\`\`sql
+\`\`\`sql edit
 GRANT CREATE ANY DIRECTORY TO dms_user;
 GRANT EXECUTE ON DBMS_FILE_TRANSFER TO dms_user;
 GRANT EXECUTE ON DBMS_FILE_GROUP TO dms_user;
@@ -347,7 +348,7 @@ SELECT name, value FROM rdsadmin.rds_configuration
 
 System privileges the master user can grant directly:
 
-\`\`\`sql
+\`\`\`sql edit
 GRANT CREATE SESSION TO dms_user;
 GRANT SELECT ANY TABLE TO dms_user;
 GRANT SELECT ANY TRANSACTION TO dms_user;
@@ -356,7 +357,7 @@ GRANT LOGMINING TO dms_user;
 
 \`SYS\`-owned objects must go through \`grant_sys_object\` — a plain \`GRANT ... ON SYS.x\` fails with \`ORA-01031\` because the master user holds no grantable privilege on them:
 
-\`\`\`sql
+\`\`\`sql edit
 BEGIN
   FOR o IN (
     SELECT column_value AS obj FROM TABLE(sys.odcivarchar2list(
@@ -413,13 +414,13 @@ END;
 
 One grant does **not** go through \`grant_sys_object\`: \`rdsadmin.rdsadmin_util\` is an RDS-specific package owned by \`RDSADMIN\`, not by \`SYS\`, so the procedure cannot reach it. DMS calls it to read RDS-managed configuration such as archived-log retention:
 
-\`\`\`sql
+\`\`\`sql edit
 GRANT EXECUTE ON rdsadmin.rdsadmin_util TO dms_user;
 \`\`\`
 
 Confirm the one grant whose absence blocks the endpoint before moving on — otherwise the failure surfaces only later, at \`TestConnection\` when you configure the DMS endpoints:
 
-\`\`\`sql
+\`\`\`sql edit
 SELECT COUNT(*) FROM dba_tab_privs
  WHERE grantee = 'DMS_USER' AND owner = 'SYS'
    AND table_name = 'OBJ$' AND privilege = 'SELECT';   -- must be 1
@@ -510,7 +511,7 @@ XTTS transfers data files at the physical level, significantly reducing migratio
    \`\`\`
 4. **Schedule final cutover window** — stop applications, run final incremental backup
 5. **Import the tablespaces** into the target RDS instance using:
-   \`\`\`sql
+   \`\`\`sql edit
    exec rdsadmin.rdsadmin_transport_util.import_tablespace(
      p_tablespace_name => 'USERS',
      p_s3_bucket => '<bucket>',
@@ -546,9 +547,7 @@ Monitor the following during data migration:
 | Archive log space full | Increase retention or storage on source; reduce archive log retention after CDC starts |
 | Invalid objects after import | Run \`UTL_RECOMP.RECOMP_SERIAL()\`; check for missing SYS object dependencies |
 | Sequence out of sync | Manually advance sequences on target to exceed source values |
-
----
-
+${END_OF_SECTIONS}
 When data migration is complete and you have verified the data has transferred successfully, click **Proceed** to continue to the Test & validate step.
 `;
 

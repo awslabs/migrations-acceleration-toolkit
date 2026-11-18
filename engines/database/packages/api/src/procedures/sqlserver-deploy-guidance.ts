@@ -2,11 +2,13 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { codeFence } from '../schema/guidance-code-fence.js';
 import { isAwsDeployment } from '../dbc-calculator/config.js';
 import {
   assertSafeServer,
   clientVpnContext,
   connectsThroughClientVpn,
+  peersWithMat,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   targetStackName,
@@ -26,12 +28,27 @@ const AWS_VPN_CLIENT_DOWNLOAD =
   'https://aws.amazon.com/vpn/client-vpn-download/';
 
 export function deployServerSection(server: IWaveServer): string {
+  const laterSteps = connectsThroughClientVpn(server)
+    ? clientVpnSteps(server)
+    : vpcPeeringSteps(server);
   return deploymentSection(
     server,
-    connectsThroughClientVpn(server)
-      ? numbered([[deployStacksBlock(server)], ...clientVpnSteps(server)])
+    laterSteps.length > 0
+      ? numbered([[deployStacksBlock(server)], ...laterSteps])
       : [deployStacksBlock(server)],
   );
+}
+
+function vpcPeeringSteps(server: IWaveServer): ICommandBlock[][] {
+  if (!peersWithMat(server)) return [];
+  return [
+    [
+      {
+        intro:
+          "**Let MAT reach its database**, once the stacks are deployed. Peer MAT's VPC with the server's VPC, whose range is the server's target VPC range in **Data Migration Settings**, and add a route to the other's range on each side.",
+      },
+    ],
+  ];
 }
 
 function deployStacksBlock(server: IWaveServer): ICommandBlock {
@@ -49,6 +66,7 @@ function deployStacksBlock(server: IWaveServer): ICommandBlock {
   return {
     intro: `**Deploy its stacks**, from the server's project in the IaC folder.${adminPassword}${vpnRange}`,
     language: 'bash',
+    placeholders: ['<IaC folder>', ...(clientVpn ? ['<certificate ARN>'] : [])],
     build: () =>
       [
         `cd <IaC folder>/${plan.projectName}`,
@@ -70,6 +88,7 @@ function clientVpnSteps(server: IWaveServer): ICommandBlock[][] {
         intro:
           '**Create its VPN configuration file**, once the stacks are deployed, with your client certificate. Run this in bash or zsh:',
         language: 'bash',
+        placeholders: ['<path to>'],
         build: () =>
           [
             'cd <path to>/mat-vpn-certs',
@@ -80,26 +99,26 @@ function clientVpnSteps(server: IWaveServer): ICommandBlock[][] {
     ],
     [
       {
-        intro: `**Connect this computer to the server's VPC**, so MAT can reach its database. In the [AWS VPN Client](${AWS_VPN_CLIENT_DOWNLOAD}), choose **File**, then **Manage Profiles**, then **Add Profile**. Name the profile \`${projectName}\`, select \`mat-vpn-certs/${projectName}.ovpn\`, and choose **Add Profile**. Then choose the \`${projectName}\` profile and **Connect**.`,
+        intro: `**Connect this computer to the server's VPC**, so MAT can reach its database. In the [AWS VPN Client](${AWS_VPN_CLIENT_DOWNLOAD}), choose **File**, then **Manage Profiles**, then **Add Profile**. Name the profile \`${projectName}\`, select \`mat-vpn-certs/${projectName}.ovpn\`, and choose **Add Profile**. Then choose the \`${projectName}\` profile and **Connect**. Stay connected until you clean up: you reach RDS through it too. If the connection drops, for example while this computer sleeps, connect again: MAT catches up.`,
       },
     ],
   ];
 }
 
-const DEPLOYED_NETWORK_PATHS = `## MAT's network paths
+const DEPLOYED_NETWORK_PATHS = `### MAT's network paths
 
 For the servers migrated by native backup and restore:
 
-- **To RDS**: MAT restores the backups over the network, so it needs a route to each RDS endpoint on port 1433. Peer MAT's VPC with each server's VPC, whose range is the server's target VPC range in **Data Migration Settings**, and add a route to the other's range on each side. The database's security group admits MAT's VPC range.
-- **To the source**, for the servers MAT backs up: MAT backs it up over a private path to its SQL Server port, through a VPN, Direct Connect or peering. Never expose SQL Server to the internet.
+- **To RDS**: MAT restores the backups over the network, to each RDS endpoint on port 1433, through the peering from each server's **Let MAT reach its database** step above. The database's security group admits MAT's VPC range.
+- **To the source**, for the servers MAT backs up: over the path to its SQL Server port that each server's first step on **Set up the servers** opens.
 `;
 
-const LAPTOP_NETWORK_PATHS = `## MAT's network paths
+const LAPTOP_NETWORK_PATHS = `### MAT's network paths
 
 MAT runs on this computer, so for the servers migrated by native backup and restore it connects from here:
 
-- **To RDS**: through each server's VPN, from its step 3 above. Stay connected until you clean up: you reach RDS through it too. If a connection drops, for example while this computer sleeps, connect again: MAT catches up.
-- **To the source**, for the servers MAT backs up: over this computer's own connection to it. Never expose SQL Server to the internet.
+- **To RDS**: through each server's VPN, from its **Connect this computer to the server's VPC** step above.
+- **To the source**, for the servers MAT backs up: from this computer, over the path that each server's first step on **Set up the servers** opens.
 `;
 
 /** How MAT reaches the databases it restores, for a wave that has any. */
@@ -114,9 +133,7 @@ export function clientVpnCertificateItem({ servers = [] }: IWave): string {
   if (regions.length === 0) return '';
   return `- **A certificate for the VPN into each server's VPC.** MAT runs on this computer and reaches each database it restores through this VPN. The certificate is created once per account and region. With OpenSSL and credentials for the target account, run this in bash or zsh:
 
-\`\`\`bash
-${clientVpnCertificateCommands(regions)}
-\`\`\`
+${codeFence('bash', clientVpnCertificateCommands(regions))}
 
   \`aws acm import-certificate\` prints the certificate's ARN in its region, which the deploy command below uses as \`<certificate ARN>\` for the servers there. Each server's VPN costs from about $0.10 an hour until **Clean up** deletes it, plus $0.05 an hour while a computer is connected.
 `;
@@ -130,15 +147,17 @@ export function clientVpnCertificateRemoval({ servers = [] }: IWave): string {
 
 Once no wave in this account and region has a VPN left, delete the VPN's certificate and the \`mat-vpn-certs\` folder, which holds its private keys:
 
-\`\`\`bash
-${[
-  ...regions.map(
-    (region) =>
-      `aws acm delete-certificate --region ${region} --certificate-arn <certificate ARN>`,
-  ),
-  'rm -r <path to>/mat-vpn-certs',
-].join('\n')}
-\`\`\`
+${codeFence(
+  'bash',
+  [
+    ...regions.map(
+      (region) =>
+        `aws acm delete-certificate --region ${region} --certificate-arn <certificate ARN>`,
+    ),
+    'rm -r <path to>/mat-vpn-certs',
+  ].join('\n'),
+  ['<certificate ARN>', '<path to>'],
+)}
 `;
 }
 
@@ -175,39 +194,40 @@ const APPLICATIONS_INGRESS_RULE = [
 export function applicationsAccessItem(): string {
   return `- **The applications' way in.** Each database sits in isolated subnets of its own VPC, which admit connections only from inside it${isAwsDeployment() ? " and from MAT's VPC" : ''}. For applications outside it, add this rule to each server's \`src/stacks/network-stack.ts\` before you deploy, after the other \`addIngressRule\` calls, with \`<applications range>\` replaced by the range they connect from:
 
-\`\`\`ts
-${APPLICATIONS_INGRESS_RULE}
-\`\`\`
+${codeFence('ts', APPLICATIONS_INGRESS_RULE, ['<applications range>'])}
 
   Once a server's stacks are deployed, give the applications' network a route into its VPC, through VPC peering or a Transit Gateway. If another team runs that network, ask them now.
 `;
 }
 
 /** What each of a project's stacks holds, for the platforms the wave deploys. */
-export function deployedStacksTable(wave: IWave): string {
+export function deployedStacksSection(wave: IWave): string {
   const platforms = wavePlatforms(wave);
   const anySyncStack = wave.servers?.some(withSyncStack) ?? false;
   const matPath = isAwsDeployment()
     ? "the rule that admits MAT's VPC to the database"
     : 'the VPN into the VPC, for a server MAT restores';
   return [
-    '## The stacks',
+    '### The stacks',
     '',
     platforms.length > 1
       ? `Each project creates these stacks, its database's ${platforms.map((platform) => `\`-${TARGET_DATABASES[platform].stackSuffix}\``).join(' or ')} by its target:`
       : 'Each project creates these stacks:',
     '',
-    '| Stack | What it holds |',
-    '|---|---|',
-    '| `<project>-network` | The VPC. The database sits in isolated subnets that nothing outside the VPC can reach. |',
-    `| \`<project>-migration\` | What only the migration needs, which **Clean up** deletes: \`mat-migration-executor-<project>\`, the role MAT assumes to back up and restore, which trusts MAT's account with this migration's external ID (leave it unchanged); the landing bucket, the KMS key it is encrypted with, and the role RDS reads it with; for a server that uploads its backups from disk, the role they are uploaded with, and for one that backs up straight to S3, the user whose access key SQL Server backs up with; the secret for MAT's source login; and ${matPath}. |`,
+    '- `<project>-network`: The VPC. The database sits in isolated subnets that nothing outside the VPC can reach.',
+    '- `<project>-migration`: What only the migration needs, which **Clean up** deletes:',
+    "  - `mat-migration-executor-<project>`, the role MAT assumes to back up and restore, which trusts MAT's account with this migration's external ID (leave it unchanged);",
+    '  - the landing bucket, the KMS key it is encrypted with, and the role RDS reads it with;',
+    '  - for a server that uploads its backups from disk, the role they are uploaded with, and for one that backs up straight to S3, the user whose access key SQL Server backs up with;',
+    "  - the secret for MAT's source login;",
+    `  - ${matPath}.`,
     ...platforms.map((platform) => {
       const { stackSuffix, stackContents } = TARGET_DATABASES[platform];
-      return `| \`<project>-${stackSuffix}\` | ${stackContents} |`;
+      return `- \`<project>-${stackSuffix}\`: ${stackContents}`;
     }),
     ...(anySyncStack
       ? [
-          `| \`<project>-migration-sync\` | For a server migrated with DMS, deployed after the database: ${SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`. |`,
+          `- \`<project>-migration-sync\`: For a server migrated with DMS, deployed after the database: ${SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`.`,
         ]
       : []),
   ].join('\n');
@@ -230,6 +250,12 @@ export function rollbackDeploymentSection(server: IWaveServer): string {
   return deploymentSection(server, [
     {
       language: 'bash',
+      placeholders: [
+        '<IaC folder>',
+        ...(deletionProtectionOff.length > 0
+          ? ['<DB instance identifier>']
+          : []),
+      ],
       build: () =>
         [iacFolder, ...deletionProtectionOff, 'npx cdk destroy --all'].join(
           '\n',

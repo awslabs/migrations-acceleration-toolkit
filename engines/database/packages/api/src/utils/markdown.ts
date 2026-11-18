@@ -31,3 +31,6 @@ export function listItem(text: string): string {
     '\n',
   );
 }
+
+/** A rule that ends the guidance page's foldable sections, so what follows stays in view. */
+export const END_OF_SECTIONS = '\n\n---\n\n';

@@ -40,6 +40,10 @@
       "copyCommand": "명령 복사",
       "copied": "복사됨",
       "copyFailed": "복사할 수 없습니다"
+    },
+    "guidanceCodeEdit": {
+      "edit": "실행하기 전에 편집: 사용자의 값을 입력하세요",
+      "editThese": "실행하기 전에 편집:"
     }
   },
   "stages": {

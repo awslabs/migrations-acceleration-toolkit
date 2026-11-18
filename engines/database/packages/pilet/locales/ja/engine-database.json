@@ -40,6 +40,10 @@
       "copyCommand": "コマンドをコピー",
       "copied": "コピーしました",
       "copyFailed": "コピーできませんでした"
+    },
+    "guidanceCodeEdit": {
+      "edit": "実行前に編集: ご自身の値を入力してください",
+      "editThese": "実行前に編集:"
     }
   },
   "stages": {
