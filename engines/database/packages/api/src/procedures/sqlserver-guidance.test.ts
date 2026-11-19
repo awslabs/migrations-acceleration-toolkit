@@ -272,7 +272,7 @@ describe('SQL Server pages', () => {
       )[1];
       expect(rollback, entityIds[0]).toMatch(/^\d+\. Disable the jobs/m);
       expect(rollback, entityIds[0]).toMatch(
-        /^\d+\. Enable again, on each source server, .*jobs you disabled on \*\*Stop the applications\*\*/m,
+        /^\d+\. Enable again, on each source server, only the .*jobs you disabled on \*\*Stop the applications\*\*/m,
       );
     }
   });

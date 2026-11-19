@@ -139,6 +139,24 @@ describe('log backups', () => {
     expect(() => logBackupJobName("x`'; DROP")).toThrow('"x`\'; DROP"');
   });
 
+  // Without it, the login sees only its own session, so the checks after it
+  // would find nothing.
+  it("refuses a final log backup, MAT's or yours, by a login that cannot see the other sessions, before it checks for them", () => {
+    for (const sql of [
+      buildFinalLogBackupSql(plan, 'Sales'),
+      buildManualFinalLogBackupSql(plan),
+    ]) {
+      const permission = sql.indexOf(
+        "IF ISNULL(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) = 0",
+      );
+      const firstCheck = sql.indexOf('DECLARE @openWriters');
+
+      expect(permission).toBeGreaterThanOrEqual(0);
+      expect(firstCheck).toBeGreaterThan(permission);
+      expect(sql.slice(permission, firstCheck)).toContain('THROW 50000');
+    }
+  });
+
   it('checks only a database it is given by name, never SQL in its place', () => {
     const sql = '1) OR (1 = 1' as never;
 

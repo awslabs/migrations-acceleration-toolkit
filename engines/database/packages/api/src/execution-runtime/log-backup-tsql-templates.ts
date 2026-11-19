@@ -180,7 +180,7 @@ function databaseLogBackupSql(
     // MAT deletes the job before the final log backups. A run of it already
     // waiting for its turn would otherwise back up after the final one.
     final
-      ? `${openWriteRefusalSql(databaseName)} ${memoryOptimizedRefusalSql(databaseName)} ${backup}`
+      ? `${viewServerStateRefusalSql(databaseName)} ${openWriteRefusalSql(databaseName)} ${memoryOptimizedRefusalSql(databaseName)} ${backup}`
       : `IF EXISTS (SELECT 1 FROM msdb.dbo.sysjobs_view WHERE name = ${safeSqlString(logBackupJobName(plan.projectName))}) BEGIN ${backup} END ELSE PRINT ${safeSqlString(`Skipped ${databaseName}: MAT is taking its final log backup.`)};`,
     releaseTurn,
   ].join(' ');
@@ -266,6 +266,23 @@ export function memoryOptimizedRefusal(
   return jobRemoved
     ? `${refused} The log backup job is already removed, so no log backups of it run until then: close those sessions, or make it read-only, then take the final log backup again promptly.`
     : `${refused} Close those sessions, or make it read-only, then retry this step. MAT keeps its log backup job until then.`;
+}
+
+/**
+ * Why a database's final log backup is refused when the login taking it lacks
+ * VIEW SERVER STATE: it then sees only its own session, so the checks for
+ * other sessions and their open transactions would find nothing.
+ */
+export function viewServerStateRefusal(database: string): string {
+  return `The login taking the final log backup of ${database} does not have VIEW SERVER STATE, so it sees no other session, and the checks for one still connected or writing to ${database} would pass whatever is there. The log backup job is already removed, so no log backups of it run until its final log backup is taken: grant the login VIEW SERVER STATE, as the setup script does for MAT's, then take the final log backup again promptly.`;
+}
+
+function viewServerStateRefusalSql(databaseName: string): string {
+  return [
+    "IF ISNULL(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) = 0",
+    `BEGIN ${releaseTurnSql(databaseName)}`,
+    `THROW 50000, ${safeSqlString(viewServerStateRefusal(databaseName))}, 1; END`,
+  ].join(' ');
 }
 
 /** The two parts of `refusal` around the text that SQL fills in. */

@@ -50,8 +50,11 @@ export function readyToCutOverLine({ serverName, plan }: IWaveServer): string {
 const ENABLE_JOBS_STEP = 'Enable the SQL Server Agent jobs';
 
 /** Where Management Studio enables or disables each job. */
-function jobsInObjectExplorer(action: 'Enable' | 'Disable'): string {
-  return `in **Object Explorer** open **SQL Server Agent**, then **Jobs**, right-click each and choose **${action}**`;
+function jobsInObjectExplorer(
+  action: 'Enable' | 'Disable',
+  which = 'each',
+): string {
+  return `in **Object Explorer** open **SQL Server Agent**, then **Jobs**, right-click ${which} and choose **${action}**`;
 }
 
 /** A job left to run on the source writes after the cutover, and its copy in AWS runs too once enabled. */
@@ -220,7 +223,7 @@ export function rollbackSection(paths: IWavePaths): string {
           `Turn back on the log backups you turned off on **${SET_UP_STEP}**.`,
         ]
       : []),
-    `Enable again, on each source server, the SQL Server Agent jobs you disabled on **${STOP_STEP}**: ${jobsInObjectExplorer('Enable')}.`,
+    `Enable again, on each source server, only the SQL Server Agent jobs you disabled on **${STOP_STEP}**, and leave off any that were already off before then: ${jobsInObjectExplorer('Enable', 'each of those jobs')}.`,
   ];
   return [
     '## To roll back',
