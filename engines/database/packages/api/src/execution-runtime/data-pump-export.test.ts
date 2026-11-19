@@ -12,7 +12,8 @@ let record: IInventoryRecord;
 function useRecord(value: IInventoryRecord): void {
   record = value;
 }
-vi.mock('./resolve-record.js', () => ({
+vi.mock('./resolve-record.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./resolve-record.js')>()),
   // Real implementation — Export's SCHEMA_EXPR must come from the record's
   // migrationSchemas, not from dbIdentifier.
   resolveMigrationSchemas: (record: { migrationSchemas?: string[] }) => {
