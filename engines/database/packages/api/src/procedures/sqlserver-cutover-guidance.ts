@@ -95,7 +95,7 @@ export function stopApplicationsSection(server: IWaveServer): string {
         disableSourceJobsStep(server),
         [
           {
-            intro: `**Close what could still write to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}**: this query, on ${name}, lists every other session connected to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}. Close the applications and jobs among them. A session that only reads, such as a monitoring tool, can stay, unless the database has memory-optimized tables.`,
+            intro: `**Close what could still write to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}**: this query, on ${name}, lists every other session connected to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}. Close the applications and jobs among them. A session that only reads, such as a monitoring tool, can stay, unless the database has memory-optimized tables. For such a database, also stop any job or script connected to \`master\` or \`tempdb\` that writes to it by its full name, \`<database>.dbo.<table>\`: this query does not list it.`,
             language: 'sql',
             build: buildOtherSessionsSql,
           },
