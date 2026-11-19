@@ -220,6 +220,7 @@ export function rollbackSection(paths: IWavePaths): string {
           `Turn back on the log backups you turned off on **${SET_UP_STEP}**.`,
         ]
       : []),
+    `Enable again, on each source server, the SQL Server Agent jobs you disabled on **${STOP_STEP}**: ${jobsInObjectExplorer('Enable')}.`,
   ];
   return [
     '## To roll back',

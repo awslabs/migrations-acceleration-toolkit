@@ -265,12 +265,15 @@ describe('SQL Server pages', () => {
     }
   });
 
-  it('turns the jobs enabled on Switch the applications to RDS off again on a rollback, on every path', async () => {
+  it('on a rollback, turns the jobs in AWS off again and those disabled on the source back on, on every path', async () => {
     for (const entityIds of [['sql_2'], ['sql4'], ['sql5']]) {
       const rollback = (await pageMarkdown('Switch', entityIds)).split(
         '## To roll back',
       )[1];
       expect(rollback, entityIds[0]).toMatch(/^\d+\. Disable the jobs/m);
+      expect(rollback, entityIds[0]).toMatch(
+        /^\d+\. Enable again, on each source server, .*jobs you disabled on \*\*Stop the applications\*\*/m,
+      );
     }
   });
 

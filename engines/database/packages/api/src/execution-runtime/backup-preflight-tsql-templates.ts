@@ -155,7 +155,7 @@ function databaseDetailsSql(databaseNames: string[]): string[] {
     ...databaseNames.map((databaseName) =>
       catchingSql(
         `INSERT INTO @details EXEC (${safeSqlString(
-          `USE ${databaseIdentifier(databaseName)}; SELECT DB_NAME(), SUM(CASE WHEN type = 0 THEN CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) ELSE 0 END) * 8192, (SELECT COUNT(*) FROM sys.filegroups WHERE type = 'FD'), ${memoryOptimizedFilegroupsSql()}, SUM(CASE WHEN file_guid IS NULL THEN 1 ELSE 0 END) FROM sys.database_files;`,
+          `USE ${databaseIdentifier(databaseName)}; SELECT DB_NAME(), SUM(CASE WHEN type = 0 THEN CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) ELSE 0 END) * 8192, (SELECT COUNT(*) FROM sys.filegroups WHERE type = 'FD'), ${memoryOptimizedFilegroupsSql('current database')}, SUM(CASE WHEN file_guid IS NULL THEN 1 ELSE 0 END) FROM sys.database_files;`,
         )});`,
       ),
     ),

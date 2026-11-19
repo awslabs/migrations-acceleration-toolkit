@@ -169,45 +169,84 @@ function databaseLogBackupSql(
   // database take turns: otherwise the later one would be named with the LSN
   // the earlier one starts at.
   const firstLsn = lastLogBackupLsnSql(databaseName);
-  const turn = safeSqlString(`MAT log backups of ${databaseName}`);
-  const releaseTurn = `EXEC master.sys.sp_releaseapplock @Resource = ${turn}, @LockOwner = 'Session';`;
+  const releaseTurn = releaseTurnSql(databaseName);
   const backup = [
     `DECLARE @file nvarchar(4000) = ${safeSqlString(filePrefix)} + ${UTC_TIMESTAMP_SQL} + N'_' + CONVERT(nvarchar(25), ${firstLsn}) + N'${final ? FINAL_LOG_BACKUP_SUFFIX : ''}.trn';`,
     `BACKUP LOG ${databaseIdentifier(databaseName)} TO ${deviceType(plan)} = @file WITH ${options.join(', ')};`,
   ].join(' ');
   return [
-    `DECLARE @turn int; EXEC @turn = master.sys.sp_getapplock @Resource = ${turn}, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = -1;`,
+    `DECLARE @turn int; EXEC @turn = master.sys.sp_getapplock @Resource = ${turnResource(databaseName)}, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = -1;`,
     `IF @turn < 0 THROW 50000, ${safeSqlString(`MAT could not wait for its other log backup of ${databaseName} to finish.`)}, 1;`,
     // MAT deletes the job before the final log backups. A run of it already
     // waiting for its turn would otherwise back up after the final one.
     final
-      ? `${openWriteRefusalSql(databaseName, releaseTurn)} ${memoryOptimizedRefusalSql(databaseName, releaseTurn)} ${backup}`
+      ? `${openWriteRefusalSql(databaseName)} ${memoryOptimizedRefusalSql(databaseName)} ${backup}`
       : `IF EXISTS (SELECT 1 FROM msdb.dbo.sysjobs_view WHERE name = ${safeSqlString(logBackupJobName(plan.projectName))}) BEGIN ${backup} END ELSE PRINT ${safeSqlString(`Skipped ${databaseName}: MAT is taking its final log backup.`)};`,
     releaseTurn,
   ].join(' ');
 }
 
+/** The application lock that has MAT's log backups of a database take turns. */
+function turnResource(databaseName: string): string {
+  return safeSqlString(`MAT log backups of ${databaseName}`);
+}
+
+function releaseTurnSql(databaseName: string): string {
+  return `EXEC master.sys.sp_releaseapplock @Resource = ${turnResource(databaseName)}, @LockOwner = 'Session';`;
+}
+
 /**
- * The other sessions with a transaction open that wrote to the database whose
- * id `databaseIdSql` gives, as `53, 61`; NULL when there are none. Needs VIEW
- * SERVER STATE.
+ * The database a check reads: one by its name, or, in the pre-flight's query
+ * over sys.databases `d`, each database it joins.
  */
-export function openWritersSql(databaseIdSql: string): string {
+export type CheckedDatabase =
+  | { readonly databaseName: string }
+  | 'd.database_id';
+
+function databaseIdSql(database: CheckedDatabase): string {
+  if (database === 'd.database_id') return database;
+  if (typeof database?.databaseName !== 'string') {
+    throw new Error(
+      `MAT checks only a database it names, or the pre-flight's d.database_id, not ${JSON.stringify(database)}.`,
+    );
+  }
+  return `DB_ID(${databaseNameLiteral(database.databaseName)})`;
+}
+
+/**
+ * The other sessions with a transaction open that wrote to the database, as
+ * `53, 61`; NULL when there are none. Needs VIEW SERVER STATE.
+ */
+export function openWritersSql(database: CheckedDatabase): string {
   return [
     `STUFF((SELECT N', ' + CONVERT(nvarchar(10), st.session_id)`,
     'FROM sys.dm_tran_database_transactions dt JOIN sys.dm_tran_session_transactions st ON st.transaction_id = dt.transaction_id',
-    `WHERE dt.database_id = ${databaseIdSql} AND dt.database_transaction_type = 1 AND dt.database_transaction_log_record_count > 0 AND st.session_id <> @@SPID`,
+    `WHERE dt.database_id = ${databaseIdSql(database)} AND dt.database_transaction_type = 1 AND dt.database_transaction_log_record_count > 0 AND st.session_id <> @@SPID`,
     "FOR XML PATH('')), 1, 2, N'')",
   ].join(' ');
 }
 
-/** The other user sessions connected to the database whose id `databaseIdSql` gives. */
-export function otherSessionsSql(databaseIdSql: string): string {
-  return `(SELECT COUNT(*) FROM sys.dm_exec_sessions s WHERE s.database_id = ${databaseIdSql} AND s.is_user_process = 1 AND s.session_id <> @@SPID)`;
+/** The other user sessions connected to the database. */
+export function otherSessionsSql(database: CheckedDatabase): string {
+  return `(SELECT COUNT(*) FROM sys.dm_exec_sessions s WHERE s.database_id = ${databaseIdSql(database)} AND s.is_user_process = 1 AND s.session_id <> @@SPID)`;
 }
 
-/** The memory-optimized filegroups in `catalog`, such as `[Sales].`, or in the current database's. */
-export function memoryOptimizedFilegroupsSql(catalog = ''): string {
+/** The memory-optimized filegroups of the database named, or of the one the batch runs in. */
+export function memoryOptimizedFilegroupsSql(
+  database: { readonly databaseName: string } | 'current database',
+): string {
+  if (
+    database !== 'current database' &&
+    typeof database?.databaseName !== 'string'
+  ) {
+    throw new Error(
+      `MAT reads the filegroups only of a database it names, or of the current one, not ${JSON.stringify(database)}.`,
+    );
+  }
+  const catalog =
+    database === 'current database'
+      ? ''
+      : `${databaseIdentifier(database.databaseName)}.`;
   return `(SELECT COUNT(*) FROM ${catalog}sys.filegroups WHERE type = 'FX')`;
 }
 
@@ -232,20 +271,20 @@ export function memoryOptimizedRefusal(
 /** The two parts of `refusal` around the text that SQL fills in. */
 function aroundSqlValue(refusal: (value: string) => string): [string, string] {
   const slot = '\u0000';
-  const [before, after] = refusal(slot).split(slot);
-  return [before, after];
+  const parts = refusal(slot).split(slot);
+  if (parts.length !== 2) {
+    throw new Error('A refusal must take the value SQL fills in exactly once.');
+  }
+  return [parts[0], parts[1]];
 }
 
-function memoryOptimizedRefusalSql(
-  databaseName: string,
-  releaseTurn: string,
-): string {
+function memoryOptimizedRefusalSql(databaseName: string): string {
   const [before, after] = aroundSqlValue((otherSessions) =>
     memoryOptimizedRefusal(otherSessions, databaseName, { jobRemoved: true }),
   );
   return [
-    `DECLARE @connected int = ${otherSessionsSql(`DB_ID(${databaseNameLiteral(databaseName)})`)};`,
-    `IF @connected > 0 AND ${memoryOptimizedFilegroupsSql(`${databaseIdentifier(databaseName)}.`)} > 0 BEGIN ${releaseTurn}`,
+    `DECLARE @connected int = ${otherSessionsSql({ databaseName })};`,
+    `IF @connected > 0 AND ${memoryOptimizedFilegroupsSql({ databaseName })} > 0 BEGIN ${releaseTurnSql(databaseName)}`,
     `DECLARE @connectedRefusal nvarchar(2048) = ${safeSqlString(before)} + CONVERT(nvarchar(10), @connected) + ${safeSqlString(after)};`,
     'THROW 50000, @connectedRefusal, 1; END',
   ].join(' ');
@@ -273,16 +312,13 @@ export function openWriteRefusal(
  * write can come before the backup started, where the check for writes after
  * it does not look.
  */
-function openWriteRefusalSql(
-  databaseName: string,
-  releaseTurn: string,
-): string {
+function openWriteRefusalSql(databaseName: string): string {
   const [beforeSessions, afterSessions] = aroundSqlValue((sessions) =>
     openWriteRefusal(sessions, databaseName, { jobRemoved: true }),
   );
   return [
-    `DECLARE @openWriters nvarchar(2048) = ${openWritersSql(`DB_ID(${databaseNameLiteral(databaseName)})`)};`,
-    `IF @openWriters IS NOT NULL BEGIN ${releaseTurn}`,
+    `DECLARE @openWriters nvarchar(2048) = ${openWritersSql({ databaseName })};`,
+    `IF @openWriters IS NOT NULL BEGIN ${releaseTurnSql(databaseName)}`,
     `DECLARE @refusal nvarchar(2048) = ${safeSqlString(beforeSessions)} + @openWriters + ${safeSqlString(afterSessions)};`,
     'THROW 50000, @refusal, 1; END',
   ].join(' ');

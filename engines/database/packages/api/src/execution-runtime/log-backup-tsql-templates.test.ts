@@ -10,6 +10,9 @@ import {
   buildRemoveLogBackupJobSql,
   buildWriteAfterFinalLogSql,
   logBackupJobName,
+  memoryOptimizedFilegroupsSql,
+  openWritersSql,
+  otherSessionsSql,
 } from './log-backup-tsql-templates.js';
 import { FINAL_LOG_BACKUP_SUFFIX } from './native-backup-layout.js';
 import type { IServerBackupPlan } from './native-backup-plan.js';
@@ -91,11 +94,17 @@ describe('log backups', () => {
 
   // Neither write check sees a write to a memory-optimized table.
   it("refuses your final log backup of a database with memory-optimized tables while other sessions are connected, as it refuses MAT's", () => {
+    // From the count of other sessions to the refusal it throws, string
+    // literals and all.
     const connectedRefusal = (sql: string) =>
-      /DECLARE @connectedRefusal [^;]*;/.exec(sql)?.[0];
+      /DECLARE @connected int = (?:[^']|'(?:[^']|'')*')*?THROW 50000, @connectedRefusal, 1; END/.exec(
+        sql,
+      )?.[0];
     const mats = connectedRefusal(buildFinalLogBackupSql(plan, 'Sales'));
 
-    expect(mats).toBeDefined();
+    expect(mats).toMatch(
+      /IF @connected > 0 AND \(SELECT COUNT\(\*\) FROM \[Sales\]\.sys\.filegroups WHERE type = 'FX'\) > 0 BEGIN/,
+    );
     expect(connectedRefusal(buildManualFinalLogBackupSql(plan))).toBe(mats);
   });
 
@@ -128,6 +137,15 @@ describe('log backups', () => {
 
   it('refuses a job name that would break out of the text or the SQL it goes into', () => {
     expect(() => logBackupJobName("x`'; DROP")).toThrow('"x`\'; DROP"');
+  });
+
+  it('checks only a database it is given by name, never SQL in its place', () => {
+    const sql = '1) OR (1 = 1' as never;
+
+    expect(() => openWritersSql(sql)).toThrow();
+    expect(() => otherSessionsSql(sql)).toThrow();
+    expect(() => memoryOptimizedFilegroupsSql(sql)).toThrow();
+    expect(() => otherSessionsSql({ databaseName: "Sales'; DROP" })).toThrow();
   });
 
   it('reports a write from the start of the final log backup on, which it may not hold', () => {

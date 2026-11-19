@@ -287,6 +287,7 @@ describe('runFinalLogBackup', () => {
           memoryOptimized: true,
           sessionsAfterPreflight: 1,
         },
+        Hr: { readOnly: true },
       },
     });
 
@@ -301,7 +302,11 @@ describe('runFinalLogBackup', () => {
     const server = await sql1();
     const source = server.source({
       databases: {
-        Sales: { readOnly: false, openWriteSessionsAfterPreflight: [53] },
+        Sales: {
+          readOnly: false,
+          openWriteSessions: [],
+          openWriteSessionsAfterPreflight: [53],
+        },
         Hr: { readOnly: false, sessions: 2 },
       },
     });

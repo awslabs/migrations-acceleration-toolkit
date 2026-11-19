@@ -429,8 +429,8 @@ class FakeSource {
   private openWriteRefusal(sql: string, name: string): string | undefined {
     const database = this.database(name);
     const sessions =
-      database.openWriteSessions ??
       database.openWriteSessionsAfterPreflight ??
+      database.openWriteSessions ??
       [];
     const refusal =
       /@refusal nvarchar\(2048\) = N'(.*?)' \+ @openWriters \+ N'(.*?)';/.exec(
