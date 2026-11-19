@@ -1377,6 +1377,18 @@
       "label": "需要多可用区",
       "description": "是否需要多可用区部署以实现高可用性。"
     },
+    "recRouteBStrandedGbPerDb": {
+      "label": "路线 B 闲置 EBS (GB)",
+      "description": "采用路线 B 时每个数据库的预计闲置 EBS 存储量，在 DataPump 导入完成后仍会保留。"
+    },
+    "recRouteBProjectedCostUsd": {
+      "label": "路线 B 预计成本 (USD)",
+      "description": "在配置的保留期内，路线 B 闲置 EBS 存储的累计预计成本。"
+    },
+    "recRouteBExceedsCostThreshold": {
+      "label": "路线 B 超出成本阈值",
+      "description": "路线 B 的成本预测是否超出客户配置的成本阈值。仅供参考。"
+    },
     "sqlserver": {
       "serverName": {
         "label": "服务器名称",
@@ -1422,6 +1434,14 @@
         "label": "Service Broker 端点",
         "description": "是否已配置 Service Broker 端点。"
       },
+      "nonStandardExtendedProc": {
+        "label": "扩展存储过程",
+        "description": "是否使用了非标准扩展存储过程（包括 xp_cmdshell）。"
+      },
+      "tsqlEndpoints": {
+        "label": "T-SQL 终端节点",
+        "description": "是否已配置 T-SQL 终端节点。"
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "PolyBase 功能是否已启用。"
@@ -1430,9 +1450,21 @@
         "label": "File Table",
         "description": "File Table 功能是否已启用。"
       },
+      "bufferPoolExtension": {
+        "label": "缓冲池扩展",
+        "description": "是否已配置缓冲池扩展。"
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Stretch Database 功能是否已启用。"
+      },
+      "trustWorthyOn": {
+        "label": "TRUSTWORTHY 属性",
+        "description": "TRUSTWORTHY 数据库属性是否已启用。"
+      },
+      "serverSideTrigger": {
+        "label": "服务器端触发器",
+        "description": "是否使用了服务器端（登录或 DDL）触发器。"
       },
       "clrEnabled": {
         "label": "CLR 已启用",
@@ -1445,6 +1477,10 @@
       "dataQualityServices": {
         "label": "数据质量服务",
         "description": "数据质量服务是否已启用。"
+      },
+      "policyBasedManagement": {
+        "label": "基于策略的管理",
+        "description": "基于策略的管理是否已启用。"
       },
       "enterpriseLevelFeatureUsed": {
         "label": "已使用企业版功能",

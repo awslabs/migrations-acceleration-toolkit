@@ -1377,6 +1377,18 @@
       "label": "需要多可用區",
       "description": "是否需要多可用區部署以實現高可用性。"
     },
+    "recRouteBStrandedGbPerDb": {
+      "label": "路徑 B 閒置 EBS (GB)",
+      "description": "採用路徑 B 時每個資料庫的預計閒置 EBS 儲存量，在 DataPump 匯入完成後仍會保留。"
+    },
+    "recRouteBProjectedCostUsd": {
+      "label": "路徑 B 預計成本 (USD)",
+      "description": "在設定的保留期間內，路徑 B 閒置 EBS 儲存的累計預計成本。"
+    },
+    "recRouteBExceedsCostThreshold": {
+      "label": "路徑 B 超出成本閾值",
+      "description": "路徑 B 的成本預測是否超出客戶設定的成本閾值。僅供參考。"
+    },
     "sqlserver": {
       "serverName": {
         "label": "伺服器名稱",
@@ -1422,6 +1434,14 @@
         "label": "Service Broker 端點",
         "description": "是否已設定 Service Broker 端點。"
       },
+      "nonStandardExtendedProc": {
+        "label": "擴充預存程序",
+        "description": "是否使用了非標準擴充預存程序（包括 xp_cmdshell）。"
+      },
+      "tsqlEndpoints": {
+        "label": "T-SQL 端點",
+        "description": "是否已設定 T-SQL 端點。"
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "PolyBase 功能是否已啟用。"
@@ -1430,9 +1450,21 @@
         "label": "File Table",
         "description": "File Table 功能是否已啟用。"
       },
+      "bufferPoolExtension": {
+        "label": "緩衝集區延伸模組",
+        "description": "是否已設定緩衝集區延伸模組。"
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Stretch Database 功能是否已啟用。"
+      },
+      "trustWorthyOn": {
+        "label": "TRUSTWORTHY 屬性",
+        "description": "TRUSTWORTHY 資料庫屬性是否已啟用。"
+      },
+      "serverSideTrigger": {
+        "label": "伺服器端觸發程序",
+        "description": "是否使用了伺服器端（登入或 DDL）觸發程序。"
       },
       "clrEnabled": {
         "label": "CLR 已啟用",
@@ -1445,6 +1477,10 @@
       "dataQualityServices": {
         "label": "資料品質服務",
         "description": "資料品質服務是否已啟用。"
+      },
+      "policyBasedManagement": {
+        "label": "原則式管理",
+        "description": "原則式管理是否已啟用。"
       },
       "enterpriseLevelFeatureUsed": {
         "label": "已使用企業版功能",

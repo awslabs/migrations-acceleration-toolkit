@@ -1377,6 +1377,18 @@
       "label": "Multi-AZ erforderlich",
       "description": "Ob eine Multi-AZ-Bereitstellung für Hochverfügbarkeit erforderlich ist."
     },
+    "recRouteBStrandedGbPerDb": {
+      "label": "Zurückbleibender EBS-Speicher bei Route B (GB)",
+      "description": "Voraussichtlich pro Datenbank zurückbleibender EBS-Speicher bei Route B, der nach Abschluss des DataPump-Imports ungenutzt bleibt."
+    },
+    "recRouteBProjectedCostUsd": {
+      "label": "Voraussichtliche Kosten für Route B (USD)",
+      "description": "Voraussichtliche Gesamtkosten des bei Route B zurückbleibenden EBS-Speichers über den konfigurierten Aufbewahrungszeitraum."
+    },
+    "recRouteBExceedsCostThreshold": {
+      "label": "Route B überschreitet Kostenschwelle",
+      "description": "Ob die Kostenprognose für Route B die kundenseitig konfigurierte Kostenschwelle überschreitet. Nur informativ."
+    },
     "sqlserver": {
       "serverName": {
         "label": "Servername",
@@ -1422,6 +1434,14 @@
         "label": "Service Broker-Endpunkte",
         "description": "Service Broker-Endpunkte konfiguriert."
       },
+      "nonStandardExtendedProc": {
+        "label": "Erweiterte gespeicherte Prozeduren",
+        "description": "Nicht standardmäßige erweiterte gespeicherte Prozeduren in Verwendung, einschließlich xp_cmdshell."
+      },
+      "tsqlEndpoints": {
+        "label": "T-SQL-Endpunkte",
+        "description": "T-SQL-Endpunkte konfiguriert."
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "PolyBase-Feature aktiviert."
@@ -1430,9 +1450,21 @@
         "label": "FileTable",
         "description": "FileTable-Feature aktiviert."
       },
+      "bufferPoolExtension": {
+        "label": "Pufferpoolerweiterung",
+        "description": "Pufferpoolerweiterung konfiguriert."
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Stretch Database-Feature aktiviert."
+      },
+      "trustWorthyOn": {
+        "label": "TRUSTWORTHY-Eigenschaft",
+        "description": "TRUSTWORTHY-Datenbankeigenschaft aktiviert."
+      },
+      "serverSideTrigger": {
+        "label": "Serverseitige Trigger",
+        "description": "Serverseitige Trigger (Anmelde- oder DDL-Trigger) in Verwendung."
       },
       "clrEnabled": {
         "label": "CLR aktiviert",
@@ -1445,6 +1477,10 @@
       "dataQualityServices": {
         "label": "Data Quality Services",
         "description": "Data Quality Services aktiviert."
+      },
+      "policyBasedManagement": {
+        "label": "Richtlinienbasierte Verwaltung",
+        "description": "Richtlinienbasierte Verwaltung aktiviert."
       },
       "enterpriseLevelFeatureUsed": {
         "label": "Enterprise-Features genutzt",
