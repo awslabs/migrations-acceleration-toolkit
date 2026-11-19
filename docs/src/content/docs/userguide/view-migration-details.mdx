@@ -54,7 +54,6 @@ For example, the pre-defined (by the `workflow`) **Assessment** phase contains t
 - **Wave tags**: Quick-filter chips (for example, "Assessment ×", "Wave 1 ×") that you can remove to adjust the view.
 - **Settings** gear icon: Configure board display preferences.
 - **Cancel Migration** button: Stops the entire migration. 
-    
     :::caution
     You cannot undo a **Cancel migration** action, so use this option carefully.
     :::
@@ -153,9 +152,7 @@ The columns shown vary by engine and resource type. A database resource reports 
 
 ## Access
 
-The **Access** tab shows the roles that apply to this migration and the permissions each grants. 
-Access granted here applies only to this migration. 
-
+The **Access** tab shows the roles that apply to a migration and the permissions each grants. Access granted here applies only to this migration. 
 A role is a named set of permissions: the tasks it can run and the parts of the migration it can edit. 
 
 :::caution
@@ -164,9 +161,7 @@ The **Migration Admin** role always holds full access and cannot be locked out.
 
 ### Roles
 
-The **Roles** table lists each role, its purpose, its permissions, and the number of users who hold it. Predefined roles come from the platform templates and are reconciled on every deployment, so you cannot edit them. 
-
-Choose **Create role** to define your own role for specific migration tasks.
+The **Roles** section displays each role, description, permissions, and the number of users who hold the role. Predefined roles are defined in the migration role templates and are reconciled on every deployment, so you cannot edit them. 
 
 | Role | Purpose | Permissions |
 |------|---------|-------------|
@@ -175,19 +170,17 @@ Choose **Create role** to define your own role for specific migration tasks.
 | Read only | Can only view the migration and its progress, but cannot make any changes. | `migration:details.view`, `migration:resource.view` |
 | Reviewer | Can read the migration and comment on it, without making any changes. | `migration:details.view`, `migration:note.view`, `migration:note.write`, `migration:resource.view` |
 
-For each editable role, choose **Edit permissions** to change its permissions or **Delete** to remove it. These actions are unavailable for predefined roles. The **Holders** column shows how many users currently hold each role.
+To define your own role for specific migration task, choose **Create role**.
+For each role that you can edit, choose **Edit permissions** to change its permissions, or **Delete** to remove it. These actions are unavailable for predefined roles. The **Holders** column shows how many users currently hold each role.
 
 ### Members
 
-The **Members** section lists the users who can access this migration and the role assigned to each. To grant access, choose a role and a user, then choose **Add member**. You can revoke a role to remove a user's access.
-
-:::note
-Custom permissions for this migration are declared through the API. Once declared, they appear in the permission list above.
-:::
+The **Members** section lists the users who can access a migration and the role assigned to each user. 
+To grant access, choose a role and a user, then choose **Add member**. You can revoke a role to remove a user's access.
 
 ## Dashboards
 
-The **Dashboards** tab shows charts and metrics for this migration, derived from the engine-reported data. 
+The **Dashboards** tab shows charts and metrics for this migration, derived from the data reported from the migration engines. 
 
 :::tip
 You can apply a saved dashboard to add it here. Applied dashboards stay linked to the original, so edits to the original appear here automatically.
