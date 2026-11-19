@@ -2,7 +2,6 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { useMemo, useState } from 'react';
 import {
   Alert,
   Button,
@@ -12,16 +11,18 @@ import {
   SpaceBetween,
   Tabs,
 } from '@cloudscape-design/components';
-import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
-import { useBackend } from '../../hooks/useBackend';
-import { useCan } from '../UserProvider';
-import { useReadyEnginesQuery } from '../../hooks/useEnginesQuery';
+import { useMemo, useState } from 'react';
+
 import { DefaultDashboardSection } from '../DashboardView/DefaultDashboardSection';
-import { TabLabelWithInfo } from '../TabLabelWithInfo';
 import { MigrationStatusSection } from './MigrationStatusSection';
 import { MigrationTable } from './MigrationTable';
+import { TabLabelWithInfo } from '../TabLabelWithInfo';
+import { useBackend } from '../../hooks/useBackend';
+import { useCan } from '../UserProvider';
+import { useNavigate } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { useReadyEnginesQuery } from '../../hooks/useEnginesQuery';
+import { useTranslation } from 'react-i18next';
 
 export function MigrationDashboard() {
   const api = useBackend();
@@ -46,7 +47,7 @@ export function MigrationDashboard() {
 
   const { data, isLoading } = useQuery({
     ...api.migrations.listMigrations.queryOptions({}),
-    refetchInterval: 5000,
+    refetchInterval: 30000,
   });
 
   const [tableQuery, setTableQuery] = useState<PropertyFilterProps.Query>({

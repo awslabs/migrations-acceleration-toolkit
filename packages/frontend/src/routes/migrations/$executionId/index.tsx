@@ -75,6 +75,8 @@ export interface MigrationSearchParams {
   noteId?: string;
 }
 
+const REFETCH_INTERVAL_MS = 10_000;
+
 export const Route = createFileRoute('/migrations/$executionId/')({
   component: RouteComponent,
   validateSearch: (search: Record<string, unknown>): MigrationSearchParams => ({
@@ -117,7 +119,8 @@ function RouteComponent() {
   // the dev instance — while showing the user nothing but "Loading…".
   const { data: migrationData, isPending: isMigrationPending } = useQuery({
     ...backend.migrations.getMigration.queryOptions({ migrationId }),
-    refetchInterval: (query) => (query.state.error ? false : 1000),
+    refetchInterval: (query) =>
+      query.state.error ? false : REFETCH_INTERVAL_MS,
     retry: false,
   });
 
@@ -186,7 +189,7 @@ function RouteComponent() {
   // Fetch tasks for the migration (across all executions: assessment + waves)
   const { data: tasksData, isPending: isTasksPending } = useQuery({
     ...backend.tasks.list.queryOptions({ migrationId }),
-    refetchInterval: 5000,
+    refetchInterval: REFETCH_INTERVAL_MS,
   });
 
   // Refetch tasks whenever the execution items set changes (e.g., a re-entered
@@ -361,7 +364,7 @@ function RouteComponent() {
   const waveExecutionQueries = useQueries({
     queries: wavesWithExecution.map((w) => ({
       ...backend.migrations.get.queryOptions({ instanceId: w.executionId }),
-      refetchInterval: 5000,
+      refetchInterval: REFETCH_INTERVAL_MS,
     })),
   });
 
@@ -437,7 +440,7 @@ function RouteComponent() {
   const descendantExecutionQueries = useQueries({
     queries: allQueryIds.map((instanceId) => ({
       ...backend.migrations.get.queryOptions({ instanceId }),
-      refetchInterval: 5000,
+      refetchInterval: REFETCH_INTERVAL_MS,
     })),
   });
 
