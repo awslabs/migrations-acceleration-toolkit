@@ -95,8 +95,8 @@ export const listTasks = publicProcedure
 
     // Unfiltered, this lists every task on the platform — it is what backs My
     // Tasks — so it has to drop the ones belonging to other people's migrations.
-    // A task carrying no migrationId, or one whose migration has since been
-    // deleted, cannot be attributed to an owner and stays visible.
+    // A task whose migration has since been deleted cannot be attributed to an
+    // owner and stays visible.
     const { accessible, knownIds } = await accessibleMigrationScope(
       ctx.authenticatedUser,
       ctx,
@@ -106,7 +106,6 @@ export const listTasks = publicProcedure
         ? tasks
         : tasks.filter(
             (task) =>
-              !task.migrationId ||
               !knownIds.has(task.migrationId) ||
               accessible.has(task.migrationId),
           );

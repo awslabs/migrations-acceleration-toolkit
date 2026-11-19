@@ -48,8 +48,8 @@ export interface TaskMetadata {
   type: TaskType;
   /** Execution instance ID */
   instanceId: string;
-  /** Migration UUID (from workflow $input.migrationId). Enables cross-wave task queries. */
-  migrationId?: string;
+  /** Migration UUID (from workflow $input.migrationId). A task cannot exist without one. */
+  migrationId: string;
   /** Wave UUID (from workflow $input.waveId). Present during execution phase of migration workflows. */
   waveId?: string;
   /** Human-readable name of the parent migration (from data.$name). */
@@ -81,6 +81,17 @@ export interface TaskMetadata {
  * cannot exhaust the process file-descriptor limit (EMFILE).
  */
 const LIST_READ_CONCURRENCY = 64;
+
+/**
+ * Which migration directory each token lives in, per store directory. Built
+ * from directory listings alone on first use, then kept current by every
+ * create. Shared by all stores on the same directory: the backend creates
+ * several orchestrators, each with its own TaskStore over the same files.
+ */
+const migrationByTokenByDirectory = new Map<
+  string,
+  Promise<Map<string, string>>
+>();
 
 /**
  * Map over `items` with at most `limit` in-flight promises, preserving input
@@ -133,9 +144,14 @@ export async function mapWithConcurrency<T, R>(
 /**
  * TaskStore
  *
- * Filesystem-based store for runtime task instance metadata.
- * Each task is identified by a UUID token, stored as
- * `$MAT_DATA_DIR/task-instances/{uuid}.json`.
+ * Filesystem-based store for runtime task instance metadata. Each task is
+ * identified by a UUID token and stored under its migration:
+ * `$MAT_DATA_DIR/task-instances/{migrationId}/{token}.json`.
+ *
+ * Listing a migration's tasks reads only that migration's directory. Looking a
+ * task up by token goes through an in-memory token-to-migration map, which
+ * holds names only, never task contents, so memory grows with the number of
+ * tasks but stays small.
  *
  * Task tokens are opaque UUIDs generated when a task starts during execution.
  * Callbacks for user/async tasks look up the relevant routing information
@@ -155,6 +171,10 @@ export class TaskStore {
   async create(
     params: Omit<TaskMetadata, 'token' | 'status' | 'startedAt'>,
   ): Promise<string> {
+    if (!params.migrationId) {
+      throw new Error('A task cannot be created without a migrationId');
+    }
+
     const token = randomUUID();
     const metadata: TaskMetadata = {
       ...params,
@@ -164,6 +184,7 @@ export class TaskStore {
     };
 
     await this.save(metadata);
+    (await this.migrationByToken()).set(token, metadata.migrationId);
     return token;
   }
 
@@ -172,16 +193,45 @@ export class TaskStore {
    * Returns null if the task does not exist.
    */
   async get(token: string): Promise<TaskMetadata | null> {
-    const filePath = this.getFilePath(token);
+    const migrationByToken = await this.migrationByToken();
+    const migrationId =
+      migrationByToken.get(token) ?? (await this.findOnDisk(token));
+    if (!migrationId) return null;
+
     try {
-      const data = await fs.readFile(filePath, 'utf-8');
+      const data = await fs.readFile(
+        this.filePath(migrationId, token),
+        'utf-8',
+      );
       return JSON.parse(data) as TaskMetadata;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        // Removed from disk behind our back; stop pointing at it.
+        migrationByToken.delete(token);
         return null;
       }
       throw error;
     }
+  }
+
+  /**
+   * Which migration holds a token the map does not know, or null if none does.
+   * The map is only updated by this process, so a task written by another one
+   * (two instances overlap during a rolling deploy) is found here, once, and
+   * remembered.
+   */
+  private async findOnDisk(token: string): Promise<string | null> {
+    sanitize(token);
+    for (const migrationId of await this.migrationDirectories()) {
+      try {
+        await fs.access(this.filePath(migrationId, token));
+      } catch {
+        continue;
+      }
+      (await this.migrationByToken()).set(token, migrationId);
+      return migrationId;
+    }
+    return null;
   }
 
   /**
@@ -226,17 +276,12 @@ export class TaskStore {
   }
 
   /**
-   * List all tasks, optionally filtering by status and/or execution instance ID.
+   * List tasks, optionally filtering by migration, status, execution instance
+   * and wave.
    *
-   * Reads are issued with bounded concurrency rather than one at a time. The
-   * previous implementation awaited each `readFile` inside a `for` loop, so a
-   * listing cost N sequential I/O round-trips; every caller pays this, including
-   * the 2 Hz `tasks.subscribe` poll.
-   *
-   * Note this still reads every file: the filters below are applied after each
-   * task is parsed, because tasks are stored as `{uuid}.json` with no filterable
-   * dimension in the filename. Pushing the filters into the read path needs an
-   * index and is deliberately out of scope here.
+   * With a migrationId only that migration's directory is read. Without one
+   * every directory is read, which is what the platform-wide My Tasks page
+   * needs and what every other caller should avoid.
    */
   async list(filters?: {
     status?: TaskStatus;
@@ -244,24 +289,24 @@ export class TaskStore {
     migrationId?: string;
     waveId?: string;
   }): Promise<TaskMetadata[]> {
-    let files: string[];
-    try {
-      files = await fs.readdir(this.basePath);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        return [];
+    const migrationIds =
+      filters?.migrationId !== undefined
+        ? [filters.migrationId]
+        : await this.migrationDirectories();
+
+    const files: string[] = [];
+    for (const migrationId of migrationIds) {
+      for (const token of await this.tokensOf(migrationId)) {
+        files.push(this.filePath(migrationId, token));
       }
-      throw error;
     }
 
-    const jsonFiles = files.filter((file) => file.endsWith('.json'));
-
     const parsed = await mapWithConcurrency(
-      jsonFiles,
+      files,
       LIST_READ_CONCURRENCY,
       async (file) => {
         try {
-          const data = await fs.readFile(join(this.basePath, file), 'utf-8');
+          const data = await fs.readFile(file, 'utf-8');
           return JSON.parse(data) as TaskMetadata;
         } catch {
           // Skip files that vanished mid-listing or contain malformed JSON
@@ -274,12 +319,6 @@ export class TaskStore {
       if (metadata === null) return false;
       if (filters?.status && metadata.status !== filters.status) return false;
       if (filters?.instanceId && metadata.instanceId !== filters.instanceId) {
-        return false;
-      }
-      if (
-        filters?.migrationId &&
-        metadata.migrationId !== filters.migrationId
-      ) {
         return false;
       }
       if (filters?.waveId && metadata.waveId !== filters.waveId) return false;
@@ -296,20 +335,111 @@ export class TaskStore {
   }
 
   /**
-   * Persist metadata to disk.
+   * Remove every task of a migration, which is its whole directory.
+   * Returns the number of tasks removed.
    */
-  private async save(metadata: TaskMetadata): Promise<void> {
-    await fs.mkdir(this.basePath, { recursive: true });
-    const filePath = this.getFilePath(metadata.token);
-    await atomicWriteFile(filePath, JSON.stringify(metadata, null, 2));
+  async deleteByMigration(migrationId: string): Promise<number> {
+    const tokens = await this.tokensOf(migrationId);
+
+    // Disk first: if this throws, the map still matches what is on disk.
+    await fs.rm(join(this.basePath, sanitize(migrationId)), {
+      recursive: true,
+      force: true,
+    });
+
+    const migrationByToken = await this.migrationByToken();
+    for (const token of tokens) {
+      migrationByToken.delete(token);
+    }
+    return tokens.length;
   }
 
   /**
-   * Get the file path for a task by its token.
+   * Persist metadata to disk.
    */
-  private getFilePath(token: string): string {
-    // Sanitize token to prevent path traversal (UUIDs are safe but be defensive)
-    const sanitized = token.replace(/[^a-zA-Z0-9-]/g, '');
-    return join(this.basePath, `${sanitized}.json`);
+  private async save(metadata: TaskMetadata): Promise<void> {
+    const dir = join(this.basePath, sanitize(metadata.migrationId));
+    await fs.mkdir(dir, { recursive: true });
+    await atomicWriteFile(
+      this.filePath(metadata.migrationId, metadata.token),
+      JSON.stringify(metadata, null, 2),
+    );
   }
+
+  private filePath(migrationId: string, token: string): string {
+    return join(
+      this.basePath,
+      sanitize(migrationId),
+      `${sanitize(token)}.json`,
+    );
+  }
+
+  /**
+   * The migration directories under the store, or none if the store is empty.
+   * Only names that are valid ids count; anything else in the directory is
+   * not ours and is left alone.
+   */
+  private async migrationDirectories(): Promise<string[]> {
+    try {
+      const entries = await fs.readdir(this.basePath, { withFileTypes: true });
+      return entries
+        .filter((e) => e.isDirectory() && ID_PATTERN.test(e.name))
+        .map((e) => e.name);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+  }
+
+  /** The tokens of one migration's task files, or none if it has no directory. */
+  private async tokensOf(migrationId: string): Promise<string[]> {
+    try {
+      const files = await fs.readdir(
+        join(this.basePath, sanitize(migrationId)),
+      );
+      return files
+        .filter((file) => file.endsWith('.json'))
+        .map((file) => file.slice(0, -'.json'.length));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
+      throw error;
+    }
+  }
+
+  private migrationByToken(): Promise<Map<string, string>> {
+    const loaded = migrationByTokenByDirectory.get(this.basePath);
+    if (loaded) return loaded;
+
+    const loading = this.loadMigrationByToken().catch((error) => {
+      // Leave nothing behind, so the next call reads the directories again.
+      migrationByTokenByDirectory.delete(this.basePath);
+      throw error;
+    });
+    migrationByTokenByDirectory.set(this.basePath, loading);
+    return loading;
+  }
+
+  private async loadMigrationByToken(): Promise<Map<string, string>> {
+    const migrationByToken = new Map<string, string>();
+    for (const migrationId of await this.migrationDirectories()) {
+      for (const token of await this.tokensOf(migrationId)) {
+        migrationByToken.set(token, migrationId);
+      }
+    }
+    return migrationByToken;
+  }
+}
+
+const ID_PATTERN = /^[a-zA-Z0-9-]+$/;
+
+/**
+ * Ids are UUIDs. Anything else is refused rather than cleaned up: a cleaned-up
+ * `..` or `` would be the store root, and deleteByMigration removes a whole
+ * directory.
+ */
+function sanitize(id: string): string {
+  if (!ID_PATTERN.test(id)) {
+    throw new Error(`Invalid task store id ${JSON.stringify(id)}`);
+  }
+  return id;
 }
