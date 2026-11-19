@@ -181,10 +181,90 @@ function databaseLogBackupSql(
     // MAT deletes the job before the final log backups. A run of it already
     // waiting for its turn would otherwise back up after the final one.
     final
-      ? `${openWriteRefusalSql(databaseName, releaseTurn)} ${backup}`
+      ? `${openWriteRefusalSql(databaseName, releaseTurn)} ${memoryOptimizedRefusalSql(databaseName, releaseTurn)} ${backup}`
       : `IF EXISTS (SELECT 1 FROM msdb.dbo.sysjobs_view WHERE name = ${safeSqlString(logBackupJobName(plan.projectName))}) BEGIN ${backup} END ELSE PRINT ${safeSqlString(`Skipped ${databaseName}: MAT is taking its final log backup.`)};`,
     releaseTurn,
   ].join(' ');
+}
+
+/**
+ * The other sessions with a transaction open that wrote to the database whose
+ * id `databaseIdSql` gives, as `53, 61`; NULL when there are none. Needs VIEW
+ * SERVER STATE.
+ */
+export function openWritersSql(databaseIdSql: string): string {
+  return [
+    `STUFF((SELECT N', ' + CONVERT(nvarchar(10), st.session_id)`,
+    'FROM sys.dm_tran_database_transactions dt JOIN sys.dm_tran_session_transactions st ON st.transaction_id = dt.transaction_id',
+    `WHERE dt.database_id = ${databaseIdSql} AND dt.database_transaction_type = 1 AND dt.database_transaction_log_record_count > 0 AND st.session_id <> @@SPID`,
+    "FOR XML PATH('')), 1, 2, N'')",
+  ].join(' ');
+}
+
+/** The other user sessions connected to the database whose id `databaseIdSql` gives. */
+export function otherSessionsSql(databaseIdSql: string): string {
+  return `(SELECT COUNT(*) FROM sys.dm_exec_sessions s WHERE s.database_id = ${databaseIdSql} AND s.is_user_process = 1 AND s.session_id <> @@SPID)`;
+}
+
+/** The memory-optimized filegroups in `catalog`, such as `[Sales].`, or in the current database's. */
+export function memoryOptimizedFilegroupsSql(catalog = ''): string {
+  return `(SELECT COUNT(*) FROM ${catalog}sys.filegroups WHERE type = 'FX')`;
+}
+
+/**
+ * Why a database with a memory-optimized filegroup has its final log backup
+ * refused while `otherSessions` are connected, and what to do, before or after
+ * the log backup job has been removed. A write to a memory-optimized table is
+ * logged only at its commit, and sys.dm_db_index_usage_stats leaves its
+ * indexes out, so neither write check sees one.
+ */
+export function memoryOptimizedRefusal(
+  otherSessions: string,
+  database: string,
+  { jobRemoved }: { readonly jobRemoved: boolean },
+): string {
+  const refused = `${database} has a memory-optimized filegroup, and ${otherSessions} other session(s) are still connected to it. A write to a memory-optimized table shows in no check, neither open as its final log backup starts nor made once it has, so that backup is taken only once nothing else is connected.`;
+  return jobRemoved
+    ? `${refused} The log backup job is already removed, so no log backups of it run until then: close those sessions, or make it read-only, then take the final log backup again promptly.`
+    : `${refused} Close those sessions, or make it read-only, then retry this step. MAT keeps its log backup job until then.`;
+}
+
+/** The two parts of `refusal` around the text that SQL fills in. */
+function aroundSqlValue(refusal: (value: string) => string): [string, string] {
+  const slot = '\u0000';
+  const [before, after] = refusal(slot).split(slot);
+  return [before, after];
+}
+
+function memoryOptimizedRefusalSql(
+  databaseName: string,
+  releaseTurn: string,
+): string {
+  const [before, after] = aroundSqlValue((otherSessions) =>
+    memoryOptimizedRefusal(otherSessions, databaseName, { jobRemoved: true }),
+  );
+  return [
+    `DECLARE @connected int = ${otherSessionsSql(`DB_ID(${databaseNameLiteral(databaseName)})`)};`,
+    `IF @connected > 0 AND ${memoryOptimizedFilegroupsSql(`${databaseIdentifier(databaseName)}.`)} > 0 BEGIN ${releaseTurn}`,
+    `DECLARE @connectedRefusal nvarchar(2048) = ${safeSqlString(before)} + CONVERT(nvarchar(10), @connected) + ${safeSqlString(after)};`,
+    'THROW 50000, @connectedRefusal, 1; END',
+  ].join(' ');
+}
+
+/**
+ * Why a database's final log backup is refused while `sessions` have a
+ * transaction open that wrote to it, and what to do, before or after the log
+ * backup job has been removed.
+ */
+export function openWriteRefusal(
+  sessions: string,
+  database: string,
+  { jobRemoved }: { readonly jobRemoved: boolean },
+): string {
+  const refused = `Session(s) ${sessions} have a transaction open that wrote to ${database}, which the restore would roll back if its final log were backed up now.`;
+  return jobRemoved
+    ? `${refused} The log backup job is already removed, so no log backups of it run until its final log backup is taken: let the transaction commit, or stop it, then take the final log backup again promptly.`
+    : `${refused} Let them commit, or stop them, then retry this step. MAT keeps its log backup job until then.`;
 }
 
 /**
@@ -197,13 +277,13 @@ function openWriteRefusalSql(
   databaseName: string,
   releaseTurn: string,
 ): string {
+  const [beforeSessions, afterSessions] = aroundSqlValue((sessions) =>
+    openWriteRefusal(sessions, databaseName, { jobRemoved: true }),
+  );
   return [
-    `DECLARE @openWriters nvarchar(2048) = STUFF((SELECT N', ' + CONVERT(nvarchar(10), st.session_id)`,
-    'FROM sys.dm_tran_database_transactions dt JOIN sys.dm_tran_session_transactions st ON st.transaction_id = dt.transaction_id',
-    `WHERE dt.database_id = DB_ID(${databaseNameLiteral(databaseName)}) AND dt.database_transaction_type = 1 AND dt.database_transaction_log_record_count > 0 AND st.session_id <> @@SPID`,
-    "FOR XML PATH('')), 1, 2, N'');",
+    `DECLARE @openWriters nvarchar(2048) = ${openWritersSql(`DB_ID(${databaseNameLiteral(databaseName)})`)};`,
     `IF @openWriters IS NOT NULL BEGIN ${releaseTurn}`,
-    `DECLARE @refusal nvarchar(2048) = ${safeSqlString('Session(s) ')} + @openWriters + ${safeSqlString(` have a transaction open that wrote to ${databaseName}, which the restore would roll back if its final log were backed up now. Let them commit, or stop them, then take the final log backup again.`)};`,
+    `DECLARE @refusal nvarchar(2048) = ${safeSqlString(beforeSessions)} + @openWriters + ${safeSqlString(afterSessions)};`,
     'THROW 50000, @refusal, 1; END',
   ].join(' ');
 }

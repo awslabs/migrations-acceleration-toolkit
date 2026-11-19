@@ -214,7 +214,7 @@ describe('SQL Server pages', () => {
     );
   });
 
-  it('has the servers MAT restores checked for connections before their final log backups, and the others only stopped', async () => {
+  it('has the servers MAT restores checked for connections before their final log backups, and every server its jobs disabled', async () => {
     const { sql1, sql4, sql5 } = await guidance('Stop', [
       'sql1',
       'sql4',
@@ -223,11 +223,27 @@ describe('SQL Server pages', () => {
 
     expect(sql1).toContain('Sales, Odd\\*Name');
     const connectionCheck = expect.stringMatching(
-      /^Check that nothing else is connected/,
+      /^Close what could still write/,
     );
     expect(steps(sql1)).toContainEqual(connectionCheck);
     expect(steps(sql4)).toContainEqual(connectionCheck);
     expect(sql5).not.toContain('```');
+    for (const server of [sql1, sql4, sql5]) {
+      expect(steps(server)).toContainEqual(
+        expect.stringMatching(/^Disable .*SQL Server Agent jobs/),
+      );
+    }
+  });
+
+  // Nothing refuses a write once MAT's check after the final log backups has
+  // run, so the page must not promise that MAT catches it.
+  it('has every write closed before the final log backups, as a write after MAT checks for them is not caught', async () => {
+    const markdown = await pageMarkdown('Stop', ['sql1']);
+
+    expect(markdown).toContain('Close everything that can write');
+    expect(markdown.split('Click **Proceed**')[1]).toMatch(
+      /write after that check is not caught/,
+    );
   });
 
   it('switches every server MAT restores with its rows checked, and the others without', async () => {
@@ -263,7 +279,6 @@ describe('SQL Server pages', () => {
     const ready = await pageMarkdown('Ready', ['sql_2']);
     const migrate = await pageMarkdown('Migrate', ['sql5']);
 
-    expect(markdown).not.toContain('above says');
     expect(markdown.split('\n### ', 1)[0]).not.toContain('\n## ');
     const servers = Object.values(sections(markdown));
     expect(servers).toHaveLength(2);
@@ -284,6 +299,26 @@ describe('SQL Server pages', () => {
     }
     for (const page of [ready, migrate]) {
       expect(page).not.toMatch(/sp_help_revlogin|sysjobs/);
+    }
+  });
+
+  it('names other steps and sections by their titles alone, on every page', async () => {
+    const servers = ['sql1', 'sql_2', 'sql4', 'sql5'];
+    const pages: string[] = [await deployGuidance(servers)];
+    for (const page of [
+      'SetUp',
+      'Prepare',
+      'Ready',
+      'Migrate',
+      'Stop',
+      'Switch',
+      'CleanUp',
+    ] as const) {
+      pages.push(await pageMarkdown(page, servers));
+    }
+
+    for (const markdown of pages) {
+      expect(markdown).not.toMatch(/\*\* above\b|above says/);
     }
   });
 

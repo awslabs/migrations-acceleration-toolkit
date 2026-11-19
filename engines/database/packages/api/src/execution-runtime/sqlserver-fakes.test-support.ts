@@ -294,6 +294,12 @@ interface IFakeSourceDatabase {
   readonly writtenAfterFinalLog?: string;
   /** The sessions with a transaction open that wrote to it. */
   readonly openWriteSessions?: number[];
+  /** It has a memory-optimized filegroup. */
+  readonly memoryOptimized?: boolean;
+  /** The other sessions that connect to it once the pre-flight has run. */
+  readonly sessionsAfterPreflight?: number;
+  /** The sessions that open a transaction writing to it once the pre-flight has run. */
+  readonly openWriteSessionsAfterPreflight?: number[];
 }
 
 interface ILogBackupRow {
@@ -370,7 +376,9 @@ class FakeSource {
     }
     if (sql.includes('MAT_FINAL_LOG')) {
       const name = /BACKUP LOG \[([^\]]+)\]/.exec(sql)?.[1] ?? '';
-      const refusal = this.openWriteRefusal(sql, name);
+      const refusal =
+        this.openWriteRefusal(sql, name) ??
+        this.memoryOptimizedRefusal(sql, name);
       if (refusal) return this.result(refusal, 'Msg 50000');
       this.takes(this.database(name).finalLogMinutes, timeoutMs);
       this.events.push(`final log of ${name}`);
@@ -401,8 +409,29 @@ class FakeSource {
   }
 
   /** What the batch throws, built as it builds it, if it checks for open writes. */
+  /** What the batch throws, built as it builds it, if it checks a memory-optimized database for other sessions. */
+  private memoryOptimizedRefusal(
+    sql: string,
+    name: string,
+  ): string | undefined {
+    const database = this.database(name);
+    const sessions = database.sessionsAfterPreflight ?? database.sessions ?? 0;
+    const refusal =
+      /@connectedRefusal nvarchar\(2048\) = N'(.*?)' \+ CONVERT\(nvarchar\(10\), @connected\) \+ N'(.*?)';/.exec(
+        sql,
+      );
+    if (!database.memoryOptimized || sessions === 0 || !refusal) {
+      return undefined;
+    }
+    return `${refusal[1]}${sessions}${refusal[2]}`.replaceAll("''", "'");
+  }
+
   private openWriteRefusal(sql: string, name: string): string | undefined {
-    const sessions = this.database(name).openWriteSessions ?? [];
+    const database = this.database(name);
+    const sessions =
+      database.openWriteSessions ??
+      database.openWriteSessionsAfterPreflight ??
+      [];
     const refusal =
       /@refusal nvarchar\(2048\) = N'(.*?)' \+ @openWriters \+ N'(.*?)';/.exec(
         sql,
@@ -460,6 +489,7 @@ class FakeSource {
           flag(db.fileWithoutGuid),
           flag(db.tde),
           1,
+          flag(db.memoryOptimized),
         ].join('|');
       }),
       ...names.flatMap((name) => {
@@ -468,6 +498,14 @@ class FakeSource {
           ? []
           : [`MAT_PREFLIGHT_LOG_BACKUPS:${name}|${gib * GIB}`];
       }),
+      ...(sql.includes('MAT_PREFLIGHT_OPEN_WRITERS:')
+        ? names.flatMap((name) => {
+            const sessions = this.database(name).openWriteSessions ?? [];
+            return sessions.length > 0
+              ? [`MAT_PREFLIGHT_OPEN_WRITERS:${name}|${sessions.join(', ')}`]
+              : [];
+          })
+        : []),
       ...Object.entries(volumes).map(
         ([mountPoint, freeGib]) =>
           `MAT_PREFLIGHT_VOLUME:${mountPoint}|${freeGib * GIB}`,

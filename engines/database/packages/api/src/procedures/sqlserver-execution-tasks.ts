@@ -99,6 +99,7 @@ import {
 } from './sqlserver-execution-status.js';
 import {
   FINISH_RESTORE_STEP,
+  MANUAL_FINAL_LOG_BACKUP_STEP,
   PREPARE_RDS_STEP,
   READY_STEP,
   RETRY_FULL_BACKUP_STEP,
@@ -459,11 +460,13 @@ export const sqlServerStopApplications = makeUserTask(
     const next = [
       ...(matBacksUp
         ? [
-            'MAT then takes the final log backups of the servers it backs up, and stops on anything still connected or writing.',
+            'MAT then takes the final log backups of the servers it backs up. It stops on a database while a transaction that wrote to it is open, or if its check, once they are all taken, finds a write since its final log backup started. A write after that check is not caught.',
           ]
         : []),
       ...(youBackUp
-        ? ['You take those of the servers you back up on the next page.']
+        ? [
+            `You take those of the servers you back up, on **${MANUAL_FINAL_LOG_BACKUP_STEP}**.`,
+          ]
         : []),
       ...(youMigrateAnotherWay
         ? [

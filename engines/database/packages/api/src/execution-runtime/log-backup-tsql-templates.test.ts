@@ -89,6 +89,16 @@ describe('log backups', () => {
     );
   });
 
+  // Neither write check sees a write to a memory-optimized table.
+  it("refuses your final log backup of a database with memory-optimized tables while other sessions are connected, as it refuses MAT's", () => {
+    const connectedRefusal = (sql: string) =>
+      /DECLARE @connectedRefusal [^;]*;/.exec(sql)?.[0];
+    const mats = connectedRefusal(buildFinalLogBackupSql(plan, 'Sales'));
+
+    expect(mats).toBeDefined();
+    expect(connectedRefusal(buildManualFinalLogBackupSql(plan))).toBe(mats);
+  });
+
   it('backs the logs up to the logs folder in S3', () => {
     const sql = logBackupStep(s3Plan, 'Sales');
 

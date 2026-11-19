@@ -14,5 +14,6 @@ export const RETRY_LOG_RESTORES_STEP = 'Fix and retry the log restores';
 export const PREPARE_RDS_STEP = 'Prepare RDS for the applications';
 export const READY_STEP = 'Ready to cut over';
 export const STOP_STEP = 'Stop the applications';
+export const MANUAL_FINAL_LOG_BACKUP_STEP = 'Take your final log backups';
 export const FINISH_RESTORE_STEP = 'Finish the restore';
 export const SWITCH_STEP = 'Switch the applications to RDS';

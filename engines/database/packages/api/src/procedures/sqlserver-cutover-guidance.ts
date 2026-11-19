@@ -10,6 +10,7 @@ import {
   buildSetReadWriteSql,
   buildUsersWithoutLoginSql,
 } from '../execution-runtime/cutover-tsql-templates.js';
+import { logBackupJobName } from '../execution-runtime/log-backup-tsql-templates.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   targetDatabase,
@@ -46,14 +47,40 @@ export function readyToCutOverLine({ serverName, plan }: IWaveServer): string {
   return `- **${escapeMarkdown(serverName)}**: ${databaseList(plan)}`;
 }
 
+const ENABLE_JOBS_STEP = 'Enable the SQL Server Agent jobs';
+
+/** Where Management Studio enables or disables each job. */
+function jobsInObjectExplorer(action: 'Enable' | 'Disable'): string {
+  return `in **Object Explorer** open **SQL Server Agent**, then **Jobs**, right-click each and choose **${action}**`;
+}
+
+/** A job left to run on the source writes after the cutover, and its copy in AWS runs too once enabled. */
+function disableSourceJobsStep(server: IWaveServer): ICommandBlock[] {
+  const name = escapeMarkdown(server.serverName);
+  const matJob = server.usesNativeBackup
+    ? `, other than MAT's \`${logBackupJobName(server.plan.projectName)}\``
+    : '';
+  return [
+    {
+      intro: `**Disable ${name}'s SQL Server Agent jobs that write to ${allDatabases(server)}**${matJob}. Closing their sessions does not stop a job that runs on a schedule: run on ${name} after the cutover, it writes what is then lost, while its copy in AWS runs too once **${SWITCH_STEP}** enables it. On ${name}, ${jobsInObjectExplorer('Disable')}.`,
+    },
+  ];
+}
+
 export function stopApplicationsSection(server: IWaveServer): string {
   const { serverName, plan, backedUpByMat, usesNativeBackup } = server;
   const name = escapeMarkdown(serverName);
-  const stop = `Stop every application that writes to ${allDatabases(server)}, or put it into maintenance mode.`;
+  const stop = [
+    {
+      intro: `**Stop every application that writes to ${allDatabases(server)}, or put it into maintenance mode.**`,
+    },
+  ];
   if (!usesNativeBackup) {
-    return [`### ${name} · you migrate it another way`, '', stop, ''].join(
-      '\n',
-    );
+    return [
+      `### ${name} · you migrate it another way`,
+      '',
+      ...commandLines(plan, numbered([stop, disableSourceJobsStep(server)])),
+    ].join('\n');
   }
   return [
     `### ${name} · ${backedUpByMat ? 'MAT migrates it' : 'you back it up, MAT restores it'}`,
@@ -61,10 +88,11 @@ export function stopApplicationsSection(server: IWaveServer): string {
     ...commandLines(
       plan,
       numbered([
-        [{ intro: `**${stop}**` }],
+        stop,
+        disableSourceJobsStep(server),
         [
           {
-            intro: `**Check that nothing else is connected to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}**: this query, on ${name}, should list nothing. Close what it lists.`,
+            intro: `**Close what could still write to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}**: this query, on ${name}, lists every other session connected to ${oneOrSeveral(plan.databaseNames, 'it', 'them')}. Close the applications and jobs among them. A session that only reads, such as a monitoring tool, can stay, unless the database has memory-optimized tables.`,
             language: 'sql',
             build: buildOtherSessionsSql,
           },
@@ -79,14 +107,7 @@ export function stopApplicationsSection(server: IWaveServer): string {
   ].join('\n');
 }
 
-export const STOP_APPLICATIONS_INTRO = `Each server's query below lists what is still connected to its databases: application connections, query windows, and SQL Server Agent jobs that use them. If something might reconnect, such as a job you cannot stop, make the databases read-only instead: that disconnects everything and rolls back open transactions, and the final log backups can then be taken whatever is connected. They come online read-only on RDS too, and **${SWITCH_STEP}** sets them back.`;
-
-const ENABLE_JOBS_STEP = 'Enable the SQL Server Agent jobs';
-
-/** Where Management Studio enables or disables each job. */
-function jobsInObjectExplorer(action: 'Enable' | 'Disable'): string {
-  return `in **Object Explorer** open **SQL Server Agent**, then **Jobs**, right-click each and choose **${action}**`;
-}
+export const STOP_APPLICATIONS_INTRO = `Each server's query below lists what is still connected to its databases: application connections, query windows, and SQL Server Agent jobs that use them. Close everything that can write before you proceed. A final log backup goes ahead while other sessions are connected, refusing only while one has a transaction open that wrote to the database, and a write after it is lost when the applications switch over. For a database with memory-optimized tables, close every other session too: no check sees a write to them, and its final log backup, MAT's or yours, refuses to start while anything else is connected. If something might reconnect and write, such as a job you cannot stop, make the databases read-only instead: that disconnects everything and rolls back open transactions. They come online read-only on RDS too, and **${SWITCH_STEP}** sets them back.`;
 
 /** What the server's database in AWS needs before the applications use it, one action a step, while the source still runs. */
 export function prepareRdsSection(server: IWaveServer): string {

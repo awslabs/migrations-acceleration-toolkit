@@ -290,8 +290,8 @@ async function takeFinalLogBackups(
       ...writableFindings(database),
     ]),
   ]);
-  // Only once nothing is writing: until then the job keeps the logs from
-  // filling their disks.
+  // Only once the final log backups can be taken: until then the job keeps
+  // the logs from filling their disks.
   if (server.failure) return { ...server, databases: [] };
 
   await executeTSql(connection, buildRemoveLogBackupJobSql(plan));
