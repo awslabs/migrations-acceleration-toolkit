@@ -534,8 +534,12 @@ export function buildIacGenerationContext(
   const storageType: 'gp3' | 'io2' =
     record.recStorageType === 'io2' ? 'io2' : 'gp3';
   const totalVolumes = record.recStorageVolumeCount ?? 1;
-  const primaryStorageGiB =
-    (record.recStoragePerVolumeGiB ?? record.storageAllocatedGb) || 100;
+  // RDS allocates whole GiB. The assessment's per-volume size already is one,
+  // but the inventory's Storage Allocated it falls back on is a decimal, which
+  // rendered as a fractional allocatedStorage that CloudFormation rejects.
+  const primaryStorageGiB = Math.ceil(
+    (record.recStoragePerVolumeGiB ?? record.storageAllocatedGb) || 100,
+  );
   const maxAllocatedStorageGiB = storageAutoscalingThreshold(
     storageType,
     primaryStorageGiB,

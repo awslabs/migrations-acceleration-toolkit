@@ -536,7 +536,13 @@ describe('generateCdkProject template smoke test', () => {
       allocatedStorage: 100,
       maxAllocatedStorage: 200,
     });
-    expect(await withThreshold('README.md')).toContain('`up to 200 GiB`');
+    const readmeWith = await withThreshold('README.md');
+    expect(readmeWith).toContain('`up to 200 GiB`');
+    // The DataPump section counts on autoscaling only where it is on.
+    expect(readmeWith).toContain(
+      'Storage autoscaling (up to 200 GiB) can grow the instance',
+    );
+    expect(readmeWith).not.toContain('Storage autoscaling is not on');
 
     const without = await renderProject(
       makeContext({ storageType: 'io2', maxAllocatedStorageGiB: undefined }),
@@ -544,9 +550,12 @@ describe('generateCdkProject template smoke test', () => {
     expect(await without('src/stacks/rds-stack.ts')).not.toContain(
       'maxAllocatedStorage',
     );
-    expect(await without('README.md')).toMatch(
-      /Storage autoscaling\*\* \| off/,
+    const readmeWithout = await without('README.md');
+    expect(readmeWithout).toMatch(/Storage autoscaling\*\* \| off/);
+    expect(readmeWithout).toContain(
+      'Storage autoscaling is not on for this instance',
     );
+    expect(readmeWithout).not.toContain('can grow the instance');
   });
 
   // Oracle passwords are at most 30 characters; Secrets Manager generates 32.

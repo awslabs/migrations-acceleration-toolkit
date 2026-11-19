@@ -317,6 +317,19 @@ describe('buildIacGenerationContext', () => {
     expect(io2.maxAllocatedStorageGiB).toBeUndefined();
   });
 
+  // RDS allocates whole GiB; the inventory's Storage Allocated is a decimal.
+  it('rounds a fractional storage size up to a whole GiB, and the threshold with it', () => {
+    const context = iacContext(
+      makeDmsRecord({
+        recStoragePerVolumeGiB: undefined,
+        storageAllocatedGb: 20.4,
+      } as Partial<IInventoryRecord>),
+      { workerPlacement: 'option-a' },
+    );
+    expect(context.primaryStorageGiB).toBe(21);
+    expect(context.maxAllocatedStorageGiB).toBe(42);
+  });
+
   // Every execution task reads the Target's region from the record; the stacks
   // used to be pinned to ap-southeast-2 whatever the record said.
   it("puts the stacks in the record's target region", () => {
