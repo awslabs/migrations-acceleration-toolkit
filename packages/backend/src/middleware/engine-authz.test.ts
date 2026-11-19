@@ -102,7 +102,6 @@ describe('a task-scoped engine request', () => {
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const decision = await decide({
@@ -130,7 +129,6 @@ describe('a task-scoped engine request', () => {
     harness.store.assignUserRole({
       userId: BOB,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const decision = await decide({
@@ -205,7 +203,6 @@ describe('a task-scoped engine request', () => {
     harness.store.assignUserRole({
       userId: BOB,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     // Same caller, same permission — allowed for the review task, refused for discovery.
@@ -259,7 +256,6 @@ describe('an engine request with no task token', () => {
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const decision = await decide({
@@ -340,7 +336,6 @@ describe('a task that belongs to no migration', () => {
     harness.store.assignUserRole({
       userId: BOB,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const decision = await decide({
@@ -363,7 +358,6 @@ describe('a task that belongs to no migration', () => {
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const decision = await decide({

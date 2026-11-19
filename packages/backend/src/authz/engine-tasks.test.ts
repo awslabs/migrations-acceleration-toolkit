@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from ':mat/common';
+import type { RunnableTask } from './engine-tasks.js';
 import {
   ALICE,
   BOB,
@@ -69,6 +70,8 @@ const execution = () => ({
   ],
 });
 
+type TaskLookup = (token: string) => Promise<RunnableTask | null | undefined>;
+
 /** The two tasks those tokens name, both in `MIGRATION`. */
 const tasks: Record<
   string,
@@ -81,7 +84,7 @@ const tasks: Record<
   [REVIEW_TOKEN]: { migrationId: MIGRATION, taskDefinitionName: REVIEW },
 };
 
-const deps = (overrides?: { task?: (token: string) => Promise<unknown> }) => ({
+const deps = (overrides?: { task?: TaskLookup }) => ({
   task: overrides?.task ?? (async (token: string) => tasks[token] ?? null),
   migrationOwner: async () => undefined,
   authz: { store: harness.store },
@@ -100,7 +103,6 @@ describe('redactUnrunnableTaskTokens', () => {
     harness.store.assignUserRole({
       userId: BOB,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const redactUnrunnableTaskTokens = await loadRedact();
@@ -120,7 +122,6 @@ describe('redactUnrunnableTaskTokens', () => {
     harness.store.assignUserRole({
       userId: BOB,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const redactUnrunnableTaskTokens = await loadRedact();
@@ -154,7 +155,6 @@ describe('redactUnrunnableTaskTokens', () => {
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
 
     const redactUnrunnableTaskTokens = await loadRedact();
@@ -181,8 +181,29 @@ describe('redactUnrunnableTaskTokens', () => {
     expect(reads).toBe(1);
   });
 
+  it('rememberingMigrationOwner reads each migration once across many tasks', async () => {
+    const { rememberingMigrationOwner } = await import('./engine-tasks.js');
+    const reads: string[] = [];
+    const ownerOf = rememberingMigrationOwner(async (migrationId) => {
+      reads.push(migrationId);
+      return ALICE;
+    });
+
+    await Promise.all([
+      ownerOf('mig-1'),
+      ownerOf('mig-1'),
+      ownerOf('mig-2'),
+      ownerOf('mig-1'),
+    ]);
+
+    expect(reads).toEqual(['mig-1', 'mig-2']);
+  });
+
   it('leaves an execution with no task tokens untouched', async () => {
-    const instance = { instanceId: 'inst-2', items: [{ id: 'i1' }] };
+    const instance = {
+      instanceId: 'inst-2',
+      items: [{ id: 'i1' }] as { id: string; taskToken?: string }[],
+    };
 
     const redactUnrunnableTaskTokens = await loadRedact();
     const result = await redactUnrunnableTaskTokens(
@@ -235,7 +256,6 @@ describe('canRunUnattributedTask — a task that belongs to no migration', () =>
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
     const { canRunUnattributedTask } = await loadModule();
 
@@ -269,7 +289,6 @@ describe('canRunUnattributedTask — a task that belongs to no migration', () =>
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: role.id,
-      migrationId: MIGRATION,
     });
     const allowed = await redactUnrunnableTaskTokens(
       unattributed,

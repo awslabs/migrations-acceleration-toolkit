@@ -23,17 +23,17 @@ import {
   Table,
   TableProps,
 } from '@cloudscape-design/components';
-import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
-
-import { TaskStatusIndicator } from '../../components/TaskStatus';
-import { TaskTypeIcon } from '../../components/Tasks/TaskTypeIcon';
 import type { MigrationSummary, TaskItem } from '../../types/api';
-import { formatDuration } from '../../utils/format-duration';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import {
   matchesFilterOperator,
   normalizeFilterValue,
 } from '../../utils/filter-match';
+import { useCallback, useMemo, useState } from 'react';
+
+import { TaskStatusIndicator } from '../../components/TaskStatus';
+import { TaskTypeIcon } from '../../components/Tasks/TaskTypeIcon';
+import { formatDuration } from '../../utils/format-duration';
 import { useBackend } from '../../hooks/useBackend';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -134,7 +134,7 @@ function RouteComponent() {
   // Fetch all tasks
   const { data, isLoading, refetch } = useQuery({
     ...backend.tasks.list.queryOptions({}),
-    refetchInterval: 5000,
+    refetchInterval: 15000,
   });
 
   // Fetch the migrations so a group row can show details of the migration
