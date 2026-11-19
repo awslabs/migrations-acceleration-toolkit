@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { z } from 'zod';
-import { InventoryRecordSchema } from './inventory.js';
+import {
+  EditedInventoryRecordSchema,
+  InventoryRecordSchema,
+} from './inventory.js';
 import { SourceEngineSchema } from './source-engine.js';
 import {
   TaskEnvelopeSchema,
@@ -94,7 +97,7 @@ export const UpdateInventoryRecordInputSchema = TaskTokenInputSchema.extend({
     .int()
     .min(0)
     .describe('Index of the record to update'),
-  record: InventoryRecordSchema.describe('Updated record data'),
+  record: EditedInventoryRecordSchema.describe('Updated record data'),
   comment: z.string().min(1).describe('Mandatory edit comment'),
   resolvedField: z
     .string()

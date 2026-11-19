@@ -5,7 +5,7 @@
 import { DeploymentEnvironmentSchema } from '../assessment-workflows/types';
 import { z } from 'zod';
 import { AWS_REGION_RE, AWS_REGION_RULE } from './execution-settings';
-import type { IInventoryRecord } from './inventory.js';
+import { type IInventoryRecord } from './inventory.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -436,11 +436,17 @@ export type SqlServerCsvFieldType =
   | 'percentage'
   | 'list';
 
-export interface SqlServerCsvFieldDef {
+export type SqlServerCsvFieldDef = {
   fieldName: keyof ISqlServerInventoryRecord;
-  type: SqlServerCsvFieldType;
-  optional: boolean;
-}
+} & (
+  | { type: SqlServerCsvFieldType; optional: boolean; explicitNone?: never }
+  | {
+      type: 'list';
+      optional: false;
+      /** A required list every row must give a value or "None" in, or the row is refused. */
+      explicitNone: true;
+    }
+);
 
 /**
  * Mapping from SQL Server CSV column headers to internal field names.
@@ -451,7 +457,8 @@ export const SQLSERVER_CSV_FIELD_DEFS: Record<string, SqlServerCsvFieldDef> = {
   'Migration Databases': {
     fieldName: 'migrationDatabases',
     type: 'list',
-    optional: true,
+    optional: false,
+    explicitNone: true,
   },
   'SQL Server Current Edition': {
     fieldName: 'sqlServerCurrentEdition',

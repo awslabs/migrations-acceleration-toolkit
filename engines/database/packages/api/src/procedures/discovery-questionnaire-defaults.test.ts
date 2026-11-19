@@ -8,47 +8,15 @@ import {
   CSV_FIELD_DEFS,
   REQUIRED_CSV_HEADERS,
   ORACLE_QUESTIONNAIRE_DEFAULTS,
-  type CsvFieldType,
 } from '../schema/inventory.js';
 import {
-  SQLSERVER_CSV_FIELD_DEFS,
   SQLSERVER_REQUIRED_CSV_HEADERS,
   SQLSERVER_QUESTIONNAIRE_DEFAULTS,
 } from '../schema/sqlserver-inventory.js';
-
-/**
- * Build a CSV containing ONLY the required (mandatory) columns for the engine,
- * i.e. no user-questionnaire columns at all. Values are typed dummies — the
- * point is to exercise the "column absent → assume default" path. `overrides`
- * lets a test set specific header values (e.g. a legacy fallback field).
- */
-function buildRequiredOnlyCsv(
-  requiredHeaders: string[],
-  typeOf: (header: string) => CsvFieldType,
-  overrides: Record<string, string> = {},
-): string {
-  const value = (header: string): string => {
-    if (header in overrides) return overrides[header];
-    switch (typeOf(header)) {
-      case 'boolean':
-        return 'N';
-      case 'integer':
-      case 'float':
-      case 'percentage':
-        return '1';
-      case 'list':
-        return 'None';
-      default:
-        // Give a couple of columns realistic-looking strings.
-        if (/version/i.test(header)) return '19.0.0.0.0';
-        if (/edition/i.test(header)) return 'Enterprise Edition';
-        if (/region/i.test(header)) return 'us-east-1';
-        return 'test';
-    }
-  };
-  const row = requiredHeaders.map(value).join(',');
-  return `${requiredHeaders.join(',')}\n${row}\n`;
-}
+import {
+  buildRequiredOnlyCsv,
+  sqlServerTypeOf,
+} from './discovery.test-support.js';
 
 describe('questionnaire defaults are applied at parse time when columns are absent', () => {
   it('fills Oracle questionnaire defaults for a CSV with no questionnaire columns', () => {
@@ -80,7 +48,7 @@ describe('questionnaire defaults are applied at parse time when columns are abse
     // fallback chain (isReadReplicaRequired ← readOnlyReplica) is exercised.
     const csv = buildRequiredOnlyCsv(
       SQLSERVER_REQUIRED_CSV_HEADERS,
-      (h) => SQLSERVER_CSV_FIELD_DEFS[h].type as CsvFieldType,
+      sqlServerTypeOf,
       { 'SQL Server Current Edition': 'Enterprise', 'Read Only Replica': 'Y' },
     );
 

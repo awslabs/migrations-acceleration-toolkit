@@ -76,6 +76,10 @@ export function listedMigrationDatabases(record: IInventoryRecord): string[] {
   return asSqlServerRecord(record).migrationDatabases ?? [];
 }
 
+/** What is wrong with a server whose inventory row lists no Migration Databases, and what fixes it. */
+export const NO_MIGRATION_DATABASES =
+  "Native backup and restore has nothing to migrate on a server whose inventory row lists no Migration Databases, and this migration's inventory can no longer change. To migrate the server, list its databases in its row, or None to only assess it, in a new migration's inventory.";
+
 /**
  * The Target's Oracle major version, used to pick the DataPump Export dump
  * format (§6.4.1 B1). A dump is only readable by an Import at or above the

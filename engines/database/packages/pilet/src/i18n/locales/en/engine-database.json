@@ -1286,7 +1286,7 @@
       },
       "migrationDatabases": {
         "label": "Migration databases",
-        "description": "User databases on this server to migrate. Discovery lists every user database; remove the ones that are not moving. Databases whose name has a comma are left out: this list cannot hold them, so MAT cannot migrate them. Each is backed up and restored under this name."
+        "description": "User databases on this server to migrate, separated by commas. Leave it blank, or enter None, to only assess this server, which leaves it out of the waves. MAT backs up and restores only the databases listed here, each under this name. The collector lists every online user database; remove the ones that are not moving. It leaves out databases whose name has a comma or is None: this list cannot hold them, so MAT cannot migrate them."
       },
       "currentEdition": {
         "label": "Current edition",

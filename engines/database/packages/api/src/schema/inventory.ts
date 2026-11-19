@@ -35,6 +35,11 @@ const csvListSchema = z
   }, z.array(z.string()))
   .describe('Comma-separated list of values');
 
+/** A list written as None lists nothing. */
+export function saysNone(text: string): boolean {
+  return text.trim().toLowerCase() === 'none';
+}
+
 /**
  * Coerce a value to boolean.
  * Accepts: boolean (pass-through), string "true"/"false"/"yes"/"no"/"y"/"n"/
@@ -494,6 +499,18 @@ export const InventoryRecordSchema = z
   .passthrough();
 
 export type IInventoryRecord = z.TypeOf<typeof InventoryRecordSchema>;
+
+/** Any engine's record as an edit gives it, where None alone lists no Migration Databases, as in the CSV. */
+export const EditedInventoryRecordSchema = InventoryRecordSchema.overwrite(
+  (record) => {
+    const { migrationDatabases } = record as { migrationDatabases?: unknown };
+    return Array.isArray(migrationDatabases) &&
+      migrationDatabases.length === 1 &&
+      saysNone(String(migrationDatabases[0]))
+      ? { ...record, migrationDatabases: [] }
+      : record;
+  },
+);
 
 /**
  * Default values assumed for the Oracle user-questionnaire fields when the

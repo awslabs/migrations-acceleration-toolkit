@@ -23,6 +23,9 @@ import {
   RECOMMENDATION_COLUMNS,
   CURRENCY_FIELD_KEYS,
   formatUsd,
+  findTypedText,
+  parseListFieldText,
+  typedListTextOf,
   type InventoryRecord,
 } from './inventory-fields';
 
@@ -311,5 +314,27 @@ describe('labor cost columns (DBC calculator)', () => {
     }
     expect(formatUsd(92580)).toBe('$92,580.00');
     expect(formatUsd(100.456)).toBe('$100.46');
+  });
+});
+
+describe("a list field's text in the Edit modal", () => {
+  it('keeps the text typed, a trailing comma included, while the value is the very list it parsed to', () => {
+    const typed = typedListTextOf('Sales,');
+
+    expect(typed.list).toEqual(['Sales']);
+    expect(findTypedText(typed, typed.list)).toBe('Sales,');
+  });
+
+  it('parses typed or pasted text into its trimmed, non-empty items', () => {
+    expect(parseListFieldText('Sales, Hr')).toEqual(['Sales', 'Hr']);
+    expect(parseListFieldText(' Sales ,, Hr , ')).toEqual(['Sales', 'Hr']);
+  });
+
+  it('shows the value again once it is a different array, even one with the same items', () => {
+    expect(findTypedText(typedListTextOf('Sales,'), ['Sales'])).toBeUndefined();
+  });
+
+  it('shows the value of an unset field before anything is typed', () => {
+    expect(findTypedText(undefined, undefined)).toBeUndefined();
   });
 });

@@ -88,7 +88,8 @@ vi.mock('./identity-columns.js', () => ({
 vi.mock('./identity-column-store.js', () => ({
   saveIdentityColumns: mockSaveIdentityColumns,
 }));
-vi.mock('./resolve-record.js', () => ({
+vi.mock('./resolve-record.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./resolve-record.js')>()),
   resolveMigrationSchemas: () => ['SCHEMA1'],
 }));
 

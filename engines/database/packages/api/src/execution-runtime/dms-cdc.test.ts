@@ -65,7 +65,8 @@ vi.mock('./target-connection.js', () => ({
 vi.mock('./target-auth-failure.js', () => ({
   assertTargetCredentialsUsable: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock('./resolve-record.js', () => ({
+vi.mock('./resolve-record.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./resolve-record.js')>()),
   resolveMigrationSchemas: () => ['SCHEMA1'],
 }));
 

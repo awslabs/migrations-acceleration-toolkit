@@ -14,6 +14,7 @@ import {
   ASSESSMENT_STATUS_SUCCESS,
   RECOMMENDATION_OVERRIDE_FIELDS,
   DERIVED_RECOMMENDATION_FIELDS,
+  EditedInventoryRecordSchema,
   InventoryRecordSchema,
   type IInventoryRecord,
 } from './inventory.js';
@@ -68,6 +69,30 @@ function makeRecord(overrides: Record<string, unknown> = {}): IInventoryRecord {
     ...overrides,
   } as IInventoryRecord;
 }
+
+describe('EditedInventoryRecordSchema', () => {
+  it("keeps every field of a record that isn't SQL Server's, extra ones included", () => {
+    const oracle = makeRecord({
+      sourceEngine: 'oracle',
+      migrationSchemas: ['HR', 'NONE'],
+      'Owner team': 'payments',
+    });
+
+    expect(EditedInventoryRecordSchema.parse(oracle)).toEqual(
+      InventoryRecordSchema.parse(oracle),
+    );
+  });
+
+  it('saves Migration Databases of None alone, in any case, as none', () => {
+    const edited = (migrationDatabases: string[]) =>
+      EditedInventoryRecordSchema.parse(
+        makeRecord({ sourceEngine: 'sqlserver', migrationDatabases }),
+      ).migrationDatabases;
+
+    expect(edited([' NONE '])).toEqual([]);
+    expect(edited(['Sales', 'None'])).toEqual(['Sales', 'None']);
+  });
+});
 
 describe('mergeRecordPreservingAssessment', () => {
   it('preserves annotation fields from the incoming record', () => {

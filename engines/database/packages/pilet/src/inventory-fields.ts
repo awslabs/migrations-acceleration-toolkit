@@ -1903,3 +1903,35 @@ export function parseBooleanFieldValue(value: unknown): boolean | null {
 export function isBooleanFieldValueTruthy(value: unknown): boolean {
   return parseBooleanFieldValue(value) === true;
 }
+
+/** A `list` field's items from the comma-separated text the Edit modal takes. */
+export function parseListFieldText(text: string): string[] {
+  return text
+    ? text
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+    : [];
+}
+
+/** What was last typed into a `list` field, and the list it parses to. */
+export interface ITypedListText {
+  readonly text: string;
+  readonly list: string[];
+}
+
+export function typedListTextOf(text: string): ITypedListText {
+  return { text, list: parseListFieldText(text) };
+}
+
+/**
+ * The text typed into a `list` field while `value` is still the list it
+ * parsed to, so a trailing comma or space stays; nothing once `value` comes
+ * from elsewhere, such as another record or a resolved conflict.
+ */
+export function findTypedText(
+  typed: ITypedListText | undefined,
+  value: unknown,
+): string | undefined {
+  return typed && typed.list === value ? typed.text : undefined;
+}

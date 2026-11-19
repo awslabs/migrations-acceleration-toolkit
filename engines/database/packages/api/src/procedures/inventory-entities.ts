@@ -2,6 +2,8 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import { executionRouteOf } from '../execution-runtime/execution-routes.js';
+import type { IInventoryRecord } from '../schema/inventory.js';
 import { loadRevision } from './inventory-io.js';
 
 /**
@@ -57,8 +59,17 @@ export function entityStatusOf(
   record: Record<string, unknown>,
   stageDefault: EntityStatus,
 ): string {
-  if (record.included === false) return 'skipped';
+  if (record.included === false || onlyAssessed(record)) return 'skipped';
   return record.assessmentStatus === 'success' ? 'assessed' : stageDefault;
+}
+
+function onlyAssessed(record: Record<string, unknown>): boolean {
+  const inventoryRecord = record as IInventoryRecord;
+  return (
+    executionRouteOf(inventoryRecord.sourceEngine).onlyAssessed?.(
+      inventoryRecord,
+    ) ?? false
+  );
 }
 
 // The reportable dimensions this engine surfaces. Single source of truth: the
@@ -127,9 +138,9 @@ function metadataOf(record: Record<string, unknown>): Record<string, unknown> {
   return metadata;
 }
 
-// Every record is emitted — excluded ones as `skipped` so the platform tracks
-// them but keeps them out of waves. `stageDefault` applies to in-scope items
-// with no per-item `assessmentStatus` yet.
+// Every record is emitted — excluded and only-assessed ones as `skipped`, so
+// the platform tracks them but keeps them out of waves. `stageDefault` applies
+// to in-scope items with no per-item `assessmentStatus` yet.
 export function toInventoryEntities(
   records: ReadonlyArray<Record<string, unknown>>,
   stageDefault: EntityStatus,

@@ -12,7 +12,8 @@ let record: IInventoryRecord;
 function useRecord(value: IInventoryRecord): void {
   record = value;
 }
-vi.mock('./resolve-record.js', () => ({
+vi.mock('./resolve-record.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./resolve-record.js')>()),
   // The real implementation — the point of these tests is that AF3 uses the
   // record's migrationSchemas rather than its dbIdentifier.
   resolveMigrationSchemas: (record: { migrationSchemas?: string[] }) => {

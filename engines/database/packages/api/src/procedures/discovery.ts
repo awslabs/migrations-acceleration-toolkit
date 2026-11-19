@@ -27,6 +27,7 @@ import {
   InventoryRecordSchema,
   ORACLE_QUESTIONNAIRE_DEFAULTS,
   mergeRecordPreservingAssessment,
+  saysNone,
   type IInventoryRecord,
   type CsvFieldType,
 } from '../schema/inventory.js';
@@ -184,8 +185,7 @@ function validateField(
     }
 
     case 'list': {
-      if (isEmpty || raw.toLowerCase() === 'none')
-        return { value: [] as string[] };
+      if (isEmpty || saysNone(raw)) return { value: [] as string[] };
       const items = raw
         .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
         .map((s) => s.trim().replace(/^"|"$/g, ''))
@@ -441,6 +441,7 @@ function parseSqlServerOnlyCsv(csvContent: string): {
     if (values.every((v) => v === '')) continue;
 
     const record: Record<string, unknown> = {};
+    const blankListHeaders: string[] = [];
 
     for (let j = 0; j < headers.length; j++) {
       const header = headers[j];
@@ -455,13 +456,6 @@ function parseSqlServerOnlyCsv(csvContent: string): {
       const def = SQLSERVER_CSV_FIELD_DEFS[header];
       if (!def) continue;
 
-      // Check required fields
-      if (!def.optional && (raw === '' || raw === undefined)) {
-        if (def.type !== 'list' && def.type !== 'boolean') {
-          errors.push(`Row ${i + 1}, "${header}": required field is empty`);
-        }
-      }
-
       const { value, error } = validateField(
         raw,
         def.type as CsvFieldType,
@@ -469,7 +463,31 @@ function parseSqlServerOnlyCsv(csvContent: string): {
         i + 1,
       );
       if (error) errors.push(error);
+      if (
+        def.explicitNone &&
+        Array.isArray(value) &&
+        value.length === 0 &&
+        !saysNone(raw)
+      ) {
+        blankListHeaders.push(header);
+      } else if (
+        !def.optional &&
+        raw === '' &&
+        def.type !== 'list' &&
+        def.type !== 'boolean'
+      ) {
+        errors.push(`Row ${i + 1}, "${header}": required field is empty`);
+      }
       record[def.fieldName] = value;
+    }
+
+    if (record.serverName && blankListHeaders.length > 0) {
+      for (const header of blankListHeaders) {
+        errors.push(
+          `Row ${i + 1}: "${record.serverName}" lists no ${header}, so it was not imported. List at least one, separated by commas, or enter None to only assess this server.`,
+        );
+      }
+      continue;
     }
 
     // Validate through SqlServerInventoryRecordSchema
@@ -641,6 +659,13 @@ export const getDiscoveryState = publicProcedure
     }
   });
 
+/** The errors as one paragraph, each ending in a full stop. */
+function sentencesOf(errors: string[]): string {
+  return errors
+    .map((error) => (/[.!?]\)?$/.test(error) ? error : `${error}.`))
+    .join(' ');
+}
+
 /**
  * Upload CSV content for a discovery task.
  * Parses CSV, validates, creates a new revision.
@@ -687,7 +712,7 @@ export const uploadInventoryCsv = publicProcedure
     if (errors.length > 0 && records.length === 0) {
       throw new TRPCError({
         code: 'BAD_REQUEST',
-        message: `CSV validation failed: ${errors.join('; ')}`,
+        message: `CSV validation failed: ${sentencesOf(errors)}`,
       });
     }
 
