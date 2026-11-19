@@ -117,16 +117,23 @@ MAT connects to the Target <%= engineLabel %> listener (port <%= dbPort %>) from
 wherever MAT itself runs, for the migration steps that run against the
 Target. **This IaC does not create that path.** The Target sits in
 isolated subnets, and its security group admits only this VPC's own CIDR<% if (matVpcCidr) { %>
-and MAT's (`<%= matVpcCidr %>`)<% } %>. Before MAT's first Target-side step, build the path
+and MAT's (`<%= matVpcCidr %>`)<% } %>. <% if (peeredFromConnectPage) { %>Once the stacks are deployed, peer this
+VPC with MAT's, with the commands for this server on MAT's **Connect MAT to the
+target VPC** step: this VPC requests the peering, MAT's account accepts it,
+MAT's private subnets get a route to `<%= vpcCidr %>` through it, and this VPC's
+isolated subnets one to MAT's range. MAT's **Clean up** step removes the routes
+and the peering, and the **Undo the connection** section of its **Connect MAT to
+the target VPC** step does before `cdk destroy`.<% } else { %>Before MAT's first Target-side step, build the path
 yourself, for example a VPC peering or Transit Gateway attachment between MAT's
 network and this VPC, with routes in both directions (this VPC's isolated
 subnets ↔ MAT's network)<% if (!matVpcCidr) { %> and an inbound rule on the `DbSecurityGroupId`
-security group for MAT's CIDR on port <%= dbPort %><% } %>. MAT running on a laptop
+security group for MAT's CIDR on port <%= dbPort %><% } %>.<% } %> MAT running on a laptop
 connects through the Client VPN endpoint instead (`clientVpnCertificateArn`).
 
 The network stack outputs `VpcId` and `VpcCidr` for this. Rules and routes
 added by hand are not managed by CloudFormation: after updating or recreating
-the network stack, check that they are still in place.
+the network stack, check that they are still in place<% if (peeredFromConnectPage) { %>, with the **Check the
+peering** commands<% } %>.
 
 ### Choosing the VPC CIDR
 
@@ -335,7 +342,8 @@ stopped task. Do it before the wave reaches AF1:
 <% } %>
 ## Clean up
 
-Once the migration is finished and nothing needs the Client VPN any more,
+Once the migration is finished and <% if (peeredFromConnectPage) { %>you have removed the peering with MAT's VPC, as
+MAT's **Clean up** step gives it,<% } else { %>nothing needs the Client VPN any more,<% } %>
 delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>.
 This deletes the landing bucket with every file in it<% if (usesNativeBackup) { %>:
 the migration's full backups and all its log backups, which were the
@@ -348,7 +356,7 @@ copy them out first, with the commands on MAT's **Clean up** page<% } %>. Then:
 
 Deleting them also deletes MAT's role and
 secrets (CloudFormation deletes a secret at once, without a recovery window),
-and the Client VPN endpoint. The bucket's KMS key goes 7 days later, the
+and <% if (peeredFromConnectPage) { %>MAT's rule on the database's security group<% } else { %>the Client VPN endpoint<% } %>. The bucket's KMS key goes 7 days later, the
 shortest wait KMS allows before deleting a key. The network and database
 stacks stay, with the database's admin secret `<%= targetDbSecretName %>`. Use
 these commands rather than `cdk destroy`, which would select the database
@@ -356,7 +364,11 @@ stack too.
 
 ## Deleting everything
 
-This deletes every stack, the database and the landing bucket with every file
+<% if (peeredFromConnectPage) { %>Remove the peering with MAT's VPC first, with the commands in the **Undo the
+connection** section of MAT's **Connect MAT to the target VPC** step: a peering
+left behind can keep CloudFormation from deleting the VPC.
+
+<% } %>This deletes every stack, the database and the landing bucket with every file
 in it<% if (usesNativeBackup) { %>, the migration's full backups and all its
 log backups among them. If your backup policy keeps them, copy them out first,
 with the commands on MAT's **Clean up** page<% } %>. An RDS instance with

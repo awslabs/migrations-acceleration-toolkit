@@ -6,6 +6,10 @@ import type { IServerBackupPlan } from '../execution-runtime/native-backup-plan.
 import { localBackupFolder } from '../execution-runtime/native-backup-locations.js';
 import { NO_MIGRATION_DATABASES } from '../execution-runtime/resolve-record.js';
 import { codeFence } from '../schema/guidance-code-fence.js';
+import {
+  ACCOUNT_PLACEHOLDER,
+  REGION_PLACEHOLDER,
+} from '../schema/execution-settings.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   backsUpToS3,
@@ -59,23 +63,33 @@ export function deploymentSection(
   ].join('\n');
 }
 
+/** What a server's commands show until its settings give them. */
+const UNSET_SETTINGS = [ACCOUNT_PLACEHOLDER, REGION_PLACEHOLDER];
+
 export function commandLines(
   plan: IServerBackupPlan,
   blocks: ICommandBlock[],
 ): string[] {
   return blocks.flatMap((block) => [
     ...(block.intro ? [block.intro, ''] : []),
-    ...(block.build
-      ? [
-          codeFence(
-            block.language,
-            block.build(plan).trimEnd(),
-            block.placeholders,
-          ),
-          '',
-        ]
-      : []),
+    ...(block.language ? [codeBlock(plan, block), ''] : []),
   ]);
+}
+
+function codeBlock(
+  plan: IServerBackupPlan,
+  {
+    language,
+    build,
+    placeholders = [],
+  }: Extract<ICommandBlock, { language: string }>,
+): string {
+  const code = build(plan).trimEnd();
+  const unset = UNSET_SETTINGS.filter(
+    (placeholder) =>
+      code.includes(placeholder) && !placeholders.includes(placeholder),
+  );
+  return codeFence(language, code, [...placeholders, ...unset]);
 }
 
 export function serverSection(

@@ -688,6 +688,9 @@
       "uf4Release": {
         "header": "アプリケーションの接続文字列を切り替える"
       },
+      "sqlServerConnectToTarget": {
+        "header": "MAT をターゲット VPC に接続"
+      },
       "sqlServerSetUpServers": {
         "header": "サーバーをセットアップ"
       },

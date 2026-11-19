@@ -3,6 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { TRPCError } from '@trpc/server';
+import { resolveMatAwsAccountId } from '../execution-runtime/mat-account.js';
+import { AWS_REGION_RE } from '../schema/execution-settings.js';
+import { errorMessage } from '../utils/errors.js';
 import {
   ipv4RangesOverlap,
   parseIpv4Cidr,
@@ -40,6 +43,61 @@ export function matVpcCidr(): string | undefined {
     );
   }
   return cidr;
+}
+
+/** The subnet group of the generated network stack that the database sits in. */
+export const DATABASE_SUBNET_GROUP = 'Isolated';
+
+/** One VPC of a peering, as the commands that make it name it. */
+export interface IPeeringSide {
+  readonly accountId: string;
+  readonly region: string;
+  readonly cidr: string;
+}
+
+export const MAT_VPC_PLACEHOLDERS: IPeeringSide = {
+  accountId: '<MAT account>',
+  region: '<MAT Region>',
+  cidr: '<MAT VPC range>',
+};
+
+export interface IMatVpc extends IPeeringSide {
+  /** As MAT's deployment gives it, which the commands check before they use it. */
+  readonly vpcId?: string;
+  /** Why MAT shows its account as a placeholder. */
+  readonly accountLookupError?: string;
+}
+
+/** MAT's VPC as its deployment's settings give it, before MAT looks up its account. */
+export function matVpcSettings(): IMatVpc {
+  const region = process.env.AWS_REGION;
+  const vpcId = process.env.MAT_VPC_ID?.trim();
+  return {
+    accountId: MAT_VPC_PLACEHOLDERS.accountId,
+    region:
+      region && AWS_REGION_RE.test(region)
+        ? region
+        : MAT_VPC_PLACEHOLDERS.region,
+    cidr: matVpcCidr() ?? MAT_VPC_PLACEHOLDERS.cidr,
+    ...(vpcId ? { vpcId } : {}),
+  };
+}
+
+export async function loadMatVpc(): Promise<IMatVpc> {
+  return { ...matVpcSettings(), ...(await matAccount()) };
+}
+
+async function matAccount(): Promise<
+  Pick<IMatVpc, 'accountId' | 'accountLookupError'>
+> {
+  try {
+    return { accountId: await resolveMatAwsAccountId() };
+  } catch (error) {
+    return {
+      accountId: MAT_VPC_PLACEHOLDERS.accountId,
+      accountLookupError: errorMessage(error),
+    };
+  }
 }
 
 /** The first 10.N.0.0/16 that overlaps none of the ranges already taken. */

@@ -90,6 +90,11 @@ export interface IExecutionSettingsRules<
   readonly reachedThroughClientVpn?: (record: {
     recMigrationStrategy?: string;
   }) => boolean;
+  /** MAT in AWS restores to it, on RDS, over a peering with MAT's VPC that its pages give the commands for. */
+  readonly restoresToRdsOverPeering?: (record: {
+    recMigrationStrategy?: string;
+    recTargetPlatform?: string;
+  }) => boolean;
   /** Its inventory does not rule out backing up straight to S3. */
   readonly canBackUpToS3?: (record: IInventoryRecord) => boolean;
   /** Its workflow takes one branch per wave: the refusal of a submit whose
@@ -143,6 +148,19 @@ export function reachedThroughClientVpn(record: {
       record,
     ) ??
       false)
+  );
+}
+
+/** MAT in AWS restores to the database, on RDS, over a peering its pages give the commands for. */
+export function restoresToRdsOverPeering(record: {
+  sourceEngine?: string;
+  recMigrationStrategy?: string;
+  recTargetPlatform?: string;
+}): boolean {
+  return (
+    executionSettingsRulesOf(record.sourceEngine).restoresToRdsOverPeering?.(
+      record,
+    ) ?? false
   );
 }
 

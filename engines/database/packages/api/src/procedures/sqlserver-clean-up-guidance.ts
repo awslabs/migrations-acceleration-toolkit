@@ -45,6 +45,7 @@ import {
   type ICommandBlock,
 } from './sqlserver-guidance-sections.js';
 import { uploadRemovalStep } from './sqlserver-upload-guidance.js';
+import { peeringRemovalSteps } from './sqlserver-peering-guidance.js';
 import {
   ADD_REQUIRED_CONTEXT,
   migrationStackNames,
@@ -106,7 +107,7 @@ export function cleanUpSection(server: IWaveServer): string {
               ],
             ]
           : []),
-        ...(peersWithMat(server) ? [peeringRemovalStep(server)] : []),
+        ...peeringRemovalSteps(server),
         ...(hasDatabases ? [backupsToKeepStep(server)] : []),
         migrationStackRemovalStep(server),
       ]),
@@ -187,20 +188,6 @@ function localCopiesBlocks({ serverName, plan }: IWaveServer): ICommandBlock[] {
       intro: `The migration's backups stay on ${escapeMarkdown(serverName)}: the full backups in ${inlineCode(fullFolders)}, and every log backup the migration took in ${inlineCode(logFolders)}. MAT never deletes them: keep or remove them as your backup policy says. Once your policy no longer needs them, this deletes only those folders, then each database's folder if nothing else is in it, ${windows ? 'in a Command Prompt run as administrator' : 'as a user that can use sudo'}:`,
       language: windows ? 'bat' : 'bash',
       build: () => removals.join('\n'),
-    },
-  ];
-}
-
-function peeringRemovalStep(server: IWaveServer): ICommandBlock[] {
-  assertSafeServer(server);
-  const { serverName, region } = server;
-  return [
-    {
-      intro: `**Remove MAT's peering with ${escapeMarkdown(serverName)}'s VPC**: delete the peering connection you made between the two VPCs, then the routes to it in both VPCs' route tables:`,
-      language: 'bash',
-      placeholders: ['<peering connection ID>'],
-      build: () =>
-        `aws ec2 delete-vpc-peering-connection --region ${region} --vpc-peering-connection-id <peering connection ID>`,
     },
   ];
 }

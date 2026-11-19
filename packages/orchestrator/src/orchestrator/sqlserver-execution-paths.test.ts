@@ -62,6 +62,9 @@ async function startWave(
   await finish(instanceId, 'Activity_CompleteIac');
   await proceed(instanceId, 'Activity_ReviewIac');
   await proceed(instanceId, 'Activity_Deploy');
+  if (automated.length + manualBackup.length > 0) {
+    await proceed(instanceId, 'Activity_ConnectTarget');
+  }
   return instanceId;
 }
 
@@ -112,6 +115,7 @@ describe('SQL Server execution paths', () => {
       ['sql2'],
       ['sql1'],
     ]);
+    expect(initialisedWith('sqlServerConnectToTarget')).toEqual([['sql1']]);
   }, 120_000);
 
   // Proceeding on Ready to cut over stops Restore logs, so the two callbacks
@@ -150,6 +154,7 @@ describe('SQL Server execution paths', () => {
     await expectEnded(instanceId);
 
     expect(initialisedWith('sqlServerSetUpServers')).toEqual([]);
+    expect(initialisedWith('sqlServerConnectToTarget')).toEqual([]);
   }, 120_000);
 
   // Each fork leaves flows untaken here, which once made the next step after
@@ -171,6 +176,7 @@ describe('SQL Server execution paths', () => {
     await proceed(instanceId, 'Activity_CleanUp');
     await expectEnded(instanceId);
 
+    expect(initialisedWith('sqlServerConnectToTarget')).toEqual([['sql2']]);
     expect(initialisedWith('sqlServerRestore')).toEqual([['sql2']]);
     expect(initialisedWith('sqlServerFullBackup')).toEqual([]);
     expect(initialisedWith('sqlServerFinalLogBackup')).toEqual([]);
@@ -251,5 +257,6 @@ describe('SQL Server execution paths', () => {
     expect(
       inputsTo('sqlServerSetUpServers').map((input) => input.failure),
     ).toEqual(['', reason]);
+    expect(initialisedWith('sqlServerConnectToTarget')).toEqual([['sql1']]);
   }, 120_000);
 });

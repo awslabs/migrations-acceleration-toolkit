@@ -35,6 +35,7 @@ import {
   switchApplicationsSection,
 } from './sqlserver-cutover-guidance.js';
 import { cleanUpSection } from './sqlserver-clean-up-guidance.js';
+import { connectServerSection } from './sqlserver-connect-guidance.js';
 
 const EXAMPLE_PLAN: IServerBackupPlan = {
   projectName: 'sql01',
@@ -84,6 +85,7 @@ ${section(server)}`;
 }
 
 export const DEPLOY_FALLBACK = exampleFallback(deployServerSection);
+export const CONNECT_FALLBACK = exampleFallback(connectServerSection);
 export const SET_UP_FALLBACK = exampleFallback(setUpServerSection);
 export const READY_FALLBACK =
   "MAT lists the servers and databases here once the task knows the wave's servers.";

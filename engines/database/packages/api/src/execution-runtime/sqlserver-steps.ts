@@ -5,6 +5,7 @@
 
 /** The SQL Server execution workflow's task ids. */
 export const SQLSERVER_STEPS = {
+  connectToTarget: 'sql-server-connect-to-target',
   setUpServers: 'sql-server-set-up-servers',
   checkServers: 'sql-server-check-servers',
   fullBackup: 'sql-server-full-backup',

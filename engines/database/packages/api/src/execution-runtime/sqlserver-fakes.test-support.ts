@@ -179,6 +179,8 @@ export interface IFakeSqlServer {
     databases?: Record<string, IFakeRdsDatabase>,
     majorVersion?: number,
   ): FakeRds;
+  /** Deploys the RDS target, which MAT can't reach. */
+  unreachableRds(): void;
 }
 
 /**
@@ -238,6 +240,19 @@ export async function sqlServer(
         },
   );
   const bucket = fakeBucket(`${dbIdentifier}-landing-${ACCOUNT_ID}`);
+  /** Its stacks and admin secret, which name the host it answers on. */
+  const deployRds = () => {
+    const host = `${dbIdentifier}.rds.test`;
+    stacks.set(`${dbIdentifier}-rds`, {
+      EndpointAddress: host,
+      EndpointPort: '1433',
+    });
+    secrets.set(`${dbIdentifier}-target-db-credentials`, {
+      username: 'admin',
+      password: 'secret',
+    });
+    return host;
+  };
   return {
     record,
     bucket,
@@ -257,18 +272,12 @@ export async function sqlServer(
       return source;
     },
     rds(rdsDatabases = {}, majorVersion = 15) {
-      const host = `${dbIdentifier}.rds.test`;
-      stacks.set(`${dbIdentifier}-rds`, {
-        EndpointAddress: host,
-        EndpointPort: '1433',
-      });
-      secrets.set(`${dbIdentifier}-target-db-credentials`, {
-        username: 'admin',
-        password: 'secret',
-      });
       const rds = new FakeRds(bucket, majorVersion, rdsDatabases);
-      servers.set(host, (sql) => sqlcmdResult(rds.answer(sql)));
+      servers.set(deployRds(), (sql) => sqlcmdResult(rds.answer(sql)));
       return rds;
+    },
+    unreachableRds() {
+      deployRds();
     },
   };
 }

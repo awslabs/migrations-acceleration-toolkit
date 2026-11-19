@@ -665,6 +665,9 @@
       "uf4Release": {
         "header": "Cambiar la cadena de conexión de la aplicación"
       },
+      "sqlServerConnectToTarget": {
+        "header": "Conectar MAT a la VPC de destino"
+      },
       "sqlServerSetUpServers": {
         "header": "Configurar los servidores"
       },

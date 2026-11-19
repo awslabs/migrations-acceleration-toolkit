@@ -144,6 +144,8 @@ function makeContext(overrides: Record<string, unknown>) {
     dbPort: 1521,
     vpcCidr: '10.1.0.0/16',
     matVpcCidr: undefined,
+    peeredFromConnectPage: false,
+    databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
     dmsEngineName: 'oracle',
     dmsExtraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
@@ -1038,6 +1040,27 @@ describe('generateCdkProject template smoke test', () => {
       expect(network).toContain("new CfnOutput(this, 'VpcCidr'");
       expect(readme).toContain('## Network path from MAT to the Target');
       expect(readme).toContain('**This IaC does not create that path.**');
+    });
+
+    it('cleans up the Client VPN only for MAT on a laptop, and the peering for MAT in AWS', async () => {
+      const cleanUp = (readme: string) =>
+        readme.slice(
+          readme.indexOf('## Clean up'),
+          readme.indexOf('## Deleting everything'),
+        );
+      const onLaptop = cleanUp((await render({})).readme);
+      const peered = cleanUp(
+        (
+          await render({
+            peeredFromConnectPage: true,
+            matVpcCidr: '10.0.0.0/16',
+          })
+        ).readme,
+      );
+
+      expect(onLaptop).toContain('Client VPN');
+      expect(peered).not.toContain('Client VPN');
+      expect(peered).toContain('peering');
     });
   });
 

@@ -10,7 +10,11 @@ import { loadServerBackupPlan } from '../execution-runtime/native-backup-plan.js
 import { resolveExecutionRecords } from '../execution-runtime/resolve-record.js';
 import { errorMessage } from '../utils/errors.js';
 import { parseIpv4Cidr } from '../utils/ipv4-cidr.js';
-import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
+import {
+  restoresToRdsOverPeering,
+  restoresOverPeering,
+  usesNativeBackup,
+} from './sqlserver-execution-settings-rules.js';
 import { resolveTargetVersion } from './generate-iac.js';
 import { ENGINE_PROFILES, needsSyncStack } from './engine-profiles.js';
 import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
@@ -29,6 +33,12 @@ import { readWaveRoster } from '../execution-runtime/wave-roster-store.js';
 import { userStepApplies } from '../execution-runtime/execution-route.js';
 import { SQLSERVER_EXECUTION_ROUTE } from '../execution-runtime/sqlserver-execution-route.js';
 import type { IRosterEntity } from '../schema/wave-roster.js';
+import {
+  loadMatVpc,
+  MAT_VPC_PLACEHOLDERS,
+  type IMatVpc,
+  type IPeeringSide,
+} from './target-vpc.js';
 
 /** The kind of database the IaC deploys for a server. */
 type TargetPlatform = 'rds' | 'rds-custom' | 'ec2';
@@ -74,6 +84,9 @@ export interface IWaveServer {
   readonly plan: IServerBackupPlan;
   /** The addresses its VPN gives a computer, once MAT has chosen them. */
   readonly vpnClientCidr?: string;
+  readonly targetVpcCidr?: string;
+  /** For a page with peering commands, of a server whose VPC peers with MAT's. */
+  readonly matVpc?: IMatVpc;
 }
 
 /** The wave's servers, once the task knows them and MAT could load them. */
@@ -90,6 +103,8 @@ interface IServersOnPage {
   /** The page's User Task, for one that stands on the route: it is for only
    * the servers due at it now, as its decisions are. */
   readonly userStep?: string;
+  /** The page gives peering commands, which name MAT's account, Region and range. */
+  readonly withMatVpc?: boolean;
 }
 
 /**
@@ -109,12 +124,23 @@ export async function loadWave(
     const shown = state.entityIds.filter((id) =>
       showsServer(roster?.entities[id], onPage),
     );
+    const servers = await loadWaveServers(state.migrationId, shown);
     return {
-      servers: await loadWaveServers(state.migrationId, shown),
+      servers: onPage.withMatVpc ? await serversWithMatVpc(servers) : servers,
     };
   } catch (error) {
     return { loadError: errorMessage(error) };
   }
+}
+
+async function serversWithMatVpc(
+  servers: IWaveServer[],
+): Promise<IWaveServer[]> {
+  if (!servers.some(peersWithMatOnRds)) return servers;
+  const matVpc = await loadMatVpc();
+  return servers.map((server) =>
+    peersWithMatOnRds(server) ? { ...server, matVpc } : server,
+  );
 }
 
 /** A server not on the roster yet gets its commands. */
@@ -217,14 +243,29 @@ export function assertSafeServer({
   accountId,
   region,
   vpnClientCidr,
+  targetVpcCidr,
+  matVpc,
 }: IWaveServer): void {
   assertProjectName(plan.projectName, "a server's commands");
   assertCommandAccountId(accountId);
   assertCommandRegion(region);
-  if (vpnClientCidr !== undefined && !parseIpv4Cidr(vpnClientCidr)) {
-    throw new Error(
-      `MAT cannot use the VPN range "${vpnClientCidr}" in a command.`,
-    );
+  assertCommandRange('the VPN range', vpnClientCidr);
+  assertCommandRange('the target VPC range', targetVpcCidr);
+  if (matVpc) assertSafeMatVpc(matVpc);
+}
+
+function assertSafeMatVpc({ accountId, region, cidr }: IPeeringSide): void {
+  if (accountId !== MAT_VPC_PLACEHOLDERS.accountId) {
+    assertCommandAccountId(accountId);
+  }
+  if (region !== MAT_VPC_PLACEHOLDERS.region) assertCommandRegion(region);
+  if (cidr !== MAT_VPC_PLACEHOLDERS.cidr)
+    assertCommandRange('its own VPC range', cidr);
+}
+
+function assertCommandRange(name: string, cidr: string | undefined): void {
+  if (cidr !== undefined && (cidr !== cidr.trim() || !parseIpv4Cidr(cidr))) {
+    throw new Error(`MAT cannot use ${name} "${cidr}" in a command.`);
   }
 }
 
@@ -243,9 +284,24 @@ export function connectsThroughClientVpn({
   });
 }
 
-/** MAT in AWS reaches the database it restores through a peering with its own VPC. */
-export function peersWithMat(server: IWaveServer): boolean {
-  return server.usesNativeBackup && !connectsThroughClientVpn(server);
+export function peersWithMat({ migrationStrategy }: IWaveServer): boolean {
+  return restoresOverPeering({ recMigrationStrategy: migrationStrategy });
+}
+
+/** It peers with MAT on RDS, whose subnets the peering commands route. */
+export function peersWithMatOnRds({
+  migrationStrategy,
+  targetPlatform,
+}: IWaveServer): boolean {
+  return restoresToRdsOverPeering({
+    recMigrationStrategy: migrationStrategy,
+    recTargetPlatform: targetPlatform,
+  });
+}
+
+/** MAT in AWS restores to it over a peering its pages give no commands for, which the reader sets up. */
+export function peersWithMatByHand(server: IWaveServer): boolean {
+  return peersWithMat(server) && !peersWithMatOnRds(server);
 }
 
 export function clientVpnContext(server: IWaveServer): string {
@@ -298,6 +354,9 @@ async function loadWaveServer(
     plan: { ...(await loadServerBackupPlan(migrationId, record)), region },
     ...(settings?.clientVpnCidr
       ? { vpnClientCidr: settings.clientVpnCidr }
+      : {}),
+    ...(settings?.targetVpcCidr
+      ? { targetVpcCidr: settings.targetVpcCidr }
       : {}),
   };
 }

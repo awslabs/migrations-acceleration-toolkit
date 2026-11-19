@@ -9,8 +9,10 @@ import {
   clientVpnContext,
   connectsThroughClientVpn,
   peersWithMat,
+  peersWithMatByHand,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
+  targetDatabase,
   targetStackName,
   wavePlatforms,
   withSyncStack,
@@ -19,36 +21,17 @@ import {
 } from './sqlserver-guidance-wave.js';
 import {
   deploymentSection,
-  numbered,
   type ICommandBlock,
 } from './sqlserver-guidance-sections.js';
-import { migrationStackName } from '../execution-runtime/project-scoped-names.js';
-
-const AWS_VPN_CLIENT_DOWNLOAD =
-  'https://aws.amazon.com/vpn/client-vpn-download/';
+import {
+  canGivePeeringCommands,
+  checkPeeringCommandsFor,
+  NO_PEERING_COMMANDS_TITLE,
+} from './sqlserver-peering-guidance.js';
+import { CONNECT_STEP } from './sqlserver-connect-guidance.js';
 
 export function deployServerSection(server: IWaveServer): string {
-  const laterSteps = connectsThroughClientVpn(server)
-    ? clientVpnSteps(server)
-    : vpcPeeringSteps(server);
-  return deploymentSection(
-    server,
-    laterSteps.length > 0
-      ? numbered([[deployStacksBlock(server)], ...laterSteps])
-      : [deployStacksBlock(server)],
-  );
-}
-
-function vpcPeeringSteps(server: IWaveServer): ICommandBlock[][] {
-  if (!peersWithMat(server)) return [];
-  return [
-    [
-      {
-        intro:
-          "**Let MAT reach its database**, once the stacks are deployed. Peer MAT's VPC with the server's VPC, whose range is the server's target VPC range in **Data Migration Settings**, and add a route to the other's range on each side.",
-      },
-    ],
-  ];
+  return deploymentSection(server, [deployStacksBlock(server)]);
 }
 
 function deployStacksBlock(server: IWaveServer): ICommandBlock {
@@ -77,54 +60,70 @@ function deployStacksBlock(server: IWaveServer): ICommandBlock {
   };
 }
 
-function clientVpnSteps(server: IWaveServer): ICommandBlock[][] {
-  assertSafeServer(server);
-  const { region } = server;
-  const { projectName } = server.plan;
-  const endpointId = `aws cloudformation describe-stacks --region ${region} --stack-name ${migrationStackName(projectName)} --query "Stacks[0].Outputs[?OutputKey=='ClientVpnEndpointId'].OutputValue" --output text`;
-  return [
-    [
-      {
-        intro:
-          '**Create its VPN configuration file**, once the stacks are deployed, with your client certificate. Run this in bash or zsh:',
-        language: 'bash',
-        placeholders: ['<path to>'],
-        build: () =>
-          [
-            'cd <path to>/mat-vpn-certs',
-            `aws ec2 export-client-vpn-client-configuration --region ${region} --client-vpn-endpoint-id "$(${endpointId})" --output text > ${projectName}.ovpn`,
-            `printf '<cert>\\n%s\\n</cert>\\n<key>\\n%s\\n</key>\\n' "$(cat client.crt)" "$(cat client.key)" >> ${projectName}.ovpn`,
-          ].join('\n'),
-      },
-    ],
-    [
-      {
-        intro: `**Connect this computer to the server's VPC**, so MAT can reach its database. In the [AWS VPN Client](${AWS_VPN_CLIENT_DOWNLOAD}), choose **File**, then **Manage Profiles**, then **Add Profile**. Name the profile \`${projectName}\`, select \`mat-vpn-certs/${projectName}.ovpn\`, and choose **Add Profile**. Then choose the \`${projectName}\` profile and **Connect**. Stay connected until you clean up: you reach RDS through it too. If the connection drops, for example while this computer sleeps, connect again: MAT catches up.`,
-      },
-    ],
-  ];
-}
-
-const DEPLOYED_NETWORK_PATHS = `### MAT's network paths
+function deployedNetworkPaths(servers: IWaveServer[]): string {
+  const peered = servers.filter(peersWithMat);
+  return `### MAT's network paths
 
 For the servers migrated by native backup and restore:
 
-- **To RDS**: MAT restores the backups over the network, to each RDS endpoint on port 1433, through the peering from each server's **Let MAT reach its database** step above. The database's security group admits MAT's VPC range.
-- **To the source**, for the servers MAT backs up: over the path to its SQL Server port that each server's first step on **Set up the servers** opens.
+- **To ${peeredDatabases(peered)}**: MAT restores the backups over the network, to each database on port 1433, through a peering between the server's VPC and MAT's. ${peeringSetUp(peered)} The database's security group admits MAT's VPC range.
+- **To the source**, for the servers MAT backs up: over the path to its SQL Server port that each server's **Open its network paths** step on **Set up the servers** opens.
 `;
+}
+
+/** What the peered servers' databases are, or RDS before MAT knows them. */
+function peeredDatabases(peered: IWaveServer[]): string {
+  const labels = [
+    ...new Set(peered.map((server) => targetDatabase(server).label)),
+  ];
+  return labels.length > 0 ? labels.join(' or ') : 'RDS';
+}
+
+/** Which steps set up each peered server's peering, as the wave's servers get them. */
+function peeringSetUp(peered: IWaveServer[]): string {
+  const forServers = (servers: IWaveServer[], kind: string) =>
+    servers.length === peered.length ? '' : `For ${kind}, `;
+  const whoseSteps = (servers: IWaveServer[], kind: string) =>
+    servers.length === peered.length ? "Each server's" : `For ${kind}, its`;
+  const onRds = 'a server on RDS';
+  const withCommands = peered.filter(canGivePeeringCommands);
+  const byHand = peered.filter(peersWithMatByHand);
+  const blocked = peered.filter(
+    (server) => checkPeeringCommandsFor(server) !== undefined,
+  );
+  return [
+    ...(withCommands.length > 0
+      ? [
+          `${whoseSteps(withCommands, onRds)} steps from **Ask to peer its VPC with MAT's** to **Check the peering** on ${CONNECT_STEP} set it up, and **Clean up** removes it. The routes are not part of the stacks: after you update \`<project>-network\`, check that they are still there with **Check the peering**.`,
+        ]
+      : []),
+    ...(byHand.length > 0
+      ? [
+          `${whoseSteps(byHand, 'a server on RDS Custom or EC2')} **Let MAT reach its database** step on ${CONNECT_STEP} says what to set up yourself.`,
+        ]
+      : []),
+    ...(blocked.length > 0
+      ? [
+          `${forServers(blocked, onRds)}MAT gives no peering steps until it is redeployed: see **${NO_PEERING_COMMANDS_TITLE}** on ${CONNECT_STEP}.`,
+        ]
+      : []),
+  ].join(' ');
+}
 
 const LAPTOP_NETWORK_PATHS = `### MAT's network paths
 
 MAT runs on this computer, so for the servers migrated by native backup and restore it connects from here:
 
-- **To RDS**: through each server's VPN, from its **Connect this computer to the server's VPC** step above.
-- **To the source**, for the servers MAT backs up: from this computer, over the path that each server's first step on **Set up the servers** opens.
+- **To RDS**: through each server's VPN, from its **Connect this computer to the server's VPC** step on ${CONNECT_STEP}.
+- **To the source**, for the servers MAT backs up: from this computer, over the path that each server's **Open its network paths** step on **Set up the servers** opens.
 `;
 
 /** How MAT reaches the databases it restores, for a wave that has any. */
 export function matNetworkPathsSection({ servers = [] }: IWave): string {
   if (!servers.some((server) => server.usesNativeBackup)) return '';
-  return isAwsDeployment() ? DEPLOYED_NETWORK_PATHS : LAPTOP_NETWORK_PATHS;
+  return isAwsDeployment()
+    ? deployedNetworkPaths(servers)
+    : LAPTOP_NETWORK_PATHS;
 }
 
 /** The certificate the wave's VPNs need, for a wave MAT reaches through any. */

@@ -11,6 +11,7 @@ import {
 } from './bpmn.test-support.js';
 
 const NATIVE_BACKUP_STEPS = [
+  'Activity_ConnectTarget',
   'Activity_SetUp',
   'Activity_CheckServers',
   'Activity_Restore',

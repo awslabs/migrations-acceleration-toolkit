@@ -682,6 +682,9 @@
       "uf4Release": {
         "header": "切換應用程式連線字串"
       },
+      "sqlServerConnectToTarget": {
+        "header": "將 MAT 連線到目標 VPC"
+      },
       "sqlServerSetUpServers": {
         "header": "設定伺服器"
       },

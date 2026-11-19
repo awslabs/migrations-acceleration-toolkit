@@ -300,6 +300,26 @@ describe('runServerChecks', () => {
     },
   );
 
+  it.each([
+    ['on a laptop', {}, "Connect this computer to the server's VPC"],
+    ['in AWS', { AWS_DEPLOYMENT: '1' }, 'Check the peering'],
+  ] as const)(
+    'points MAT %s that cannot reach the RDS target to the step that connects it',
+    async (_, env, step) => {
+      for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+      const server = await sqlServer('sql1');
+      server.source();
+      server.unreachableRds();
+
+      const failure = await failureOf(checkServer(server));
+
+      expect(failure).toContain(
+        'could not connect to SQL Server at sql1.rds.test',
+      );
+      expect(failure).toContain(`${step} on Connect MAT to the target VPC`);
+    },
+  );
+
   // SQL Server takes backup devices of up to 259 characters, and a log
   // backup's holds the database's name twice.
   it.each([

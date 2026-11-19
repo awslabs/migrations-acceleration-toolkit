@@ -111,6 +111,11 @@ export const EXECUTION_TASK_METADATA: ExecutionTaskMetadata[] = [
   },
   // SQL Server native backup and restore
   {
+    name: 'sqlServerConnectToTarget',
+    type: 'user',
+    description: "DBA lets MAT reach each server's target VPC: a peering with MAT's VPC where MAT runs in AWS, the Client VPN where it runs on a laptop.",
+  },
+  {
     name: 'sqlServerSetUpServers',
     type: 'user',
     description: "DBA sets up each source server MAT migrates: MAT's login, the backup destination and the upload.",

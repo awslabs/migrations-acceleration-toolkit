@@ -200,7 +200,7 @@ function setupScriptStep({
       : []),
     ...(toS3
       ? [
-          '- `<access key id>` and `<secret access key>` with the `accessKeyId` and `secretAccessKey` the command in step 1 printed.',
+          `- \`<access key id>\` and \`<secret access key>\` with the \`accessKeyId\` and \`secretAccessKey\` that **Read the access key the IaC created for ${name}'s backups to S3** printed.`,
         ]
       : []),
   ];

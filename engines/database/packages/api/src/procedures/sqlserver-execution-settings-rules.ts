@@ -22,11 +22,33 @@ import {
   SQL_SERVER_2022,
 } from '../schema/sqlserver-inventory.js';
 import type { IExecutionSettingsRules } from './execution-settings-rules.js';
+import { isAwsDeployment } from '../dbc-calculator/config.js';
 
 export function usesNativeBackup(record: {
   recMigrationStrategy?: string;
 }): boolean {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
+}
+
+/** MAT in AWS restores its backups over a peering of its own VPC with the target's. */
+export function restoresOverPeering(record: {
+  recMigrationStrategy?: string;
+}): boolean {
+  return isAwsDeployment() && usesNativeBackup(record);
+}
+
+/** Targets whose subnets the peering commands don't route. */
+const PEERING_COMMANDS_LEAVE_OUT = ['rds-custom', 'rds-byom', 'ec2'];
+
+/** MAT in AWS restores its backups to RDS over that peering, whose subnets the peering commands route. */
+export function restoresToRdsOverPeering(record: {
+  recMigrationStrategy?: string;
+  recTargetPlatform?: string;
+}): boolean {
+  return (
+    restoresOverPeering(record) &&
+    !PEERING_COMMANDS_LEAVE_OUT.includes(record.recTargetPlatform ?? '')
+  );
 }
 
 /**
@@ -90,6 +112,7 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   needsTargetAccountWhenManual: usesNativeBackup,
   // MAT restores the backups into it.
   reachedThroughClientVpn: usesNativeBackup,
+  restoresToRdsOverPeering,
   canBackUpToS3,
   saveChecks: [
     {
