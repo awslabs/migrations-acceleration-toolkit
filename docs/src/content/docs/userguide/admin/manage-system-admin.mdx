@@ -3,18 +3,17 @@ title: System admin settings
 description: Managing the system admin settings, including credentials and roles
 ---
 
-The System Administration page in MAT provides access to system-level configuration and administrative tasks. 
-Use this page to 
+The System Administration page in MAT provides access to system-level configuration and administrative tasks. Use this page to:
 - Manage credentials and integrations that enable platform-wide features such as AI-assisted migration workflows.
 - Manage system roles, permissions (for Users role), and assign roles to specific users.
 
 From the left navigation panel, under **Admin**, choose **System**.
 
-_TODO: Insert clean screenshot_
-
 ## Managing credentials
 
 The **Manage credentials** tab allows you to configure credentials for external services that MAT integrates with.
+
+![MAT System Manage credentials](../../assets/mat-system-kiro.png)
 
 MAT integrates with Kiro CLI to enable AI-powered features during migration workflows. To use these features, you must configure a valid Kiro API key.
 
@@ -23,7 +22,7 @@ MAT integrates with Kiro CLI to enable AI-powered features during migration work
 To configure the Kiro API key:
 
 1. Navigate to [app.kiro.dev](https://app.kiro.dev) and generate an API key.
-2. From the MAT console, go to **Admin** > **System Admin**.
+2. From the MAT console, go to **Admin** > **System**.
 3. On the **Manage credentials** tab, under **Kiro CLI credentials**, paste your API key into the **API key** field.
 4. Choose **Save API key**.
 
@@ -44,9 +43,11 @@ The new key takes effect immediately. Any in-progress AI-assisted operations wil
 
 ## Configuring roles
 
+![MAT System Roles](../../assets/mat-system-roles.png)
+
 ### System roles
 
-MAT automatically creates these four system roles on every deployment.
+MAT automatically creates these system roles on every deployment.
 They are defined in code, so you cannot edit their permissions from the UI, but you can edit what roles hold what permissions.
 
 | System role | Purpose |
@@ -67,10 +68,17 @@ Every person who can signs into MAT is granted the **Users** role automatically,
   to finish, but not have access to any other migration.
 - **View the workflows a migration is created from.**
 
-Unlike other predefined roles, you can edit User permissions. Navigate to **Admin → System → Roles**, and choose *Edit permissions*. Anything you add applies to every signed-in user instantly.
+Unlike other predefined roles, you can edit **User permissions**.
+
+1. Navigate to **Admin → System**, 
+2. From the Roles tab, under System Roles/Users, choose *Edit permissions*. 
+
+:::caution
+Any permissions you grant to the Users role applies to every signed-in user instantly, so verify these permissions before saving your changes.
+:::
 
 :::note
-You cannot remove existing permissions assigned to the Users role.
+You cannot remove existing permissions assigned to Users role.
 :::
 
 ### Role holders
