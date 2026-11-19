@@ -441,7 +441,7 @@ function refuseBroken<T>(
       if (broken.length > 0) {
         throw new TRPCError({
           code: 'BAD_REQUEST',
-          message: `${refusal}: ${broken.join(', ')}`,
+          message: `${refusal}: ${broken.join(', ')}.`,
         });
       }
     }

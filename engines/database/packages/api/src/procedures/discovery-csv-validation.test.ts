@@ -3,7 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { describe, it, expect } from 'vitest';
-import { parseInventoryCsv } from './discovery.js';
+import { randomUUID } from 'crypto';
+import {
+  discovery,
+  parseInventoryCsv,
+  uploadInventoryCsv,
+} from './discovery.js';
+import {
+  TASK_CALLBACK,
+  taskCaller,
+  useTaskTestEnv,
+} from './task-state-store.test-support.js';
 import { SQLSERVER_REQUIRED_CSV_HEADERS } from '../schema/sqlserver-inventory.js';
 import { listedMigrationDatabases } from '../execution-runtime/resolve-record.js';
 import { UpdateInventoryRecordInputSchema } from '../schema/discovery.js';
@@ -64,6 +74,40 @@ describe("a SQL Server server's Migration Databases", () => {
     });
 
     expect(listedMigrationDatabases(record)).toEqual([]);
+  });
+
+  describe('in an upload that refuses every row', () => {
+    useTaskTestEnv();
+    const caller = taskCaller({ init: discovery, upload: uploadInventoryCsv });
+
+    it('names each refused row in a sentence of its own', async () => {
+      const token = randomUUID();
+      await caller.init({
+        token,
+        callback: TASK_CALLBACK,
+        migrationId: randomUUID(),
+        activityId: 'Activity_discovery',
+        input: { sourceEngine: 'sqlserver' },
+      });
+
+      const message = await caller
+        .upload({
+          token,
+          csvContent: csvOf(
+            { 'Server Name': 'SRV-A', 'Migration Databases': '' },
+            { 'Server Name': 'SRV-B', 'Migration Databases': '' },
+          ),
+          fileName: 'servers.csv',
+          comment: 'upload',
+        })
+        .then(
+          () => 'not refused',
+          (error: Error) => error.message,
+        );
+
+      expect(message).toMatch(/"SRV-A".*\. Row 3: "SRV-B"/);
+      expect(message).not.toContain('.;');
+    });
   });
 
   it('reports a row with no Server Name only for its name', () => {

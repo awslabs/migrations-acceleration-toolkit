@@ -656,6 +656,13 @@ export const getDiscoveryState = publicProcedure
     }
   });
 
+/** The errors as one paragraph, each ending in a full stop. */
+function sentencesOf(errors: string[]): string {
+  return errors
+    .map((error) => (/[.!?]\)?$/.test(error) ? error : `${error}.`))
+    .join(' ');
+}
+
 /**
  * Upload CSV content for a discovery task.
  * Parses CSV, validates, creates a new revision.
@@ -702,7 +709,7 @@ export const uploadInventoryCsv = publicProcedure
     if (errors.length > 0 && records.length === 0) {
       throw new TRPCError({
         code: 'BAD_REQUEST',
-        message: `CSV validation failed: ${errors.join('; ')}`,
+        message: `CSV validation failed: ${sentencesOf(errors)}`,
       });
     }
 

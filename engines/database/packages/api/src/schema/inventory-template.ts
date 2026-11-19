@@ -454,7 +454,7 @@ const SQLSERVER_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   'Migration Databases': {
     scope: 'Identity',
     purpose:
-      'User databases on this server to migrate, separated by commas, or None to only assess this server, which leaves it out of the waves. A row with neither is not imported. MAT backs up and restores only the databases listed here, each under this name. The collector lists every online user database; remove the ones that are not moving. It leaves out databases whose name has a comma or is None: this list cannot hold them, so MAT cannot migrate them.',
+      'User databases on this server to migrate, separated by commas. None, or a blank field in the Edit modal, means only assess this server, which leaves it out of the waves. An uploaded row needs a list or None, or it is not imported. MAT backs up and restores only the databases listed here, each under this name. The collector lists every online user database; remove the ones that are not moving. It leaves out databases whose name has a comma or is None: this list cannot hold them, so MAT cannot migrate them.',
     example: 'Sales,Hr,Inventory',
     range: 'Comma-separated database names, or None',
   },

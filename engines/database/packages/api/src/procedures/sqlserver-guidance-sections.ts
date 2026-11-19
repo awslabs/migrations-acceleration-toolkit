@@ -4,6 +4,7 @@
  */
 import type { IServerBackupPlan } from '../execution-runtime/native-backup-plan.js';
 import { localBackupFolder } from '../execution-runtime/native-backup-locations.js';
+import { NO_MIGRATION_DATABASES } from '../execution-runtime/resolve-record.js';
 import { codeFence } from '../schema/guidance-code-fence.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
@@ -11,9 +12,6 @@ import {
   type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
-
-const NO_DATABASES_NOTE =
-  'No migration databases MAT can restore are listed for this server. List them in Review Inventory.';
 
 type ServerSection = (server: IWaveServer) => string;
 
@@ -91,8 +89,8 @@ export function serverSection(
   ];
   if (plan.databaseNames.length > 0) {
     lines.push(...commandLines(plan, blocks));
-  } else {
-    lines.push(NO_DATABASES_NOTE, '');
+  } else if (plan.manualDatabaseNames.length === 0) {
+    lines.push(NO_MIGRATION_DATABASES, '');
   }
   if (plan.manualDatabaseNames.length > 0) {
     lines.push(

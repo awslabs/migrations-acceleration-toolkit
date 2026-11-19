@@ -34,8 +34,10 @@ import {
   BACKUP_FOLDER_PLACEHOLDER,
   type IServerBackupPlan,
 } from './native-backup-plan.js';
+import { NO_MIGRATION_DATABASES } from './resolve-record.js';
 import { sourceDbSecretName } from './source-db-secret.js';
 import { executeTSql } from './tsql-execution.js';
+import { RESTORABLE_DATABASE_NAME_RULE } from './tsql-literals.js';
 
 const BACK_UP_TO_SOURCE_DISK =
   'Set Back up to Source disk for this server in Data Migration Settings';
@@ -47,7 +49,9 @@ export function planFindings(plan: IServerBackupPlan): IFinding[] {
     ...unless(
       plan.databaseNames.length > 0,
       problem(
-        'No migration databases MAT can back up are listed for this server; list them in Review Inventory.',
+        plan.manualDatabaseNames.length > 0
+          ? `MAT can back up none of this server's Migration Databases: ${RESTORABLE_DATABASE_NAME_RULE} Migrate them another way, and exclude this server from the wave.`
+          : NO_MIGRATION_DATABASES,
       ),
     ),
     ...unless(

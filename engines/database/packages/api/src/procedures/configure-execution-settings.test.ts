@@ -620,7 +620,7 @@ describe('configureExecutionSettings task', () => {
 
       await save();
       expect(await refusal(caller.submit({ token }))).toMatch(
-        /backup folder.*: mss-1$/,
+        /backup folder.*: mss-1\.$/,
       );
 
       for (const folder of [
@@ -672,7 +672,7 @@ describe('configureExecutionSettings task', () => {
       });
 
       expect(await refusal(caller.submit({ token }))).toMatch(
-        /Migration Databases.*: mss-native$/,
+        /Migration Databases.*: mss-native\.$/,
       );
     });
 
