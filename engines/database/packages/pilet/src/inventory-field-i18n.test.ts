@@ -48,12 +48,16 @@ function lookup(tree: Record<string, unknown>, keyPath: string): unknown {
     );
 }
 
-/** Every field key appearing in either engine's field set, deduped by key. */
-const ALL_FIELDS: FieldDef[] = Array.from(
-  new Map(
-    [...FIELDS, ...SQLSERVER_FIELDS].map((f) => [f.key as string, f]),
-  ).values(),
-);
+/**
+ * Every field definition from both engines, NOT deduped. The two lists share
+ * COMMON_FIELDS so most keys appear twice, but deduping by `key` would drop one
+ * of two definitions that share a key while pointing at different i18n keys —
+ * and the dropped one's translations would then never be checked, letting the
+ * suite pass while that field renders a raw key path. Checking the duplicates
+ * costs nothing; `missing` is a Set, so a repeated definition cannot produce a
+ * repeated failure line.
+ */
+const ALL_FIELDS: FieldDef[] = [...FIELDS, ...SQLSERVER_FIELDS];
 
 describe('inventory field i18n coverage', () => {
   it('has fields to check', () => {
@@ -64,19 +68,29 @@ describe('inventory field i18n coverage', () => {
   for (const locale of ['en', ...TRANSLATED_LOCALES]) {
     it(`resolves every field label and description in ${locale}`, () => {
       const tree = bundle(locale);
-      const missing: string[] = [];
+      const missing = new Set<string>();
 
       for (const field of ALL_FIELDS) {
-        for (const keyPath of [field.labelKey, field.descriptionKey]) {
-          if (keyPath == null) continue;
+        const keyPaths = [
+          ['label', field.labelKey],
+          ['description', field.descriptionKey],
+        ] as const;
+
+        for (const [kind, keyPath] of keyPaths) {
+          // A field with no key at all is the very failure this guards against,
+          // so it is reported rather than skipped. FieldDef requires both.
+          if (typeof keyPath !== 'string' || keyPath.trim() === '') {
+            missing.add(`${field.key as string} → no ${kind}Key defined`);
+            continue;
+          }
           const value = lookup(tree, keyPath);
           if (typeof value !== 'string' || value.trim() === '') {
-            missing.push(`${field.key as string} → ${keyPath}`);
+            missing.add(`${field.key as string} → ${keyPath}`);
           }
         }
       }
 
-      expect(missing).toEqual([]);
+      expect([...missing].sort()).toEqual([]);
     });
   }
 
