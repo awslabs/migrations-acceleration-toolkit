@@ -3,8 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { z } from 'zod';
-import { InventoryRecordSchema } from './inventory.js';
-import { EditedInventoryRecordSchema } from './sqlserver-inventory.js';
+import {
+  EditedInventoryRecordSchema,
+  InventoryRecordSchema,
+} from './inventory.js';
 import {
   TaskActivityIdSchema,
   TaskEnvelopeSchema,

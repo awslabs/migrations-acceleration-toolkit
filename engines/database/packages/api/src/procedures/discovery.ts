@@ -441,7 +441,7 @@ function parseSqlServerOnlyCsv(csvContent: string): {
     if (values.every((v) => v === '')) continue;
 
     const record: Record<string, unknown> = {};
-    let blankListHeader: string | undefined;
+    const blankListHeaders: string[] = [];
 
     for (let j = 0; j < headers.length; j++) {
       const header = headers[j];
@@ -465,10 +465,11 @@ function parseSqlServerOnlyCsv(csvContent: string): {
       if (error) errors.push(error);
       if (
         def.explicitNone &&
-        (value as string[]).length === 0 &&
+        Array.isArray(value) &&
+        value.length === 0 &&
         !saysNone(raw)
       ) {
-        blankListHeader = header;
+        blankListHeaders.push(header);
       } else if (
         !def.optional &&
         raw === '' &&
@@ -480,10 +481,12 @@ function parseSqlServerOnlyCsv(csvContent: string): {
       record[def.fieldName] = value;
     }
 
-    if (record.serverName && blankListHeader) {
-      errors.push(
-        `Row ${i + 1}: "${record.serverName}" lists no ${blankListHeader}, so it was not imported. List at least one, separated by commas, or enter None to only assess this server.`,
-      );
+    if (record.serverName && blankListHeaders.length > 0) {
+      for (const header of blankListHeaders) {
+        errors.push(
+          `Row ${i + 1}: "${record.serverName}" lists no ${header}, so it was not imported. List at least one, separated by commas, or enter None to only assess this server.`,
+        );
+      }
       continue;
     }
 

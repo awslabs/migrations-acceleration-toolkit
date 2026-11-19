@@ -500,6 +500,18 @@ export const InventoryRecordSchema = z
 
 export type IInventoryRecord = z.TypeOf<typeof InventoryRecordSchema>;
 
+/** Any engine's record as an edit gives it, where None alone lists no Migration Databases, as in the CSV. */
+export const EditedInventoryRecordSchema = InventoryRecordSchema.overwrite(
+  (record) => {
+    const { migrationDatabases } = record as { migrationDatabases?: unknown };
+    return Array.isArray(migrationDatabases) &&
+      migrationDatabases.length === 1 &&
+      saysNone(String(migrationDatabases[0]))
+      ? { ...record, migrationDatabases: [] }
+      : record;
+  },
+);
+
 /**
  * Default values assumed for the Oracle user-questionnaire fields when the
  * uploaded inventory file does not supply them (column absent).

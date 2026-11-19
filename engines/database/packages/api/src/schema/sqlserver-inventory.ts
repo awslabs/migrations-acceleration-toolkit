@@ -5,11 +5,7 @@
 import { DeploymentEnvironmentSchema } from '../assessment-workflows/types';
 import { z } from 'zod';
 import { AWS_REGION_RE, AWS_REGION_RULE } from './execution-settings';
-import {
-  InventoryRecordSchema,
-  saysNone,
-  type IInventoryRecord,
-} from './inventory.js';
+import { type IInventoryRecord } from './inventory.js';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -398,16 +394,6 @@ export function asSqlServerRecord(
 ): ISqlServerInventoryRecord {
   return record as unknown as ISqlServerInventoryRecord;
 }
-
-/** An inventory record as an edit gives it, where None alone lists no Migration Databases, as in the CSV. */
-export const EditedInventoryRecordSchema = InventoryRecordSchema.overwrite(
-  (record) => {
-    const listed = asSqlServerRecord(record).migrationDatabases;
-    return listed?.length === 1 && saysNone(listed[0])
-      ? { ...record, migrationDatabases: [] }
-      : record;
-  },
-);
 
 /**
  * Default values assumed for the SQL Server user-questionnaire fields when the
