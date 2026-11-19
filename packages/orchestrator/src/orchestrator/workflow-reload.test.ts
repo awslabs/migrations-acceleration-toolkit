@@ -130,6 +130,7 @@ describe('a workflow reloaded for each callback', () => {
     const { instanceId } = await orchestrator().startWorkflow(
       'fork-then-steps',
       '1.0.0',
+      { migrationId: 'mig-1' },
     );
 
     await proceed(instanceId, 'Activity_First');
@@ -151,6 +152,7 @@ describe('a workflow reloaded for each callback', () => {
     const { instanceId } = await orchestrator().startWorkflow(
       'step-beside-task',
       '1.0.0',
+      { migrationId: 'mig-1' },
     );
     const ready = await waitForItem(instanceId, 'Activity_Ready');
     await waitForItem(instanceId, 'Activity_WorkDone');

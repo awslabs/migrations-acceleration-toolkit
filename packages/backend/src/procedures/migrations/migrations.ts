@@ -1103,6 +1103,18 @@ export const deleteMigration = publicProcedure
         );
       });
 
+    // Cascade: remove the task files too; with the migration gone there is
+    // nothing left to show them against.
+    await orchestrator
+      .getTaskStore()
+      .deleteByMigration(input.migrationId)
+      .catch((err) => {
+        console.warn(
+          `[DeleteMigration] Failed to delete task files for migration ${input.migrationId}:`,
+          err instanceof Error ? err.message : err,
+        );
+      });
+
     // Cascade: remove this migration's roles, their grants and assignments, and
     // its custom permissions, so a deleted migration leaves no grants behind.
     try {

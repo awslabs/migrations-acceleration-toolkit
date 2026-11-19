@@ -458,7 +458,7 @@ export class OrchestratorAppDelegate extends DefaultAppDelegate {
 
     // Extract migrationId and waveId from workflow $input for task context
     const $input = instanceData.$input as Record<string, unknown> | undefined;
-    const migrationId = $input?.migrationId as string | undefined;
+    const migrationId = requireMigrationId($input, context.instance.id);
     const waveId = $input?.waveId as string | undefined;
 
     // Create a UUID task token with metadata in the store
@@ -549,7 +549,7 @@ export class OrchestratorAppDelegate extends DefaultAppDelegate {
 
     // Extract migrationId and waveId from workflow $input for task context
     const $input = instanceData.$input as Record<string, unknown> | undefined;
-    const migrationId = $input?.migrationId as string | undefined;
+    const migrationId = requireMigrationId($input, context.instance.id);
     const waveId = $input?.waveId as string | undefined;
 
     // Create a UUID task token with metadata in the store
@@ -831,9 +831,10 @@ export class OrchestratorAppDelegate extends DefaultAppDelegate {
           const $inputData = instanceData.$input as
             | Record<string, unknown>
             | undefined;
-          const userTaskMigrationId = $inputData?.migrationId as
-            | string
-            | undefined;
+          const userTaskMigrationId = requireMigrationId(
+            $inputData,
+            context.instance.id,
+          );
           const userTaskWaveId = $inputData?.waveId as string | undefined;
 
           // Create a UUID task token with metadata in the store
@@ -1438,4 +1439,21 @@ export class OrchestratorAppDelegate extends DefaultAppDelegate {
 
     return mappings.length > 0 ? mappings : null;
   }
+}
+
+/**
+ * Every workflow MAT runs is started for a migration, and tasks are stored
+ * under their migration, so an instance without one cannot hand out tasks.
+ */
+function requireMigrationId(
+  $input: Record<string, unknown> | undefined,
+  instanceId: string,
+): string {
+  const migrationId = $input?.migrationId;
+  if (typeof migrationId !== 'string' || migrationId === '') {
+    throw new Error(
+      `Instance ${instanceId} has no $input.migrationId; a task cannot exist without a migration`,
+    );
+  }
+  return migrationId;
 }
