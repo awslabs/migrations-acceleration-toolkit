@@ -30,7 +30,7 @@ import {
   otherStrategyToCutoverSection,
 } from './sqlserver-other-strategy-guidance.js';
 import {
-  readyToCutOverSection,
+  prepareRdsSection,
   stopApplicationsSection,
   switchApplicationsSection,
 } from './sqlserver-cutover-guidance.js';
@@ -87,7 +87,7 @@ export const DEPLOY_FALLBACK = exampleFallback(deployServerSection);
 export const SET_UP_FALLBACK = exampleFallback(setUpServerSection);
 export const READY_FALLBACK =
   "MAT lists the servers and databases here once the task knows the wave's servers.";
-export const READY_SERVERS_FALLBACK = exampleFallback(readyToCutOverSection);
+export const PREPARE_RDS_FALLBACK = exampleFallback(prepareRdsSection);
 export const STOP_FALLBACK = exampleFallback(stopApplicationsSection);
 export const SWITCH_FALLBACK = exampleFallback(switchApplicationsSection);
 export const CLEAN_UP_FALLBACK = exampleFallback(cleanUpSection);

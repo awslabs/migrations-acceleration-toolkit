@@ -4,13 +4,7 @@
  */
 import { escapeMarkdown } from '../utils/markdown.js';
 import type { IWaveServer } from './sqlserver-guidance-wave.js';
-import {
-  allDatabases,
-  commandLines,
-  numbered,
-  oneOrSeveral,
-} from './sqlserver-guidance-sections.js';
-import { preDowntimeSteps } from './sqlserver-cutover-guidance.js';
+import { allDatabases, oneOrSeveral } from './sqlserver-guidance-sections.js';
 
 const MIGRATION_GUIDE =
   'https://docs.aws.amazon.com/prescriptive-guidance/latest/migration-sql-server';
@@ -56,17 +50,8 @@ export function otherStrategyToCutoverSection(server: IWaveServer): string {
   return [
     `### ${escapeMarkdown(server.serverName)} · ${label}`,
     '',
-    ...commandLines(
-      server.plan,
-      numbered([
-        [
-          {
-            intro: `**Bring ${allDatabases(server)} up to the cutover** as AWS's guide to [${label}](${url}) describes: everything copied to the target except the changes made after the applications stop.`,
-          },
-        ],
-        ...preDowntimeSteps(server),
-      ]),
-    ),
+    `Bring ${allDatabases(server)} up to the cutover as AWS's guide to [${label}](${url}) describes: everything copied to the target except the changes made after the applications stop.`,
+    '',
   ].join('\n');
 }
 

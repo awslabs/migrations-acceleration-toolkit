@@ -156,6 +156,11 @@ export const EXECUTION_TASK_METADATA: ExecutionTaskMetadata[] = [
     description: 'DBA brings the databases of the servers migrated by another strategy up to the cutover.',
   },
   {
+    name: 'sqlServerPrepareRds',
+    type: 'user',
+    description: "DBA recreates on each server's database in AWS the logins, jobs, linked servers and Database Mail the applications need, before the downtime.",
+  },
+  {
     name: 'sqlServerStopApplications',
     type: 'user',
     description: 'DBA stops the applications writing to the SQL Server databases in the wave.',

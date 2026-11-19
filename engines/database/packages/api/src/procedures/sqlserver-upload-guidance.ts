@@ -18,6 +18,7 @@ import {
   localFolders,
   type ICommandBlock,
 } from './sqlserver-guidance-sections.js';
+import { FINISH_RESTORE_STEP } from './sqlserver-step-titles.js';
 
 const UPLOAD_POLICY_FILE = 'mat-upload-policy.json';
 
@@ -157,7 +158,7 @@ export function finalLogUploadBlock(
 ): ICommandBlock {
   const { plan } = server;
   return {
-    intro: `**Upload the final log backups ${when}, or wait for the scheduled upload.** Uploading them yourself shortens the downtime; the scheduled upload runs every ${uploadIntervalMinutes(plan)} minutes. MAT waits for either: **Finish the restore** gives up on a database only once it has got no further for ${stallMinutes(plan)} minutes. To upload them yourself, on ${escapeMarkdown(server.serverName)}, as the user the upload runs as, run:`,
+    intro: `**Upload the final log backups ${when}, or wait for the scheduled upload.** Uploading them yourself shortens the downtime; the scheduled upload runs every ${uploadIntervalMinutes(plan)} minutes. MAT waits for either: **${FINISH_RESTORE_STEP}** gives up on a database only once it has got no further for ${stallMinutes(plan)} minutes. To upload them yourself, on ${escapeMarkdown(server.serverName)}, as the user the upload runs as, run:`,
     language: onWindows(plan) ? 'bat' : 'bash',
     build: () =>
       onWindows(plan)

@@ -86,6 +86,19 @@ describe('the SQL Server route', () => {
     ).toEqual({ applies: false, reason: 'not-due' });
   });
 
+  it('asks Prepare RDS for the applications about every server, on each path', () => {
+    for (const path of ['mat-backs-up', 'you-back-up', 'other']) {
+      expect(
+        userStepApplies(
+          rosterEntity('sql1', { path }),
+          'sql-server-prepare-rds',
+          ROUTE,
+        ),
+        path,
+      ).toEqual({ applies: true });
+    }
+  });
+
   it('takes the final log backup again on a continue, unless the restore finished', () => {
     const redone = (entity: IRosterEntity) => ROUTE.redoneOnContinue?.(entity);
 

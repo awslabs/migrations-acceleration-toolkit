@@ -99,7 +99,7 @@ export function cleanUpSection(server: IWaveServer): string {
           ? [
               [
                 {
-                  intro: `**${RDS_USER_REMOVAL_STEP}**, which the backups brought across. Run this on RDS, connected as on **Ready to cut over**:`,
+                  intro: `**${RDS_USER_REMOVAL_STEP}**, which the backups brought across. Run this on RDS:`,
                   language: 'sql',
                   build: buildDropBackupUserSql,
                 },

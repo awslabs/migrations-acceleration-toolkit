@@ -276,10 +276,16 @@ export const EXECUTION_TASK_DESCRIPTORS: readonly ExecutionTaskDescriptor[] = [
     stageStep: 1,
   },
   {
-    name: 'sqlServerStopApplications',
+    name: 'sqlServerPrepareRds',
     type: 'user',
     stage: 'sqlServerWave',
     stageStep: 1,
+  },
+  {
+    name: 'sqlServerStopApplications',
+    type: 'user',
+    stage: 'sqlServerWave',
+    stageStep: 2,
   },
   {
     name: 'sqlServerFinalLogBackup',
@@ -309,13 +315,13 @@ export const EXECUTION_TASK_DESCRIPTORS: readonly ExecutionTaskDescriptor[] = [
     name: 'sqlServerSwitchApplications',
     type: 'user',
     stage: 'sqlServerWave',
-    stageStep: 2,
+    stageStep: 3,
   },
   {
     name: 'sqlServerCleanUp',
     type: 'user',
     stage: 'sqlServerWave',
-    stageStep: 3,
+    stageStep: 4,
   },
 ];
 

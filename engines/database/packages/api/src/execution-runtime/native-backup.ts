@@ -10,9 +10,9 @@ import {
   backedUpBy,
   buildLogBackupsAfterFullSql,
   isOwnLogBackup,
-  OTHER_LOG_BACKUPS_STEP,
   parseLogBackups,
 } from './backup-history-tsql-templates.js';
+import { OTHER_LOG_BACKUPS_STEP } from '../procedures/sqlserver-step-titles.js';
 import type { IBackupPreflight } from './backup-preflight-tsql-templates.js';
 import { buildOtherSessionsSql } from './cutover-tsql-templates.js';
 import { serverFailureMarkdown, withCommands } from './failure-markdown.js';

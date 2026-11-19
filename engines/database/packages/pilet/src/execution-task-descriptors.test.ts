@@ -191,7 +191,7 @@ describe('execution task descriptors vs. engine metadata', () => {
   it('parses the engine metadata table', () => {
     // Sanity check on the regex itself: a silently-empty parse would make every
     // assertion below vacuously true.
-    expect(metadata.length).toBe(32);
+    expect(metadata.length).toBe(33);
   });
 
   it('covers exactly the tasks the engine declares, in the same order', () => {
@@ -278,8 +278,8 @@ describe('BPMN label keys', () => {
 
   it('parses the workflow labelKeys', () => {
     // Sanity check on the regex: Oracle's 16 activities + 6 completion receive
-    // tasks, and SQL Server's 20 activities + 6.
-    expect(activities.length).toBe(48);
+    // tasks, and SQL Server's 22 activities + 6.
+    expect(activities.length).toBe(50);
   });
 
   it('resolves every labelKey to a defined English string', () => {

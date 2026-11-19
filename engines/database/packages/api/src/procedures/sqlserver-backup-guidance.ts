@@ -27,6 +27,7 @@ import {
   serverSection,
 } from './sqlserver-guidance-sections.js';
 import { finalLogUploadBlock } from './sqlserver-upload-guidance.js';
+import { SET_UP_STEP } from './sqlserver-step-titles.js';
 
 /** Where SQL Server writes the backups, for the text around them. */
 function backupLocationText({ plan }: IWaveServer): string {
@@ -62,7 +63,7 @@ export function manualFullBackupSection(server: IWaveServer): string {
         : [
             [
               {
-                intro: `**Let the upload copy them to S3.** The scheduled upload from **Set up the servers** copies them within ${uploadIntervalMinutes(plan)} minutes of the backups finishing. MAT restores them once every file is in S3 and unchanged for ${uploadIntervalMinutes(plan)} minutes.`,
+                intro: `**Let the upload copy them to S3.** The scheduled upload from **${SET_UP_STEP}** copies them within ${uploadIntervalMinutes(plan)} minutes of the backups finishing. MAT restores them once every file is in S3 and unchanged for ${uploadIntervalMinutes(plan)} minutes.`,
               },
             ],
           ]),

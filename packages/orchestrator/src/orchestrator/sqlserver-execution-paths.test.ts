@@ -74,6 +74,7 @@ async function restoreAutomated(instanceId: string) {
 
 async function migrateAutomatedToCutover(instanceId: string) {
   await restoreAutomated(instanceId);
+  await proceed(instanceId, 'Activity_PrepareRdsNative');
   await proceed(instanceId, 'Activity_ReadyToCutOver');
   await finish(instanceId, 'Activity_RestoreLogsDone');
 }
@@ -98,6 +99,7 @@ describe('SQL Server execution paths', () => {
     const instanceId = await startWave(['sql1'], [], ['sql2']);
 
     await proceed(instanceId, 'Activity_MigrateToCutover');
+    await proceed(instanceId, 'Activity_PrepareRdsOther');
     await migrateAutomatedToCutover(instanceId);
     await proceed(instanceId, 'Activity_StopApplications');
     await proceed(instanceId, 'Activity_FinishMigration');
@@ -105,6 +107,11 @@ describe('SQL Server execution paths', () => {
     await proceed(instanceId, 'Activity_SwitchApplications');
     await proceed(instanceId, 'Activity_CleanUp');
     await expectEnded(instanceId);
+
+    expect(initialisedWith('sqlServerPrepareRds')).toEqual([
+      ['sql2'],
+      ['sql1'],
+    ]);
   }, 120_000);
 
   // Proceeding on Ready to cut over stops Restore logs, so the two callbacks
@@ -113,6 +120,7 @@ describe('SQL Server execution paths', () => {
     const instanceId = await startWave(['sql1'], []);
 
     await restoreAutomated(instanceId);
+    await proceed(instanceId, 'Activity_PrepareRdsNative');
     const readyItemId = await waitForItem(
       instanceId,
       'Activity_ReadyToCutOver',
@@ -134,6 +142,7 @@ describe('SQL Server execution paths', () => {
     const instanceId = await startWave([], [], ['sql2']);
 
     await proceed(instanceId, 'Activity_MigrateToCutover');
+    await proceed(instanceId, 'Activity_PrepareRdsOther');
     await proceed(instanceId, 'Activity_StopApplications');
     await proceed(instanceId, 'Activity_FinishMigration');
     await proceed(instanceId, 'Activity_SwitchApplications');
@@ -152,6 +161,7 @@ describe('SQL Server execution paths', () => {
     await finish(instanceId, 'Activity_CheckDone');
     await proceed(instanceId, 'Activity_ManualFullBackup');
     await finish(instanceId, 'Activity_RestoreDone');
+    await proceed(instanceId, 'Activity_PrepareRdsNative');
     await proceed(instanceId, 'Activity_ReadyToCutOver');
     await finish(instanceId, 'Activity_RestoreLogsDone');
     await proceed(instanceId, 'Activity_StopApplications');
@@ -177,7 +187,7 @@ describe('SQL Server execution paths', () => {
     await finish(instanceId, 'Activity_FullBackupDone');
     await proceed(instanceId, 'Activity_ManualFullBackup');
     await finish(instanceId, 'Activity_RestoreDone');
-    await waitForItem(instanceId, 'Activity_ReadyToCutOver');
+    await waitForItem(instanceId, 'Activity_PrepareRdsNative');
 
     expect(inputsTo('sqlServerRetryStep')).toMatchObject([
       { entityIds: ['sql1'], failure: reason, retriedStep: 'fullBackup' },
@@ -206,6 +216,7 @@ describe('SQL Server execution paths', () => {
       'Activity_RestoreLogsDone',
       'Log restore failed.',
     );
+    await proceed(instanceId, 'Activity_PrepareRdsNative');
     await proceed(instanceId, 'Activity_ReadyToCutOver');
     await proceed(instanceId, 'Activity_RetryRestoreLogs');
     await finish(instanceId, 'Activity_RestoreLogsDone');
