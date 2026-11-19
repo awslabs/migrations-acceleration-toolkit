@@ -1065,10 +1065,6 @@
       "label": "トリガー数",
       "description": "データベーストリガーの数です。"
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy プロパティ",
-      "description": "TRUSTWORTHY データベースプロパティが有効かどうかを示します。未設定の場合は通常「None」です。"
-    },
     "tablesWithoutPk": {
       "label": "主キーのないテーブル数",
       "description": "主キーが定義されていないテーブルの数です。"
@@ -1461,6 +1457,14 @@
         "label": "Service Broker エンドポイント",
         "description": "Service Broker エンドポイントが設定されています。"
       },
+      "nonStandardExtendedProc": {
+        "label": "拡張ストアドプロシージャ",
+        "description": "xp_cmdshell を含む非標準の拡張ストアドプロシージャが使用されています。"
+      },
+      "tsqlEndpoints": {
+        "label": "T-SQL エンドポイント",
+        "description": "T-SQL エンドポイントが構成されています。"
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "PolyBase 機能が有効です。"
@@ -1469,9 +1473,21 @@
         "label": "File Table",
         "description": "File Table 機能が有効です。"
       },
+      "bufferPoolExtension": {
+        "label": "バッファプール拡張",
+        "description": "バッファプール拡張が構成されています。"
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Stretch Database 機能が有効です。"
+      },
+      "trustWorthyOn": {
+        "label": "TRUSTWORTHY プロパティ",
+        "description": "TRUSTWORTHY データベースプロパティが有効です。"
+      },
+      "serverSideTrigger": {
+        "label": "サーバー側トリガー",
+        "description": "サーバー側（ログオンまたは DDL）トリガーが使用されています。"
       },
       "clrEnabled": {
         "label": "CLR 有効",
@@ -1484,6 +1500,10 @@
       "dataQualityServices": {
         "label": "Data Quality Services",
         "description": "Data Quality Services が有効です。"
+      },
+      "policyBasedManagement": {
+        "label": "ポリシーベース管理",
+        "description": "ポリシーベース管理が有効です。"
       },
       "enterpriseLevelFeatureUsed": {
         "label": "Enterprise 機能の使用",

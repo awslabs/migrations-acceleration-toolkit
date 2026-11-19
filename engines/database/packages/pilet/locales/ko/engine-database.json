@@ -1042,10 +1042,6 @@
       "label": "트리거 수",
       "description": "데이터베이스 트리거의 수입니다."
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy 속성",
-      "description": "TRUSTWORTHY 데이터베이스 속성의 활성화 여부를 나타냅니다. 설정되지 않은 경우 일반적으로 \"None\"입니다."
-    },
     "tablesWithoutPk": {
       "label": "기본 키가 없는 테이블 수",
       "description": "기본 키가 정의되지 않은 테이블의 수입니다."
@@ -1381,6 +1377,18 @@
       "label": "멀티 AZ 필수",
       "description": "고가용성을 위해 멀티 AZ 배포가 필요한지 여부입니다."
     },
+    "recRouteBStrandedGbPerDb": {
+      "label": "경로 B 미사용 EBS (GB)",
+      "description": "경로 B를 사용할 경우 데이터베이스별로 남는 예상 미사용 EBS 스토리지입니다. DataPump 가져오기가 완료된 후에도 남아 있습니다."
+    },
+    "recRouteBProjectedCostUsd": {
+      "label": "경로 B 예상 비용 (USD)",
+      "description": "구성된 보존 기간 동안 경로 B의 미사용 EBS 스토리지에 대한 누적 예상 비용입니다."
+    },
+    "recRouteBExceedsCostThreshold": {
+      "label": "경로 B가 비용 임계값 초과",
+      "description": "경로 B의 비용 예상치가 고객이 구성한 비용 임계값을 초과하는지 여부입니다. 참고용입니다."
+    },
     "sqlserver": {
       "serverName": {
         "label": "서버 이름",
@@ -1426,6 +1434,14 @@
         "label": "Service Broker 엔드포인트",
         "description": "Service Broker 엔드포인트가 구성되었습니다."
       },
+      "nonStandardExtendedProc": {
+        "label": "확장 저장 프로시저",
+        "description": "xp_cmdshell을 포함한 비표준 확장 저장 프로시저가 사용되고 있습니다."
+      },
+      "tsqlEndpoints": {
+        "label": "T-SQL 엔드포인트",
+        "description": "T-SQL 엔드포인트가 구성되었습니다."
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "PolyBase 기능이 활성화되었습니다."
@@ -1434,9 +1450,21 @@
         "label": "File Table",
         "description": "File Table 기능이 활성화되었습니다."
       },
+      "bufferPoolExtension": {
+        "label": "버퍼 풀 확장",
+        "description": "버퍼 풀 확장이 구성되었습니다."
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Stretch Database 기능이 활성화되었습니다."
+      },
+      "trustWorthyOn": {
+        "label": "TRUSTWORTHY 속성",
+        "description": "TRUSTWORTHY 데이터베이스 속성이 활성화되었습니다."
+      },
+      "serverSideTrigger": {
+        "label": "서버 측 트리거",
+        "description": "서버 측(로그온 또는 DDL) 트리거가 사용되고 있습니다."
       },
       "clrEnabled": {
         "label": "CLR 활성화",
@@ -1449,6 +1477,10 @@
       "dataQualityServices": {
         "label": "Data Quality Services",
         "description": "Data Quality Services가 활성화되었습니다."
+      },
+      "policyBasedManagement": {
+        "label": "정책 기반 관리",
+        "description": "정책 기반 관리가 활성화되었습니다."
       },
       "enterpriseLevelFeatureUsed": {
         "label": "Enterprise 기능 사용",

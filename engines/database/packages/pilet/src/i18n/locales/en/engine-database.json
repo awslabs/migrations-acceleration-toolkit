@@ -932,10 +932,6 @@
       "label": "Trigger count",
       "description": "Number of database triggers."
     },
-    "trustworthyProperty": {
-      "label": "Trustworthy property",
-      "description": "Whether the TRUSTWORTHY database property is enabled. Typically \"None\" when not set."
-    },
     "tablesWithoutPk": {
       "label": "Tables without primary key",
       "description": "Number of tables that do not have a primary key defined."
@@ -1332,6 +1328,14 @@
         "label": "Service Broker endpoints",
         "description": "Service Broker endpoints configured."
       },
+      "nonStandardExtendedProc": {
+        "label": "Extended stored procedures",
+        "description": "Non-standard extended stored procedures in use, including xp_cmdshell."
+      },
+      "tsqlEndpoints": {
+        "label": "T-SQL endpoints",
+        "description": "T-SQL endpoints configured."
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "PolyBase feature enabled."
@@ -1340,9 +1344,21 @@
         "label": "File table",
         "description": "File table feature enabled."
       },
+      "bufferPoolExtension": {
+        "label": "Buffer pool extension",
+        "description": "Buffer pool extension configured."
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Stretch Database feature enabled."
+      },
+      "trustWorthyOn": {
+        "label": "TRUSTWORTHY property",
+        "description": "TRUSTWORTHY database property enabled."
+      },
+      "serverSideTrigger": {
+        "label": "Server-side triggers",
+        "description": "Server-side (logon or DDL) triggers in use."
       },
       "clrEnabled": {
         "label": "CLR enabled",
@@ -1355,6 +1371,10 @@
       "dataQualityServices": {
         "label": "Data Quality Services",
         "description": "Data Quality Services enabled."
+      },
+      "policyBasedManagement": {
+        "label": "Policy-Based Management",
+        "description": "Policy-Based Management enabled."
       },
       "enterpriseLevelFeatureUsed": {
         "label": "Enterprise features used",

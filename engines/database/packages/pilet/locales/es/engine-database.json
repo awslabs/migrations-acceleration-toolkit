@@ -1042,10 +1042,6 @@
       "label": "Cantidad de disparadores",
       "description": "Número de disparadores de base de datos."
     },
-    "trustworthyProperty": {
-      "label": "Propiedad Trustworthy",
-      "description": "Si la propiedad TRUSTWORTHY de la base de datos está habilitada. Generalmente \"None\" cuando no está configurada."
-    },
     "tablesWithoutPk": {
       "label": "Tablas sin clave primaria",
       "description": "Número de tablas que no tienen una clave primaria definida."
@@ -1381,6 +1377,18 @@
       "label": "Requerir Multi-AZ",
       "description": "Si se requiere una implementación Multi-AZ para alta disponibilidad."
     },
+    "recRouteBStrandedGbPerDb": {
+      "label": "EBS no utilizado de la ruta B (GB)",
+      "description": "Almacenamiento EBS no utilizado previsto por base de datos en la ruta B, que queda sin usar una vez completada la importación de DataPump."
+    },
+    "recRouteBProjectedCostUsd": {
+      "label": "Costo previsto de la ruta B (USD)",
+      "description": "Costo acumulado previsto del almacenamiento EBS no utilizado de la ruta B durante el horizonte de retención configurado."
+    },
+    "recRouteBExceedsCostThreshold": {
+      "label": "La ruta B supera el umbral de costo",
+      "description": "Si la previsión de costo de la ruta B supera el umbral de costo configurado por el cliente. Solo informativo."
+    },
     "sqlserver": {
       "serverName": {
         "label": "Nombre del servidor",
@@ -1426,6 +1434,14 @@
         "label": "Endpoints de Service Broker",
         "description": "Endpoints de Service Broker configurados."
       },
+      "nonStandardExtendedProc": {
+        "label": "Procedimientos almacenados extendidos",
+        "description": "Procedimientos almacenados extendidos no estándar en uso, incluido xp_cmdshell."
+      },
+      "tsqlEndpoints": {
+        "label": "Puntos de conexión T-SQL",
+        "description": "Puntos de conexión T-SQL configurados."
+      },
       "polyBase": {
         "label": "PolyBase",
         "description": "Funcionalidad PolyBase habilitada."
@@ -1434,9 +1450,21 @@
         "label": "FileTable",
         "description": "Funcionalidad FileTable habilitada."
       },
+      "bufferPoolExtension": {
+        "label": "Extensión del grupo de búferes",
+        "description": "Extensión del grupo de búferes configurada."
+      },
       "stretchDb": {
         "label": "Stretch DB",
         "description": "Funcionalidad Stretch Database habilitada."
+      },
+      "trustWorthyOn": {
+        "label": "Propiedad TRUSTWORTHY",
+        "description": "Propiedad TRUSTWORTHY de la base de datos habilitada."
+      },
+      "serverSideTrigger": {
+        "label": "Desencadenadores del servidor",
+        "description": "Desencadenadores del servidor (de inicio de sesión o DDL) en uso."
       },
       "clrEnabled": {
         "label": "CLR habilitado",
@@ -1449,6 +1477,10 @@
       "dataQualityServices": {
         "label": "Data Quality Services",
         "description": "Data Quality Services habilitado."
+      },
+      "policyBasedManagement": {
+        "label": "Administración basada en directivas",
+        "description": "Administración basada en directivas habilitada."
       },
       "enterpriseLevelFeatureUsed": {
         "label": "Funcionalidades Enterprise en uso",

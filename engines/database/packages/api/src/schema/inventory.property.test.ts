@@ -43,7 +43,6 @@ const KNOWN_SCHEMA_KEYS = new Set<string>([
   'storedProcCount',
   'functionCount',
   'triggerCount',
-  'trustworthyProperty',
   'tablesWithoutPk',
   'featureUsage',
   'dbLinkCount',

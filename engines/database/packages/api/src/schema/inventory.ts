@@ -139,7 +139,6 @@ export const InventoryRecordSchema = z
     storedProcCount: nonNegInt.describe('SP Count'),
     functionCount: nonNegInt.describe('Function Count'),
     triggerCount: nonNegInt.describe('Triggers Count'),
-    trustworthyProperty: z.string().optional().describe('Trustworthy property'),
     tablesWithoutPk: nonNegInt.describe('Table w/o PK'),
     // Absent (not 0) when the inventory predates this column or was filled in
     // by hand: "not collected" must not read as "every table has a key".
@@ -824,11 +823,6 @@ export const CSV_FIELD_DEFS: Record<string, CsvFieldDef> = {
     optional: false,
   },
   triggerCount: { fieldName: 'triggerCount', type: 'integer', optional: false },
-  trustworthyProperty: {
-    fieldName: 'trustworthyProperty',
-    type: 'string',
-    optional: true,
-  },
   tablesWithoutPk: {
     fieldName: 'tablesWithoutPk',
     type: 'integer',

@@ -36,7 +36,7 @@ const DB_HEADERS =
   'Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),' +
   'SGA+PGA Total (GB),Storage Allocated (GB),Storage Used (GB),' +
   'Table Count,Views Count,Index Count,SP Count,Function Count,Triggers Count,' +
-  'Trustworthy property,Table w/o PK,' +
+  'Table w/o PK,' +
   'RedoRate Average 99th Percentile (MB/s),RedoRate Maximum 50th Percentile (MB/s),' +
   'Log Mode,Supplemental Log Data Min,Supplemental Log Data PK,Supplemental Log Data UI,Supplemental Log Data All,' +
   'Table Level Supplemental Log Group Count,Identifiers Over 30 Bytes,LOB Column Count,' +
@@ -49,7 +49,7 @@ function makeDbRow(pdbName: string): string {
     '0.05,0.10,50,30,1.2,0.8,' +
     '2.5,45.0,30.0,' +
     '150,40,200,80,20,10,' +
-    'None,12,' +
+    '12,' +
     '0.4,0.01,' +
     'ARCHIVELOG,YES,YES,NO,NO,' +
     '3,0,5,' +
@@ -289,9 +289,9 @@ describe('mergeCsvFiles', () => {
     // 2 data rows (one per PDB)
     expect(merged.rows).toHaveLength(2);
 
-    // Headers: 19 instance + (36-2) database + (10-3) features
-    // + sourceServiceName = 61
-    expect(merged.headers).toHaveLength(61);
+    // Headers: 19 instance + (35-2) database + (10-3) features
+    // + sourceServiceName = 60
+    expect(merged.headers).toHaveLength(60);
 
     // No duplicate clusterName (renamed from Server Name) or CDB/DB Name
     const serverNameCount = merged.headers.filter(
@@ -349,7 +349,7 @@ describe('mergeCsvFiles', () => {
     const merged = parseCsv(content);
 
     expect(merged.rows).toHaveLength(1);
-    expect(merged.headers).toHaveLength(61);
+    expect(merged.headers).toHaveLength(60);
   });
 
   it('maps the tables-without-key columns onto the inventory fields', async () => {
@@ -397,6 +397,44 @@ describe('mergeCsvFiles', () => {
     expect(merged.rows[0][listIdx]).toBe('APP.DOCS, APP.GEO');
   });
 
+  it('drops the Trustworthy property column an older collector emitted', async () => {
+    // "Trustworthy property" is a SQL Server property the Oracle collector used
+    // to pad with a placeholder. Output from such a release must not surface it
+    // as an unknown annotation column.
+    const insertAfterTriggers = (csvLine: string, value: string): string => {
+      const cells = csvLine.split(',');
+      cells.splice(cells.indexOf('Triggers Count') + 1, 0, value);
+      return cells.join(',');
+    };
+    const legacyHeaders = insertAfterTriggers(
+      DB_HEADERS,
+      'Trustworthy property',
+    );
+    const triggersIdx = DB_HEADERS.split(',').indexOf('Triggers Count');
+    const legacyRowCells = makeDbRow('PDB1').split(',');
+    legacyRowCells.splice(triggersIdx + 1, 0, 'N/A');
+
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_instance_level_data.csv',
+      `${INSTANCE_HEADERS}\n${INSTANCE_ROW}\n`,
+    );
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_database_level_data.csv',
+      `${legacyHeaders}\n${legacyRowCells.join(',')}\n`,
+    );
+
+    const outputPath = await mergeCsvFiles(tmpDir);
+    const merged = parseCsv(await fs.readFile(outputPath, 'utf-8'));
+
+    expect(merged.headers).not.toContain('Trustworthy property');
+    expect(merged.headers).not.toContain('trustworthyProperty');
+    // The surrounding columns still line up with their values
+    const triggerIdx = merged.headers.indexOf('triggerCount');
+    const noPkIdx = merged.headers.indexOf('tablesWithoutPk');
+    expect(merged.rows[0][triggerIdx]).toBe('10');
+    expect(merged.rows[0][noPkIdx]).toBe('12');
+  });
+
   it('handles missing features file gracefully', async () => {
     await writeFixture(
       'dbhost01_orcl_oracle_instance_level_data.csv',
@@ -413,8 +451,8 @@ describe('mergeCsvFiles', () => {
     const merged = parseCsv(content);
 
     expect(merged.rows).toHaveLength(1);
-    // 19 instance + 34 database (no features columns) + sourceServiceName
-    expect(merged.headers).toHaveLength(54);
+    // 19 instance + 33 database (no features columns) + sourceServiceName
+    expect(merged.headers).toHaveLength(53);
   });
 
   it('skips database files with no data rows', async () => {
