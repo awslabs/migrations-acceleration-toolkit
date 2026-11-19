@@ -14,7 +14,10 @@ import {
   manualFullBackupSection,
   finalLogUploadSection,
 } from './sqlserver-backup-guidance.js';
-import { cleanUpSection } from './sqlserver-clean-up-guidance.js';
+import {
+  backupsToKeepStep,
+  cleanUpSection,
+} from './sqlserver-clean-up-guidance.js';
 import {
   readyToCutOverSection,
   stopApplicationsSection,
@@ -59,6 +62,24 @@ describe('a server page', () => {
     expect(() =>
       cleanUpSection({ ...SERVER, region: 'us-east-1; rm -rf ~' }),
     ).toThrow('region "us-east-1; rm -rf ~"');
+  });
+
+  // Straight to S3, so nothing else in the step checks the plan.
+  it('refuses a database or bucket name that would break out of the commands copying the backups out', () => {
+    const databaseName = 'Sales" "s3://elsewhere';
+
+    expect(() =>
+      backupsToKeepStep({
+        ...SERVER,
+        plan: { ...S3_BACKUP_PLAN, databaseNames: [databaseName] },
+      }),
+    ).toThrow(`"${databaseName}"`);
+    expect(() =>
+      backupsToKeepStep({
+        ...SERVER,
+        plan: { ...S3_BACKUP_PLAN, bucketName: 'sql1 landing' },
+      }),
+    ).toThrow('"sql1 landing"');
   });
 
   it('refuses a VPN range that would break out of its text', () => {

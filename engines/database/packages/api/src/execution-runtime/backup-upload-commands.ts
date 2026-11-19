@@ -78,10 +78,16 @@ export function buildFullFolderFileRemovalCommand(
   fileName: string,
 ): string {
   assertSafePlan({ ...plan, databaseNames: [databaseName] });
+  const fullFolder = fullBackupUri(plan.bucketName, databaseName);
+  if (fileName === '' || fileName.includes('/')) {
+    throw new Error(
+      `"${fileName}" is not the name of a file in ${fullFolder}, so MAT will not delete it.`,
+    );
+  }
   if (!fitsInQuotes(fileName)) {
     throw new Error(
       `MAT cannot put the name of ${fileName}, in S3, into a command.`,
     );
   }
-  return `aws s3 rm "${fullBackupUri(plan.bucketName, databaseName)}${fileName}" --region ${plan.region}`;
+  return `aws s3 rm "${fullFolder}${fileName}" --region ${plan.region}`;
 }

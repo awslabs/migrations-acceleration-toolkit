@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   buildAbortUploadCommand,
+  buildFullFolderFileRemovalCommand,
   buildLogUploadCommand,
   buildUploadCommands,
 } from './backup-upload-commands.js';
@@ -82,5 +83,17 @@ describe('buildAbortUploadCommand', () => {
         `upload-1${breakOut}`,
       ),
     ).toThrow('Sales_1.bak');
+  });
+});
+
+describe('buildFullFolderFileRemovalCommand', () => {
+  it.each([
+    ['no name', ''],
+    ['a name outside the full folder', '../x.bak'],
+    ['a name in a folder inside it', 'old/Sales_1.bak'],
+  ])('refuses to delete a file with %s', (_, fileName) => {
+    expect(() =>
+      buildFullFolderFileRemovalCommand(plan, 'Sales', fileName),
+    ).toThrow(`"${fileName}" is not the name of a file in`);
   });
 });

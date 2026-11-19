@@ -124,8 +124,9 @@ export function cleanUpSection(server: IWaveServer): string {
   ].join('\n');
 }
 
-function backupsToKeepStep(server: IWaveServer): ICommandBlock[] {
+export function backupsToKeepStep(server: IWaveServer): ICommandBlock[] {
   assertSafeServer(server);
+  assertSafePlan(server.plan);
   const { serverName, plan, region } = server;
   const databases = databaseList(plan);
   const logChains = oneOrSeveral(
