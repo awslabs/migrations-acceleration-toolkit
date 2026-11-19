@@ -336,13 +336,17 @@ stopped task. Do it before the wave reaches AF1:
 ## Clean up
 
 Once the migration is finished and nothing needs the Client VPN any more,
-delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>:
+delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>.
+This deletes the landing bucket with every file in it<% if (usesNativeBackup) { %>:
+the migration's full backups and all its log backups, which were the
+databases' log chains during the migration. If your backup policy keeps them,
+copy them out first, with the commands on MAT's **Clean up** page<% } %>. Then:
 
 ```bash
 <%- cleanUpCommands %>
 ```
 
-This deletes the landing bucket with every file in it, MAT's role and
+Deleting them also deletes MAT's role and
 secrets (CloudFormation deletes a secret at once, without a recovery window),
 and the Client VPN endpoint. The bucket's KMS key goes 7 days later, the
 shortest wait KMS allows before deleting a key. The network and database
@@ -352,9 +356,13 @@ stack too.
 
 ## Deleting everything
 
+This deletes every stack, the database and the landing bucket with every file
+in it<% if (usesNativeBackup) { %>, the migration's full backups and all its
+log backups among them. If your backup policy keeps them, copy them out first,
+with the commands on MAT's **Clean up** page<% } %>. An RDS instance with
+`deletionProtection: true` cannot be destroyed through CDK: turn its deletion
+protection off in the AWS Console first. Then:
+
 ```bash
 npm run destroy
 ```
-
-> **Note:** RDS instances with `deletionProtection: true` must have deletion protection
-> disabled in the AWS Console before they can be destroyed via CDK.

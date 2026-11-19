@@ -279,7 +279,7 @@ interface IFakeSourceDatabase {
   readonly sessions?: number;
   readonly usedGib?: number;
   /** Unset when msdb has no log backups of it from the last day. */
-  readonly logGibLastDay?: number | null;
+  readonly logGibLastDay?: number;
   readonly recoveryModel?: string;
   readonly logChainStarted?: boolean;
   readonly filestream?: boolean;
@@ -464,9 +464,9 @@ class FakeSource {
       }),
       ...names.flatMap((name) => {
         const gib = this.database(name).logGibLastDay;
-        return gib === null
+        return gib === undefined
           ? []
-          : [`MAT_PREFLIGHT_LOG_BACKUPS:${name}|${(gib ?? 0) * GIB}`];
+          : [`MAT_PREFLIGHT_LOG_BACKUPS:${name}|${gib * GIB}`];
       }),
       ...Object.entries(volumes).map(
         ([mountPoint, freeGib]) =>

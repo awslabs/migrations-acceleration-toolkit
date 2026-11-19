@@ -14,15 +14,14 @@ import {
   type IDatabasePreflight,
   type IVolumeSpace,
 } from './backup-preflight-tsql-templates.js';
-import {
-  localLogBackupDays,
-  localLogBackupPeriod,
-} from './backup-upload-commands.js';
 import { MSDB_HISTORY_TABLES } from './backup-setup-tsql-templates.js';
 import { withCommands } from './failure-markdown.js';
 import { gib, problem, unless, warning, type IFinding } from './findings.js';
 import type { IBackupFile } from './full-backup-store.js';
-import { FULL_BACKUP_FOLDER } from './native-backup-layout.js';
+import {
+  FULL_BACKUP_FOLDER,
+  LOG_BACKUP_FOLDER,
+} from './native-backup-layout.js';
 import {
   localBackupFolder,
   longestBackupLocation,
@@ -283,49 +282,52 @@ export function extraFileFindings(
   );
 }
 
-/**
- * Room for the full backups, and for the log backups the upload keeps on the
- * source, sized by the last day's.
- */
+/** Room for the full backups, and for the log backups, which stay. */
 function spaceFindings(
-  { databases, volumes }: IBackupPreflight,
+  preflight: IBackupPreflight,
   plan: IServerBackupPlan,
 ): IFinding[] {
-  const { backupTo, backupFolder } = plan;
-  if (backupTo === 's3') return [];
-  const days = localLogBackupDays(plan);
-  const fullBytes = sum(databases.map((database) => database.usedBytes));
-  const logBytes =
-    days *
-    sum(databases.map((database) => database.logBackupBytesLastDay ?? 0));
-  const period = localLogBackupPeriod(plan);
-  const needed = `${gib(fullBytes + logBytes)}: ${gib(fullBytes)} for the full backups, and ${gib(logBytes)} for up to ${period} of log backups`;
-  const unsized = databases
-    .filter((database) => database.logBackupBytesLastDay === undefined)
-    .map((database) => database.databaseName);
-  const unsizedLogs = unless(
-    unsized.length === 0,
-    warning(
-      `MAT found no log backups of ${unsized.join(', ')} from the last day in msdb to size theirs by. Make sure ${backupFolder} has room for up to ${period} of them too.`,
+  if (plan.backupTo === 's3') return [];
+  return [
+    ...fullBackupSpaceFindings(preflight, plan),
+    ...preflight.databases.flatMap((database) =>
+      logBackupRoomWarnings(database, plan),
     ),
-  );
+  ];
+}
+
+function fullBackupSpaceFindings(
+  { databases, volumes }: IBackupPreflight,
+  { backupFolder }: IServerBackupPlan,
+): IFinding[] {
+  const fullBytes = sum(databases.map((database) => database.usedBytes));
   const volume = backupVolume(volumes, backupFolder);
   if (!volume) {
     return [
       warning(
-        `MAT could not check the free space for ${backupFolder}; make sure it has room for ${needed}.`,
+        `MAT could not check the free space for ${backupFolder}; make sure it has room for the full backups, ${gib(fullBytes)}.`,
       ),
-      ...unsizedLogs,
     ];
   }
-  return [
-    ...unless(
-      volume.availableBytes >= fullBytes + logBytes,
-      problem(
-        `${backupFolder} is on ${volume.mountPoint}, which has ${gib(volume.availableBytes)} free, and the backups need ${needed}. Free up space, or choose a backup folder on another volume. MAT's own full backup files from an earlier try, in each database's ${FULL_BACKUP_FOLDER} folder there, can be deleted first: a retry backs the databases up again.`,
-      ),
+  return unless(
+    volume.availableBytes >= fullBytes,
+    problem(
+      `${backupFolder} is on ${volume.mountPoint}, which has ${gib(volume.availableBytes)} free, and the full backups need ${gib(fullBytes)}. Free up space, or choose a backup folder on another volume. MAT's own full backup files from an earlier try, in each database's ${FULL_BACKUP_FOLDER} folder there, can be deleted first: a retry backs the databases up again.`,
     ),
-    ...unsizedLogs,
+  );
+}
+
+/** Nothing where msdb has no log backup of the database from the last day. */
+function logBackupRoomWarnings(
+  { databaseName, logBackupBytesLastDay }: IDatabasePreflight,
+  { backupFolder }: IServerBackupPlan,
+): IFinding[] {
+  if (logBackupBytesLastDay === undefined) return [];
+  return [
+    warning(
+      `Its log backups came to ${gib(logBackupBytesLastDay)} in the last day, and MAT deletes none of its own. Keep room in ${localBackupFolder(backupFolder, databaseName, LOG_BACKUP_FOLDER)} for about ${gib(logBackupBytesLastDay)} more a day until the cutover.`,
+      databaseName,
+    ),
   ];
 }
 

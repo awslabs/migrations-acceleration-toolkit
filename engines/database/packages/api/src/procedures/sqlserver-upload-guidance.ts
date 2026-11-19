@@ -10,9 +10,14 @@ import { type IServerBackupPlan } from '../execution-runtime/native-backup-plan.
 import { stallMinutes } from '../execution-runtime/finish-restore.js';
 import { assertSafePlan } from '../execution-runtime/native-backup-locations.js';
 import { assertProjectName } from '../execution-runtime/project-scoped-names.js';
+import { LOG_BACKUP_FOLDER } from '../execution-runtime/native-backup-layout.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import { onWindows, type IWaveServer } from './sqlserver-guidance-wave.js';
-import type { ICommandBlock } from './sqlserver-guidance-sections.js';
+import {
+  inlineCode,
+  localFolders,
+  type ICommandBlock,
+} from './sqlserver-guidance-sections.js';
 
 const UPLOAD_POLICY_FILE = 'mat-upload-policy.json';
 
@@ -26,9 +31,9 @@ export function scheduledUploadStep({
   const minutes = uploadIntervalMinutes(plan);
   return [
     {
-      intro: `**Copy the backups to S3 every ${minutes} minutes.** SQL Server writes them to \`${plan.backupFolder}\`, and MAT restores them from the \`${plan.bucketName}\` bucket, so a scheduled task on ${name} copies them there with the AWS CLI.
+      intro: `**Copy the backups to S3 every ${minutes} minutes.** SQL Server writes them to \`${plan.backupFolder}\`, and MAT restores them from the \`${plan.bucketName}\` bucket, so a scheduled task on ${name} copies them there with the AWS CLI. It only copies: it deletes nothing on ${name} or in S3. Every log backup stays in its database's \`${LOG_BACKUP_FOLDER}\` folder until you remove it: ${inlineCode(localFolders(plan, LOG_BACKUP_FOLDER))}.
 
-Choose the ${windows ? 'Windows user' : 'user'} the task runs as. It must be able to read \`${plan.backupFolder}\` and delete files in its \`logs\` folders, where the upload deletes each log backup some time after copying it${windows ? '' : ': that is `mssql` or a user in the `mssql` group'}. It must also have the AWS CLI with credentials in the target account. As that user, run \`aws sts get-caller-identity\`: its \`Arn\` contains \`:assumed-role/<role>/\` for a role, such as the EC2 instance's, or ends in \`:user/<name>\` for an IAM user's access key. If it has no credentials, create an IAM user for it in the target account with \`aws iam create-user --user-name <name>\` and \`aws iam create-access-key --user-name <name>\`, then, as the task's user, run \`aws configure\` with that key.
+Choose the ${windows ? 'Windows user' : 'user'} the task runs as. It must be able to read \`${plan.backupFolder}\`${windows ? '' : ': that is `mssql` or a user in the `mssql` group'}. It must also have the AWS CLI with credentials in the target account. As that user, run \`aws sts get-caller-identity\`: its \`Arn\` contains \`:assumed-role/<role>/\` for a role, such as the EC2 instance's, or ends in \`:user/<name>\` for an IAM user's access key. If it has no credentials, create an IAM user for it in the target account with \`aws iam create-user --user-name <name>\` and \`aws iam create-access-key --user-name <name>\`, then, as the task's user, run \`aws configure\` with that key.
 
 Let those credentials use \`${plan.uploadRoleArn}\`, the role that can only add backups to the bucket. Save this policy in a file named \`${UPLOAD_POLICY_FILE}\`:`,
       language: 'json',

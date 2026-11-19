@@ -275,10 +275,8 @@ export class MigrationStack extends Stack {
       versioned: true,
       lifecycleRules: [
         {
-          // Each object is a full copy of the database or one of its logs.
-          // Versioning keeps the overwritten and deleted ones as a week's
-          // undo, not for good.
-          noncurrentVersionExpiration: Duration.days(7),
+          // Every version stays until the stack is deleted: what to keep is
+          // the customer's call. This removes only delete markers left alone.
           expiredObjectDeleteMarker: true,
           // An upload abandoned part way leaves its parts behind.
           abortIncompleteMultipartUploadAfter: Duration.days(1),
@@ -347,14 +345,11 @@ export class MigrationStack extends Stack {
     );
     backupUploadRole.addToPolicy(
       new iam.PolicyStatement({
-        actions: ['s3:PutObject', 's3:DeleteObject', 's3:AbortMultipartUpload'],
-        resources: [landingBucket.arnForObjects('*/full/*')],
-      }),
-    );
-    backupUploadRole.addToPolicy(
-      new iam.PolicyStatement({
         actions: ['s3:PutObject', 's3:AbortMultipartUpload'],
-        resources: [landingBucket.arnForObjects('*/logs/*')],
+        resources: [
+          landingBucket.arnForObjects('*/full/*'),
+          landingBucket.arnForObjects('*/logs/*'),
+        ],
       }),
     );
     grantLandingKeyUse(backupUploadRole);

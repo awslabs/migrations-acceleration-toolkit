@@ -9,10 +9,6 @@ import {
 import { MSDB_HISTORY_TABLES } from './backup-setup-tsql-templates.js';
 import { withCommands } from './failure-markdown.js';
 import {
-  localLogBackupDays,
-  localLogBackupPeriod,
-} from './backup-upload-commands.js';
-import {
   assertSafePlan,
   s3Endpoint,
   transferOptions,
@@ -309,7 +305,6 @@ function databaseProblemsSql(): string {
 
 function backupSpaceRowsSql(plan: IServerBackupPlan): string[] {
   const folder = safeSqlString(plan.backupFolder);
-  const days = localLogBackupDays(plan);
   const gb = (bytes: string) =>
     `CONVERT(nvarchar(20), CONVERT(decimal(12, 2), ${bytes} / 1073741824.0)) + N' GB'`;
   return [
@@ -317,7 +312,7 @@ function backupSpaceRowsSql(plan: IServerBackupPlan): string[] {
     `  SELECT 'INFO', N'Space for the full backups in ' + ${folder}, ${gb('SUM(CAST(size AS bigint)) * 8192')} + N' at most: the size of the databases'' data files'`,
     `  FROM sys.master_files WHERE type = 0 AND database_id IN (${plan.databaseNames.map((databaseName) => `DB_ID(${databaseNameLiteral(databaseName)})`).join(', ')})`,
     '  UNION ALL',
-    `  SELECT 'INFO', N'Space for the log backups in ' + ${folder}, ${gb(`ISNULL(${LOG_BACKUP_BYTES_SQL}, 0) * ${days}`)} + N' more: up to ${localLogBackupPeriod(plan)} of them at the last day''s rate, as the upload keeps them there that long'`,
-    `  FROM msdb.dbo.backupset b WHERE ${LAST_DAY_LOG_BACKUPS_SQL} AND b.database_name IN (${plan.databaseNames.map(databaseNameLiteral).join(', ')})`,
+    `  SELECT 'INFO', N'Log backups of ' + b.database_name + N' in the last day', ${gb(LOG_BACKUP_BYTES_SQL)} + N': MAT''s log backups add about that much a day to its logs folder in ' + ${folder} + N', and stay there until you remove them'`,
+    `  FROM msdb.dbo.backupset b WHERE ${LAST_DAY_LOG_BACKUPS_SQL} AND b.database_name IN (${plan.databaseNames.map(databaseNameLiteral).join(', ')}) GROUP BY b.database_name`,
   ];
 }

@@ -20,7 +20,7 @@ import {
   rollbackDeploymentSection,
 } from './sqlserver-deploy-guidance.js';
 import {
-  SET_UP_SHARED_SECTIONS,
+  setUpSharedSections,
   setUpServerSection,
 } from './sqlserver-set-up-guidance.js';
 import {
@@ -201,7 +201,7 @@ export const sqlServerSetUpServers = makeUserTask(
     });
     return `${afterFailure(state, 'click **Proceed** to check the servers again.\n\n')}**Your step**, for the servers migrated by native backup and restore, before the maintenance window. The applications keep running, except where a step restarts SQL Server.
 
-${SET_UP_SHARED_SECTIONS}
+${setUpSharedSections(wave)}
 ## Set up each server
 
 ${renderWaveSections(wave, setUpServerSection, SET_UP_FALLBACK)}

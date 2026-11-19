@@ -164,6 +164,30 @@ export function backsUpToS3({ backupTo }: IServerBackupPlan): boolean {
   return backupTo === 's3';
 }
 
+/** Restored from the backups its scheduled upload copies from its disk. */
+export function uploadsFromItsDisk({
+  usesNativeBackup,
+  plan,
+}: IWaveServer): boolean {
+  return usesNativeBackup && !backsUpToS3(plan);
+}
+
+/** Restored from the backups SQL Server writes to S3 itself. */
+export function backsUpStraightToS3({
+  usesNativeBackup,
+  plan,
+}: IWaveServer): boolean {
+  return usesNativeBackup && backsUpToS3(plan);
+}
+
+/** One of the wave's servers passes the test, or may, before MAT knows them. */
+export function waveHas(
+  { servers }: IWave,
+  test: (server: IWaveServer) => boolean,
+): boolean {
+  return servers === undefined || servers.some(test);
+}
+
 export function onWindows({ backupFolder }: IServerBackupPlan): boolean {
   return pathSeparator(backupFolder) === '\\';
 }

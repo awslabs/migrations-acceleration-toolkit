@@ -9,22 +9,26 @@ import {
 } from '../execution-runtime/backup-setup-tsql-templates.js';
 import {
   assertSafePlan,
-  localBackupFolder,
   pathSeparator,
 } from '../execution-runtime/native-backup-locations.js';
 import {
+  databaseBackupsUri,
   FULL_BACKUP_FOLDER,
   LOG_BACKUP_FOLDER,
 } from '../execution-runtime/native-backup-layout.js';
+import { landingBucketKeyAlias } from '../execution-runtime/landing-bucket.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
   assertSafeServer,
+  backsUpStraightToS3,
   backsUpToS3,
   connectsThroughClientVpn,
   onWindows,
   peersWithMat,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
+  uploadsFromItsDisk,
+  waveHas,
   wavePaths,
   wavePlatforms,
   withSyncStack,
@@ -34,6 +38,8 @@ import {
 import {
   commandLines,
   databaseList,
+  inlineCode,
+  localFolders,
   numbered,
   oneOrSeveral,
   type ICommandBlock,
@@ -44,6 +50,8 @@ import {
   migrationStackNames,
   migrationStacksDeletionCommands,
 } from './migration-stacks.js';
+
+const RDS_USER_REMOVAL_STEP = "Remove MAT's user from the databases on RDS";
 
 export function cleanUpSection(server: IWaveServer): string {
   const { serverName, plan, backedUpByMat, usesNativeBackup } = server;
@@ -86,18 +94,12 @@ export function cleanUpSection(server: IWaveServer): string {
                 build: buildRemoveBackupSetupSql,
               },
             ],
-        ...(toS3
-          ? []
-          : [
-              uploadRemovalStep(server),
-              ...(hasDatabases ? [localBackupsRemovalStep(server)] : []),
-            ]),
+        ...(toS3 ? [] : [uploadRemovalStep(server)]),
         ...(backedUpByMat && hasDatabases
           ? [
               [
                 {
-                  intro:
-                    "**Remove MAT's user from the databases on RDS**, which the backups brought across. Run this on RDS, connected as on **Ready to cut over**:",
+                  intro: `**${RDS_USER_REMOVAL_STEP}**, which the backups brought across. Run this on RDS, connected as on **Ready to cut over**:`,
                   language: 'sql',
                   build: buildDropBackupUserSql,
                 },
@@ -105,6 +107,7 @@ export function cleanUpSection(server: IWaveServer): string {
             ]
           : []),
         ...(peersWithMat(server) ? [peeringRemovalStep(server)] : []),
+        ...(hasDatabases ? [backupsToKeepStep(server)] : []),
         migrationStackRemovalStep(server),
       ]),
     ),
@@ -121,45 +124,69 @@ export function cleanUpSection(server: IWaveServer): string {
   ].join('\n');
 }
 
-function localBackupsRemovalStep({
-  serverName,
-  plan,
-}: IWaveServer): ICommandBlock[] {
+export function backupsToKeepStep(server: IWaveServer): ICommandBlock[] {
+  assertSafeServer(server);
+  assertSafePlan(server.plan);
+  const { serverName, plan, region } = server;
+  const databases = databaseList(plan);
+  const logChains = oneOrSeveral(
+    plan.databaseNames,
+    'its log chain',
+    'their log chains',
+  );
+  const fullBackup = oneOrSeveral(
+    plan.databaseNames,
+    `If ${databases} stays in use on ${escapeMarkdown(serverName)}, take a full backup of it`,
+    `Take a full backup of each of ${databases} that stays in use on ${escapeMarkdown(serverName)}`,
+  );
+  return [
+    {
+      intro: `**Copy out the backups you keep, before deleting the migration's ${migrationStacksNoun(server)}.** **${migrationStackStepTitle(server)}** deletes the \`${plan.bucketName}\` bucket and every backup in it: the migration's full backups of ${databases}, and all its log backups of them, which were ${logChains} during the migration, with the earlier versions S3 kept of any overwritten or deleted. The commands copy each file's current version. If your backup policy keeps backups for a set time, or for point-in-time restores, copy them out first. A log backup restores only on top of a full backup, so the commands copy each database's full backups and log backups together. They need credentials for the target account that are allowed \`s3:ListBucket\` and \`s3:GetObject\` on the bucket, and \`kms:Decrypt\` on its KMS key. This prints the key's ARN, for the policy, and needs \`kms:DescribeKey\` on it:`,
+      language: 'bash',
+      build: () =>
+        `aws kms describe-key --region ${region} --key-id ${landingBucketKeyAlias(plan.projectName)} --query KeyMetadata.Arn --output text`,
+    },
+    {
+      intro: `If \`<destination>\` is another bucket, they also need \`s3:GetObjectTagging\` on this one, as version 2 of the AWS CLI copies each file's tags, and \`s3:PutObject\` and \`s3:PutObjectTagging\` on the other, with \`kms:GenerateDataKey\` and \`kms:Decrypt\` on its KMS key if it has one: S3 encrypts each file with it, and decrypts again to join the parts of a large one. Replace \`<destination>\` with where you keep the backups, such as another bucket or a folder, and run:`,
+      language: 'bash',
+      placeholders: ['<destination>'],
+      build: () =>
+        plan.databaseNames
+          .map(
+            (databaseName) =>
+              `aws s3 cp --recursive "${databaseBackupsUri(plan.bucketName, databaseName)}" "<destination>/${databaseName}/" --region ${region}`,
+          )
+          .join('\n'),
+    },
+    {
+      intro: `${fullBackup}, the way you take your own backups. The migration's log backups were ${logChains}, so a later log backup of yours restores only on top of them. A restore from a new full backup needs none of them.`,
+    },
+    ...(uploadsFromItsDisk(server) ? localCopiesBlocks(server) : []),
+  ];
+}
+
+function localCopiesBlocks({ serverName, plan }: IWaveServer): ICommandBlock[] {
   assertSafePlan(plan);
   const separator = pathSeparator(plan.backupFolder);
   const windows = onWindows(plan);
-  const folders = plan.databaseNames.map((databaseName) => {
-    const full = localBackupFolder(
-      plan.backupFolder,
-      databaseName,
-      FULL_BACKUP_FOLDER,
-    );
-    return {
-      full,
-      logs: localBackupFolder(
-        plan.backupFolder,
-        databaseName,
-        LOG_BACKUP_FOLDER,
-      ),
-      database: full.slice(0, full.lastIndexOf(separator)),
-    };
+  const fullFolders = localFolders(plan, FULL_BACKUP_FOLDER);
+  const logFolders = localFolders(plan, LOG_BACKUP_FOLDER);
+  const removals = fullFolders.flatMap((full, index) => {
+    const logs = logFolders[index];
+    const database = full.slice(0, full.lastIndexOf(separator));
+    return windows
+      ? [
+          `rmdir /s /q "${full}"`,
+          `rmdir /s /q "${logs}"`,
+          `rmdir "${database}"`,
+        ]
+      : [`sudo rm -r "${full}" "${logs}"`, `sudo rmdir "${database}"`];
   });
   return [
     {
-      intro: `**Delete the migration's backups on ${escapeMarkdown(serverName)}**, ${windows ? 'in a Command Prompt run as administrator' : 'as a user that can use sudo'}. This removes only the \`full\` and \`logs\` folders the setup script created for each database, then each database's folder if nothing else is in it:`,
+      intro: `The migration's backups stay on ${escapeMarkdown(serverName)}: the full backups in ${inlineCode(fullFolders)}, and every log backup the migration took in ${inlineCode(logFolders)}. MAT never deletes them: keep or remove them as your backup policy says. Once your policy no longer needs them, this deletes only those folders, then each database's folder if nothing else is in it, ${windows ? 'in a Command Prompt run as administrator' : 'as a user that can use sudo'}:`,
       language: windows ? 'bat' : 'bash',
-      build: () =>
-        folders
-          .flatMap(({ full, logs, database }) =>
-            windows
-              ? [
-                  `rmdir /s /q "${full}"`,
-                  `rmdir /s /q "${logs}"`,
-                  `rmdir "${database}"`,
-                ]
-              : [`sudo rm -r "${full}" "${logs}"`, `sudo rmdir "${database}"`],
-          )
-          .join('\n'),
+      build: () => removals.join('\n'),
     },
   ];
 }
@@ -185,10 +212,10 @@ function migrationStackRemovalStep(server: IWaveServer): ICommandBlock[] {
   const vpn = connectsThroughClientVpn(server);
   const stacks = { withSyncStack: withSyncStack(server) };
   const stackNames = migrationStackNames(plan.projectName, stacks);
-  const several = stackNames.length > 1;
+  const noun = migrationStacksNoun(server);
   return [
     {
-      intro: `**Delete the migration's ${several ? 'stacks' : 'stack'} in AWS**, ${stackNames.map((name) => `\`${name}\``).join(' then ')}, with credentials for the target account. ${several ? 'They remove' : 'It removes'} ${removedWithMigrationStack(server)}.${vpn && server.backedUpByMat ? " Delete it only after removing MAT's user from RDS above, which goes through that VPN." : ''} The database and its admin secret stay:`,
+      intro: `**${migrationStackStepTitle(server)}**, ${stackNames.map((name) => `\`${name}\``).join(' then ')}, with credentials for the target account. Deleting the ${noun} removes ${removedWithMigrationStack(server)}.${vpn && server.backedUpByMat ? ` Delete the ${noun} only after **${RDS_USER_REMOVAL_STEP}**, which goes through that VPN.` : ''} The database and its admin secret stay:`,
       language: 'bash',
       build: () =>
         migrationStacksDeletionCommands(plan.projectName, region, stacks),
@@ -197,6 +224,17 @@ function migrationStackRemovalStep(server: IWaveServer): ICommandBlock[] {
       ? [{ intro: 'Then delete its profile in the AWS VPN Client.' }]
       : []),
   ];
+}
+
+function migrationStacksNoun(server: IWaveServer): string {
+  const stackNames = migrationStackNames(server.plan.projectName, {
+    withSyncStack: withSyncStack(server),
+  });
+  return oneOrSeveral(stackNames, 'stack', 'stacks');
+}
+
+function migrationStackStepTitle(server: IWaveServer): string {
+  return `Delete the migration's ${migrationStacksNoun(server)} in AWS`;
 }
 
 function removedWithMigrationStack(server: IWaveServer): string {
@@ -220,16 +258,10 @@ function removedWithMigrationStack(server: IWaveServer): string {
 
 /** What MAT leaves until Clean up, of what the wave's servers have; all of it before MAT knows them. */
 export function leftUntilCleanUp(wave: IWave): string {
-  const { servers } = wave;
-  const has = (test: (server: IWaveServer) => boolean) =>
-    servers === undefined || servers.some(test);
+  const has = (test: (server: IWaveServer) => boolean) => waveHas(wave, test);
   const restored = has(({ usesNativeBackup }) => usesNativeBackup);
-  const toDisk = has(
-    ({ usesNativeBackup, plan }) => usesNativeBackup && !backsUpToS3(plan),
-  );
-  const toS3 = has(
-    ({ usesNativeBackup, plan }) => usesNativeBackup && backsUpToS3(plan),
-  );
+  const toDisk = has(uploadsFromItsDisk);
+  const toS3 = has(backsUpStraightToS3);
   const vpn = has(connectsThroughClientVpn);
   const peering = has(peersWithMat);
   const networkPath = [
@@ -243,7 +275,7 @@ export function leftUntilCleanUp(wave: IWave): string {
   return [
     ...(restored
       ? [
-          `the landing bucket holds full copies of the databases${toDisk ? ', and so does each server that backed up to disk' : ''}`,
+          `the landing bucket holds full copies of the databases and all the migration's log backups of them${toDisk ? ', and so does each server that backed up to disk, in its backup folder, which keeps them after Clean up too, until you remove them' : ''}`,
         ]
       : []),
     ...(wavePaths(wave).matBacksUp

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type { IServerBackupPlan } from '../execution-runtime/native-backup-plan.js';
+import { localBackupFolder } from '../execution-runtime/native-backup-locations.js';
 import { codeFence } from '../schema/guidance-code-fence.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
@@ -125,4 +126,18 @@ export function allDatabases({ plan }: IWaveServer): string {
   return [...plan.databaseNames, ...plan.manualDatabaseNames]
     .map(escapeMarkdown)
     .join(', ');
+}
+
+/** Each database's folder of one kind on the server's disk. */
+export function localFolders(
+  plan: IServerBackupPlan,
+  folder: string,
+): string[] {
+  return plan.databaseNames.map((databaseName) =>
+    localBackupFolder(plan.backupFolder, databaseName, folder),
+  );
+}
+
+export function inlineCode(texts: readonly string[]): string {
+  return texts.map((text) => `\`${text}\``).join(', ');
 }

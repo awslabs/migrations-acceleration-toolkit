@@ -27,6 +27,7 @@ import {
   nativeBackupSettings,
 } from '../schema/execution-settings.js';
 import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
+import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
 import { checkTargetEngineVersionOffered } from '../assessment-workflows/oracle/target-engine-version.js';
 import {
   getEngineVersion,
@@ -245,6 +246,8 @@ interface IacGenerationContext {
   dmsTaskResourceIdentifier: string;
   /** Physical name of the role the customer assumes to upload SQL Server backups. */
   backupUploadRoleName: string;
+  /** Derived: RDS restores the server's own native backups from the landing bucket. */
+  usesNativeBackup: boolean;
   /** Derived: the backups are uploaded from the source's disk, with the upload role. */
   needsBackupUploadRole: boolean;
   /** Derived: SQL Server 2022+ backs up straight to the bucket, with an access key. */
@@ -546,6 +549,7 @@ export function buildIacGenerationContext(
       BACKUP_UPLOAD_ROLE_PREFIX,
       projectName,
     ),
+    usesNativeBackup: usesNativeBackup(record),
     needsBackupUploadRole: restoresNativeBackups && !backupToS3,
     backupToS3,
     backupWriterUserName: scopedRoleName(

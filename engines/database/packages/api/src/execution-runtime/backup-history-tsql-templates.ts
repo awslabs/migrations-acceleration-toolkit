@@ -17,6 +17,8 @@ const LOG_BACKUP_MARKER = 'MAT_LOG_BACKUP:';
 export const TZ_OFFSET_MINUTES_SQL = 'DATEPART(TZOFFSET, SYSDATETIMEOFFSET())';
 /** How far back to look for log backups something other than MAT took. */
 export const OTHER_LOG_BACKUPS_DAYS = 7;
+/** The step of Set up the servers that has them turned off. */
+export const OTHER_LOG_BACKUPS_STEP = 'Turn off the other log backups';
 const OTHER_LOG_BACKUPS_SINCE_SQL = `DATEADD(day, -${OTHER_LOG_BACKUPS_DAYS}, GETDATE())`;
 
 export interface ILogBackup {

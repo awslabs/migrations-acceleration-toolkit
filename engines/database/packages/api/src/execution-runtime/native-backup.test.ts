@@ -102,12 +102,11 @@ describe('runFullBackup', () => {
         Sales: { recoveryModel: 'SIMPLE', usedGib: 40 },
         Hr: {
           usedGib: 30,
-          logGibLastDay: 5,
           tde: true,
           otherFullFolderFiles: ['old.bak'],
         },
       },
-      volumes: { 'D:\\': 1024, 'd:\\backups\\': 75 },
+      volumes: { 'D:\\': 1024, 'd:\\backups\\': 65 },
     });
 
     const failure = await failureOf(fullBackup(server));
@@ -118,8 +117,8 @@ describe('runFullBackup', () => {
       'Hr: It is encrypted with TDE',
       'old.bak',
       'D:\\Backups\\Hr\\full',
-      'd:\\backups\\\\, which has 75.0 GiB free',
-      'need 80.0 GiB: 70.0 GiB for the full backups, and 10.0 GiB',
+      'd:\\backups\\\\, which has 65.0 GiB free',
+      'the full backups need 70.0 GiB',
     ]) {
       expect(failure).toContain(problem);
     }
@@ -130,11 +129,7 @@ describe('runFullBackup', () => {
     const server = await sqlServer('sql1', {
       backupFolder: '/var/opt/mssql/backup',
     });
-    server.source({
-      machineName: 'SQL2',
-      databases: { Sales: { logGibLastDay: null } },
-      volumes: { '/': 1 },
-    });
+    server.source({ machineName: 'SQL2', volumes: { '/': 1 } });
 
     const { warnings } = await fullBackup(server);
 
@@ -142,8 +137,26 @@ describe('runFullBackup', () => {
       expect.stringMatching(
         /free space for \/var\/opt\/mssql\/backup.* 1\.0 GiB/,
       ),
-      expect.stringMatching(/no log backups of Sales/),
       expect.stringMatching(/connects to SQL2, .* as sql1/),
+    ]);
+  });
+
+  // MAT deletes no log backup, so they stay as long as the migration: the full backups are what must fit.
+  it('needs room only for the full backups, and says how much log a day stays where msdb shows it', async () => {
+    const server = await sql1();
+    server.source({
+      databases: {
+        Sales: { usedGib: 40, logGibLastDay: 5 },
+        Hr: { usedGib: 30 },
+      },
+      volumes: { 'D:\\': 70 },
+    });
+
+    const { failure, warnings } = await fullBackup(server);
+
+    expect(failure).toBeUndefined();
+    expect(warnings).toEqual([
+      expect.stringMatching(/^Sales: .*5\.0 GiB.*D:\\Backups\\Sales\\logs/),
     ]);
   });
 
