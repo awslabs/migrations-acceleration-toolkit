@@ -301,7 +301,11 @@ describe('runServerChecks', () => {
   );
 
   it.each([
-    ['on a laptop', {}, "Connect this computer to the server's VPC"],
+    [
+      'on a laptop',
+      { AWS_DEPLOYMENT: '' },
+      "Connect this computer to the server's VPC",
+    ],
     ['in AWS', { AWS_DEPLOYMENT: '1' }, 'Check the peering'],
   ] as const)(
     'points MAT %s that cannot reach the RDS target to the step that connects it',

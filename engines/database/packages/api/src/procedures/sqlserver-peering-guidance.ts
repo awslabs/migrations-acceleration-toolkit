@@ -303,7 +303,8 @@ function matPeeringRemovalSteps(server: IWaveServer): ICommandBlock[][] {
 
 /** The step for a target whose subnets the peering commands don't route. */
 function uncoveredPeeringNote(server: IWaveServer): ICommandBlock {
-  const { label } = targetDatabase(server);
+  assertSafeServer(server);
+  const label = escapeMarkdown(targetDatabase(server).label);
   const matRange = matVpcCidr();
   const targetRange = server.targetVpcCidr
     ? `, \`${server.targetVpcCidr}\`,`

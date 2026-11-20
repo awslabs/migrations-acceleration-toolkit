@@ -46,6 +46,9 @@ import {
 } from './sqlserver-other-strategy-guidance.js';
 import { setUpServerSection } from './sqlserver-set-up-guidance.js';
 
+/** A code block, indented or not, with its indent, the words after its language and its code. */
+const FENCE = /^( *)```\w+(.*)\n([\s\S]*?)\n\1```/gm;
+
 const SERVER: IWaveServer = {
   serverName: 'SQL1',
   backedUpByMat: true,
@@ -109,13 +112,25 @@ describe('a server page', () => {
       rollbackDeploymentSection(server),
       cleanUpSection(server),
     ]
-      .flatMap((markdown) => [
-        ...markdown.matchAll(/^```\w+.*\n([\s\S]*?)\n```/gm),
-      ])
-      .map(([, code]) => code);
+      .flatMap((markdown) => [...markdown.matchAll(FENCE)])
+      .map(([, , , code]) => code);
 
     expect(commands.join('\n')).toContain('vpc-peering');
     expect(commands.filter((code) => code.includes('PWNED'))).toEqual([]);
+  });
+
+  it('refuses a target VPC range that would break out of the note for a server peered by hand', () => {
+    vi.stubEnv('AWS_DEPLOYMENT', '1');
+    const targetVpcCidr = '10.3.0.0/16` [x](https://example.com)';
+
+    expect(() =>
+      connectServerSection({
+        ...SERVER,
+        migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+        targetPlatform: 'ec2',
+        targetVpcCidr,
+      }),
+    ).toThrow(`target VPC range "${targetVpcCidr}"`);
   });
 
   it("gives MAT on a laptop nothing to undo, as each server's VPN goes with its stacks", () => {
@@ -281,7 +296,6 @@ describe("a page's code blocks", () => {
     undoConnectionSection,
     applicationsAccessItem,
   };
-  const FENCE = /^( *)```\w+(.*)\n([\s\S]*?)\n\1```/gm;
   const PLACEHOLDER = /<[A-Za-z][\w ]*>/g;
 
   /** A tag with its closing tag, such as the VPN file's `<cert>`, is not a placeholder. */
