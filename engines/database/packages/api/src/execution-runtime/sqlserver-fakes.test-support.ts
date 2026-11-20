@@ -298,6 +298,8 @@ interface IFakeSourceDatabase {
   readonly memoryOptimized?: boolean;
   /** The other sessions that connect to it once the pre-flight has run. */
   readonly sessionsAfterPreflight?: number;
+  /** False where its own catalog could not be read, so its details are missing. */
+  readonly detailsRead?: boolean;
   /** The sessions that open a transaction writing to it once the pre-flight has run. */
   readonly openWriteSessionsAfterPreflight?: number[];
 }
@@ -315,6 +317,7 @@ interface IFakeSourceOptions {
   readonly majorVersion?: number;
   readonly agent?: string | null;
   readonly canCreateJobs?: boolean;
+  readonly canViewServerState?: boolean;
   readonly databases?: Record<string, IFakeSourceDatabase>;
   /** Free GiB by mount point. */
   readonly volumes?: Record<string, number>;
@@ -463,6 +466,7 @@ class FakeSource {
       majorVersion = 15,
       agent = 'Running',
       canCreateJobs = true,
+      canViewServerState = true,
       volumes = { 'D:\\': 1024 },
     } = this.options;
     const names = [
@@ -472,8 +476,10 @@ class FakeSource {
     ].map(([, name]) => name);
     const flag = (value: boolean | undefined) => (value ? 1 : 0);
     return [
-      `MAT_PREFLIGHT_SERVER:${machineName}|1|${majorVersion}|${flag(canCreateJobs)}|1`,
-      ...(agent === null ? [] : [`MAT_PREFLIGHT_AGENT:${agent}`]),
+      `MAT_PREFLIGHT_SERVER:${machineName}|${flag(canViewServerState)}|${majorVersion}|${flag(canCreateJobs)}|1`,
+      ...(agent === null || !canViewServerState
+        ? []
+        : [`MAT_PREFLIGHT_AGENT:${agent}`]),
       ...names.map((name) => {
         const db = this.database(name);
         return [
@@ -488,8 +494,8 @@ class FakeSource {
           flag(db.filestream),
           flag(db.fileWithoutGuid),
           flag(db.tde),
-          1,
-          flag(db.memoryOptimized),
+          flag(db.detailsRead ?? true),
+          db.detailsRead === false ? '?' : flag(db.memoryOptimized),
         ].join('|');
       }),
       ...names.flatMap((name) => {
@@ -498,13 +504,11 @@ class FakeSource {
           ? []
           : [`MAT_PREFLIGHT_LOG_BACKUPS:${name}|${gib * GIB}`];
       }),
-      ...(sql.includes('MAT_PREFLIGHT_OPEN_WRITERS:')
-        ? names.flatMap((name) => {
-            const sessions = this.database(name).openWriteSessions ?? [];
-            return sessions.length > 0
-              ? [`MAT_PREFLIGHT_OPEN_WRITERS:${name}|${sessions.join(', ')}`]
-              : [];
-          })
+      ...(sql.includes('MAT_PREFLIGHT_OPEN_WRITERS:') && canViewServerState
+        ? names.map(
+            (name) =>
+              `MAT_PREFLIGHT_OPEN_WRITERS:${name}|${(this.database(name).openWriteSessions ?? []).join(', ')}`,
+          )
         : []),
       ...Object.entries(volumes).map(
         ([mountPoint, freeGib]) =>

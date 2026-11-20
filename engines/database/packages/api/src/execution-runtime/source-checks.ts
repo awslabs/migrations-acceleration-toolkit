@@ -409,23 +409,32 @@ export function writableFindings({
   state,
   readOnly,
   otherSessions,
-  openWriteSessions,
-  hasMemoryOptimizedData,
+  openWriters,
+  memoryOptimizedData,
 }: IDatabasePreflight): IFinding[] {
   if (state !== 'ONLINE' || readOnly) return [];
-  if (openWriteSessions) {
+  if (openWriters === 'unknown') {
     return [
       problem(
-        openWriteRefusal(openWriteSessions, 'it', { jobRemoved: false }),
+        "MAT could not see whether a transaction that wrote to it is open: the pre-flight found no open-transaction row for it, as when MAT's login lacks VIEW SERVER STATE and sees no other session. Check that MAT's login has VIEW SERVER STATE, as the setup script grants, then retry this step. MAT keeps its log backup job until then.",
         databaseName,
       ),
     ];
   }
-  if (hasMemoryOptimizedData && otherSessions > 0) {
+  if (openWriters !== 'none') {
     return [
       problem(
-        memoryOptimizedRefusal(String(otherSessions), 'It', {
+        openWriteRefusal(openWriters.sessions, 'it', { jobRemoved: false }),
+        databaseName,
+      ),
+    ];
+  }
+  if (memoryOptimizedData !== 'absent' && otherSessions > 0) {
+    return [
+      problem(
+        memoryOptimizedRefusal(String(otherSessions), 'it', {
           jobRemoved: false,
+          filegroupsUnread: memoryOptimizedData === 'unknown',
         }),
         databaseName,
       ),

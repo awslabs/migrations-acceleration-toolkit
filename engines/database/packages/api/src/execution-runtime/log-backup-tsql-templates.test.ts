@@ -157,13 +157,36 @@ describe('log backups', () => {
     }
   });
 
-  it('checks only a database it is given by name, never SQL in its place', () => {
+  it('refuses a database name that would break out of the SQL it goes into', () => {
+    const builders = {
+      openWritersSql,
+      otherSessionsSql,
+      memoryOptimizedFilegroupsSql,
+    };
+    for (const [builder, build] of Object.entries(builders)) {
+      for (const databaseName of [
+        'x]; DROP DATABASE y; --',
+        "x'; DROP DATABASE y; --",
+      ]) {
+        expect(() => build({ databaseName }), builder).toThrow(
+          `Cannot use database name "${databaseName}"`,
+        );
+      }
+    }
+  });
+
+  it('refuses anything but a database to check', () => {
     const sql = '1) OR (1 = 1' as never;
 
-    expect(() => openWritersSql(sql)).toThrow();
-    expect(() => otherSessionsSql(sql)).toThrow();
-    expect(() => memoryOptimizedFilegroupsSql(sql)).toThrow();
-    expect(() => otherSessionsSql({ databaseName: "Sales'; DROP" })).toThrow();
+    expect(() => openWritersSql(sql)).toThrow(
+      'MAT checks only a database it names',
+    );
+    expect(() => otherSessionsSql(sql)).toThrow(
+      'MAT checks only a database it names',
+    );
+    expect(() => memoryOptimizedFilegroupsSql(sql)).toThrow(
+      'MAT reads the filegroups only of a database it names',
+    );
   });
 
   it('reports a write from the start of the final log backup on, which it may not hold', () => {

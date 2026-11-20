@@ -23,6 +23,11 @@ vi.mock(
 import { loadFinalLogsOfRun } from './restore-finished.js';
 import { loadFullBackupRecords } from './full-backup-store.js';
 import { runFinalLogBackup, runFullBackup } from './native-backup.js';
+import {
+  buildBackupPreflightSql,
+  parseBackupPreflight,
+} from './backup-preflight-tsql-templates.js';
+import { writableFindings } from './source-checks.js';
 
 useFakeSqlServers();
 
@@ -204,6 +209,48 @@ describe('runFullBackup', () => {
     expect(failure).toContain('Msg 229: EXECUTE permission denied');
     expect(failure).toMatch(/Warning: .*connects to SQL2/);
     expect(source.events).toEqual(['create log backup job']);
+  });
+});
+
+describe('writableFindings', () => {
+  const preflightOf = async (
+    options: Parameters<IFakeSqlServer['source']>[0],
+  ) => {
+    const server = await sql1();
+    const { stdout } = server
+      .source(options)
+      .answer(buildBackupPreflightSql(['Sales']), 60_000);
+    return parseBackupPreflight(stdout).databases[0];
+  };
+
+  // Even without the VIEW SERVER STATE finding beside it.
+  it('refuses a database it could not check for a transaction that wrote to it', async () => {
+    const sales = await preflightOf({
+      canViewServerState: false,
+      databases: { Sales: { readOnly: false } },
+    });
+
+    expect(writableFindings(sales)).toEqual([
+      expect.objectContaining({
+        blocks: true,
+        message: expect.stringMatching(/could not see whether a transaction/),
+      }),
+    ]);
+  });
+
+  it('refuses sessions connected to a database whose filegroups it could not read', async () => {
+    const sales = await preflightOf({
+      databases: {
+        Sales: { readOnly: false, sessions: 1, detailsRead: false },
+      },
+    });
+
+    expect(writableFindings(sales)).toEqual([
+      expect.objectContaining({
+        blocks: true,
+        message: expect.stringMatching(/could not read its filegroups/),
+      }),
+    ]);
   });
 });
 

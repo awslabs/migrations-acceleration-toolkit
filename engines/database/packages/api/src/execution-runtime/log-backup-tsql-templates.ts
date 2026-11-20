@@ -260,9 +260,15 @@ export function memoryOptimizedFilegroupsSql(
 export function memoryOptimizedRefusal(
   otherSessions: string,
   database: string,
-  { jobRemoved }: { readonly jobRemoved: boolean },
+  {
+    jobRemoved,
+    filegroupsUnread = false,
+  }: { readonly jobRemoved: boolean; readonly filegroupsUnread?: boolean },
 ): string {
-  const refused = `${database} has a memory-optimized filegroup, and ${otherSessions} other session(s) are still connected to it. A write to a memory-optimized table shows in no check, neither open as its final log backup starts nor made once it has, so that backup is taken only once nothing else is connected.`;
+  const connected = filegroupsUnread
+    ? `${otherSessions} other session(s) are still connected to ${database}, and MAT could not read its filegroups to tell whether it has a memory-optimized one.`
+    : `${otherSessions} other session(s) are still connected to ${database}, which has a memory-optimized filegroup.`;
+  const refused = `${connected} A write to a memory-optimized table shows in no check, neither open as its final log backup starts nor made once it has, so that backup is taken only once nothing else is connected.`;
   return jobRemoved
     ? `${refused} The log backup job is already removed, so no log backups of it run until then: close those sessions, or make it read-only, then take the final log backup again promptly.`
     : `${refused} Close those sessions, or make it read-only, then retry this step. MAT keeps its log backup job until then.`;

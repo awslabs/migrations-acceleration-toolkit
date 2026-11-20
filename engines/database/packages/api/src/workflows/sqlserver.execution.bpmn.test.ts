@@ -167,9 +167,19 @@ describe('sqlserver.execution.bpmn', () => {
     }
   });
 
-  // The native paths stop the applications only once Ready to cut over and
-  // the log restores have both ended.
   it('prepares RDS on every path before the cutover, and on the native paths while the logs restore', () => {
+    for (const id of [
+      'Activity_FullBackup',
+      'Activity_ManualFullBackup',
+      'Activity_Restore',
+      'Activity_RestoreLogs',
+      'Activity_MigrateToCutover',
+      'Activity_ReadyToCutOver',
+      'Activity_StopApplications',
+      ...PREPARE_RDS_STEPS,
+    ]) {
+      expect(elements.has(id), id).toBe(true);
+    }
     const withoutPreparing = (start: string) =>
       reachableFrom(
         flowElements,
@@ -190,6 +200,26 @@ describe('sqlserver.execution.bpmn', () => {
       reachableFrom(flowElements, 'Activity_RestoreLogs').has(
         'Activity_PrepareRdsNative',
       ),
+    ).toBe(false);
+  });
+
+  it('stops the applications on the native paths only once Ready to cut over and the log restores have both ended', () => {
+    const [join] = targetsOf('Activity_ReadyToCutOver');
+    const joined = elements.get(join);
+
+    expect(joined?.$type).toBe('bpmn:ParallelGateway');
+    expect(
+      (joined?.incoming ?? []).map((flow) => flow.sourceRef.id).sort(),
+    ).toEqual(['Activity_ReadyToCutOver', 'Activity_RestoreLogsDone']);
+    expect(
+      reachableFrom(flowElements, join).has('Activity_StopApplications'),
+    ).toBe(true);
+    expect(
+      reachableFrom(
+        flowElements,
+        'Activity_Restore',
+        (flow) => flow.targetRef.id !== join,
+      ).has('Activity_StopApplications'),
     ).toBe(false);
   });
 
