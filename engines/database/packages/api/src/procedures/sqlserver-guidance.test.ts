@@ -93,6 +93,7 @@ async function seedWave(): Promise<void> {
       recMigrationStrategy: 'native-backup-restore-dms',
       recTargetPlatform: 'rds-custom',
     }),
+    record('sql6', ['Crm'], { recTargetPlatform: 'ec2' }),
   ] as IInventoryRecord[]);
   const targetAwsAccountId = '123456789012';
   await saveDatabaseSettings(migrationId, {
@@ -114,6 +115,7 @@ async function seedWave(): Promise<void> {
       nativeBackup: { sourceBackupFolder: '/var/opt/mssql/mat backups' },
     },
     sql5: { executionMode: 'dba' },
+    sql6: { targetAwsAccountId },
   });
 }
 
@@ -265,6 +267,26 @@ describe('SQL Server pages', () => {
     }
   });
 
+  it("points the applications at each server's database in AWS by its address, on the step itself", async () => {
+    const { 'sql\\_2': onRds, sql6: onEc2 } = await guidance('Switch', [
+      'sql_2',
+      'sql6',
+    ]);
+    const pointStep = (section: string) =>
+      /^\d+\. \*\*Point the applications at[\s\S]*?```\n\n/m.exec(
+        section,
+      )?.[0] ?? '';
+
+    expect(pointStep(onRds)).toContain(
+      "OutputKey=='EndpointAddress' || OutputKey=='EndpointPort'",
+    );
+    expect(pointStep(onEc2)).toContain("OutputKey=='PrivateIp'");
+    for (const step of [pointStep(onRds), pointStep(onEc2)]) {
+      expect(step).not.toContain('secretsmanager');
+      expect(step).not.toContain(`**Prepare RDS for the applications**`);
+    }
+  });
+
   it('on a rollback, turns the jobs in AWS off again and those disabled on the source back on, on every path', async () => {
     for (const entityIds of [['sql_2'], ['sql4'], ['sql5']]) {
       const rollback = (await pageMarkdown('Switch', entityIds)).split(
@@ -278,15 +300,16 @@ describe('SQL Server pages', () => {
   });
 
   it('gives each server on Prepare RDS for the applications its steps in full, one action each, in its own section, and leaves them off Ready to cut over and Migrate up to the cutover', async () => {
-    const markdown = await pageMarkdown('Prepare', ['sql_2', 'sql5']);
+    const markdown = await pageMarkdown('Prepare', ['sql_2', 'sql5', 'sql6']);
     const ready = await pageMarkdown('Ready', ['sql_2']);
     const migrate = await pageMarkdown('Migrate', ['sql5']);
 
     expect(markdown.split('\n### ', 1)[0]).not.toContain('\n## ');
     const servers = Object.values(sections(markdown));
-    expect(servers).toHaveLength(2);
+    expect(servers).toHaveLength(3);
     for (const server of servers) {
       expect(steps(server)).toEqual([
+        expect.stringMatching(/^Find the database's address/),
         expect.stringMatching(/^Create `sp_help_revlogin`/),
         expect.stringMatching(/^Export .*'s logins/),
         expect.stringMatching(/^Keep the statements/),
@@ -323,6 +346,25 @@ describe('SQL Server pages', () => {
     for (const markdown of pages) {
       expect(markdown).not.toMatch(/\*\* above\b|above says/);
     }
+  });
+
+  it("finds each server's database in AWS, and its admin login, from its own platform's stack", async () => {
+    const {
+      'sql\\_2': onRds,
+      sql5: onRdsCustom,
+      sql6: onEc2,
+    } = await guidance('Prepare', ['sql_2', 'sql5', 'sql6']);
+    const findStep = (section: string) => section.split(/\n2\. /, 1)[0];
+
+    expect(findStep(onRds)).toContain('--stack-name sql-2-rds ');
+    expect(findStep(onRds)).toContain(
+      '--secret-id sql-2-target-db-credentials',
+    );
+    expect(findStep(onRdsCustom)).toContain('--stack-name sql5-rds-custom ');
+    expect(findStep(onRdsCustom)).toContain('masterUsername');
+    expect(findStep(onRdsCustom)).not.toContain('target-db-credentials');
+    expect(findStep(onEc2)).toContain("OutputKey=='PrivateIp'");
+    expect(findStep(onEc2)).not.toContain('target-db-credentials');
   });
 
   it('says what differs on RDS only in the sections of the servers on RDS', async () => {

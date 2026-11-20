@@ -11,9 +11,13 @@ import {
   buildUsersWithoutLoginSql,
 } from '../execution-runtime/cutover-tsql-templates.js';
 import { logBackupJobName } from '../execution-runtime/log-backup-tsql-templates.js';
+import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
+import { REGION_PLACEHOLDER } from '../schema/execution-settings.js';
 import { escapeMarkdown } from '../utils/markdown.js';
 import {
+  assertSafeServer,
   targetDatabase,
+  targetStackName,
   type IWavePaths,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
@@ -121,6 +125,7 @@ export function prepareRdsSection(server: IWaveServer): string {
   return deploymentSection(
     server,
     numbered([
+      targetAddressStep(server),
       step(
         `**Create \`sp_help_revlogin\` on ${name}.** Run Microsoft's script from [Transfer logins and passwords between instances](${TRANSFER_LOGINS_DOCS}) on ${name}.`,
       ),
@@ -193,7 +198,13 @@ export function switchApplicationsSection(server: IWaveServer): string {
         : []),
       [
         {
-          intro: `**Point the applications at ${label}**, with their logins.`,
+          intro:
+            server.targetPlatform === 'ec2'
+              ? `**Point the applications at ${label}**, with their logins. With credentials for the target account, this prints the instance's private IP address; SQL Server listens there on the port you installed it with:`
+              : `**Point the applications at ${label}**, with their logins. With credentials for the target account, this prints its address and port:`,
+          language: 'bash',
+          placeholders: regionPlaceholders(server),
+          build: () => targetAddressCommand(server),
         },
       ],
       [
@@ -233,4 +244,59 @@ export function rollbackSection(paths: IWavePaths): string {
     ...steps.map((step, index) => `${index + 1}. ${step}`),
     '',
   ].join('\n');
+}
+
+/** The command that prints the address and port of the server's database in AWS, or on EC2 the instance's private IP address. */
+function targetAddressCommand(server: IWaveServer): string {
+  assertSafeServer(server);
+  const keys =
+    server.targetPlatform === 'ec2'
+      ? ['PrivateIp']
+      : ['EndpointAddress', 'EndpointPort'];
+  return `aws cloudformation describe-stacks --region ${server.region} --stack-name ${targetStackName(server)} --query "Stacks[0].Outputs[?${keys.map((key) => `OutputKey=='${key}'`).join(' || ')}].[OutputKey,OutputValue]" --output text`;
+}
+
+function regionPlaceholders({ region }: IWaveServer): string[] {
+  return region === REGION_PLACEHOLDER ? [REGION_PLACEHOLDER] : [];
+}
+
+function targetAddressStep(server: IWaveServer): ICommandBlock[] {
+  assertSafeServer(server);
+  const { region, plan, targetPlatform } = server;
+  const placeholders = regionPlaceholders(server);
+  switch (targetPlatform) {
+    case 'rds':
+      return [
+        {
+          intro:
+            "**Find the database's address and admin login.** With credentials for the target account, the first command prints its address and port, the second its admin login and password:",
+          language: 'bash',
+          placeholders,
+          build: () =>
+            [
+              targetAddressCommand(server),
+              `aws secretsmanager get-secret-value --region ${region} --secret-id ${targetDbSecretName(plan.projectName)} --query SecretString --output text`,
+            ].join('\n'),
+        },
+      ];
+    case 'rds-custom':
+      return [
+        {
+          intro: `**Find the database's address and admin login.** With credentials for the target account, this prints its address and port. Its admin login is the \`masterUsername\` in the project's \`src/stacks/rds-custom-stack.ts\`, with the password you set there on **${DEPLOY_STEP}**:`,
+          language: 'bash',
+          placeholders,
+          build: () => targetAddressCommand(server),
+        },
+      ];
+    case 'ec2':
+      return [
+        {
+          intro:
+            "**Find the database's address.** With credentials for the target account, this prints the instance's private IP address. SQL Server listens on the port you installed it with, and its admin login is the one you set then:",
+          language: 'bash',
+          placeholders,
+          build: () => targetAddressCommand(server),
+        },
+      ];
+  }
 }
