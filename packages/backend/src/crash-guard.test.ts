@@ -59,7 +59,9 @@ function installAndCapture(opts?: CrashGuardOptions): {
     event: 'unhandledRejection' | 'uncaughtException',
     seen: Set<unknown>,
   ): Listener => {
-    const fresh = process.listeners(event).filter((l) => !seen.has(l));
+    const fresh = (process as NodeJS.EventEmitter)
+      .listeners(event)
+      .filter((l) => !seen.has(l));
     expect(
       fresh,
       `expected installCrashGuard to add exactly one ${event} listener`,

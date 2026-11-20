@@ -56,10 +56,19 @@ interface CallerOptions {
 }
 
 /**
+ * The fake router's caller. Every leaf is a stub that takes whatever input the
+ * test sends, or none, and resolves to `'ok'`, so the type says that rather
+ * than borrowing the real procedures' signatures.
+ */
+type StubCaller = {
+  [path: string]: StubCaller;
+} & ((input?: unknown) => Promise<unknown>);
+
+/**
  * A router whose paths are real policy paths, each resolving to `'ok'`, driven
  * through a caller so the plugin runs exactly as it does in production.
  */
-async function makeCaller(options: CallerOptions) {
+async function makeCaller(options: CallerOptions): Promise<StubCaller> {
   const { initTRPC, createAuthzPlugin } = await loadHarness({
     deployed: options.deployed,
   });
@@ -157,7 +166,7 @@ async function makeCaller(options: CallerOptions) {
       : undefined,
   };
 
-  return t.createCallerFactory(router)(ctx);
+  return t.createCallerFactory(router)(ctx) as unknown as StubCaller;
 }
 
 /** Whether any console.warn call contained `text`. */
@@ -836,7 +845,7 @@ describe('fail closed', () => {
     const caller = t.createCallerFactory(router)({
       request: { headers: {} },
       authenticatedUser: { username: ALICE, userClaims: {} },
-    });
+    }) as unknown as StubCaller;
 
     // Degrading to "no permissions found" would be indistinguishable from a user
     // who has been granted nothing, so the operator-fixable condition is reported
@@ -896,7 +905,9 @@ describe('fail closed', () => {
         )
         .query(() => 'ok'),
     });
-    const caller = t.createCallerFactory(router)({ request: { headers: {} } });
+    const caller = t.createCallerFactory(router)({
+      request: { headers: {} },
+    }) as unknown as StubCaller;
 
     expect(await codeOf(() => caller.undeclaredProcedure())).toBe('FORBIDDEN');
   });
@@ -931,7 +942,7 @@ describe('service principals (§8)', () => {
           'x-mat-service-name': 'mcp-server',
         },
       },
-    });
+    }) as unknown as StubCaller;
 
     expect(await caller.engines.listEngines()).toBe('ok');
     expect(await caller.workflows.list()).toBe('ok');
@@ -1205,7 +1216,6 @@ describe('deployed mode — the workflow a migration runs', () => {
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: reader.id,
-      migrationId: MIGRATION,
     });
     const caller = await makeCaller({
       deployed: true,
@@ -1225,7 +1235,6 @@ describe('deployed mode — the workflow a migration runs', () => {
     harness.store.assignUserRole({
       userId: ALICE,
       roleId: reader.id,
-      migrationId: MIGRATION,
     });
     const caller = await makeCaller({
       deployed: true,

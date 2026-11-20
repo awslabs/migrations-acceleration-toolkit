@@ -6,7 +6,10 @@ import { z } from 'zod';
 import { TRPCError } from '@trpc/server';
 import { type User, zAsyncIterable } from ':mat/common';
 import { publicProcedure } from '../../init.js';
-import { mayRunTaskInstance } from '../../authz/engine-tasks.js';
+import {
+  mayRunTaskInstance,
+  rememberingMigrationOwner,
+} from '../../authz/engine-tasks.js';
 import {
   accessibleMigrationScope,
   assertMigrationAccessIfKnown,
@@ -112,10 +115,11 @@ export const listTasks = publicProcedure
 
     // Visibility is not the same as capability: a member may see every task in their
     // migration, but the token only goes to whoever may actually run that task.
+    const ownerOf = rememberingMigrationOwner();
     const withTokens = await Promise.all(
       visible.map(async (task) => {
         const mapped = mapTaskToOutput(task);
-        return (await mayRunTask(task, ctx))
+        return (await mayRunTask(task, ctx, ownerOf))
           ? mapped
           : { ...mapped, token: undefined };
       }),
@@ -134,8 +138,9 @@ export const listTasks = publicProcedure
 async function mayRunTask(
   task: TaskMetadata,
   ctx: { authenticatedUser?: User },
+  migrationOwner?: (migrationId: string) => Promise<string | undefined>,
 ): Promise<boolean> {
-  return mayRunTaskInstance(task, ctx.authenticatedUser);
+  return mayRunTaskInstance(task, ctx.authenticatedUser, { migrationOwner });
 }
 
 /**
@@ -270,10 +275,11 @@ export const subscribeTasks = publicProcedure
       const tasks = await store.list({ migrationId: input.migrationId });
       // Same rule as the list read: the stream carries the tasks, and a token only for
       // the ones this caller may run.
+      const ownerOf = rememberingMigrationOwner();
       const mapped = await Promise.all(
         tasks.map(async (task) => {
           const row = mapTaskToOutput(task);
-          return (await mayRunTask(task, ctx))
+          return (await mayRunTask(task, ctx, ownerOf))
             ? row
             : { ...row, token: undefined };
         }),

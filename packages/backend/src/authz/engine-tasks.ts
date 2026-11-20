@@ -218,6 +218,24 @@ export async function migrationOwner(
 }
 
 /**
+ * A `migrationOwner` that reads each migration once. Use one per request when
+ * deciding many tasks: My Tasks lists a thousand tasks from ~140 migrations,
+ * and without this every task cost its own read of the migration record.
+ */
+export function rememberingMigrationOwner(
+  lookup: (migrationId: string) => Promise<string | undefined> = migrationOwner,
+): (migrationId: string) => Promise<string | undefined> {
+  const owners = new Map<string, Promise<string | undefined>>();
+  return (migrationId) => {
+    const known = owners.get(migrationId);
+    if (known) return known;
+    const pending = lookup(migrationId);
+    owners.set(migrationId, pending);
+    return pending;
+  };
+}
+
+/**
  * Strip the task tokens a caller may not use out of an execution's items.
  *
  * An execution item keeps its task token in `$metadata`, and the task board reads it as a
@@ -249,15 +267,7 @@ export async function redactUnrunnableTaskTokens<
   ];
   if (tokens.length === 0) return instance;
 
-  const owners = new Map<string, Promise<string | undefined>>();
-  const ownerOf = (migrationId: string) => {
-    const known = owners.get(migrationId);
-    if (known) return known;
-    const lookup = (deps.migrationOwner ?? migrationOwner)(migrationId);
-    owners.set(migrationId, lookup);
-    return lookup;
-  };
-
+  const ownerOf = rememberingMigrationOwner(deps.migrationOwner);
   const runnable = new Set<string>();
   await Promise.all(
     tokens.map(async (token) => {

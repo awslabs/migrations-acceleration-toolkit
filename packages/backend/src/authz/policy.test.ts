@@ -163,7 +163,7 @@ describe('policy entries are internally consistent', () => {
 });
 
 describe('catalogued permissions are all accounted for', () => {
-  const used = new Set(
+  const used = new Set<string>(
     entries.flatMap(([, entry]) =>
       'permission' in entry && entry.permission ? [entry.permission] : [],
     ),
