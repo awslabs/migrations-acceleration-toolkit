@@ -100,7 +100,7 @@ export function targetPathAdvice(record: {
   recTargetPlatform?: string;
 }): string {
   if (restoresToRdsOverPeering(record)) {
-    return `Run Check the peering on ${CONNECT_STEP_TITLE} to see whether its peering and routes are in place.`;
+    return `Run Check the peering is active on ${CONNECT_STEP_TITLE} to see whether its peering is in place.`;
   }
   if (restoresOverPeering(record)) {
     return `Check the peering and routes that Let MAT reach its database on ${CONNECT_STEP_TITLE} asks for.`;

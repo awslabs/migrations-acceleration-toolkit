@@ -2,26 +2,20 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  acceptedPeeringLookup,
-  commandsOnceFound,
-  echoText,
-  livePeeringsList,
-  MAT_SUBNET_GROUP,
+  peeredRouteTablesLookup,
   peeringAcceptance,
-  peeringDeletionById,
+  peeringDeletion,
+  peeringLookup,
   peeringRequest,
-  peeringsDeletion,
-  peeringStatusFilter,
-  routesCheck,
-  routesRemoval,
-  routesThroughPeering,
-  subnetsLookup,
-  targetVpcLookup,
-  vpcPeeringsList,
+  peeringStatusLookup,
+  routeCreation,
+  routeDeletion,
+  subnetRouteTablesLookup,
+  targetVpcIdLookup,
+  vpcPeeringsLookup,
   type IPeering,
-  type PeeringStatus,
 } from './sqlserver-peering-commands.js';
 
 const PEERING: IPeering = {
@@ -48,10 +42,6 @@ const targetRegion: Poison = (peering) => ({
   ...peering,
   target: { ...peering.target, region: `us-east-1; ${INJECTED}` },
 });
-const targetAccount: Poison = (peering) => ({
-  ...peering,
-  target: { ...peering.target, accountId: INJECTED },
-});
 const targetRange: Poison = (peering) => ({
   ...peering,
   target: { ...peering.target, cidr: `10.1.0.0/16; ${INJECTED}` },
@@ -73,143 +63,157 @@ const matVpc: Poison = (peering) => ({
   matVpcId: 'vpc-1234; rm -rf ~',
 });
 
+/** Each step's command, what it must name of the peering, and the values that must not get into it. */
+const COMMANDS: [string, (peering: IPeering) => string, string[], Poison[]][] =
+  [
+    [
+      'targetVpcIdLookup',
+      targetVpcIdLookup,
+      ['--region us-east-1', '--stack-name sql01-network'],
+      [project, targetRegion],
+    ],
+    [
+      'peeringRequest',
+      peeringRequest,
+      [
+        '--region us-east-1',
+        '--peer-vpc-id vpc-0123456789abcdef0',
+        '--peer-owner-id 444455556666',
+        '--peer-region us-west-2',
+        'Value=mat-sql01',
+      ],
+      [project, targetRegion, matVpc, matAccount, matRegion],
+    ],
+    [
+      'peeringAcceptance',
+      peeringAcceptance,
+      ['--region us-west-2'],
+      [matRegion],
+    ],
+    [
+      "MAT's route tables",
+      (p) => subnetRouteTablesLookup(p, 'mat'),
+      [
+        '--region us-west-2',
+        'Values=vpc-0123456789abcdef0',
+        '*/privateSubnet*',
+      ],
+      [matRegion, matVpc],
+    ],
+    [
+      "the database's route tables",
+      (p) => subnetRouteTablesLookup(p, 'target'),
+      ['--region us-east-1', '*/IsolatedSubnet*'],
+      [targetRegion],
+    ],
+    [
+      "MAT's routes",
+      (p) => routeCreation(p, 'mat'),
+      ['--region us-west-2', '--destination-cidr-block 10.1.0.0/16'],
+      [matRegion, targetRange],
+    ],
+    [
+      "the database's routes",
+      (p) => routeCreation(p, 'target'),
+      ['--region us-east-1', '--destination-cidr-block 10.0.0.0/16'],
+      [targetRegion, matRange],
+    ],
+    [
+      'peeringStatusLookup',
+      peeringStatusLookup,
+      ['--region us-east-1'],
+      [targetRegion],
+    ],
+    [
+      'peeringLookup',
+      peeringLookup,
+      [
+        '--region us-east-1',
+        'Name=accepter-vpc-info.vpc-id,Values=vpc-0123456789abcdef0',
+        'Name=tag:Name,Values=mat-sql01',
+        'pending-acceptance',
+      ],
+      [targetRegion, matVpc, project],
+    ],
+    [
+      "the database's routes through the peering",
+      (p) => peeredRouteTablesLookup(p, 'target'),
+      ['--region us-east-1'],
+      [targetRegion],
+    ],
+    [
+      "MAT's routes through the peering",
+      (p) => peeredRouteTablesLookup(p, 'mat'),
+      ['--region us-west-2'],
+      [matRegion],
+    ],
+    [
+      "the database's route removal",
+      (p) => routeDeletion(p, 'target'),
+      ['--region us-east-1', '--destination-cidr-block 10.0.0.0/16'],
+      [targetRegion, matRange],
+    ],
+    [
+      "MAT's route removal",
+      (p) => routeDeletion(p, 'mat'),
+      ['--region us-west-2', '--destination-cidr-block 10.1.0.0/16'],
+      [matRegion, targetRange],
+    ],
+    [
+      'peeringDeletion',
+      peeringDeletion,
+      ['--region us-east-1'],
+      [targetRegion],
+    ],
+    [
+      'vpcPeeringsLookup',
+      (p) => vpcPeeringsLookup(p).join('\n'),
+      ['--region us-east-1'],
+      [targetRegion],
+    ],
+  ];
+
 describe("a peering's commands", () => {
-  it.each([
-    ['targetVpcLookup', project, targetVpcLookup],
-    ['targetVpcLookup', targetRegion, targetVpcLookup],
-    ['targetVpcLookup', targetAccount, targetVpcLookup],
-    ['acceptedPeeringLookup', matVpc, (p) => acceptedPeeringLookup(p, 'mat')],
-    [
-      'acceptedPeeringLookup',
-      targetRange,
-      (p) => acceptedPeeringLookup(p, 'mat'),
-    ],
-    [
-      'acceptedPeeringLookup',
-      matAccount,
-      (p) => acceptedPeeringLookup(p, 'target'),
-    ],
-    [
-      'acceptedPeeringLookup',
-      project,
-      (p) => acceptedPeeringLookup(p, 'target'),
-    ],
-    [
-      'subnetsLookup',
-      matRegion,
-      (p) =>
-        subnetsLookup({
-          from: p.mat,
-          vpc: { id: p.matVpcId },
-          subnetGroup: MAT_SUBNET_GROUP,
-        }),
-    ],
-    [
-      'subnetsLookup',
-      matVpc,
-      (p) =>
-        subnetsLookup({
-          from: p.mat,
-          vpc: { id: p.matVpcId },
-          subnetGroup: MAT_SUBNET_GROUP,
-        }),
-    ],
-    [
-      'routesThroughPeering',
-      targetRange,
-      (p) =>
-        routesThroughPeering({
-          from: p.mat,
-          to: p.target,
-          conflict: 'toTarget',
-        }),
-    ],
-    [
-      'routesThroughPeering',
-      matRegion,
-      (p) =>
-        routesThroughPeering({
-          from: p.mat,
-          to: p.target,
-          conflict: 'toTarget',
-        }),
-    ],
-    ['routesRemoval', matRange, (p) => routesRemoval(p, 'target')],
-    ['routesRemoval', targetRegion, (p) => routesRemoval(p, 'target')],
-    [
-      'routesCheck',
-      matVpc,
-      (p) =>
-        routesCheck({ from: p.mat, to: p.target, vpc: { id: p.matVpcId } }),
-    ],
-    [
-      'routesCheck',
-      targetRange,
-      (p) =>
-        routesCheck({ from: p.mat, to: p.target, vpc: { id: p.matVpcId } }),
-    ],
-    ['peeringRequest', matVpc, peeringRequest],
-    ['peeringRequest', matAccount, peeringRequest],
-    ['peeringRequest', project, peeringRequest],
-    ['peeringAcceptance', matRegion, peeringAcceptance],
-    ['livePeeringsList', targetRegion, livePeeringsList],
-    ['peeringsDeletion', targetRegion, peeringsDeletion],
-    ['vpcPeeringsList', targetRegion, vpcPeeringsList],
-    ['peeringDeletionById', targetRegion, peeringDeletionById],
-  ] as [string, Poison, (peering: IPeering) => unknown][])(
-    '%s refuses a value that would break out of its command',
-    (_, poison, build) => {
-      expect(() => build(PEERING)).not.toThrow();
-      expect(() => build(poison(PEERING))).toThrow();
+  it.each(COMMANDS)(
+    '%s names the peering with what MAT knows of it',
+    (_, build, named) => {
+      const command = build(PEERING);
+      for (const value of named) expect(command).toContain(value);
     },
   );
 
-  it('looks up only the subnet groups the VPCs have', () => {
-    const lookup = (subnetGroup: string) =>
-      subnetsLookup({
-        from: PEERING.mat,
-        vpc: { variable: 'vpc' },
-        subnetGroup,
-      });
+  it.each(COMMANDS)(
+    '%s refuses a value that would break out of it',
+    (_, build, __, poisons) => {
+      for (const poison of poisons) {
+        expect(() => build(poison(PEERING)), poison.name).toThrow();
+      }
+    },
+  );
 
-    expect(() => lookup(MAT_SUBNET_GROUP)).not.toThrow();
-    expect(() => lookup(INJECTED)).toThrow(/MAT cannot/);
-  });
+  it('refuses a subnet group whose name would break out of the lookup', async () => {
+    vi.resetModules();
+    vi.doMock('./target-vpc.js', async (importOriginal) => ({
+      ...(await importOriginal<typeof import('./target-vpc.js')>()),
+      DATABASE_SUBNET_GROUP: INJECTED,
+    }));
+    const commands = await import('./sqlserver-peering-commands.js');
+    vi.doUnmock('./target-vpc.js');
 
-  it('filters peerings only by the statuses EC2 gives them', () => {
-    expect(peeringStatusFilter(['active'])).toBe(
-      'Name=status-code,Values=active',
+    expect(() =>
+      commands.subnetRouteTablesLookup(PEERING, 'mat'),
+    ).not.toThrow();
+    expect(() => commands.subnetRouteTablesLookup(PEERING, 'target')).toThrow(
+      /subnet group/,
     );
-    expect(() =>
-      peeringStatusFilter([`active ${INJECTED}` as PeeringStatus]),
-    ).toThrow(/MAT cannot/);
   });
 
-  it.each([
-    INJECTED,
-    '`id`',
-    'say "hi"',
-    'a\\b',
-    'wow!',
-    'two\nlines',
-    '${HOME}',
-  ])('prints only text that stays text in double quotes, not %j', (message) => {
-    expect(echoText('No subnets in $vpc, us-east-1')).toBeTruthy();
-    expect(() => echoText(message)).toThrow(/MAT cannot/);
-  });
+  it("names MAT's Region on the request only when it is another", () => {
+    const sameRegion = {
+      ...PEERING,
+      mat: { ...PEERING.mat, region: 'us-east-1' },
+    };
 
-  it('says what a lookup did not find only in text that stays text', () => {
-    const lookup = targetVpcLookup(PEERING);
-
-    expect(() => commandsOnceFound([lookup], [])).not.toThrow();
-    expect(() =>
-      commandsOnceFound([{ ...lookup, notFound: `No VPC: ${INJECTED}` }], []),
-    ).toThrow(/MAT cannot/);
-    expect(() =>
-      commandsOnceFound(
-        [{ ...lookup, variable: `vpc; ${INJECTED}` as 'vpc' }],
-        [],
-      ),
-    ).toThrow(/MAT/);
+    expect(peeringRequest(sameRegion)).not.toContain('--peer-region');
   });
 });

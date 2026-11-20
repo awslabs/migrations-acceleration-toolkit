@@ -132,8 +132,8 @@ connects through the Client VPN endpoint instead (`clientVpnCertificateArn`).
 
 The network stack outputs `VpcId` and `VpcCidr` for this. Rules and routes
 added by hand are not managed by CloudFormation: after updating or recreating
-the network stack, check that they are still in place<% if (peeredFromConnectPage) { %>, with the **Check the
-peering** commands<% } %>.
+the network stack, check that they are still in place<% if (peeredFromConnectPage) { %>, and add any that are
+gone with the route steps on MAT's **Connect MAT to the target VPC** step<% } %>.
 
 ### Choosing the VPC CIDR
 

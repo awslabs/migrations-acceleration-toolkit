@@ -306,7 +306,7 @@ describe('runServerChecks', () => {
       { AWS_DEPLOYMENT: '' },
       "Connect this computer to the server's VPC",
     ],
-    ['in AWS', { AWS_DEPLOYMENT: '1' }, 'Check the peering'],
+    ['in AWS', { AWS_DEPLOYMENT: '1' }, 'Check the peering is active'],
   ] as const)(
     'points MAT %s that cannot reach the RDS target to the step that connects it',
     async (_, env, step) => {

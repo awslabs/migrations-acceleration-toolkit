@@ -719,6 +719,7 @@ describe('SQL Server pages', () => {
   /** The EC2 and CloudFormation commands of a section's code blocks, by the account the text before each says to use. */
   const awsCommandsByAccount = (section: string) => {
     const commands = { mat: [] as string[], target: [] as string[] };
+    let last: keyof typeof commands | undefined;
     for (const [, intro, code] of section.matchAll(
       /([^\n]*)\n\n```bash[^\n]*\n([\s\S]*?)\n```/g,
     )) {
@@ -726,7 +727,10 @@ describe('SQL Server pages', () => {
         ? 'mat'
         : /credentials for the target account/i.test(intro)
           ? 'target'
-          : undefined;
+          : /the same credentials/i.test(intro)
+            ? last
+            : undefined;
+      last = account;
       if (account) {
         commands[account].push(
           ...code
@@ -754,11 +758,14 @@ describe('SQL Server pages', () => {
     const inOrder = (section: string, commands: string[]) =>
       commands.map((command) => section.indexOf(command));
     const deploySteps = inOrder(connected.sql1, [
+      'describe-stacks --region eu-west-1 --stack-name sql1-network',
       'create-vpc-peering-connection',
       'accept-vpc-peering-connection',
+      'describe-route-tables --region us-west-2',
       'create-route --region us-west-2',
+      'describe-route-tables --region eu-west-1',
       'create-route --region eu-west-1',
-      'route.destination-cidr-block',
+      'describe-vpc-peering-connections --region eu-west-1 --vpc-peering-connection-ids',
     ]);
 
     expect(deploySteps).not.toContain(-1);
@@ -773,11 +780,11 @@ describe('SQL Server pages', () => {
     }
     expect(undone.sql5).toBeUndefined();
     expect(rolledBack.sql1).not.toContain('vpc-peering');
-    const cleanUpLines = cleanedUp.sql1.split('\n');
-    const deletion = cleanUpLines.findIndex((line) =>
-      line.includes('delete-vpc-peering-connection'),
-    );
-    expect(cleanUpLines[deletion - 1]).toContain('pending-acceptance');
+    expect(
+      cleanedUp.sql1
+        .split('\n')
+        .find((line) => line.includes('Name=tag:Name,Values=mat-sql1')),
+    ).toContain('pending-acceptance');
     expect(connecting).toContain('--peer-region us-west-2');
     expect(deploying).not.toContain('clientVpnCertificateArn');
     expect(deploying).not.toContain('openssl');
@@ -808,27 +815,21 @@ describe('SQL Server pages', () => {
     ).toEqual([]);
   });
 
-  it("finds a server's peering by what only it has: the request's account and range in MAT's account, MAT's VPC and its name in the target account", async () => {
+  it("finds a server's peering to remove by what only it has, MAT's VPC and its name, and names MAT's Region only when it is another", async () => {
     stubMatInAws('eu-west-1');
 
     const { connecting, cleanedUp } = await awsPages(['sql1']);
-    const lines = [connecting, cleanedUp.sql1].join('\n').split('\n');
-    const acceptedRequest = lines.find((line) =>
-      line.includes('Values=pending-acceptance '),
-    );
-    const targetLookups = lines.filter((line) =>
-      line.includes('requester-vpc-info.vpc-id'),
-    );
+    const lookups = [connecting, cleanedUp.sql1]
+      .join('\n')
+      .split('\n')
+      .filter((line) =>
+        line.startsWith('aws ec2 describe-vpc-peering-connections'),
+      )
+      .filter((line) => line.includes('--filters'));
 
-    expect(acceptedRequest).toContain(
-      'requester-vpc-info.owner-id,Values=123456789012 ',
-    );
-    expect(acceptedRequest).toContain(
-      'requester-vpc-info.cidr-block,Values=10.1.0.0/16 ',
-    );
-    expect(targetLookups.length).toBeGreaterThan(0);
+    expect(lookups.length).toBeGreaterThan(0);
     expect(
-      targetLookups.filter(
+      lookups.filter(
         (line) =>
           !line.includes('Name=tag:Name,Values=mat-sql1') ||
           !line.includes(

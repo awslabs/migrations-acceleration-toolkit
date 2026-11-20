@@ -174,19 +174,19 @@ describe('a server page', () => {
       const paths = (...servers: IWaveServer[]) =>
         matNetworkPathsSection({ servers });
 
-      expect(paths(onRds)).toContain('**Check the peering**');
+      expect(paths(onRds)).toContain('**Check the peering is active**');
       expect(paths(onRds)).not.toContain('**Let MAT reach its database**');
       expect(paths(onEc2)).toContain('**To the EC2 instance**');
       expect(paths(onEc2)).toContain('**Let MAT reach its database**');
-      expect(paths(onEc2)).not.toContain('**Check the peering**');
+      expect(paths(onEc2)).not.toContain('**Check the peering is active**');
       expect(paths(onRds, onEc2)).toContain('**To RDS or the EC2 instance**');
-      expect(paths(onRds, onEc2)).toContain('**Check the peering**');
+      expect(paths(onRds, onEc2)).toContain('**Check the peering is active**');
       expect(paths(onRds, onEc2)).toContain('**Let MAT reach its database**');
 
       vi.stubEnv('MAT_VPC_ID', '');
       const withoutVpcId = paths(onRds, onEc2);
 
-      expect(withoutVpcId).not.toContain('**Check the peering**');
+      expect(withoutVpcId).not.toContain('**Check the peering is active**');
       expect(withoutVpcId).toContain('**Let MAT reach its database**');
       expect(withoutVpcId).toContain(
         "For a server on RDS, MAT gives no peering steps until it is redeployed: see **MAT can't give the peering commands**",

@@ -94,7 +94,7 @@ function peeringSetUp(peered: IWaveServer[]): string {
   return [
     ...(withCommands.length > 0
       ? [
-          `${whoseSteps(withCommands, onRds)} steps from **Ask to peer its VPC with MAT's** to **Check the peering** on ${CONNECT_STEP} set it up, and **Clean up** removes it. The routes are not part of the stacks: after you update \`<project>-network\`, check that they are still there with **Check the peering**.`,
+          `${whoseSteps(withCommands, onRds)} steps from **Find its VPC's ID** to **Check the peering is active** on ${CONNECT_STEP} set it up, and **Clean up** removes it. The routes are not part of the stacks: after you update \`<project>-network\`, run **Route its database's subnets to MAT's VPC** again: it says \`RouteAlreadyExists\` for any route still there.`,
         ]
       : []),
     ...(byHand.length > 0
