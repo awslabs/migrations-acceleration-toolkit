@@ -4,11 +4,13 @@
  */
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as efs from 'aws-cdk-lib/aws-efs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as sns from 'aws-cdk-lib/aws-sns';
 
 import { Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
 
@@ -73,6 +75,11 @@ const DRAIN_SECONDS = 30;
 // replacement spends unable to write.
 const LEASE_HANDOFF_POLL_SECONDS = 5;
 
+// How long a handoff request stays actionable. Must match the backend's
+// REQUEST_TTL_MS (services/sqlite/write-lease.ts), or the two sides disagree
+// about whether a request is still live.
+const LEASE_REQUEST_TTL_SECONDS = 10 * 60;
+
 // Listener rule priority for the maintenance page (EBS mode). Application
 // rules start at 10, so 1 always wins while a cutover is in progress.
 const MAINTENANCE_RULE_PRIORITY = 1;
@@ -107,6 +114,13 @@ export interface Ec2HostingProps {
   cognitoUserPoolId?: string;
   /** Public base URL (e.g. https://mat.example.com) so the backend returns browser-ready engine URLs */
   publicBaseUrl?: string;
+  /**
+   * SNS topic the SQLite corruption alarms notify. Optional because the
+   * destination is a deployment choice — but without it the alarms are visible
+   * only in the console, which does not fix "a database fault went unnoticed
+   * for days". Supply `-c alarmTopicArn=…` to have them actually page someone.
+   */
+  alarmTopicArn?: string;
 }
 
 export interface MatHosting {
@@ -206,6 +220,10 @@ export function createEc2Hosting(
       },
     };
 
+  const alarmTopic = props.alarmTopicArn
+    ? sns.Topic.fromTopicArn(scope, 'mat-alarm-topic', props.alarmTopicArn)
+    : undefined;
+
   for (const [name, { pattern, why }] of Object.entries(sqliteFaultPatterns)) {
     const metric = matLogGroup
       .addMetricFilter(`mat-sqlite-${name.toLowerCase()}-filter`, {
@@ -217,21 +235,31 @@ export function createEc2Hosting(
       })
       .metric({ statistic: 'Sum', period: Duration.minutes(5) });
 
-    new cloudwatch.Alarm(scope, `mat-sqlite-${name.toLowerCase()}-alarm`, {
-      metric,
-      // One occurrence is already too many: none of these are normal, and the
-      // failure mode they signal destroys data rather than degrading service.
-      threshold: 1,
-      evaluationPeriods: 1,
-      comparisonOperator:
-        cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
-      // Absent data is the healthy case — these patterns should never appear.
-      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      alarmDescription:
-        `${why}. Check the write lease is held by exactly one instance ` +
-        `(/api/healthcheck reports it) and restore from the EFS backup rather ` +
-        `than letting the fault persist.`,
-    });
+    const alarm = new cloudwatch.Alarm(
+      scope,
+      `mat-sqlite-${name.toLowerCase()}-alarm`,
+      {
+        metric,
+        // One occurrence is already too many: none of these are normal, and the
+        // failure mode they signal destroys data rather than degrading service.
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator:
+          cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        // Absent data is the healthy case — these patterns should never appear.
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        alarmDescription:
+          `${why}. Check the write lease is held by exactly one instance ` +
+          `(/api/healthcheck reports it) and restore from the EFS backup rather ` +
+          `than letting the fault persist.`,
+      },
+    );
+
+    // Without an action the alarm only changes colour in a console nobody is
+    // watching, which is the failure mode this change exists to end.
+    if (alarmTopic) {
+      alarm.addAlarmAction(new cloudwatchActions.SnsAction(alarmTopic));
+    }
   }
 
   const useStrandsAgent = props.chatAgent === 'strands';
@@ -448,6 +476,10 @@ export function createEc2Hosting(
             REGION: props.awsRegion,
             DRAIN_SECONDS: String(DRAIN_SECONDS),
             POLL_SECONDS: String(LEASE_HANDOFF_POLL_SECONDS),
+            // Mirrors the backend's own REQUEST_TTL_MS: a request older than
+            // this is from a replacement that never arrived, and acting on it
+            // would deregister the only writer with nobody waiting.
+            REQUEST_TTL_SECONDS: String(LEASE_REQUEST_TTL_SECONDS),
           },
         ),
         `chmod +x /usr/local/bin/mat-lease-handoff.sh`,

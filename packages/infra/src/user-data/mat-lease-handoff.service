@@ -1,5 +1,10 @@
 [Unit]
   Description=Hand the SQLite write lease to a replacement instance on request
+  # Wants= as well as After=: After only orders, it does not pull the target
+  # into the transaction, so without Wants nothing activates network-online and
+  # the ordering has no effect — the script would start before IMDS and the AWS
+  # CLI are reachable.
+  Wants=network-online.target
   After=network-online.target mat-backend.service
 [Service]
   Type=simple

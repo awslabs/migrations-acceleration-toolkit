@@ -9,11 +9,20 @@ import * as path from 'path';
 import Database from 'better-sqlite3';
 
 let tmpDir: string;
+/**
+ * The module instance the running test is using. Held so `afterEach` can
+ * release the lease and stop the watcher even when an assertion throws first —
+ * inline cleanup at the end of a test body does not run on failure, and a
+ * leaked watcher keeps polling a temp directory that has since been deleted.
+ */
+type LeaseModule = typeof import('./write-lease.js');
+let mod: LeaseModule | undefined;
 
 /** `MAT_DATA_DIR` is read at module load, so import fresh per test. */
-async function loadModule() {
+async function loadModule(): Promise<LeaseModule> {
   vi.resetModules();
-  return import('./write-lease.js');
+  mod = await import('./write-lease.js');
+  return mod;
 }
 
 /**
@@ -38,6 +47,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mod?.stopWriteLease();
+  mod = undefined;
   vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

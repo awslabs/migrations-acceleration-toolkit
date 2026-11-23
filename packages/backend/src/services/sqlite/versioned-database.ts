@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { mkdirSync } from 'fs';
+import { existsSync, mkdirSync } from 'fs';
 import { dirname } from 'path';
 import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
@@ -245,8 +245,14 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     }
   }
 
-  function open(dbPath: string = databasePath()): Database.Database {
-    const writable = openWritable(dbPath);
+  function open(
+    dbPath: string = databasePath(),
+    writableOverride?: boolean,
+  ): Database.Database {
+    // Taken from the caller when it has one: `get()` records the writability it
+    // decided on, and re-deriving it here would let the lease move in between,
+    // so the connection and `openedWritable` could disagree permanently.
+    const writable = writableOverride ?? openWritable(dbPath);
     const mode = dataDirMode();
     let db: Database.Database;
     try {
@@ -262,15 +268,17 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // lock contention instead. NORMAL is the recommended durability tradeoff,
       // and foreign_keys is what makes the ON DELETE CASCADEs real. All of these
       // precede migrate(): a pragma inside a transaction is ignored.
+      // busy_timeout first: switching journal mode itself takes a lock, and on
+      // shared storage another instance may hold one, so without the timeout
+      // already in place the switch can fail instantly with SQLITE_BUSY and be
+      // cached as an open failure.
+      const busyMs = busyTimeoutMsFor(mode);
+      if (busyMs > 0) db.pragma(`busy_timeout = ${busyMs}`);
       if (writable) {
         db.pragma(`journal_mode = ${journalModeFor(mode)}`);
       }
       db.pragma('synchronous = NORMAL');
       db.pragma('foreign_keys = ON');
-      // On shared storage a lock may be held by another instance, so a brief
-      // wait is normal rather than a bug.
-      const busyMs = busyTimeoutMsFor(mode);
-      if (busyMs > 0) db.pragma(`busy_timeout = ${busyMs}`);
     } catch (err) {
       throw new StoreError(
         'open_failed',
@@ -307,9 +315,27 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
   function get(): Database.Database {
     const writable = openWritable(databasePath());
     if (openedWritable !== undefined && openedWritable !== writable) {
-      singleton?.close();
+      // Closed, and closed *first*: leaving the superseded connection open
+      // blocks the journal-mode switch the reopen has to perform
+      // (`database is locked`), so holding onto it to protect in-flight callers
+      // trades a theoretical failure for a certain one — verified by trying it.
+      //
+      // Closing is safe here because nothing holds this handle across a
+      // suspension point: better-sqlite3 is synchronous, the stores resolve
+      // `getX()` per access rather than memoising it, no prepared statement is
+      // cached, and none of their methods are async. A caller therefore obtains
+      // the handle and finishes with it inside one tick.
+      //
+      // Wrapped so a close that throws cannot leave `singleton`/`failure`
+      // pointing at a connection that is already gone.
+      const stale = singleton;
       singleton = undefined;
       failure = undefined;
+      try {
+        stale?.close();
+      } catch {
+        // Already closed, or closed by something that still held it.
+      }
       console.log(
         `${logPrefix} Reopening ${writable ? 'read-write (write lease acquired)' : 'read-only (write lease released)'}`,
       );
@@ -319,18 +345,29 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     if (failure) throw failure;
 
     try {
+      // Passed through so the connection and `openedWritable` cannot disagree:
+      // re-deriving writability inside open() would let the lease move between
+      // the two reads.
+      const opened = open(databasePath(), writable);
       openedWritable = writable;
-      singleton = open();
+      singleton = opened;
       return singleton;
     } catch (err) {
-      failure =
+      const storeError =
         err instanceof VersionedDatabaseError
           ? (err as E)
           : new StoreError('open_failed', errorMessage(err), { cause: err });
+      // A read-only replica that starts before the writer has created the file
+      // gets a transient failure, not a deterministic one. Caching it would
+      // leave the replica reporting `open_failed` for the rest of its life even
+      // after the file appears, so it is reported and retried next call.
+      const transient = !writable && !existsSync(databasePath());
+      if (!transient) failure = storeError;
       console.error(
-        `${logPrefix} Unavailable (${failure.reason}): ${failure.message}`,
+        `${logPrefix} Unavailable (${storeError.reason}): ${storeError.message}` +
+          (transient ? ' — will retry; the writer has not created it yet' : ''),
       );
-      throw failure;
+      throw storeError;
     }
   }
 
@@ -362,7 +399,11 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
   }
 
   function reset(): void {
-    singleton?.close();
+    try {
+      singleton?.close();
+    } catch {
+      // Already closed.
+    }
     singleton = undefined;
     failure = undefined;
     openedWritable = undefined;

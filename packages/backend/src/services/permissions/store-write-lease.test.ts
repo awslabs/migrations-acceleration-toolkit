@@ -25,21 +25,34 @@ import * as path from 'path';
 
 let tmpDir: string;
 
-async function load() {
+type StoreModules = typeof import('../sqlite/write-lease.js') &
+  typeof import('./db.js') &
+  typeof import('./permission-store.js');
+/** Held so `afterEach` releases the lease even when an assertion throws. */
+let mod: StoreModules | undefined;
+
+async function load(): Promise<StoreModules> {
   vi.resetModules();
   const lease = await import('../sqlite/write-lease.js');
   const db = await import('./db.js');
   const store = await import('./permission-store.js');
-  return { ...lease, ...db, ...store };
+  mod = { ...lease, ...db, ...store };
+  return mod;
 }
 
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'store-lease-'));
   vi.stubEnv('MAT_DATA_DIR', tmpDir);
   vi.stubEnv('MAT_INSTANCE_ID', 'i-self');
+  // Stubbed explicitly rather than assumed absent: a developer or CI
+  // environment that exports MAT_DATA_SHARED would otherwise silently put the
+  // local-storage cases into lease mode and fail them on the write.
+  vi.stubEnv('MAT_DATA_SHARED', '');
 });
 
 afterEach(() => {
+  mod?.stopWriteLease();
+  mod = undefined;
   vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

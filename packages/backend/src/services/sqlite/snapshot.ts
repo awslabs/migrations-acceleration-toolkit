@@ -34,6 +34,8 @@ import { holdsWriteLease } from './write-lease.js';
 const SNAPSHOT_DIR = 'backups';
 const DEFAULT_KEEP = 7;
 const DEFAULT_INTERVAL_MS = 6 * 60 * 60_000;
+/** How soon after start the first snapshot is taken. */
+const FIRST_RUN_DELAY_MS = 2 * 60_000;
 
 export function snapshotDir(): string {
   return matDataPath(SNAPSHOT_DIR);
@@ -58,9 +60,21 @@ export function writeSnapshot(
 ): string {
   mkdirSync(dir, { recursive: true });
   const target = join(dir, snapshotName(label, at));
-  // Not bindable: VACUUM INTO takes a literal. The path is built from a
-  // code-owned label and a timestamp, never from user input.
-  db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+  try {
+    // Not bindable: VACUUM INTO takes a literal. The path is built from a
+    // code-owned label and a timestamp, never from user input.
+    db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
+  } catch (err) {
+    // A failure partway — a full disk is the usual one — leaves a truncated
+    // file behind. Pruning would count it as the newest snapshot by mtime and
+    // evict a good older one, so the wreckage goes now.
+    try {
+      rmSync(target, { force: true });
+    } catch {
+      // Nothing more to do; the throw below is what matters.
+    }
+    throw err;
+  }
   return target;
 }
 
@@ -77,12 +91,28 @@ export function pruneSnapshots(
     return [];
   }
 
+  // Anchored on the timestamp this module writes, not just the `label-` prefix:
+  // a bare prefix match makes `permissions` also match `permissions-audit-…`,
+  // so pruning one label would count and delete another label's snapshots —
+  // potentially the only good copy of a different database.
+  const mineRe = new RegExp(
+    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db$`,
+  );
   const mine = names
-    .filter((n) => n.startsWith(`${label}-`) && n.endsWith('.db'))
+    .filter((n) => mineRe.test(n))
     .map((n) => join(dir, n))
     // By mtime rather than by name: a clock change would reorder names, and
     // deleting the wrong file here loses the only good copy.
-    .map((p) => ({ path: p, at: statSync(p).mtimeMs }))
+    .flatMap((p) => {
+      try {
+        return [{ path: p, at: statSync(p).mtimeMs }];
+      } catch {
+        // Vanished between readdir and stat, or unreadable. Skipping it beats
+        // throwing: an unguarded stat here stops pruning permanently, and
+        // snapshots then grow without bound.
+        return [];
+      }
+    })
     .sort((a, b) => b.at - a.at);
 
   const doomed = mine.slice(Math.max(keep, 0)).map((f) => f.path);
@@ -108,12 +138,12 @@ export function snapshotOnce(
   targets: readonly SnapshotTarget[],
   keep: number = DEFAULT_KEEP,
   at: Date = new Date(),
+  dir: string = snapshotDir(),
 ): { label: string; path?: string; error?: string }[] {
   return targets.map(({ label, database }) => {
+    let path: string;
     try {
-      const path = writeSnapshot(database(), label, at);
-      pruneSnapshots(label, keep);
-      return { label, path };
+      path = writeSnapshot(database(), label, at, dir);
     } catch (err) {
       // Worth a line each time: a backup that is quietly not happening is the
       // thing that turned this incident into a hand-rebuild.
@@ -121,6 +151,19 @@ export function snapshotOnce(
       console.error(`[Snapshot] Could not snapshot ${label}: ${error}`);
       return { label, error };
     }
+    // Pruning is housekeeping, reported separately: the snapshot above
+    // succeeded, and telling the caller the backup failed because a *delete*
+    // failed would be a lie in the dangerous direction.
+    try {
+      pruneSnapshots(label, keep, dir);
+    } catch (err) {
+      console.error(
+        `[Snapshot] Wrote ${label} but could not prune older snapshots: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+    return { label, path };
   });
 }
 
@@ -133,17 +176,45 @@ export function snapshotOnce(
  */
 export function startSnapshotSchedule(
   targets: readonly SnapshotTarget[],
-  options: { intervalMs?: number; keep?: number } = {},
+  options: {
+    intervalMs?: number;
+    keep?: number;
+    /** Test seam; defaults to {@link FIRST_RUN_DELAY_MS}. */
+    firstRunDelayMs?: number;
+  } = {},
 ): NodeJS.Timeout {
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
   const keep = options.keep ?? DEFAULT_KEEP;
 
-  const timer = setInterval(() => {
-    if (!holdsWriteLease()) return;
-    snapshotOnce(targets, keep);
-  }, intervalMs);
+  // Wrapped: an exception raised inside a timer callback is an *uncaught*
+  // exception, which the crash guard turns into a process exit. A backup job
+  // must never be able to take the backend down.
+  const tick = () => {
+    try {
+      if (!holdsWriteLease()) return;
+      snapshotOnce(targets, keep);
+    } catch (err) {
+      console.error('[Snapshot] Scheduled snapshot failed:', err);
+    }
+  };
+
+  // Once shortly after start, not only after a full interval: instances are
+  // redeployed far more often than every six hours, so waiting for the first
+  // interval meant many instances never took a snapshot at all. Delayed rather
+  // than immediate so it lands after boot has settled.
+  const primer = setTimeout(
+    tick,
+    options.firstRunDelayMs ?? FIRST_RUN_DELAY_MS,
+  );
+  primer.unref?.();
+
+  const timer = setInterval(tick, intervalMs);
   timer.unref?.();
   return timer;
 }
 
-export const SNAPSHOT_TUNING = { DEFAULT_KEEP, DEFAULT_INTERVAL_MS };
+export const SNAPSHOT_TUNING = {
+  DEFAULT_KEEP,
+  DEFAULT_INTERVAL_MS,
+  FIRST_RUN_DELAY_MS,
+};

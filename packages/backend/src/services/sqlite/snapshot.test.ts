@@ -103,15 +103,20 @@ describe('writeSnapshot', () => {
 });
 
 describe('pruneSnapshots', () => {
-  /** `count` snapshots for `label`, oldest first by mtime. */
+  /**
+   * `count` snapshots for `label`, oldest first by mtime, named exactly as
+   * `writeSnapshot` names them — the prune filter is anchored on that shape, so
+   * a helper that invented its own names would not exercise it.
+   */
   function makeSnapshots(dir: string, label: string, count: number): string[] {
     fs.mkdirSync(dir, { recursive: true });
     const paths: string[] = [];
     for (let i = 0; i < count; i++) {
-      const p = path.join(dir, `${label}-snapshot-${i}.db`);
+      const when = new Date(Date.UTC(2026, 0, 1) + i * 60_000);
+      const stamp = when.toISOString().replace(/[:.]/g, '-');
+      const p = path.join(dir, `${label}-${stamp}.db`);
       fs.writeFileSync(p, 'x');
       // Distinct, increasing mtimes so "newest" is unambiguous.
-      const when = new Date(Date.UTC(2026, 0, 1) + i * 60_000);
       fs.utimesSync(p, when, when);
       paths.push(p);
     }
@@ -152,6 +157,36 @@ describe('pruneSnapshots', () => {
   it('tolerates a missing snapshot directory', async () => {
     const { pruneSnapshots } = await loadModule();
     expect(pruneSnapshots('permissions', 3)).toEqual([]);
+  });
+
+  // A bare `${label}-` prefix match makes `permissions` also match
+  // `permissions-audit-…`, so pruning one label would delete another label's
+  // snapshots — possibly the only good copy of a different database.
+  it('does not treat a label that shares its prefix as its own', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    makeSnapshots(snapshotDir(), 'permissions', 2);
+    const audit = makeSnapshots(snapshotDir(), 'permissions-audit', 5);
+
+    const removed = pruneSnapshots('permissions', 1);
+
+    // Only `permissions` own snapshots are candidates, so exactly one goes.
+    expect(removed).toHaveLength(1);
+    for (const p of audit) expect(fs.existsSync(p)).toBe(true);
+  });
+
+  // An entry that disappears between readdir and stat must not stop pruning:
+  // an unguarded stat there halts it permanently and snapshots grow unbounded.
+  it('skips an entry that cannot be stat-ed', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    const paths = makeSnapshots(snapshotDir(), 'permissions', 4);
+    // A dangling symlink matches the name filter but cannot be stat-ed.
+    fs.symlinkSync(
+      path.join(snapshotDir(), 'gone.db'),
+      path.join(snapshotDir(), 'permissions-2026-01-02T00-00-00-000Z.db'),
+    );
+
+    expect(() => pruneSnapshots('permissions', 1)).not.toThrow();
+    expect(fs.existsSync(paths[3])).toBe(true);
   });
 });
 

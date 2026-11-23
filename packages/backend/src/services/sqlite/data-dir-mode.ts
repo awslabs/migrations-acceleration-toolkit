@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { readFileSync } from 'fs';
+import { readFileSync, realpathSync } from 'fs';
 import { resolve } from 'path';
 import { MAT_DATA_DIR } from ':mat/common';
 import type { DataDirMode } from '../../schema/sqlite.js';
@@ -116,7 +116,12 @@ function mountFor(
     const isPrefix =
       target === mp || target.startsWith(mp === '/' ? '/' : `${mp}/`);
     if (!isPrefix) continue;
-    if (!best || mp.length > best.mountPoint.length) best = entry;
+    // `>=` so that when two entries share a mount point — an overmount, or a
+    // stacked mount — the *last* one wins. The kernel lists mounts in mount
+    // order, so the later entry is the one actually visible; keeping the first
+    // would inspect the hidden mount and could miss local_lock=all on the
+    // active one.
+    if (!best || mp.length >= best.mountPoint.length) best = entry;
   }
   return best;
 }
@@ -153,7 +158,17 @@ export function checkMountLocking(
     };
   }
 
-  const entry = mountFor(entries, resolve(dataDir));
+  // Symlinks resolved, not just the path normalised: /proc/self/mountinfo lists
+  // real mount points, so a MAT_DATA_DIR that is a symlink to the NFS mount
+  // would otherwise fall back to the `/` entry — which is not NFS, so the guard
+  // would pass silently even with local_lock=all.
+  let target: string;
+  try {
+    target = realpathSync(resolve(dataDir));
+  } catch {
+    target = resolve(dataDir);
+  }
+  const entry = mountFor(entries, target);
   if (!entry) {
     return {
       fsType: null,

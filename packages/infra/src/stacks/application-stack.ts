@@ -83,6 +83,8 @@ export interface ApplicationStackProps extends StackProps {
   adminUserEmail: string;
   cognitoUserPoolDomain?: string;
   cognitoUserPoolId?: string;
+  /** SNS topic the SQLite corruption alarms notify, when one is supplied. */
+  alarmTopicArn?: string;
   removalPolicy?: RemovalPolicy;
   hostedZoneId?: string;
   hostedZoneName?: string;
@@ -261,6 +263,7 @@ export class ApplicationStack extends Stack {
       // The backend lists this pool to offer users a role can be granted to
       // (decision O2); the matching IAM grant is below.
       cognitoUserPoolId: auth.userPool.userPoolId,
+      alarmTopicArn: props.alarmTopicArn,
       // Must carry the scheme: the backend concatenates this into the engine
       // URLs it hands the browser, and a scheme-less value reads as a relative
       // URL there, so every engine pilet fetch resolves against the current

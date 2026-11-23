@@ -70,9 +70,19 @@ const REQUEST_TTL_MS = 10 * 60_000;
  */
 const RELEASE_TTL_MS = 10 * 60_000;
 
-/** Identity used in the owner and request files. */
+/**
+ * Identity used in the owner, request and release files.
+ *
+ * Must be stable across restarts of this process. `mat-backend.sh` restarts the
+ * container in a loop, and the release instruction is matched against this
+ * identity precisely so that a restarted backend stays stood down — so a pid in
+ * here would defeat it: the restarted process would no longer match its own
+ * instruction and would take the lease back from its replacement. Hostname is
+ * the per-instance, restart-stable fallback; deployed instances get the real
+ * EC2 id through `MAT_INSTANCE_ID`.
+ */
 export function instanceIdentity(): string {
-  return process.env.MAT_INSTANCE_ID || `${hostname()}:${process.pid}`;
+  return process.env.MAT_INSTANCE_ID || hostname();
 }
 
 /** Process-wide lease state. The open `db` handle *is* the held lock. */
@@ -104,6 +114,38 @@ function readJsonFile<T>(path: string): T | null {
     return JSON.parse(readFileSync(path, 'utf-8')) as T;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Callbacks to run the first time this process becomes the writer.
+ *
+ * On shared storage a replacement usually boots *without* the lease, so work
+ * that needs to write — reconciling code-owned roles, rehydrating registry
+ * dimensions, starting snapshots — cannot simply be skipped at boot: the
+ * instance goes on to become the writer minutes later and would never do it.
+ */
+const onAcquired: (() => void)[] = [];
+
+/** Register work to run once, as soon as this process holds the lease. */
+export function whenWriteLeaseAcquired(fn: () => void): void {
+  if (holdsWriteLease()) {
+    fn();
+    return;
+  }
+  onAcquired.push(fn);
+}
+
+function runAcquiredCallbacks(): void {
+  // Spliced out before running so a callback that throws cannot be retried in a
+  // loop, and so re-entrancy cannot double-run it.
+  const pending = onAcquired.splice(0, onAcquired.length);
+  for (const fn of pending) {
+    try {
+      fn();
+    } catch (err) {
+      console.error('[WriteLease] post-acquire task failed:', err);
+    }
   }
 }
 
@@ -213,12 +255,25 @@ export function tryAcquireWriteLease(): boolean {
   }
   // Our own request, if any, has been satisfied.
   clearHandoffRequest(identity);
+  runAcquiredCallbacks();
   return true;
 }
 
 /** Release the lease, closing the databases' one writer. Idempotent. */
 export function releaseWriteLease(): void {
   if (!state.db) return;
+  // Before closing, not after: closing frees the lock, so a waiting instance can
+  // acquire it and write its own sentinel in the gap — which this would then
+  // delete, leaving `heldBy` reporting nobody holds a lease that is held.
+  if (
+    readJsonFile<{ owner?: string }>(ownerPath())?.owner === instanceIdentity()
+  ) {
+    try {
+      rmSync(ownerPath(), { force: true });
+    } catch {
+      // Diagnostics only.
+    }
+  }
   try {
     state.db.exec('ROLLBACK');
   } catch {
@@ -229,11 +284,6 @@ export function releaseWriteLease(): void {
   } finally {
     state.db = null;
     state.heldSince = null;
-    try {
-      rmSync(ownerPath(), { force: true });
-    } catch {
-      // Best effort.
-    }
   }
 }
 
@@ -300,7 +350,10 @@ export function releaseInstructedForUs(
   const note = readJsonFile<{ instance?: string; at?: string }>(releasePath());
   if (note?.instance !== self) return false;
   const at = note.at ? Date.parse(note.at) : NaN;
-  if (!Number.isNaN(at) && now - at > RELEASE_TTL_MS) return false;
+  // An undated or unparseable instruction reads as expired. The alternative —
+  // treating it as fresh forever — would strand this instance read-only for the
+  // rest of its life, which is exactly what RELEASE_TTL_MS exists to prevent.
+  if (Number.isNaN(at) || now - at > RELEASE_TTL_MS) return false;
   return true;
 }
 
@@ -312,8 +365,10 @@ export function pendingHandoffRequest(
   const req = readJsonFile<{ requester?: string; at?: string }>(requestPath());
   if (!req?.requester || req.requester === self) return null;
   const at = req.at ? Date.parse(req.at) : NaN;
-  // An abandoned request must not make us hand over to nobody, forever.
-  if (!Number.isNaN(at) && now - at > REQUEST_TTL_MS) return null;
+  // An abandoned request must not make us hand over to nobody, forever — and an
+  // undated one is indistinguishable from an abandoned one, so it reads the same
+  // way rather than staying actionable indefinitely.
+  if (Number.isNaN(at) || now - at > REQUEST_TTL_MS) return null;
   return req.requester;
 }
 
@@ -336,6 +391,13 @@ export async function startWriteLease(
   try {
     if (tryAcquireWriteLease()) {
       console.log('[WriteLease] acquired immediately');
+    } else if (releaseInstructedForUs()) {
+      // Stood down: this instance has already handed over and left the load
+      // balancer. Posting a request here would ask the replacement that is now
+      // the legitimate writer to drain for us, and the lease would ping-pong.
+      console.log(
+        '[WriteLease] stood down by the host; not requesting a handoff. Serving reads only.',
+      );
     } else {
       // Tell the holder we are here, so it drains promptly instead of holding
       // until the ASG terminates it minutes later.

@@ -12,7 +12,10 @@
  * growing by a stack trace a second.
  *
  * Repeats are counted, not dropped: the next line that does emit says how many
- * it stands for, so the volume stays visible without being paid for.
+ * it stands for, so the volume stays visible without being paid for. A tail of
+ * suppressed repeats with no later occurrence is never reported — the counter is
+ * only flushed by the next call for that key — which is the right trade for a
+ * log line, but worth knowing when reading the numbers.
  */
 export interface ThrottledLogger {
   (key: string, message: string): void;
@@ -21,10 +24,22 @@ export interface ThrottledLogger {
   reset(): void;
 }
 
+/**
+ * Cap on distinct keys held. Callers here key on an error message, which is
+ * bounded in practice — but this is a general utility, and a caller that keyed
+ * on a path or a request id would otherwise grow these maps without limit in a
+ * long-running process.
+ */
+const MAX_KEYS = 256;
+
 export function createThrottledLogger(
   intervalMs: number,
   emit: (line: string) => void = (line) => console.warn(line),
-  now: () => number = () => Date.now(),
+  // Monotonic by default: wall-clock time can step backwards (an NTP
+  // correction), and a negative delta would read as "no time has passed" and
+  // suppress the key until the clock caught up.
+  now: () => number = () =>
+    typeof performance !== 'undefined' ? performance.now() : Date.now(),
 ): ThrottledLogger {
   const lastEmitted = new Map<string, number>();
   const skipped = new Map<string, number>();
@@ -32,18 +47,37 @@ export function createThrottledLogger(
   const log = ((key: string, message: string) => {
     const at = now();
     const last = lastEmitted.get(key);
-    if (last !== undefined && at - last < intervalMs) {
+    // A negative delta means the clock moved backwards; treat it as a full
+    // interval rather than suppressing until it catches up.
+    const elapsed = last === undefined ? Infinity : at - last;
+    if (elapsed >= 0 && elapsed < intervalMs) {
       skipped.set(key, (skipped.get(key) ?? 0) + 1);
       return;
     }
+
     const n = skipped.get(key) ?? 0;
-    lastEmitted.set(key, at);
-    skipped.delete(key);
-    emit(
+    const line =
       n > 0
         ? `${message} (${n} further occurrence${n === 1 ? '' : 's'} suppressed in the last ${Math.round(intervalMs / 1000)}s)`
-        : message,
-    );
+        : message;
+
+    // Emitted before the state is committed: if emit throws, the key is left
+    // un-throttled and its suppressed count intact, so the fault is not
+    // silenced by a logging failure.
+    emit(line);
+    lastEmitted.set(key, at);
+    skipped.delete(key);
+
+    // Evict the oldest keys rather than growing without bound.
+    if (lastEmitted.size > MAX_KEYS) {
+      const oldest = [...lastEmitted.entries()]
+        .sort((a, b) => a[1] - b[1])
+        .slice(0, lastEmitted.size - MAX_KEYS);
+      for (const [k] of oldest) {
+        lastEmitted.delete(k);
+        skipped.delete(k);
+      }
+    }
   }) as ThrottledLogger;
 
   log.suppressed = (key: string) => skipped.get(key) ?? 0;

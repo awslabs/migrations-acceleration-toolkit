@@ -55,10 +55,15 @@ describe('dataDirMode', () => {
   // Anything other than an explicit "1" must not be read as shared: guessing
   // wrong in this direction is what corrupts the database.
   it('treats any other value as local', async () => {
-    const { dataDirMode } = await loadModule();
+    // Stubbed *before* each load: stubbing after it would leave every iteration
+    // reading whatever the first load saw, and none of these inputs would
+    // actually be exercised.
     for (const value of ['0', 'true', 'yes', 'efs', '']) {
       vi.stubEnv('MAT_DATA_SHARED', value);
-      expect(dataDirMode()).toBe('local');
+      const { dataDirMode } = await loadModule();
+      expect(dataDirMode(), `MAT_DATA_SHARED=${JSON.stringify(value)}`).toBe(
+        'local',
+      );
     }
   });
 });
@@ -123,14 +128,26 @@ describe('checkMountLocking', () => {
     },
   );
 
-  it('picks the most specific mount when several could match', async () => {
+  // Both orders, because with '/' listed first an implementation that simply
+  // returned the last match — or the first prefix match — would pass while
+  // doing no longest-prefix selection at all. A regression that picked '/' over
+  // the NFS mount would then go unnoticed, and the lock guard with it.
+  it.each([
+    ['root first', ['/', 'specific'] as const],
+    ['specific first', ['specific', '/'] as const],
+  ])('picks the most specific mount (%s)', async (_name, order) => {
     const { checkMountLocking } = await loadModule();
-    const file = writeMountInfo([
-      mountInfoLine('/', 'ext4', 'rw'),
-      mountInfoLine(tmpDir, 'nfs4', 'rw,local_lock=all'),
-    ]);
+    const lines = order.map((which) =>
+      which === '/'
+        ? mountInfoLine('/', 'ext4', 'rw')
+        : mountInfoLine(tmpDir, 'nfs4', 'rw,local_lock=all'),
+    );
+    const file = writeMountInfo(lines);
 
-    expect(checkMountLocking(tmpDir, file).fsType).toBe('nfs4');
+    const check = checkMountLocking(tmpDir, file);
+
+    expect(check.fsType).toBe('nfs4');
+    expect(check.locksAreHostLocal).toBe(true);
   });
 
   // Indeterminate must never read as "host-local": the backend runs in a

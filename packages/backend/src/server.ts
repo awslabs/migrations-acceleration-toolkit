@@ -42,6 +42,7 @@ import {
   releaseWriteLease,
   startWriteLease,
   stopWriteLease,
+  whenWriteLeaseAcquired,
 } from './services/sqlite/write-lease.js';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
@@ -151,24 +152,22 @@ console.log(`TRPC server listening on port ${BACKEND_PORT}`);
  *
  * On shared storage (EFS mode) two instances overlap for minutes during a
  * deploy, and only the lease holder may write — the stores open read-only
- * otherwise, so these calls would fail rather than corrupt anything. Running
- * them behind the lease means a replacement does its schema and seed work once
- * it is genuinely the writer, instead of racing the instance it is replacing.
+ * otherwise, so these calls would fail rather than corrupt anything.
+ *
+ * Registered through `whenWriteLeaseAcquired` rather than run behind an `if`:
+ * a replacement normally boots *without* the lease and becomes the writer
+ * minutes later, so skipping this work at boot would mean an instance that
+ * never reconciles code-owned roles, never rehydrates registry dimensions and
+ * never takes a snapshot. A release that adds a role would then never upgrade
+ * in place.
  *
  * Reads are already serving by this point: `server.listen` is above, and the
  * health check does not wait for the lease. See
  * `services/sqlite/write-lease.ts`.
  */
-async function bootstrapDatabaseWrites(): Promise<void> {
-  const held = await startWriteLease();
-  if (!held) {
-    console.warn(
-      '[Boot] Write lease not held; skipping schema seed. It will run once the ' +
-        'lease is acquired and this instance becomes the writer.',
-    );
-    return;
-  }
+let snapshotTimer: NodeJS.Timeout | undefined;
 
+function seedAndSchedule(): void {
   // Reload declared registry dimensions from persisted engine records so they
   // survive a backend restart ahead of any re-discovery.
   rehydrateRegistryDimensions();
@@ -185,17 +184,37 @@ async function bootstrapDatabaseWrites(): Promise<void> {
   // Deferred while no engine task has been discovered: the database starter template is
   // built around the database engine's tasks, and at this point in boot the engines are
   // usually not up. The first read of the templates seeds them instead.
+  //
+  // Caught rather than discarded: a rejection here (the store going read-only on a
+  // lease loss, say) would otherwise surface as an unhandled rejection and reach the
+  // crash guard.
   void ensureStarterRoleTemplates({
     deferWhileNoTasksKnown: true,
     listTaskDefinitions: () => taskManager.listTasks(),
-  });
+  }).catch((error) =>
+    console.error('[Boot] Could not seed starter role templates:', error),
+  );
 
-  // Consistent, restorable copies of both databases. Only the lease holder
-  // takes them, so a deploy does not produce two snapshots of the same moment.
-  startSnapshotSchedule([
+  // Consistent, restorable copies of both databases. The schedule itself also
+  // re-checks the lease on every tick, so it stops producing snapshots if this
+  // instance stops being the writer.
+  snapshotTimer = startSnapshotSchedule([
     { label: 'permissions', database: getPermissionDatabase },
     { label: 'resource-registry', database: getRegistryDatabase },
   ]);
+}
+
+async function bootstrapDatabaseWrites(): Promise<void> {
+  const held = await startWriteLease();
+  if (!held) {
+    console.warn(
+      '[Boot] Write lease not held yet; schema seed and snapshots are deferred ' +
+        'until this instance becomes the writer.',
+    );
+  }
+  // Runs immediately when the lease is already held, otherwise the first time
+  // it is acquired.
+  whenWriteLeaseAcquired(seedAndSchedule);
 }
 
 void bootstrapDatabaseWrites().catch((error) =>
@@ -206,10 +225,34 @@ void bootstrapDatabaseWrites().catch((error) =>
 // waiting out the NFS lock lease (~85s). A hard kill is covered too, just more
 // slowly: the kernel drops the lock when the process dies, and the NFS server
 // drops it when the instance does.
+// How long to wait for in-flight work before exiting regardless.
+const SHUTDOWN_GRACE_MS = 15_000;
+let shuttingDown = false;
+
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {
-    stopWriteLease();
-    process.exit(0);
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    const finish = () => {
+      // Released only after in-flight requests have finished: giving the lease
+      // up while a write is still running would let the replacement start
+      // writing alongside us, which is the concurrency this whole change exists
+      // to prevent.
+      stopWriteLease();
+      process.exit(0);
+    };
+
+    if (snapshotTimer) clearInterval(snapshotTimer);
+    try {
+      wss.close();
+      server.close(finish);
+    } catch {
+      finish();
+      return;
+    }
+    // A connection that refuses to close must not keep the lease held forever.
+    setTimeout(finish, SHUTDOWN_GRACE_MS).unref?.();
   });
 }
 

@@ -14,12 +14,22 @@ const MIGRATIONS = [
   `CREATE TABLE widgets (id TEXT PRIMARY KEY, payload TEXT NOT NULL);`,
 ];
 
+/**
+ * Modules in use by the running test, so `afterEach` can release the lease and
+ * close handles even when an assertion throws — inline cleanup does not run on
+ * failure, and an open handle makes `rmSync` fail and leaks into later tests.
+ */
+type DbModules = typeof import('./versioned-database.js') &
+  typeof import('./write-lease.js');
+let mod: DbModules | undefined;
+
 /** Both modules read env at load, so import fresh per test. */
-async function loadModules() {
+async function loadModules(): Promise<DbModules> {
   vi.resetModules();
   const sqlite = await import('./versioned-database.js');
   const lease = await import('./write-lease.js');
-  return { ...sqlite, ...lease };
+  mod = { ...sqlite, ...lease };
+  return mod;
 }
 
 async function makeStore() {
@@ -69,6 +79,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mod?.stopWriteLease();
+  mod = undefined;
   vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -85,14 +97,13 @@ describe('journal mode follows the storage', () => {
   // The fix for the incident: a file two instances can open must never be in WAL.
   it('uses a rollback journal on shared storage, never WAL', async () => {
     vi.stubEnv('MAT_DATA_SHARED', '1');
-    const { store, tryAcquireWriteLease, stopWriteLease } = await makeStore();
-    tryAcquireWriteLease();
+    const { store, tryAcquireWriteLease } = await makeStore();
+    expect(tryAcquireWriteLease()).toBe(true);
 
     const db = store.open(path.join(tmpDir, 'shared.db'));
 
     expect(db.pragma('journal_mode', { simple: true })).toBe('truncate');
     db.close();
-    stopWriteLease();
   });
 });
 
@@ -138,8 +149,8 @@ describe('integrity checking at open', () => {
 describe('write lease gates writing, not reading', () => {
   it('opens read-write when the lease is held', async () => {
     vi.stubEnv('MAT_DATA_SHARED', '1');
-    const { store, tryAcquireWriteLease, stopWriteLease } = await makeStore();
-    tryAcquireWriteLease();
+    const { store, tryAcquireWriteLease } = await makeStore();
+    expect(tryAcquireWriteLease()).toBe(true);
 
     const db = store.open(store.databasePath());
     expect(() =>
@@ -147,22 +158,27 @@ describe('write lease gates writing, not reading', () => {
     ).not.toThrow();
 
     db.close();
-    stopWriteLease();
   });
 
   it('opens read-only without the lease, so reads keep working', async () => {
-    // Create the file first as the writer would.
-    const {
-      store: writer,
-      tryAcquireWriteLease,
-      stopWriteLease,
-    } = await makeStore();
+    // Seeded in *shared* mode with the lease held, so the file is created with a
+    // rollback journal. Seeding it in local mode would leave a WAL database for
+    // the read-only open below — the exact combination this feature exists to
+    // prevent, and not the path worth asserting on.
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store: writer, tryAcquireWriteLease } = await makeStore();
+    expect(tryAcquireWriteLease()).toBe(true);
     const file = writer.databasePath();
     const seeded = writer.open(file);
     seeded.prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'seeded');
     seeded.close();
+    expect(
+      new (await import('better-sqlite3')).default(file, {
+        readonly: true,
+      }).pragma('journal_mode', { simple: true }),
+    ).not.toBe('wal');
+    mod?.stopWriteLease();
 
-    vi.stubEnv('MAT_DATA_SHARED', '1');
     const { store: reader } = await makeStore();
     const db = reader.open(file);
 
@@ -177,17 +193,19 @@ describe('write lease gates writing, not reading', () => {
     ).toThrow(/readonly/i);
 
     db.close();
-    stopWriteLease();
-    void tryAcquireWriteLease;
   });
 
   it('reopens read-write when the lease is acquired later', async () => {
-    const { store: writer } = await makeStore();
+    // Seeded in shared mode for the same reason as above.
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store: writer, tryAcquireWriteLease: seedLease } =
+      await makeStore();
+    expect(seedLease()).toBe(true);
     const file = writer.databasePath();
     writer.open(file).close();
+    mod?.stopWriteLease();
 
-    vi.stubEnv('MAT_DATA_SHARED', '1');
-    const { store, tryAcquireWriteLease, stopWriteLease } = await makeStore();
+    const { store, tryAcquireWriteLease } = await makeStore();
 
     // Without the lease the singleton is read-only...
     expect(() =>
@@ -196,12 +214,11 @@ describe('write lease gates writing, not reading', () => {
 
     // ...and taking the lease makes the next caller a writer, with no explicit
     // invalidation anywhere: that is what makes the handoff self-healing.
-    tryAcquireWriteLease();
+    expect(tryAcquireWriteLease()).toBe(true);
     expect(() =>
       store.get().prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'b'),
     ).not.toThrow();
 
     store.reset();
-    stopWriteLease();
   });
 });

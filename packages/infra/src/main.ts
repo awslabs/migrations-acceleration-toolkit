@@ -31,6 +31,7 @@ new ApplicationStack(app, 'mat', {
   dataStorage: app?.node.tryGetContext('dataStorage'),
   chatAgent: app?.node.tryGetContext('chatAgent'),
   chatModel: app?.node.tryGetContext('chatModel'),
+  alarmTopicArn: app?.node.tryGetContext('alarmTopicArn'),
 });
 
 cdk.Aspects.of(app).add(new AwsSolutionsChecks({ verbose: true }));
