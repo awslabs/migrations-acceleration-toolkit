@@ -322,10 +322,21 @@ export function createTargetGroups(
     if (dataStorage === 'efs') {
       // A draining instance deregisters itself from these target groups before
       // it stops serving (see mat-drain.sh), scoped to exactly these ARNs.
+      //
+      // Register is granted alongside Deregister because the lease handoff must
+      // be able to *undo* a partial deregistration: if it deregisters from one
+      // group and then fails on another, abandoning the attempt would otherwise
+      // leave the instance out of that first group while still holding the
+      // write lease — the one state the handoff exists to prevent. Describe
+      // lets it confirm the result rather than assume it.
       target.role.addToPrincipalPolicy(
         new iam.PolicyStatement({
           effect: iam.Effect.ALLOW,
-          actions: ['elasticloadbalancing:DeregisterTargets'],
+          actions: [
+            'elasticloadbalancing:DeregisterTargets',
+            'elasticloadbalancing:RegisterTargets',
+            'elasticloadbalancing:DescribeTargetHealth',
+          ],
           resources: [
             backendTargetGroup.targetGroupArn,
             frontendTargetGroup.targetGroupArn,

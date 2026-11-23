@@ -34,6 +34,10 @@ REGION={{REGION}}
 # A request older than this is from a deploy that never arrived. Acting on it
 # would deregister and silence the only writer with nobody waiting to take over.
 REQUEST_TTL_SECONDS={{REQUEST_TTL_SECONDS}}
+# Every AWS call is bounded: a hung CLI invocation would otherwise block the
+# poll loop indefinitely and the handoff would never retry.
+AWS_TIMEOUTS="--cli-connect-timeout 5 --cli-read-timeout 15"
+
 
 # IMDS can be briefly unavailable at boot. `-f` so an error body is never
 # mistaken for a value, a timeout so a hang does not wedge the unit, and a few
@@ -66,7 +70,10 @@ esac
 
 # Reads one string field out of the small JSON files the backend writes.
 json_field() {
-  sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$1" 2>/dev/null | head -1
+  # Anchored to the start of a line (the backend writes one field per line with
+  # JSON.stringify(_, null, 2)). An unanchored `.*"key"` could match a *value*
+  # containing the same text, or a longer key such as `requester_at`.
+  sed -n "s/^[[:space:]]*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" "$1" 2>/dev/null | head -1
 }
 
 # Seconds since an ISO-8601 timestamp, or empty when it cannot be parsed. An
@@ -101,8 +108,12 @@ while true; do
   # A stale request means the requester is long gone. Handing over to nobody
   # would deregister this instance and leave the deployment with no writer.
   REQUEST_AGE=$(age_seconds "$(json_field "$REQUEST" at)" || echo "")
-  if [ -z "$REQUEST_AGE" ] || [ "$REQUEST_AGE" -gt "$REQUEST_TTL_SECONDS" ]; then
-    echo "Lease handoff: ignoring a stale or undated request from $REQUESTER (age='${REQUEST_AGE:-unparseable}'s)"
+  # Bounded on both sides: a future-dated request (a skewed clock, or a bad
+  # file) has a negative age, which a `-gt TTL` test alone would accept as fresh.
+  if [ -z "$REQUEST_AGE" ] ||
+     [ "$REQUEST_AGE" -gt "$REQUEST_TTL_SECONDS" ] ||
+     [ "$REQUEST_AGE" -lt 0 ]; then
+    echo "Lease handoff: ignoring a stale, future-dated or undated request from $REQUESTER (age='${REQUEST_AGE:-unparseable}'s)"
     continue
   fi
 
@@ -114,7 +125,7 @@ while true; do
   #    than handing over late.
   if ! ASG_NAME=$(aws autoscaling describe-auto-scaling-instances \
       --instance-ids "$INSTANCE_ID" --region "$REGION" \
-      --query 'AutoScalingInstances[0].AutoScalingGroupName' --output text); then
+      --query 'AutoScalingInstances[0].AutoScalingGroupName' --output text $AWS_TIMEOUTS); then
     echo "Lease handoff: ASG lookup failed; keeping the lease and retrying" >&2
     continue
   fi
@@ -125,7 +136,7 @@ while true; do
 
   if ! TARGET_GROUPS=$(aws autoscaling describe-load-balancer-target-groups \
       --auto-scaling-group-name "$ASG_NAME" --region "$REGION" \
-      --query 'LoadBalancerTargetGroups[].LoadBalancerTargetGroupARN' --output text); then
+      --query 'LoadBalancerTargetGroups[].LoadBalancerTargetGroupARN' --output text $AWS_TIMEOUTS); then
     echo "Lease handoff: target-group lookup failed; keeping the lease and retrying" >&2
     continue
   fi
@@ -136,17 +147,32 @@ while true; do
     continue
   fi
 
+  # Re-register whatever we already pulled out, so abandoning an attempt never
+  # leaves this instance out of some target groups while still holding the
+  # lease. Deregistration is only half-done for as long as this takes.
+  reregister() {
+    for RG in $1; do
+      echo "Re-registering $INSTANCE_ID into $RG after an abandoned handoff" >&2
+      aws elbv2 register-targets --target-group-arn "$RG" \
+        --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS || \
+        echo "Lease handoff: could not re-register into $RG" >&2
+    done
+  }
+
   DEREGISTERED=1
+  DONE_GROUPS=""
   for TG in $TARGET_GROUPS; do
     echo "Deregistering $INSTANCE_ID from $TG"
     if ! aws elbv2 deregister-targets --target-group-arn "$TG" \
-        --targets "Id=$INSTANCE_ID" --region "$REGION"; then
+        --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
       echo "Lease handoff: deregister-targets failed for $TG" >&2
       DEREGISTERED=0
       break
     fi
+    DONE_GROUPS="$DONE_GROUPS $TG"
   done
   if [ "$DEREGISTERED" -ne 1 ]; then
+    reregister "$DONE_GROUPS"
     echo "Lease handoff: deregistration incomplete; keeping the lease and retrying" >&2
     continue
   fi
@@ -165,7 +191,7 @@ while true; do
       # abandoned if they never resolve.
       STATE=$(aws elbv2 describe-target-health --target-group-arn "$TG" \
         --targets "Id=$INSTANCE_ID" --region "$REGION" \
-        --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text 2>/dev/null || echo unknown)
+        --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text $AWS_TIMEOUTS 2>/dev/null || echo unknown)
       case "$STATE" in
         draining|unused) ;;
         *) PENDING=1 ;;
@@ -175,6 +201,7 @@ while true; do
     sleep 2
   done
   if [ "$CONFIRMED" -ne 1 ]; then
+    reregister "$TARGET_GROUPS"
     echo "Lease handoff: could not confirm deregistration; keeping the lease and retrying" >&2
     continue
   fi
@@ -229,6 +256,9 @@ while true; do
   # this unit cannot replay a handoff — and cannot lose one either.
   rm -f "$REQUEST"
 
-  echo "Handoff complete"
-  exit 0
+  # Keep watching rather than `exit 0`. This instance can become the writer
+  # again — the replacement may fail, or the deploy may roll back — and an
+  # exited unit (clean exit, so Restart=on-failure does not fire) would never
+  # hand over a second time.
+  echo "Handoff complete; still watching"
 done
