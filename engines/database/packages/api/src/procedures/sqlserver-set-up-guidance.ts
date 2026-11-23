@@ -13,7 +13,6 @@ import {
 import {
   buildOtherLogBackupsSql,
   OTHER_LOG_BACKUPS_DAYS,
-  OTHER_LOG_BACKUPS_STEP,
 } from '../execution-runtime/backup-history-tsql-templates.js';
 import { buildSourceChecksSql } from '../execution-runtime/backup-preflight-tsql-templates.js';
 import { logBackupJobName } from '../execution-runtime/log-backup-tsql-templates.js';
@@ -45,6 +44,7 @@ import {
   type ICommandBlock,
 } from './sqlserver-guidance-sections.js';
 import { scheduledUploadStep } from './sqlserver-upload-guidance.js';
+import { OTHER_LOG_BACKUPS_STEP } from './sqlserver-step-titles.js';
 
 const SOURCE_LOGIN_FILE = 'mat-login.json';
 const SOURCE_LOGIN_JSON = JSON.stringify(

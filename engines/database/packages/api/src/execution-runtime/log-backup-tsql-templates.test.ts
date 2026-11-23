@@ -10,6 +10,9 @@ import {
   buildRemoveLogBackupJobSql,
   buildWriteAfterFinalLogSql,
   logBackupJobName,
+  memoryOptimizedFilegroupsSql,
+  openWritersSql,
+  otherSessionsSql,
 } from './log-backup-tsql-templates.js';
 import { FINAL_LOG_BACKUP_SUFFIX } from './native-backup-layout.js';
 import type { IServerBackupPlan } from './native-backup-plan.js';
@@ -89,6 +92,22 @@ describe('log backups', () => {
     );
   });
 
+  // Neither write check sees a write to a memory-optimized table.
+  it("refuses your final log backup of a database with memory-optimized tables while other sessions are connected, as it refuses MAT's", () => {
+    // From the count of other sessions to the refusal it throws, string
+    // literals and all.
+    const connectedRefusal = (sql: string) =>
+      /DECLARE @connected int = (?:[^']|'(?:[^']|'')*')*?THROW 50000, @connectedRefusal, 1; END/.exec(
+        sql,
+      )?.[0];
+    const mats = connectedRefusal(buildFinalLogBackupSql(plan, 'Sales'));
+
+    expect(mats).toMatch(
+      /IF @connected > 0 AND \(SELECT COUNT\(\*\) FROM \[Sales\]\.sys\.filegroups WHERE type = 'FX'\) > 0 BEGIN/,
+    );
+    expect(connectedRefusal(buildManualFinalLogBackupSql(plan))).toBe(mats);
+  });
+
   it('backs the logs up to the logs folder in S3', () => {
     const sql = logBackupStep(s3Plan, 'Sales');
 
@@ -118,6 +137,56 @@ describe('log backups', () => {
 
   it('refuses a job name that would break out of the text or the SQL it goes into', () => {
     expect(() => logBackupJobName("x`'; DROP")).toThrow('"x`\'; DROP"');
+  });
+
+  // Without it, the login sees only its own session, so the checks after it
+  // would find nothing.
+  it("refuses a final log backup, MAT's or yours, by a login that cannot see the other sessions, before it checks for them", () => {
+    for (const sql of [
+      buildFinalLogBackupSql(plan, 'Sales'),
+      buildManualFinalLogBackupSql(plan),
+    ]) {
+      const permission = sql.indexOf(
+        "IF ISNULL(HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE'), 0) = 0",
+      );
+      const firstCheck = sql.indexOf('DECLARE @openWriters');
+
+      expect(permission).toBeGreaterThanOrEqual(0);
+      expect(firstCheck).toBeGreaterThan(permission);
+      expect(sql.slice(permission, firstCheck)).toContain('THROW 50000');
+    }
+  });
+
+  it('refuses a database name that would break out of the SQL it goes into', () => {
+    const builders = {
+      openWritersSql,
+      otherSessionsSql,
+      memoryOptimizedFilegroupsSql,
+    };
+    for (const [builder, build] of Object.entries(builders)) {
+      for (const databaseName of [
+        'x]; DROP DATABASE y; --',
+        "x'; DROP DATABASE y; --",
+      ]) {
+        expect(() => build({ databaseName }), builder).toThrow(
+          `Cannot use database name "${databaseName}"`,
+        );
+      }
+    }
+  });
+
+  it('refuses anything but a database to check', () => {
+    const sql = '1) OR (1 = 1' as never;
+
+    expect(() => openWritersSql(sql)).toThrow(
+      'MAT checks only a database it names',
+    );
+    expect(() => otherSessionsSql(sql)).toThrow(
+      'MAT checks only a database it names',
+    );
+    expect(() => memoryOptimizedFilegroupsSql(sql)).toThrow(
+      'MAT reads the filegroups only of a database it names',
+    );
   });
 
   it('reports a write from the start of the final log backup on, which it may not hold', () => {

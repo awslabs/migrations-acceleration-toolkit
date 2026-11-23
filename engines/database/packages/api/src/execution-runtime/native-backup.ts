@@ -10,9 +10,9 @@ import {
   backedUpBy,
   buildLogBackupsAfterFullSql,
   isOwnLogBackup,
-  OTHER_LOG_BACKUPS_STEP,
   parseLogBackups,
 } from './backup-history-tsql-templates.js';
+import { OTHER_LOG_BACKUPS_STEP } from '../procedures/sqlserver-step-titles.js';
 import type { IBackupPreflight } from './backup-preflight-tsql-templates.js';
 import { buildOtherSessionsSql } from './cutover-tsql-templates.js';
 import { serverFailureMarkdown, withCommands } from './failure-markdown.js';
@@ -290,8 +290,8 @@ async function takeFinalLogBackups(
       ...writableFindings(database),
     ]),
   ]);
-  // Only once nothing is writing: until then the job keeps the logs from
-  // filling their disks.
+  // Only once the final log backups can be taken: until then the job keeps
+  // the logs from filling their disks.
   if (server.failure) return { ...server, databases: [] };
 
   await executeTSql(connection, buildRemoveLogBackupJobSql(plan));

@@ -33,9 +33,8 @@ import {
   otherStrategyToCutoverSection,
 } from './sqlserver-other-strategy-guidance.js';
 import {
-  preDowntimeIntro,
+  prepareRdsSection,
   readyToCutOverLine,
-  readyToCutOverSection,
   rollbackSection,
   STOP_APPLICATIONS_INTRO,
   stopApplicationsSection,
@@ -54,14 +53,15 @@ import {
   MANUAL_FULL_BACKUP_FALLBACK,
   OTHER_FINISH_FALLBACK,
   OTHER_TO_CUTOVER_FALLBACK,
+  PREPARE_RDS_FALLBACK,
   READY_FALLBACK,
-  READY_SERVERS_FALLBACK,
   ROLLBACK_FALLBACK,
   SET_UP_FALLBACK,
   STOP_FALLBACK,
   SWITCH_FALLBACK,
 } from './sqlserver-guidance-fallbacks.js';
 import type { IExecutionUserTaskState } from '../schema/execution-tasks.js';
+import type { IRosterEntity } from '../schema/wave-roster.js';
 import {
   makeExecutionAsyncTask,
   type IExecutionAsyncTaskOptions,
@@ -69,6 +69,7 @@ import {
 import { runServerChecks } from '../execution-runtime/check-servers.js';
 import { runFinishRestore } from '../execution-runtime/finish-restore.js';
 import {
+  onNativePath,
   retryStepFor,
   SQLSERVER_EXECUTION_ROUTE,
 } from '../execution-runtime/sqlserver-execution-route.js';
@@ -93,8 +94,20 @@ import {
   asyncStepFindings,
   logRestoreStatus,
   logRestoresStoppedNote,
+  readRosterOf,
   waveProgressStatus,
 } from './sqlserver-execution-status.js';
+import {
+  FINISH_RESTORE_STEP,
+  MANUAL_FINAL_LOG_BACKUP_STEP,
+  PREPARE_RDS_STEP,
+  READY_STEP,
+  RETRY_FULL_BACKUP_STEP,
+  REVIEW_IAC_STEP,
+  SET_UP_STEP,
+  STOP_STEP,
+  SWITCH_STEP,
+} from './sqlserver-step-titles.js';
 import { END_OF_SECTIONS } from '../utils/markdown.js';
 
 const ON_SQLSERVER_ROUTE = { route: SQLSERVER_EXECUTION_ROUTE };
@@ -142,7 +155,7 @@ export async function sqlServerDeployInfrastructureGuidance(
   state: Pick<IExecutionUserTaskState, 'migrationId' | 'waveId' | 'entityIds'>,
 ): Promise<string> {
   const wave = await loadWave(state);
-  return `**Your step**, for every server in the wave: deploy its infrastructure, before the maintenance window. \`<IaC folder>\` below is the folder you downloaded the IaC to from **Review & refine IaC**.
+  return `**Your step**, for every server in the wave: deploy its infrastructure, before the maintenance window. \`<IaC folder>\` below is the folder you downloaded the IaC to from **${REVIEW_IAC_STEP}**.
 
 ## Before you start
 
@@ -219,7 +232,7 @@ export const sqlServerCheckServers = makeExecutionAsyncTask(
     state,
   ) => `${matStepLead('MAT checks each RDS target, and each source it backs up through its login, before anything is backed up.')}
 
-If a check fails, the workflow returns to **Set up the servers** with what to fix on which server.
+If a check fails, the workflow returns to **${SET_UP_STEP}** with what to fix on which server.
 
 ${await asyncStepFindings(state)}`,
   EVERY_SERVER_STEP,
@@ -232,7 +245,7 @@ export const sqlServerFullBackup = makeExecutionAsyncTask(
     state,
   ) => `${matStepLead('MAT starts its log backup job on each source, then takes a full backup of each migration database while the applications keep running.')}
 
-If it fails, the next step says why, and runs it again once you have fixed it.
+If it fails, **${RETRY_FULL_BACKUP_STEP}** says why, and runs it again once you have fixed it.
 
 ${await asyncStepFindings(state)}`,
   SERVER_STEP,
@@ -257,11 +270,63 @@ export const sqlServerRestoreLogs = makeExecutionAsyncTask(
     state,
   ) => `${matStepLead('MAT restores each new log backup into RDS as it reaches S3, until you cut over.')}
 
+Meanwhile, **${PREPARE_RDS_STEP}** and then **${READY_STEP}** wait for you on the task board, in its **Requires action** column.
+
 MAT has to keep running for this. If it stops, the logs wait in S3 and MAT catches up when it starts again.
 
 ${await logRestoreStatus(state)}
 ${await asyncStepFindings(state)}`,
   { ...EVERY_SERVER_STEP, runsUntilStopped: true },
+);
+
+/** A server still on the wave, this page's or another's, is one `matches` picks out; none is when the roster cannot be read. */
+async function waveHasServer(
+  state: IExecutionUserTaskState | undefined,
+  matches: (entity: IRosterEntity) => boolean,
+): Promise<boolean> {
+  if (!state) return false;
+  const roster = await readRosterOf(state);
+  return Object.values(roster?.entities ?? {}).some(
+    (entity) => entity.state !== 'excluded' && matches(entity),
+  );
+}
+
+/** Migrated another way, and not through Prepare RDS for the applications yet. */
+function migratedAnotherWayAndUnprepared(entity: IRosterEntity): boolean {
+  return (
+    !onNativePath(entity) &&
+    entity.steps[SQLSERVER_STEPS.prepareRds]?.status !== 'succeeded'
+  );
+}
+
+/** The workflow gives each of these pages either the native servers or the others. */
+function whatFollowsPrepareRds(
+  { matBacksUp, youBackUp }: IWavePaths,
+  stopWaitsForCutOver: boolean,
+): string {
+  if (matBacksUp || youBackUp) {
+    return `You then choose when to cut over, on **${READY_STEP}**. MAT keeps restoring each new log backup until you proceed there.`;
+  }
+  const wait = stopWaitsForCutOver
+    ? ` **${STOP_STEP}** waits for the servers migrated by native backup and restore to proceed on **${READY_STEP}**, unless they already have.`
+    : '';
+  return `You then stop the applications, on **${STOP_STEP}**, which starts the maintenance window.${wait}`;
+}
+
+export const sqlServerPrepareRds = makeUserTask(
+  SQLSERVER_STEPS.prepareRds,
+  async (state) => {
+    const wave = await loadWave(state);
+    const paths = wavePaths(wave);
+    const restoringLogs = paths.matBacksUp || paths.youBackUp;
+    return `**Your step**, for each server below, before the maintenance window: get its database in AWS ready for the applications. The applications keep running.${restoringLogs ? ' Meanwhile, MAT keeps restoring each new log backup of the servers it restores into RDS.' : ''}
+
+${renderWaveSections(wave, prepareRdsSection, PREPARE_RDS_FALLBACK)}
+${END_OF_SECTIONS}
+Click **Proceed** once each server's database in AWS has the logins, jobs, linked servers and Database Mail its applications need. ${whatFollowsPrepareRds(paths, await waveHasServer(state, onNativePath))}
+`;
+  },
+  ON_SQLSERVER_ROUTE,
 );
 
 export const sqlServerReadyToCutOver = makeUserTask(
@@ -273,10 +338,8 @@ export const sqlServerReadyToCutOver = makeUserTask(
 ${renderWaveSections(wave, readyToCutOverLine, READY_FALLBACK)}
 
 ${await logRestoresStoppedNote(state)}${await logRestoreStatus(state)}
-${preDowntimeIntro(wave.servers, { whileMatRestores: true })}
-${renderWaveSections(wave, readyToCutOverSection, READY_SERVERS_FALLBACK)}
 ${END_OF_SECTIONS}
-Click **Proceed** right before you stop the applications: MAT stops restoring logs here, and restores every later log backup during the downtime. You then stop the applications.
+Click **Proceed** right before you stop the applications: MAT stops restoring logs here, and restores every later log backup during the downtime. You then stop the applications, on **${STOP_STEP}**.${(await waveHasServer(state, migratedAnotherWayAndUnprepared)) ? ` **${STOP_STEP}** opens only once the servers you migrate another way have proceeded on **${PREPARE_RDS_STEP}**, so wait for them: proceeding here sooner only stops the log restores early, and lengthens the downtime.` : ''}
 `;
   },
   {
@@ -294,8 +357,7 @@ const RERUNS: Partial<Record<SqlServerStepKey, string>> = {
     'MAT takes the full backups again on the servers whose backup failed, of every database on them. The other servers keep the backups they took.',
   restore:
     'MAT restores the databases that are not restoring on RDS yet, and skips those that are.',
-  restoreLogs:
-    'MAT restores the log backups again on every server, carrying on for each database from the last one it restored. If you have already proceeded on **Ready to cut over**, it ends at once instead, and **Finish the restore** restores them.',
+  restoreLogs: `MAT restores the log backups again on every server, carrying on for each database from the last one it restored. If you have already proceeded on **${READY_STEP}**, it ends at once instead, and **${FINISH_RESTORE_STEP}** restores them.`,
   finalLogBackup:
     'MAT takes the final log backups again on the servers where they failed, of every database on them, including those it already took. Each follows on from the one before, and MAT restores up to the last.',
   finishRestore:
@@ -380,12 +442,11 @@ export const sqlServerMigrateToCutover = makeUserTask(
   SQLSERVER_STEPS.migrateToCutover,
   async (state) => {
     const wave = await loadWave(state);
-    return `**Your step**, for the servers you migrate another way: MAT has no commands for their strategies.
+    return `**Your step**, for the servers you migrate another way: MAT has no commands for their strategies. The applications keep running.
 
-${preDowntimeIntro(wave.servers, { whileMatRestores: false })}
 ${renderWaveSections(wave, otherStrategyToCutoverSection, OTHER_TO_CUTOVER_FALLBACK)}
 ${END_OF_SECTIONS}
-Click **Proceed** once they are ready to cut over. You then stop the applications.
+Click **Proceed** once their databases are up to the cutover. You then get their databases in AWS ready for the applications, on **${PREPARE_RDS_STEP}**.
 `;
   },
   ON_SQLSERVER_ROUTE,
@@ -399,11 +460,13 @@ export const sqlServerStopApplications = makeUserTask(
     const next = [
       ...(matBacksUp
         ? [
-            'MAT then takes the final log backups of the servers it backs up, and stops on anything still connected or writing.',
+            'MAT then takes the final log backups of the servers it backs up. It stops on a database while a transaction that wrote to it is open, or if its check, once they are all taken, finds a write since its final log backup started. A write after that check is not caught.',
           ]
         : []),
       ...(youBackUp
-        ? ['You take those of the servers you back up on the next page.']
+        ? [
+            `You take those of the servers you back up, on **${MANUAL_FINAL_LOG_BACKUP_STEP}**.`,
+          ]
         : []),
       ...(youMigrateAnotherWay
         ? [
@@ -511,7 +574,7 @@ export const sqlServerCleanUp = makeUserTask(
   async (state) => {
     const wave = await loadWave(state, { withExcluded: true });
     return pageSections(
-      `**Your step**, once you no longer need to roll back to the source servers, as **Switch the applications to RDS** describes. Until then, leave everything as it is, but agree how long you keep the rollback and clean up as soon as it ends. Until you do:
+      `**Your step**, once you no longer need to roll back to the source servers, as **${SWITCH_STEP}** describes. Until then, leave everything as it is, but agree how long you keep the rollback and clean up as soon as it ends. Until you do:
 
 ${leftUntilCleanUp(wave)}
 `,

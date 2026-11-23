@@ -19,7 +19,7 @@ import {
   cleanUpSection,
 } from './sqlserver-clean-up-guidance.js';
 import {
-  readyToCutOverSection,
+  prepareRdsSection,
   stopApplicationsSection,
   switchApplicationsSection,
 } from './sqlserver-cutover-guidance.js';
@@ -140,7 +140,7 @@ describe("a page's code blocks", () => {
     manualFullBackupSection,
     manualFinalLogBackupSection,
     stopApplicationsSection,
-    readyToCutOverSection,
+    prepareRdsSection,
     switchApplicationsSection,
     otherStrategyToCutoverSection,
     otherStrategyFinishSection,

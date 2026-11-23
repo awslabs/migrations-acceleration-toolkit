@@ -14,6 +14,7 @@ export const SQLSERVER_STEPS = {
   readyToCutOver: 'sql-server-ready-to-cut-over',
   retryStep: 'sql-server-retry-step',
   migrateToCutover: 'sql-server-migrate-to-cutover',
+  prepareRds: 'sql-server-prepare-rds',
   stopApplications: 'sql-server-stop-applications',
   finalLogBackup: 'sql-server-final-log-backup',
   manualFinalLogBackup: 'sql-server-manual-final-log-backup',

@@ -699,6 +699,9 @@
       "sqlServerMigrateToCutover": {
         "header": "Bis zur Umstellung migrieren"
       },
+      "sqlServerPrepareRds": {
+        "header": "RDS für die Anwendungen vorbereiten"
+      },
       "sqlServerStopApplications": {
         "header": "Anwendungen stoppen"
       },

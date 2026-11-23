@@ -21,12 +21,18 @@ import {
   safeSqlString,
 } from './tsql-literals.js';
 import { markerRows, markerRowSql } from './marker-rows.js';
+import {
+  memoryOptimizedFilegroupsSql,
+  openWritersSql,
+  otherSessionsSql,
+} from './log-backup-tsql-templates.js';
 
 const PREFLIGHT_SERVER_MARKER = 'MAT_PREFLIGHT_SERVER:';
 const PREFLIGHT_DATABASE_MARKER = 'MAT_PREFLIGHT_DATABASE:';
 const PREFLIGHT_VOLUME_MARKER = 'MAT_PREFLIGHT_VOLUME:';
 const PREFLIGHT_AGENT_MARKER = 'MAT_PREFLIGHT_AGENT:';
 const PREFLIGHT_LOG_BACKUPS_MARKER = 'MAT_PREFLIGHT_LOG_BACKUPS:';
+const PREFLIGHT_OPEN_WRITERS_MARKER = 'MAT_PREFLIGHT_OPEN_WRITERS:';
 const CAN_READ_BACKUP_HISTORY_SQL = MSDB_HISTORY_TABLES.map(
   (table) =>
     `HAS_PERMS_BY_NAME(N'msdb.dbo.${table}', N'OBJECT', N'SELECT') = 1`,
@@ -37,12 +43,22 @@ const LAST_DAY_LOG_BACKUPS_SQL =
 const LOG_BACKUP_BYTES_SQL =
   'SUM(ISNULL(b.compressed_backup_size, b.backup_size))';
 
+/**
+ * The other sessions with a transaction open that wrote to a database, as
+ * `53, 61`; none; or unknown, where the pre-flight could not look.
+ */
+export type OpenWriters = 'none' | 'unknown' | { readonly sessions: string };
+
+/** Whether a database has a memory-optimized filegroup, or unknown, where its details could not be read. */
+export type MemoryOptimizedData = 'present' | 'absent' | 'unknown';
+
 export interface IDatabasePreflight {
   readonly databaseName: string;
   readonly state: string;
   readonly readOnly: boolean;
   readonly canBackUp: boolean;
   readonly otherSessions: number;
+  readonly openWriters: OpenWriters;
   readonly usedBytes: number;
   readonly recoveryModel: string;
   readonly logChainStarted: boolean;
@@ -50,6 +66,8 @@ export interface IDatabasePreflight {
   readonly hasFileWithoutGuid: boolean;
   readonly tdeEncrypted: boolean;
   readonly filesRead: boolean;
+  /** A memory-optimized filegroup's writes show in neither of MAT's write checks. */
+  readonly memoryOptimizedData: MemoryOptimizedData;
   /** Missing where msdb has no regular log backup of it from the last day that MAT can read. */
   readonly logBackupBytesLastDay?: number;
 }
@@ -100,12 +118,15 @@ export function buildBackupPreflightSql(databaseNames: string[]): string {
     ])};`,
     "IF HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE') = 1",
     `  SELECT ${markerRowSql(PREFLIGHT_AGENT_MARKER, ['status_desc'])} FROM sys.dm_server_services WHERE servicename LIKE N'SQL Server Agent%';`,
+    "IF HAS_PERMS_BY_NAME(NULL, NULL, 'VIEW SERVER STATE') = 1",
+    `  SELECT ${markerRowSql(PREFLIGHT_OPEN_WRITERS_MARKER, ['n.name', `ISNULL(${openWritersSql('d.database_id')}, N'')`])}`,
+    `  FROM ${databaseNamesSql(databaseNames)} JOIN sys.databases d ON d.name COLLATE DATABASE_DEFAULT = n.name;`,
     `SELECT ${markerRowSql(PREFLIGHT_DATABASE_MARKER, [
       'n.name',
       "ISNULL(d.state_desc, 'MISSING')",
       'CONVERT(varchar(1), ISNULL(d.is_read_only, 0))',
       "CONVERT(varchar(1), ISNULL(HAS_PERMS_BY_NAME(n.name, N'DATABASE', N'BACKUP DATABASE'), 0))",
-      'CONVERT(varchar(10), (SELECT COUNT(*) FROM sys.dm_exec_sessions s WHERE s.database_id = d.database_id AND s.is_user_process = 1 AND s.session_id <> @@SPID))',
+      `CONVERT(varchar(10), ${otherSessionsSql('d.database_id')})`,
       'CONVERT(varchar(20), ISNULL(u.used_bytes, 0))',
       "ISNULL(d.recovery_model_desc, '')",
       "CASE WHEN r.last_log_backup_lsn IS NULL THEN '0' ELSE '1' END",
@@ -113,6 +134,7 @@ export function buildBackupPreflightSql(databaseNames: string[]): string {
       "CASE WHEN u.files_without_guid > 0 THEN '1' ELSE '0' END",
       'CONVERT(varchar(1), ISNULL(d.is_encrypted, 0))',
       "CASE WHEN u.name IS NULL THEN '0' ELSE '1' END",
+      "CASE WHEN u.name IS NULL THEN '?' WHEN u.memory_optimized_filegroups > 0 THEN '1' ELSE '0' END",
     ])}`,
     `${databasesWithDetailsSql(databaseNames)};`,
     `SELECT DISTINCT ${markerRowSql(PREFLIGHT_VOLUME_MARKER, [
@@ -136,11 +158,11 @@ export function buildBackupPreflightSql(databaseNames: string[]): string {
  */
 function databaseDetailsSql(databaseNames: string[]): string[] {
   return [
-    'DECLARE @details TABLE (name sysname, used_bytes bigint, filestream_filegroups int, files_without_guid int);',
+    'DECLARE @details TABLE (name sysname, used_bytes bigint, filestream_filegroups int, memory_optimized_filegroups int, files_without_guid int);',
     ...databaseNames.map((databaseName) =>
       catchingSql(
         `INSERT INTO @details EXEC (${safeSqlString(
-          `USE ${databaseIdentifier(databaseName)}; SELECT DB_NAME(), SUM(CASE WHEN type = 0 THEN CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) ELSE 0 END) * 8192, (SELECT COUNT(*) FROM sys.filegroups WHERE type = 'FD'), SUM(CASE WHEN file_guid IS NULL THEN 1 ELSE 0 END) FROM sys.database_files;`,
+          `USE ${databaseIdentifier(databaseName)}; SELECT DB_NAME(), SUM(CASE WHEN type = 0 THEN CAST(FILEPROPERTY(name, 'SpaceUsed') AS bigint) ELSE 0 END) * 8192, (SELECT COUNT(*) FROM sys.filegroups WHERE type = 'FD'), ${memoryOptimizedFilegroupsSql('current database')}, SUM(CASE WHEN file_guid IS NULL THEN 1 ELSE 0 END) FROM sys.database_files;`,
         )});`,
       ),
     ),
@@ -177,6 +199,12 @@ function databasesWithDetailsSql(databaseNames: string[]): string {
   ].join('\n');
 }
 
+/** Anything but a plain yes or no is unknown. */
+function memoryOptimizedDataOf(flag: string): MemoryOptimizedData {
+  if (flag === '1') return 'present';
+  return flag === '0' ? 'absent' : 'unknown';
+}
+
 export function parseBackupPreflight(stdout: string): IBackupPreflight {
   const [server] = markerRows(stdout, PREFLIGHT_SERVER_MARKER, [
     'machineName',
@@ -200,6 +228,18 @@ export function parseBackupPreflight(stdout: string): IBackupPreflight {
       'bytes',
     ]).map((row) => [row.databaseName, Number(row.bytes)]),
   );
+  const openWriteSessions = new Map(
+    markerRows(stdout, PREFLIGHT_OPEN_WRITERS_MARKER, [
+      'databaseName',
+      'sessions',
+    ]).map((row) => [row.databaseName, row.sessions.trim()]),
+  );
+  // No row is unknown: without VIEW SERVER STATE the query does not run.
+  const openWritersOf = (databaseName: string): OpenWriters => {
+    const sessions = openWriteSessions.get(databaseName);
+    if (sessions === undefined) return 'unknown';
+    return sessions === '' ? 'none' : { sessions };
+  };
   return {
     machineName: server.machineName.trim(),
     majorVersion: Number(server.majorVersion),
@@ -220,6 +260,7 @@ export function parseBackupPreflight(stdout: string): IBackupPreflight {
       'hasFileWithoutGuid',
       'tdeEncrypted',
       'filesRead',
+      'memoryOptimizedData',
     ]).map((row) => {
       const logBackupBytesLastDay = logBackupBytes.get(row.databaseName);
       return {
@@ -228,6 +269,7 @@ export function parseBackupPreflight(stdout: string): IBackupPreflight {
         readOnly: row.readOnly === '1',
         canBackUp: row.canBackUp === '1',
         otherSessions: Number(row.otherSessions),
+        openWriters: openWritersOf(row.databaseName),
         usedBytes: Number(row.usedBytes),
         recoveryModel: row.recoveryModel,
         logChainStarted: row.logChainStarted === '1',
@@ -235,6 +277,7 @@ export function parseBackupPreflight(stdout: string): IBackupPreflight {
         hasFileWithoutGuid: row.hasFileWithoutGuid === '1',
         tdeEncrypted: row.tdeEncrypted === '1',
         filesRead: row.filesRead === '1',
+        memoryOptimizedData: memoryOptimizedDataOf(row.memoryOptimizedData),
         ...(logBackupBytesLastDay === undefined
           ? {}
           : { logBackupBytesLastDay }),

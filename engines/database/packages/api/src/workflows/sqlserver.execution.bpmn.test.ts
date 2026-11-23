@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import {
   loadProcess,
+  reachableFrom,
   type IBpmnFlowElement,
   type IBpmnSequenceFlow,
 } from './bpmn.test-support.js';
@@ -16,6 +17,7 @@ const NATIVE_BACKUP_STEPS = [
   'Activity_RetryRestore',
   'Activity_RestoreLogs',
   'Activity_RetryRestoreLogs',
+  'Activity_PrepareRdsNative',
   'Activity_ReadyToCutOver',
   'Activity_FinishRestore',
   'Activity_RetryFinishRestore',
@@ -32,7 +34,12 @@ const YOUR_BACKUP_STEPS = [
 ];
 const OTHER_STRATEGY_STEPS = [
   'Activity_MigrateToCutover',
+  'Activity_PrepareRdsOther',
   'Activity_FinishMigration',
+];
+const PREPARE_RDS_STEPS = [
+  'Activity_PrepareRdsNative',
+  'Activity_PrepareRdsOther',
 ];
 const WAVE_STEPS = [
   'Activity_ConfigureExecution',
@@ -44,11 +51,14 @@ const WAVE_STEPS = [
 ];
 
 let xml: string;
+let flowElements: IBpmnFlowElement[];
 let elements: Map<string, IBpmnFlowElement>;
 let flows: IBpmnSequenceFlow[];
 
 beforeAll(async () => {
-  ({ xml, elements, flows } = await loadProcess('sqlserver.execution.bpmn'));
+  ({ xml, flowElements, elements, flows } = await loadProcess(
+    'sqlserver.execution.bpmn',
+  ));
 });
 
 function targetsOf(id: string): string[] {
@@ -155,6 +165,62 @@ describe('sqlserver.execution.bpmn', () => {
       expect(header, element.id).toBeDefined();
       expect(inputMapping(element.id, 'retriedStep'), element.id).toBe(header);
     }
+  });
+
+  it('prepares RDS on every path before the cutover, and on the native paths while the logs restore', () => {
+    for (const id of [
+      'Activity_FullBackup',
+      'Activity_ManualFullBackup',
+      'Activity_Restore',
+      'Activity_RestoreLogs',
+      'Activity_MigrateToCutover',
+      'Activity_ReadyToCutOver',
+      'Activity_StopApplications',
+      ...PREPARE_RDS_STEPS,
+    ]) {
+      expect(elements.has(id), id).toBe(true);
+    }
+    const withoutPreparing = (start: string) =>
+      reachableFrom(
+        flowElements,
+        start,
+        (flow) => !PREPARE_RDS_STEPS.includes(flow.targetRef.id),
+      );
+    for (const start of ['Activity_FullBackup', 'Activity_ManualFullBackup']) {
+      const reached = withoutPreparing(start);
+      expect(reached.has('Activity_ReadyToCutOver'), start).toBe(false);
+      expect(reached.has('Activity_RestoreLogs'), start).toBe(true);
+    }
+    expect(
+      withoutPreparing('Activity_MigrateToCutover').has(
+        'Activity_StopApplications',
+      ),
+    ).toBe(false);
+    expect(
+      reachableFrom(flowElements, 'Activity_RestoreLogs').has(
+        'Activity_PrepareRdsNative',
+      ),
+    ).toBe(false);
+  });
+
+  it('stops the applications on the native paths only once Ready to cut over and the log restores have both ended', () => {
+    const [join] = targetsOf('Activity_ReadyToCutOver');
+    const joined = elements.get(join);
+
+    expect(joined?.$type).toBe('bpmn:ParallelGateway');
+    expect(
+      (joined?.incoming ?? []).map((flow) => flow.sourceRef.id).sort(),
+    ).toEqual(['Activity_ReadyToCutOver', 'Activity_RestoreLogsDone']);
+    expect(
+      reachableFrom(flowElements, join).has('Activity_StopApplications'),
+    ).toBe(true);
+    expect(
+      reachableFrom(
+        flowElements,
+        'Activity_Restore',
+        (flow) => flow.targetRef.id !== join,
+      ).has('Activity_StopApplications'),
+    ).toBe(false);
   });
 
   it('gives each step the servers it is for, and the wave-wide steps every server', () => {

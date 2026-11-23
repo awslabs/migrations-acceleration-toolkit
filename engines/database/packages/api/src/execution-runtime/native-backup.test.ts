@@ -23,6 +23,11 @@ vi.mock(
 import { loadFinalLogsOfRun } from './restore-finished.js';
 import { loadFullBackupRecords } from './full-backup-store.js';
 import { runFinalLogBackup, runFullBackup } from './native-backup.js';
+import {
+  buildBackupPreflightSql,
+  parseBackupPreflight,
+} from './backup-preflight-tsql-templates.js';
+import { writableFindings } from './source-checks.js';
 
 useFakeSqlServers();
 
@@ -207,15 +212,57 @@ describe('runFullBackup', () => {
   });
 });
 
+describe('writableFindings', () => {
+  const preflightOf = async (
+    options: Parameters<IFakeSqlServer['source']>[0],
+  ) => {
+    const server = await sql1();
+    const { stdout } = server
+      .source(options)
+      .answer(buildBackupPreflightSql(['Sales']), 60_000);
+    return parseBackupPreflight(stdout).databases[0];
+  };
+
+  // Even without the VIEW SERVER STATE finding beside it.
+  it('refuses a database it could not check for a transaction that wrote to it', async () => {
+    const sales = await preflightOf({
+      canViewServerState: false,
+      databases: { Sales: { readOnly: false } },
+    });
+
+    expect(writableFindings(sales)).toEqual([
+      expect.objectContaining({
+        blocks: true,
+        message: expect.stringMatching(/could not see whether a transaction/),
+      }),
+    ]);
+  });
+
+  it('refuses sessions connected to a database whose filegroups it could not read', async () => {
+    const sales = await preflightOf({
+      databases: {
+        Sales: { readOnly: false, sessions: 1, detailsRead: false },
+      },
+    });
+
+    expect(writableFindings(sales)).toEqual([
+      expect.objectContaining({
+        blocks: true,
+        message: expect.stringMatching(/could not read its filegroups/),
+      }),
+    ]);
+  });
+});
+
 describe('runFinalLogBackup', () => {
-  it('waits for the applications to stop, keeping the log backup job until then', async () => {
+  it('keeps the log backup job while it cannot take the final log backups', async () => {
     const server = await sql1();
     const source = server.source({
-      databases: { Sales: { readOnly: false, sessions: 2 } },
+      databases: { Sales: { state: 'OFFLINE' } },
     });
 
     expect(await failureOf(finalLogBackup(server))).toContain(
-      'Sales: It is not read-only, and 2 other session(s)',
+      'Sales: It is OFFLINE',
     );
     expect(source.events).toEqual([]);
   });
@@ -244,18 +291,82 @@ describe('runFinalLogBackup', () => {
   });
 
   // Its commit would come after the final log backup, and the restore would
-  // roll it back.
-  it('takes no final log backup of a database while a transaction that wrote to it is open, naming its sessions', async () => {
+  // roll it back. Without the job, the source would take no log backups
+  // until a retry.
+  it('keeps the log backup job and takes no final log backup while a transaction that wrote to a database is open, naming its sessions', async () => {
     const server = await sql1();
     const source = server.source({
-      databases: { Sales: { readOnly: false, openWriteSessions: [53, 61] } },
+      databases: {
+        Sales: { readOnly: false, openWriteSessions: [53, 61] },
+        Hr: { readOnly: false, sessions: 2 },
+      },
+    });
+
+    expect(await failureOf(finalLogBackup(server))).toMatch(
+      /Sales: .*53, 61.*keeps its log backup job/,
+    );
+    expect(source.events).toEqual([]);
+  });
+
+  // A write to a memory-optimized table is logged only at its commit, and
+  // sys.dm_db_index_usage_stats leaves its indexes out, so neither check
+  // sees it.
+  it('keeps the log backup job and takes no final log backup while anything else is connected to a database with memory-optimized tables', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: {
+        Sales: { readOnly: false, sessions: 1, memoryOptimized: true },
+      },
+    });
+
+    expect(await failureOf(finalLogBackup(server))).toMatch(
+      /Sales: .*memory-optimized/,
+    );
+    expect(source.events).toEqual([]);
+  });
+
+  it('takes no final log backup of a database with memory-optimized tables that a session connects to after the pre-flight', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: {
+        Sales: {
+          readOnly: false,
+          memoryOptimized: true,
+          sessionsAfterPreflight: 1,
+        },
+        Hr: { readOnly: true },
+      },
+    });
+
+    expect(await failureOf(finalLogBackup(server))).toMatch(
+      /Sales: .*memory-optimized.*already removed/,
+    );
+    expect(source.events).toEqual(['remove log backup job', 'final log of Hr']);
+  });
+
+  // A session that is only connected writes nothing.
+  it('takes the final log backups while other sessions are only connected, warning of them, and still refuses one a transaction opened after the pre-flight wrote to', async () => {
+    const server = await sql1();
+    const source = server.source({
+      databases: {
+        Sales: {
+          readOnly: false,
+          openWriteSessions: [],
+          openWriteSessionsAfterPreflight: [53],
+        },
+        Hr: { readOnly: false, sessions: 2 },
+      },
     });
 
     const failure = await failureOf(finalLogBackup(server));
 
-    expect(failure).toMatch(/Sales: .*53, 61/);
-    expect(failure).not.toContain('Hr:');
-    expect(source.events).toEqual(['remove log backup job', 'final log of Hr']);
+    expect(failure).toMatch(/Sales: .*53.*no log backups of it run/);
+    expect(failure).toMatch(/Warning: Hr: .*2 other session/);
+    expect(source.events).toEqual([
+      'remove log backup job',
+      'final log of Hr',
+      'check writes to Hr',
+    ]);
   });
 
   it('records the file of each final log backup it took, which the restore ends at', async () => {
