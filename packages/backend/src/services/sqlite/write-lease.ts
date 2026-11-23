@@ -92,6 +92,8 @@ interface LeaseState {
   lastDetail: string | undefined;
   /** Set when retrying cannot help, so callers stop waiting and report. */
   permanentFailure: string | undefined;
+  /** Whether the last failure was contention — the only case worth a handoff. */
+  contended: boolean;
   watcher: NodeJS.Timeout | null;
   acquiring: boolean;
   stopped: boolean;
@@ -102,6 +104,7 @@ const state: LeaseState = {
   heldSince: null,
   lastDetail: undefined,
   permanentFailure: undefined,
+  contended: false,
   watcher: null,
   acquiring: false,
   stopped: false,
@@ -200,6 +203,12 @@ export function writeLeaseStatus(): WriteLeaseStatus {
 export function tryAcquireWriteLease(): boolean {
   if (state.db) return true;
 
+  // Cleared per attempt: it describes *this* attempt. Left set, a condition the
+  // operator has since fixed would still report permanent, and an ordinary
+  // contention failure afterwards would take the "cannot be acquired" branch
+  // and skip the handoff request and the wait.
+  state.permanentFailure = undefined;
+
   // Stood down by the host: this instance has left the load balancer and is on
   // its way out, so taking the lease back would starve the replacement that is
   // waiting for it.
@@ -250,12 +259,21 @@ export function tryAcquireWriteLease(): boolean {
       // Nothing useful to do; the original error below is what matters.
     }
     state.lastDetail = err instanceof Error ? err.message : String(err);
+    const code = (err as { code?: unknown }).code;
+    // Only contention means "somebody else holds it". Anything else —
+    // SQLITE_CANTOPEN, EACCES, a read-only or full filesystem, an NFS I/O
+    // error — means *we* cannot take the lease, and asking the holder to drain
+    // would stop the only writer for a replacement that could not take over.
+    state.contended =
+      typeof code === 'string' &&
+      (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
     return false;
   }
 
   state.db = db;
   state.heldSince = new Date().toISOString();
   state.lastDetail = undefined;
+  state.contended = false;
 
   const identity = instanceIdentity();
   try {
@@ -297,13 +315,22 @@ export function releaseWriteLease(): void {
   } catch (err) {
     // Reported, not propagated: this runs from the watcher and from the
     // shutdown path, and an exception in either is worse than a stuck handle.
-    // The handle is still dropped below — if the close genuinely failed the
-    // kernel releases the lock when the process exits.
-    console.error('[WriteLease] Error closing the lease handle:', err);
-  } finally {
-    state.db = null;
-    state.heldSince = null;
+    //
+    // The handle is deliberately *kept* when the close fails. It may still hold
+    // the fcntl lock, and clearing it would make `holdsWriteLease()` report
+    // false while the lock is live — so every later acquire would conflict with
+    // our own lock and the host's release logic would be reasoning from a lie.
+    // Still the writer is the truthful answer; the kernel frees the lock when
+    // the process exits.
+    console.error(
+      '[WriteLease] Error closing the lease handle; still treating this ' +
+        'instance as the writer because the lock may be held:',
+      err,
+    );
+    return;
   }
+  state.db = null;
+  state.heldSince = null;
 }
 
 /**
@@ -424,6 +451,14 @@ export async function startWriteLease(
       console.error(
         `[WriteLease] cannot be acquired: ${state.permanentFailure}`,
       );
+    } else if (!state.contended) {
+      // Not contention: this instance cannot take the lease at all, so asking
+      // the holder to drain would cost the deployment its only writer for a
+      // replacement that could not take over.
+      console.error(
+        `[WriteLease] cannot be acquired, and not because another instance ` +
+          `holds it: ${state.lastDetail ?? 'unknown'}. Serving reads only.`,
+      );
     } else {
       // Tell the holder we are here, so it drains promptly instead of holding
       // until the ASG terminates it minutes later.
@@ -527,6 +562,7 @@ export function resetWriteLeaseForTests(): void {
   state.heldSince = null;
   state.lastDetail = undefined;
   state.permanentFailure = undefined;
+  state.contended = false;
   state.watcher = null;
   state.acquiring = false;
   state.stopped = false;

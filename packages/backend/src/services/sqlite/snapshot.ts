@@ -178,6 +178,23 @@ export function pruneSnapshots(
   // — the same outcome. Pruning must never be able to leave zero copies.
   const safeKeep = Number.isFinite(keep) ? Math.max(Math.floor(keep), 1) : 1;
   const doomed = mine.slice(safeKeep).map((f) => f.path);
+
+  // Stale `.partial` files from a killed run are swept too. They do not match
+  // the snapshot filter (deliberately — a partial must never be mistaken for a
+  // snapshot), each carries its own timestamp so a later run's temp name never
+  // collides with it, and each can be as large as the database. Left alone they
+  // simply accumulate on EFS.
+  const partialRe = new RegExp(
+    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-.*\\.db\\.partial$`,
+  );
+  for (const name of names.filter((n) => partialRe.test(n))) {
+    try {
+      rmSync(join(dir, name), { force: true });
+    } catch {
+      // Retried on the next run.
+    }
+  }
+
   for (const path of doomed) {
     try {
       rmSync(path, { force: true });
@@ -276,9 +293,16 @@ export function startSnapshotSchedule(
   // which is the gap this exists to close.
   const firstRunDelay = options.firstRunDelayMs ?? FIRST_RUN_DELAY_MS;
   let primer = setTimeout(function attempt() {
-    if (holdsWriteLease()) {
-      tick();
-      return;
+    // Wrapped like `tick`: this also runs in a timer callback, so a throwing
+    // lease check would be an uncaught exception — and it would stop the retry
+    // chain, so no first snapshot would ever be taken.
+    try {
+      if (holdsWriteLease()) {
+        tick();
+        return;
+      }
+    } catch (err) {
+      console.error('[Snapshot] Lease check failed; will retry:', err);
     }
     primer = setTimeout(attempt, firstRunDelay);
     primer.unref?.();

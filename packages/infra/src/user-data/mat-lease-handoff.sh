@@ -116,8 +116,13 @@ post_release() {
 # disappearing — or naming somebody else — is the acknowledgement.
 released() {
   local current
+  # A missing file is an acknowledgement; an *empty or unreadable* one is not.
+  # The backend could be mid-write, and treating that as released would clear
+  # the request and go back to watching while this instance is still the writer
+  # and already deregistered.
   [ -f "$OWNER" ] || return 0
   current=$(json_field "$OWNER" owner)
+  [ -n "$current" ] || return 1
   [ "$current" = "$INSTANCE_ID" ] && return 1
   return 0
 }
@@ -125,8 +130,20 @@ released() {
 echo "Lease handoff watcher started on $INSTANCE_ID"
 
 # 0 = watching; 1 = deregistered and committed to completing the handoff.
+#
+# Persisted, because the state is about the *load balancer*, not about this
+# process: if the unit restarts after deregistering (crash, OOM, systemd), an
+# in-memory flag would send it back to phase 1, where the now-aged request is
+# ignored as stale — leaving the instance deregistered and still the writer.
+COMMIT_FLAG=/data/mat/lease.handoff-committed
 COMMITTED=0
 REQUESTER=""
+DEREGISTERED_GROUPS=""
+if [ -f "$COMMIT_FLAG" ]; then
+  COMMITTED=1
+  REQUESTER=$(cat "$COMMIT_FLAG" 2>/dev/null || echo "")
+  echo "Lease handoff: resuming a committed handoff for ${REQUESTER:-the replacement}"
+fi
 
 while true; do
   sleep {{POLL_SECONDS}}
@@ -196,6 +213,9 @@ while true; do
       if ! aws elbv2 deregister-targets --target-group-arn "$TG" \
           --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
         echo "Lease handoff: deregister-targets failed for $TG" >&2
+        # Included in the re-register set: the CLI timeout is client-side, so a
+        # call that timed out here may still have taken effect on the server.
+        DONE_GROUPS="$DONE_GROUPS $TG"
         DEREGISTERED=0
         break
       fi
@@ -241,6 +261,8 @@ while true; do
     # Point of no return: from here the only acceptable outcome is that the
     # backend stops being the writer.
     COMMITTED=1
+    printf '%s' "$REQUESTER" > "$COMMIT_FLAG"
+    DEREGISTERED_GROUPS="$TARGET_GROUPS"
   fi
 
   # ---- Phase 2: committed. Keep asking until the backend actually releases. --
@@ -261,17 +283,33 @@ while true; do
     sleep 2
   done
   if [ "$RELEASED" -ne 1 ]; then
-    # Deliberately no TTL check and no second drain here: this instance is
-    # already deregistered, so giving up would strand it as a writer with no
-    # traffic. Only the instruction is re-posted, on the next poll.
-    echo "Lease handoff: the backend has not released yet; will re-post the instruction" >&2
+    # No TTL check and no second drain here: this instance is already
+    # deregistered, so abandoning would strand it as a writer with no traffic.
+    #
+    # It is also put *back* into its target groups. Being registered and the
+    # writer is a consistent state that serves users; being deregistered and the
+    # writer serves nobody. The instruction keeps being re-posted, and the
+    # deregistration is redone if the backend ever does release.
+    echo "Lease handoff: the backend has not released yet; re-registering to keep serving, and will re-post the instruction" >&2
+    reregister "$DEREGISTERED_GROUPS"
     continue
   fi
 
   # Acknowledged only now that the release actually happened, so a restart of
-  # this unit cannot replay a handoff — and cannot lose one either.
-  rm -f "$REQUEST"
-  echo "Handoff complete; still watching"
+  # this unit cannot replay a handoff — and cannot lose one either. Compared
+  # first: a *different* requester may have written a new request during the
+  # drain and release wait, and deleting that would lose their bid.
+  if [ "$(json_field "$REQUEST" requester)" = "$REQUESTER" ]; then
+    rm -f "$REQUEST"
+  fi
+  rm -f "$COMMIT_FLAG"
+
+  # Re-registered before going back to watching. This instance can become the
+  # writer again — the replacement may fail, or the deploy may roll back — and
+  # it would otherwise hold the lease while deregistered, serving nobody, with
+  # no handoff designed to run in that direction.
+  reregister "$DEREGISTERED_GROUPS"
+  echo "Handoff complete; re-registered and still watching"
 
   # Back to watching rather than exiting: this instance can become the writer
   # again — the replacement may fail, or the deploy may roll back — and an
@@ -279,4 +317,5 @@ while true; do
   # hand over a second time.
   COMMITTED=0
   REQUESTER=""
+  DEREGISTERED_GROUPS=""
 done

@@ -335,7 +335,6 @@ export function createTargetGroups(
           actions: [
             'elasticloadbalancing:DeregisterTargets',
             'elasticloadbalancing:RegisterTargets',
-            'elasticloadbalancing:DescribeTargetHealth',
           ],
           resources: [
             backendTargetGroup.targetGroupArn,
@@ -343,6 +342,19 @@ export function createTargetGroups(
             agentTargetGroup.targetGroupArn,
             engineApisTargetGroup.targetGroupArn,
           ],
+        }),
+      );
+
+      // Separate, and unscoped, because DescribeTargetHealth does not support
+      // resource-level permissions: scoping it to the target-group ARNs means
+      // IAM never matches it and the call fails with AccessDenied — which would
+      // silently defeat the handoff's confirmation step, the one thing standing
+      // between a failed deregistration and releasing the lease anyway.
+      target.role.addToPrincipalPolicy(
+        new iam.PolicyStatement({
+          effect: iam.Effect.ALLOW,
+          actions: ['elasticloadbalancing:DescribeTargetHealth'],
+          resources: ['*'],
         }),
       );
     } else {

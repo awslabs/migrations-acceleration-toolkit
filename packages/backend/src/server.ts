@@ -325,7 +325,13 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 // replacement can take the lease immediately instead of waiting out the
 // deregistration delay. Reads continue; the stores notice the lease is gone and
 // reopen read-only by themselves.
+let sighupPending = false;
 process.on('SIGHUP', () => {
+  // Guarded: each signal used to schedule another release timer, so a second
+  // SIGHUP — or one arriving after the lease was legitimately reacquired —
+  // could release a lease somebody else now depends on.
+  if (sighupPending || shuttingDown) return;
+  sighupPending = true;
   console.log(
     '[WriteLease] SIGHUP: draining in-flight work, then releasing the write ' +
       'lease and continuing to serve reads',
@@ -337,6 +343,8 @@ process.on('SIGHUP', () => {
   // the database we are about to stop owning.
   snapshotSchedule?.stop();
   setTimeout(() => {
+    sighupPending = false;
+    if (shuttingDown) return;
     releaseWriteLease();
     console.log('[WriteLease] released after drain');
   }, SIGHUP_DRAIN_MS).unref?.();

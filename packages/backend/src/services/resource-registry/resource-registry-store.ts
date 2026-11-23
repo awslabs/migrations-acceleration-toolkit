@@ -62,6 +62,8 @@ export class ResourceRegistryStore {
   /** Only set when a caller injects one (tests). Production resolves per access. */
   private readonly injectedDb: Database.Database | undefined;
   private readonly dimensionsByEngine = new Map<string, Dimension[]>();
+  /** Engines with an index-creation retry already queued for the next lease. */
+  private readonly pendingIndexRetries = new Set<string>();
 
   constructor(db?: Database.Database) {
     this.injectedDb = db;
@@ -88,11 +90,14 @@ export class ResourceRegistryStore {
     // The declaration itself is in-memory and always recorded. The expression
     // indexes are only a query optimisation, so an unavailable registry must not
     // fail engine discovery or the startup rehydrate. Anything else is a real bug.
-    // Read once per operation, not per statement: the accessor can hand back a
-    // different connection after a lease change, and an operation that read it
-    // twice could straddle a closed handle.
-    const db = this.db;
     try {
+      // Read once per operation, not per statement: the accessor can hand back
+      // a different connection after a lease change, and an operation that read
+      // it twice could straddle a closed handle. *Inside* the try, because the
+      // accessor itself is what throws RegistryUnavailableError — reading it
+      // outside put that throw beyond the handler that exists to tolerate it,
+      // which would have failed engine discovery and the startup rehydrate.
+      const db = this.db;
       ingestEngineDimensions(db, dimensions);
     } catch (err) {
       // Read-only counts the same as unavailable here: on shared storage an
@@ -114,19 +119,29 @@ export class ResourceRegistryStore {
       // Retried when this instance becomes the writer. Without this the
       // indexes stayed missing until the next restart — nothing else creates
       // them — and a partial set from a mid-way failure stayed partial.
-      whenWriteLeaseAcquired(() => {
-        try {
-          ingestEngineDimensions(this.db, dimensions);
-          console.log(
-            `[Registry] Created deferred dimension indexes for ${engineName}`,
-          );
-        } catch (retryErr) {
-          console.error(
-            `[Registry] Could not create dimension indexes for ${engineName}:`,
-            retryErr,
-          );
-        }
-      });
+      // One pending retry per engine, and it reads the *current* declaration
+      // when it fires: re-registering an engine (rehydrate, re-discovery) used
+      // to queue another callback holding its own captured array, so stale ones
+      // would run too and build indexes for dimensions since replaced.
+      if (!this.pendingIndexRetries.has(engineName)) {
+        this.pendingIndexRetries.add(engineName);
+        whenWriteLeaseAcquired(() => {
+          this.pendingIndexRetries.delete(engineName);
+          const current = this.dimensionsByEngine.get(engineName);
+          if (!current) return;
+          try {
+            ingestEngineDimensions(this.db, current);
+            console.log(
+              `[Registry] Created deferred dimension indexes for ${engineName}`,
+            );
+          } catch (retryErr) {
+            console.error(
+              `[Registry] Could not create dimension indexes for ${engineName}:`,
+              retryErr,
+            );
+          }
+        });
+      }
     }
   }
 

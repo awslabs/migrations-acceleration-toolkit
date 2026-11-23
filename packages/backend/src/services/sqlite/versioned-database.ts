@@ -266,11 +266,17 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     const writable = writableOverride ?? openWritable(dbPath);
     const mode = dataDirMode();
     let db: Database.Database;
+    // Tracked separately from `db` so the catch can tell "never opened" from
+    // "opened, then a pragma threw" — the second case must close the handle,
+    // which would otherwise keep its file locks and block the very journal-mode
+    // switch a later reopen performs.
+    let opened: Database.Database | undefined;
     try {
       if (dbPath !== ':memory:' && writable) {
         mkdirSync(dirname(dbPath), { recursive: true });
       }
       db = new Database(dbPath, writable ? {} : { readonly: true });
+      opened = db;
 
       // The journal mode follows the storage, because WAL cannot be used on a
       // shared file system: its `-shm` index needs a coherent mmap that NFS does
@@ -291,6 +297,13 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       db.pragma('synchronous = NORMAL');
       db.pragma('foreign_keys = ON');
     } catch (err) {
+      // Closed before throwing: a leaked handle holds file locks, and with
+      // read-only opens now retrying there would be one leak per retry.
+      try {
+        opened?.close();
+      } catch {
+        // Nothing useful to do; the original error is what matters.
+      }
       throw new StoreError(
         'open_failed',
         `Could not open ${dbPath}${writable ? '' : ' (read-only)'}: ${errorMessage(err)}`,
@@ -319,10 +332,11 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
   let transientFailure: E | undefined;
   let openedWritable: boolean | undefined;
   /**
-   * When a read-only open last failed. Those failures are not cached — the
-   * writer may still be preparing the file — but retrying on *every* request
-   * would re-run `quick_check` over every page and log a line each time, so
-   * attempts are spaced out.
+   * When an open last failed *transiently* — a read-only replica whose writer
+   * has not finished preparing the file, or a contended open on shared storage.
+   * Those are not cached as permanent, but retrying on every request would
+   * re-run `quick_check` over every page and log a line each time, so attempts
+   * are spaced out.
    */
   let lastReadOnlyFailureAt = 0;
   const READ_ONLY_RETRY_MS = 5_000;
@@ -365,7 +379,6 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     if (singleton) return singleton;
     if (failure) throw failure;
     if (
-      !writable &&
       transientFailure &&
       Date.now() - lastReadOnlyFailureAt < READ_ONLY_RETRY_MS
     ) {
@@ -397,7 +410,16 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // which case the schema legitimately does not match yet. Caching any of
       // those would leave the replica permanently unavailable even after the
       // writer finishes, because the cache is only cleared by a lease change.
-      const transient = !writable;
+      // Contention is transient whichever way the file was opened: the previous
+      // holder may still have it open, so `busy_timeout`, the journal-mode
+      // switch or `quick_check` can fail with BUSY/LOCKED on a *writable* open
+      // too. Caching that would leave the new writer unavailable until the
+      // lease moved again — one contended boot, permanent outage.
+      const code = (err as { code?: unknown }).code;
+      const contended =
+        typeof code === 'string' &&
+        (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
+      const transient = !writable || contended;
       if (transient) {
         transientFailure = storeError;
         lastReadOnlyFailureAt = Date.now();
