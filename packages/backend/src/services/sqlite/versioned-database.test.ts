@@ -188,11 +188,16 @@ describe('write lease gates writing, not reading', () => {
     const seeded = writer.open(file);
     seeded.prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'seeded');
     seeded.close();
-    expect(
-      new (await import('better-sqlite3')).default(file, {
-        readonly: true,
-      }).pragma('journal_mode', { simple: true }),
-    ).not.toBe('wal');
+    // Held in a variable and closed in a finally: an open handle on the seeded
+    // file can make afterEach's rmSync fail and leaks into later tests.
+    const probe = new (await import('better-sqlite3')).default(file, {
+      readonly: true,
+    });
+    try {
+      expect(probe.pragma('journal_mode', { simple: true })).not.toBe('wal');
+    } finally {
+      probe.close();
+    }
     mod?.stopWriteLease();
 
     const { store: reader } = await makeStore();

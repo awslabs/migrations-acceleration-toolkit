@@ -122,10 +122,12 @@ export function pruneSnapshots(
     })
     .sort((a, b) => b.at - a.at);
 
-  // Clamped to at least one: `keep: 0` would select every snapshot for
-  // deletion, including the one just written, so the backup would be taken and
-  // then removed. Pruning must never be able to leave zero copies.
-  const doomed = mine.slice(Math.max(keep, 1)).map((f) => f.path);
+  // Clamped to at least one, and validated: `keep: 0` would select every
+  // snapshot for deletion including the one just written, and a NaN from a
+  // config or env parse makes `Math.max` return NaN, which `slice` treats as 0
+  // — the same outcome. Pruning must never be able to leave zero copies.
+  const safeKeep = Number.isFinite(keep) ? Math.max(Math.floor(keep), 1) : 1;
+  const doomed = mine.slice(safeKeep).map((f) => f.path);
   for (const path of doomed) {
     try {
       rmSync(path, { force: true });
@@ -217,10 +219,20 @@ export function startSnapshotSchedule(
   // redeployed far more often than every six hours, so waiting for the first
   // interval meant many instances never took a snapshot at all. Delayed rather
   // than immediate so it lands after boot has settled.
-  const primer = setTimeout(
-    tick,
-    options.firstRunDelayMs ?? FIRST_RUN_DELAY_MS,
-  );
+  //
+  // Retried rather than fired once, because during a deploy the replacement
+  // often does not hold the lease yet at the two-minute mark — and a single
+  // skipped primer would put the first snapshot a full interval away again,
+  // which is the gap this exists to close.
+  const firstRunDelay = options.firstRunDelayMs ?? FIRST_RUN_DELAY_MS;
+  let primer = setTimeout(function attempt() {
+    if (holdsWriteLease()) {
+      tick();
+      return;
+    }
+    primer = setTimeout(attempt, firstRunDelay);
+    primer.unref?.();
+  }, firstRunDelay);
   primer.unref?.();
 
   const timer = setInterval(tick, intervalMs);

@@ -31,11 +31,19 @@ async function loadModule(): Promise<LeaseModule> {
  * the real second instance takes; verified across two EC2 instances on EFS in
  * `.claude/tasks/fix-permissions-db-corruption/lock-verification.md`.
  */
+const rivals: Database.Database[] = [];
+/** Timers a test created, cleared in `afterEach`. */
+const timers: NodeJS.Timeout[] = [];
+
 function rivalHolder(): Database.Database {
   const db = new Database(path.join(tmpDir, 'lease.db'), { timeout: 0 });
   db.pragma('journal_mode = TRUNCATE');
   db.pragma('busy_timeout = 0');
   db.exec('BEGIN EXCLUSIVE');
+  // Tracked as well as closed inline, so a failing assertion cannot leave an
+  // EXCLUSIVE lock on lease.db held for the rest of the worker's life and
+  // break every later test in the file.
+  rivals.push(db);
   return db;
 }
 
@@ -47,8 +55,17 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const t of timers.splice(0, timers.length)) clearTimeout(t);
+  for (const db of rivals.splice(0, rivals.length)) {
+    try {
+      db.close();
+    } catch {
+      // Already closed inline by the test.
+    }
+  }
   mod?.stopWriteLease();
   mod = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -386,7 +403,9 @@ describe('startWriteLease', () => {
     const { startWriteLease, holdsWriteLease, stopWriteLease } =
       await loadModule();
     const rival = rivalHolder();
-    setTimeout(() => rival.close(), 30);
+    // Handle kept so afterEach clears it: an uncleared timer fires after the
+    // temp dir has been removed when the assertions below throw first.
+    timers.push(setTimeout(() => rival.close(), 30));
 
     try {
       await expect(

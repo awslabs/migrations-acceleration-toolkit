@@ -315,7 +315,17 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
 
   let singleton: Database.Database | undefined;
   let failure: E | undefined;
+  /** Last read-only failure, replayed during the backoff window below. */
+  let transientFailure: E | undefined;
   let openedWritable: boolean | undefined;
+  /**
+   * When a read-only open last failed. Those failures are not cached — the
+   * writer may still be preparing the file — but retrying on *every* request
+   * would re-run `quick_check` over every page and log a line each time, so
+   * attempts are spaced out.
+   */
+  let lastReadOnlyFailureAt = 0;
+  const READ_ONLY_RETRY_MS = 5_000;
 
   // A single connection serialises writes. The failure is cached because every
   // reason it can fail is deterministic *for a given writability* — so taking or
@@ -354,6 +364,15 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
 
     if (singleton) return singleton;
     if (failure) throw failure;
+    if (
+      !writable &&
+      transientFailure &&
+      Date.now() - lastReadOnlyFailureAt < READ_ONLY_RETRY_MS
+    ) {
+      // Inside the backoff window: report the last failure rather than paying
+      // for another full open and integrity check on this request.
+      throw transientFailure;
+    }
 
     try {
       // Passed through so the connection and `openedWritable` cannot disagree:
@@ -361,6 +380,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // the two reads.
       const opened = open(databasePath(), writable);
       openedWritable = writable;
+      transientFailure = undefined;
       singleton = opened;
       return singleton;
     } catch (err) {
@@ -378,7 +398,12 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // those would leave the replica permanently unavailable even after the
       // writer finishes, because the cache is only cleared by a lease change.
       const transient = !writable;
-      if (!transient) failure = storeError;
+      if (transient) {
+        transientFailure = storeError;
+        lastReadOnlyFailureAt = Date.now();
+      } else {
+        failure = storeError;
+      }
       console.error(
         `${logPrefix} Unavailable (${storeError.reason}): ${storeError.message}` +
           (transient
@@ -424,6 +449,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     }
     singleton = undefined;
     failure = undefined;
+    transientFailure = undefined;
     openedWritable = undefined;
   }
 

@@ -14,12 +14,17 @@
 # write refused. Deregistering needs the AWS CLI and the instance role, which
 # live out here — and mat-drain.sh already proves the pattern.
 #
-# Because that ordering is the whole point, every step before the release is
-# *confirmed* rather than attempted: if the ASG lookup, the target-group lookup
-# or the deregistration fails — throttling, missing IAM, a transient error — the
-# handoff is abandoned and retried on the next poll. Releasing the lease after a
-# silently-skipped deregistration would produce exactly the state this script
-# exists to prevent.
+# The loop has two phases, because the two halves fail differently:
+#
+#   * Before deregistering, nothing has changed, so *any* problem — a failed
+#     lookup, a stale request, a partial deregistration — abandons the attempt
+#     and keeps the lease. A deregistration that got part-way is undone.
+#   * After deregistration is confirmed, this instance is already out of the
+#     load balancer. Abandoning now would leave it deregistered *and* still the
+#     writer, the worst outcome available. So the script is committed: it
+#     re-posts the release instruction and keeps waiting for the backend, and it
+#     stops re-checking the preconditions — notably the request's age — that
+#     only make sense before the point of no return.
 #
 # Deliberately does NOT stop the backend. It stays up serving reads until the
 # ASG terminates it, so a deploy that rolls back leaves a working, if
@@ -33,11 +38,11 @@ RELEASE=/data/mat/lease.release
 REGION={{REGION}}
 # A request older than this is from a deploy that never arrived. Acting on it
 # would deregister and silence the only writer with nobody waiting to take over.
+# Checked only before the first deregistration — see the phase note above.
 REQUEST_TTL_SECONDS={{REQUEST_TTL_SECONDS}}
 # Every AWS call is bounded: a hung CLI invocation would otherwise block the
 # poll loop indefinitely and the handoff would never retry.
 AWS_TIMEOUTS="--cli-connect-timeout 5 --cli-read-timeout 15"
-
 
 # IMDS can be briefly unavailable at boot. `-f` so an error body is never
 # mistaken for a value, a timeout so a hang does not wedge the unit, and a few
@@ -87,178 +92,191 @@ age_seconds() {
   echo $((now - epoch))
 }
 
+# Re-register whatever we already pulled out, so abandoning an attempt never
+# leaves this instance out of some target groups while still holding the lease.
+reregister() {
+  for RG in $1; do
+    echo "Re-registering $INSTANCE_ID into $RG after an abandoned handoff" >&2
+    aws elbv2 register-targets --target-group-arn "$RG" \
+      --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS || \
+      echo "Lease handoff: could not re-register into $RG" >&2
+  done
+}
+
+# Atomic, because the backend polls this directory: a plain redirect lets it
+# read a partially written (or momentarily empty) file. rename(2) within one
+# directory is all-or-nothing.
+post_release() {
+  printf '{\n  "instance": "%s",\n  "at": "%s"\n}\n' \
+    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE.tmp"
+  mv -f "$RELEASE.tmp" "$RELEASE"
+}
+
+# The backend drops its owner sentinel when it releases, so the sentinel
+# disappearing — or naming somebody else — is the acknowledgement.
+released() {
+  local current
+  [ -f "$OWNER" ] || return 0
+  current=$(json_field "$OWNER" owner)
+  [ "$current" = "$INSTANCE_ID" ] && return 1
+  return 0
+}
+
 echo "Lease handoff watcher started on $INSTANCE_ID"
+
+# 0 = watching; 1 = deregistered and committed to completing the handoff.
+COMMITTED=0
+REQUESTER=""
 
 while true; do
   sleep {{POLL_SECONDS}}
 
-  # Only the holder has anything to hand over. The owner file is advisory, but
-  # it is exactly the right guard here: without it a non-holding instance would
-  # pull itself out of the load balancer for no reason.
-  [ -f "$OWNER" ] || continue
-  OWNER_ID=$(json_field "$OWNER" owner)
-  [ -n "$OWNER_ID" ] || continue
-  [ "$OWNER_ID" = "$INSTANCE_ID" ] || continue
+  if [ "$COMMITTED" -eq 0 ]; then
+    # ---- Phase 1: nothing has changed yet, so any problem just aborts. ----
 
-  [ -f "$REQUEST" ] || continue
-  REQUESTER=$(json_field "$REQUEST" requester)
-  [ -n "$REQUESTER" ] || continue
-  [ "$REQUESTER" != "$INSTANCE_ID" ] || continue
+    # Only the holder has anything to hand over. The owner file is advisory, but
+    # it is exactly the right guard here: without it a non-holding instance
+    # would pull itself out of the load balancer for no reason.
+    [ -f "$OWNER" ] || continue
+    OWNER_ID=$(json_field "$OWNER" owner)
+    [ -n "$OWNER_ID" ] || continue
+    [ "$OWNER_ID" = "$INSTANCE_ID" ] || continue
 
-  # A stale request means the requester is long gone. Handing over to nobody
-  # would deregister this instance and leave the deployment with no writer.
-  REQUEST_AGE=$(age_seconds "$(json_field "$REQUEST" at)" || echo "")
-  # Bounded on both sides: a future-dated request (a skewed clock, or a bad
-  # file) has a negative age, which a `-gt TTL` test alone would accept as fresh.
-  if [ -z "$REQUEST_AGE" ] ||
-     [ "$REQUEST_AGE" -gt "$REQUEST_TTL_SECONDS" ] ||
-     [ "$REQUEST_AGE" -lt 0 ]; then
-    echo "Lease handoff: ignoring a stale, future-dated or undated request from $REQUESTER (age='${REQUEST_AGE:-unparseable}'s)"
-    continue
-  fi
+    [ -f "$REQUEST" ] || continue
+    REQUESTER=$(json_field "$REQUEST" requester)
+    [ -n "$REQUESTER" ] || continue
+    [ "$REQUESTER" != "$INSTANCE_ID" ] || continue
 
-  echo "Instance $REQUESTER is waiting for the write lease; handing over"
-
-  # 1. Leave the load balancer, so no further traffic arrives here. Every call
-  #    is checked: on any failure we abandon this attempt and keep the lease,
-  #    because releasing it while still registered is the one outcome worse
-  #    than handing over late.
-  if ! ASG_NAME=$(aws autoscaling describe-auto-scaling-instances \
-      --instance-ids "$INSTANCE_ID" --region "$REGION" \
-      --query 'AutoScalingInstances[0].AutoScalingGroupName' --output text $AWS_TIMEOUTS); then
-    echo "Lease handoff: ASG lookup failed; keeping the lease and retrying" >&2
-    continue
-  fi
-  if [ -z "$ASG_NAME" ] || [ "$ASG_NAME" = "None" ]; then
-    echo "Lease handoff: this instance is not in an ASG; keeping the lease" >&2
-    continue
-  fi
-
-  if ! TARGET_GROUPS=$(aws autoscaling describe-load-balancer-target-groups \
-      --auto-scaling-group-name "$ASG_NAME" --region "$REGION" \
-      --query 'LoadBalancerTargetGroups[].LoadBalancerTargetGroupARN' --output text $AWS_TIMEOUTS); then
-    echo "Lease handoff: target-group lookup failed; keeping the lease and retrying" >&2
-    continue
-  fi
-  if [ -z "$TARGET_GROUPS" ]; then
-    # No target groups means traffic may still reach this instance by a path we
-    # cannot drain, so we must not stop being the writer.
-    echo "Lease handoff: the ASG reports no target groups; keeping the lease" >&2
-    continue
-  fi
-
-  # Re-register whatever we already pulled out, so abandoning an attempt never
-  # leaves this instance out of some target groups while still holding the
-  # lease. Deregistration is only half-done for as long as this takes.
-  reregister() {
-    for RG in $1; do
-      echo "Re-registering $INSTANCE_ID into $RG after an abandoned handoff" >&2
-      aws elbv2 register-targets --target-group-arn "$RG" \
-        --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS || \
-        echo "Lease handoff: could not re-register into $RG" >&2
-    done
-  }
-
-  DEREGISTERED=1
-  DONE_GROUPS=""
-  for TG in $TARGET_GROUPS; do
-    echo "Deregistering $INSTANCE_ID from $TG"
-    if ! aws elbv2 deregister-targets --target-group-arn "$TG" \
-        --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
-      echo "Lease handoff: deregister-targets failed for $TG" >&2
-      DEREGISTERED=0
-      break
+    # A stale request means the requester is long gone. Handing over to nobody
+    # would deregister this instance and leave the deployment with no writer.
+    # Bounded on both sides: a future-dated request (a skewed clock, or a bad
+    # file) has a negative age, which a `-gt TTL` test alone would accept.
+    REQUEST_AGE=$(age_seconds "$(json_field "$REQUEST" at)" || echo "")
+    if [ -z "$REQUEST_AGE" ] ||
+       [ "$REQUEST_AGE" -gt "$REQUEST_TTL_SECONDS" ] ||
+       [ "$REQUEST_AGE" -lt 0 ]; then
+      echo "Lease handoff: ignoring a stale, future-dated or undated request from $REQUESTER (age='${REQUEST_AGE:-unparseable}'s)"
+      continue
     fi
-    DONE_GROUPS="$DONE_GROUPS $TG"
-  done
-  if [ "$DEREGISTERED" -ne 1 ]; then
-    reregister "$DONE_GROUPS"
-    echo "Lease handoff: deregistration incomplete; keeping the lease and retrying" >&2
-    continue
-  fi
 
-  # Confirm it actually took effect rather than trusting the API call: the
-  # target must be draining or gone from every group before we give up writing.
-  CONFIRMED=0
-  for _ in $(seq 1 30); do
-    PENDING=0
+    echo "Instance $REQUESTER is waiting for the write lease; handing over"
+
+    # Leave the load balancer, so no further traffic arrives here. Every call is
+    # checked: on any failure we abandon this attempt and keep the lease,
+    # because releasing it while still registered is the one outcome worse than
+    # handing over late.
+    if ! ASG_NAME=$(aws autoscaling describe-auto-scaling-instances \
+        --instance-ids "$INSTANCE_ID" --region "$REGION" \
+        --query 'AutoScalingInstances[0].AutoScalingGroupName' --output text $AWS_TIMEOUTS); then
+      echo "Lease handoff: ASG lookup failed; keeping the lease and retrying" >&2
+      continue
+    fi
+    if [ -z "$ASG_NAME" ] || [ "$ASG_NAME" = "None" ]; then
+      echo "Lease handoff: this instance is not in an ASG; keeping the lease" >&2
+      continue
+    fi
+
+    if ! TARGET_GROUPS=$(aws autoscaling describe-load-balancer-target-groups \
+        --auto-scaling-group-name "$ASG_NAME" --region "$REGION" \
+        --query 'LoadBalancerTargetGroups[].LoadBalancerTargetGroupARN' --output text $AWS_TIMEOUTS); then
+      echo "Lease handoff: target-group lookup failed; keeping the lease and retrying" >&2
+      continue
+    fi
+    if [ -z "$TARGET_GROUPS" ]; then
+      # No target groups means traffic may still reach this instance by a path
+      # we cannot drain, so we must not stop being the writer.
+      echo "Lease handoff: the ASG reports no target groups; keeping the lease" >&2
+      continue
+    fi
+
+    DEREGISTERED=1
+    DONE_GROUPS=""
     for TG in $TARGET_GROUPS; do
-      # Only an explicit draining/unused counts as deregistered. `--output text`
-      # prints "None" whenever the description is absent, which also happens for
-      # a wrong target-group arn or an empty result — so treating None (or an
-      # empty string, or a failed call) as "gone" would skip the very check this
-      # loop exists to perform. Those all count as pending, and the attempt is
-      # abandoned if they never resolve.
-      STATE=$(aws elbv2 describe-target-health --target-group-arn "$TG" \
-        --targets "Id=$INSTANCE_ID" --region "$REGION" \
-        --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text $AWS_TIMEOUTS 2>/dev/null || echo unknown)
-      case "$STATE" in
-        draining|unused) ;;
-        *) PENDING=1 ;;
-      esac
+      echo "Deregistering $INSTANCE_ID from $TG"
+      if ! aws elbv2 deregister-targets --target-group-arn "$TG" \
+          --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
+        echo "Lease handoff: deregister-targets failed for $TG" >&2
+        DEREGISTERED=0
+        break
+      fi
+      DONE_GROUPS="$DONE_GROUPS $TG"
     done
-    if [ "$PENDING" -eq 0 ]; then CONFIRMED=1; break; fi
-    sleep 2
-  done
-  if [ "$CONFIRMED" -ne 1 ]; then
-    reregister "$TARGET_GROUPS"
-    echo "Lease handoff: could not confirm deregistration; keeping the lease and retrying" >&2
-    continue
+    if [ "$DEREGISTERED" -ne 1 ]; then
+      reregister "$DONE_GROUPS"
+      echo "Lease handoff: deregistration incomplete; keeping the lease and retrying" >&2
+      continue
+    fi
+
+    # Confirm it took effect rather than trusting the API call. Only an explicit
+    # draining/unused counts: `--output text` prints "None" whenever the
+    # description is absent, which also happens for a wrong arn or an empty
+    # result, so treating that as "gone" would skip this check entirely.
+    CONFIRMED=0
+    for _ in $(seq 1 30); do
+      PENDING=0
+      for TG in $TARGET_GROUPS; do
+        STATE=$(aws elbv2 describe-target-health --target-group-arn "$TG" \
+          --targets "Id=$INSTANCE_ID" --region "$REGION" \
+          --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text $AWS_TIMEOUTS 2>/dev/null || echo unknown)
+        case "$STATE" in
+          draining|unused) ;;
+          *) PENDING=1 ;;
+        esac
+      done
+      if [ "$PENDING" -eq 0 ]; then CONFIRMED=1; break; fi
+      sleep 2
+    done
+    if [ "$CONFIRMED" -ne 1 ]; then
+      reregister "$TARGET_GROUPS"
+      echo "Lease handoff: could not confirm deregistration; keeping the lease and retrying" >&2
+      continue
+    fi
+    echo "Deregistration confirmed on all target groups"
+
+    # Let in-flight requests finish before we stop being able to write. Done
+    # once, here, rather than repeated on every retry below.
+    echo "Waiting {{DRAIN_SECONDS}}s for in-flight requests"
+    sleep {{DRAIN_SECONDS}}
+
+    # Point of no return: from here the only acceptable outcome is that the
+    # backend stops being the writer.
+    COMMITTED=1
   fi
-  echo "Deregistration confirmed on all target groups"
 
-  # 2. Let in-flight requests finish before we stop being able to write.
-  echo "Waiting {{DRAIN_SECONDS}}s for in-flight requests"
-  sleep {{DRAIN_SECONDS}}
-
-  # 3. Stop being the writer, now that nothing is routed here any more.
+  # ---- Phase 2: committed. Keep asking until the backend actually releases. --
   #
-  #    Written as a file rather than sent as a signal: the container's PID 1 is
-  #    `/bin/sh -c "... & node backend/index.js & ... & wait -n"`, so
-  #    `docker kill -s HUP` goes to the shell and node never receives it. That
-  #    was verified on a deployed instance -- the lease stayed held and the
-  #    handler never ran, which left this instance out of the load balancer but
-  #    still the writer: the one ordering worse than not handing over at all.
-  #    The backend already polls this directory, so it picks the file up within
-  #    one poll interval.
-  echo "Instructing the backend to release the write lease for $REQUESTER"
-  # Written to a temp file and renamed: the backend polls this directory, and a
-  # plain redirect lets it read a partially written (or momentarily empty) file.
-  # rename(2) within one directory is atomic, so it sees all or nothing.
-  printf '{\n  "instance": "%s",\n  "at": "%s"\n}\n' \
-    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE.tmp"
-  mv -f "$RELEASE.tmp" "$RELEASE"
+  # Written as a file rather than sent as a signal: the container's PID 1 is
+  # `/bin/sh -c "... & node backend/index.js & ... & wait -n"`, so
+  # `docker kill -s HUP` goes to the shell and node never receives it. That was
+  # verified on a deployed instance — the lease stayed held and the handler
+  # never ran, which left the instance out of the load balancer but still the
+  # writer: the one ordering worse than not handing over at all. The backend
+  # already polls this directory, so it picks the file up within one poll.
+  echo "Instructing the backend to release the write lease for ${REQUESTER:-the replacement}"
+  post_release
 
-  # Wait for the backend to actually stop being the writer before declaring the
-  # handoff done. It drops its owner sentinel on release, so that disappearing
-  # (or naming someone else) is the acknowledgement. Removing the request before
-  # this — as an earlier version did — meant that if the backend never released,
-  # the instance was left deregistered, still the writer, with nothing retrying
-  # and no request left to retry from.
   RELEASED=0
   for _ in $(seq 1 30); do
-    CURRENT=$(json_field "$OWNER" owner 2>/dev/null || echo "")
-    if [ ! -f "$OWNER" ] || [ "$CURRENT" != "$INSTANCE_ID" ]; then
-      RELEASED=1
-      break
-    fi
+    if released; then RELEASED=1; break; fi
     sleep 2
   done
   if [ "$RELEASED" -ne 1 ]; then
-    # Leave the request in place and keep looping: the backend may be slow, and
-    # the next pass re-posts the instruction. Nothing here can un-deregister
-    # this instance, so retrying is the only way forward.
-    echo "Lease handoff: the backend has not released the lease yet; will retry" >&2
+    # Deliberately no TTL check and no second drain here: this instance is
+    # already deregistered, so giving up would strand it as a writer with no
+    # traffic. Only the instruction is re-posted, on the next poll.
+    echo "Lease handoff: the backend has not released yet; will re-post the instruction" >&2
     continue
   fi
 
   # Acknowledged only now that the release actually happened, so a restart of
   # this unit cannot replay a handoff — and cannot lose one either.
   rm -f "$REQUEST"
-
-  # Keep watching rather than `exit 0`. This instance can become the writer
-  # again — the replacement may fail, or the deploy may roll back — and an
-  # exited unit (clean exit, so Restart=on-failure does not fire) would never
-  # hand over a second time.
   echo "Handoff complete; still watching"
+
+  # Back to watching rather than exiting: this instance can become the writer
+  # again — the replacement may fail, or the deploy may roll back — and an
+  # exited unit (a clean exit, so Restart=on-failure never fires) would never
+  # hand over a second time.
+  COMMITTED=0
+  REQUESTER=""
 done

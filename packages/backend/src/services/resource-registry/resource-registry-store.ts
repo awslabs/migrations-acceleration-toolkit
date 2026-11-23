@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type Database from 'better-sqlite3';
+import { whenWriteLeaseAcquired } from '../sqlite/write-lease.js';
 import type {
   Dimension,
   EventContext,
@@ -87,21 +88,45 @@ export class ResourceRegistryStore {
     // The declaration itself is in-memory and always recorded. The expression
     // indexes are only a query optimisation, so an unavailable registry must not
     // fail engine discovery or the startup rehydrate. Anything else is a real bug.
+    // Read once per operation, not per statement: the accessor can hand back a
+    // different connection after a lease change, and an operation that read it
+    // twice could straddle a closed handle.
+    const db = this.db;
     try {
-      ingestEngineDimensions(this.db, dimensions);
+      ingestEngineDimensions(db, dimensions);
     } catch (err) {
       // Read-only counts the same as unavailable here: on shared storage an
       // instance without the write lease cannot create indexes, and the
       // declaration above — the part that matters for serving reads — is
-      // already recorded. Failing here would take the startup rehydrate with
-      // it.
-      const readOnly = err instanceof Error && /readonly/i.test(err.message);
+      // already recorded. Failing would take the startup rehydrate with it.
+      //
+      // Matched on the SQLite error *code*, not the message text, so an
+      // unrelated error that happens to mention "readonly" is still a failure.
+      const code = (err as { code?: unknown }).code;
+      const readOnly =
+        typeof code === 'string' && code.startsWith('SQLITE_READONLY');
       if (!(err instanceof RegistryUnavailableError) && !readOnly) throw err;
       console.warn(
-        `[Registry] Skipped dimension indexes for ${engineName}: ${
+        `[Registry] Deferred dimension indexes for ${engineName}: ${
           err instanceof Error ? err.message : String(err)
         }`,
       );
+      // Retried when this instance becomes the writer. Without this the
+      // indexes stayed missing until the next restart — nothing else creates
+      // them — and a partial set from a mid-way failure stayed partial.
+      whenWriteLeaseAcquired(() => {
+        try {
+          ingestEngineDimensions(this.db, dimensions);
+          console.log(
+            `[Registry] Created deferred dimension indexes for ${engineName}`,
+          );
+        } catch (retryErr) {
+          console.error(
+            `[Registry] Could not create dimension indexes for ${engineName}:`,
+            retryErr,
+          );
+        }
+      });
     }
   }
 

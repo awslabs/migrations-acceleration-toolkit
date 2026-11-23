@@ -21,6 +21,18 @@ import { writeLeaseStatus } from '../services/sqlite/write-lease.js';
  * to read instance logs.
  */
 export const healthcheck = publicProcedure.query(() => {
-  const lease = writeLeaseStatus();
-  return { status: 'ok', writer: lease.held, lease };
+  // Wrapped, and never allowed to change the status: this is a public,
+  // unauthenticated endpoint whose only job is to say the instance is serving.
+  // Letting a lease-state read fail it would hand the load balancer the very
+  // deadlock the comment above describes.
+  let writer: boolean | null = null;
+  try {
+    writer = writeLeaseStatus().held;
+  } catch {
+    // Unknown is reported as unknown; it is not an unhealthy instance.
+  }
+  // Only the boolean. The full status carries instance identifiers and
+  // timestamps, which an unauthenticated caller has no business seeing — the
+  // detail is available to operators through the backend logs.
+  return { status: 'ok', writer };
 });

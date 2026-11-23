@@ -51,12 +51,38 @@ export function createThrottledLogger(
   /** Last time a key was *seen*, emitted or suppressed — drives eviction. */
   const lastSeen = new Map<string, number>();
 
+  /**
+   * Drop the stalest keys once over the cap, never the one being handled.
+   *
+   * `current` is excluded because an injected or coarse clock can tie
+   * timestamps, and a stable sort would then be free to pick the key we are
+   * about to emit or count — discarding its throttle state and letting the next
+   * occurrence log in full.
+   */
+  const evict = (current: string): void => {
+    if (lastSeen.size <= MAX_KEYS) return;
+    const stalest = [...lastSeen.entries()]
+      .filter(([k]) => k !== current)
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, lastSeen.size - MAX_KEYS);
+    for (const [k] of stalest) {
+      lastEmitted.delete(k);
+      skipped.delete(k);
+      lastSeen.delete(k);
+    }
+  };
+
   const log = ((key: string, message: string) => {
     const at = now();
     const last = lastEmitted.get(key);
     // A negative delta means the clock moved backwards; treat it as a full
     // interval rather than suppressing until it catches up.
     lastSeen.set(key, at);
+    // Evicted here rather than only after a successful emit: a sink that throws
+    // on every call would otherwise keep adding keys with nothing ever pruning
+    // them, and the MAX_KEYS bound would not hold.
+    evict(key);
+
     const elapsed = last === undefined ? Infinity : at - last;
     if (elapsed >= 0 && elapsed < intervalMs) {
       skipped.set(key, (skipped.get(key) ?? 0) + 1);
@@ -75,18 +101,6 @@ export function createThrottledLogger(
     emit(line);
     lastEmitted.set(key, at);
     skipped.delete(key);
-
-    // Evict the oldest keys rather than growing without bound.
-    if (lastSeen.size > MAX_KEYS) {
-      const stalest = [...lastSeen.entries()]
-        .sort((a, b) => a[1] - b[1])
-        .slice(0, lastSeen.size - MAX_KEYS);
-      for (const [k] of stalest) {
-        lastEmitted.delete(k);
-        skipped.delete(k);
-        lastSeen.delete(k);
-      }
-    }
   }) as ThrottledLogger;
 
   log.suppressed = (key: string) => skipped.get(key) ?? 0;

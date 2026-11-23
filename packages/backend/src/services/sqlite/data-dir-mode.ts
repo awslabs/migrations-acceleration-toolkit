@@ -216,7 +216,9 @@ export function checkMountLocking(
 export class UnsafeSharedStorageError extends Error {
   constructor(detail: string) {
     super(
-      `Refusing to start: ${MAT_DATA_DIR} is shared storage, but its mount ` +
+      // The inspected path comes from `detail`; naming the global here could
+      // point at a directory the check never looked at.
+      `Refusing to start: this instance's shared data directory's mount ` +
         `handles file locks on the client rather than the NFS server, so the ` +
         `cross-instance write lease cannot work and two instances would write ` +
         `concurrently. Remount with local_lock=none. (${detail})`,

@@ -171,9 +171,21 @@ console.log(`TRPC server listening on port ${BACKEND_PORT}`);
 let snapshotSchedule: SnapshotSchedule | undefined;
 
 function seedAndSchedule(): void {
-  // Reconcile the code-owned predefined system roles into the permission database,
-  // so a release that adds a role or a permission upgrades in place (R8).
-  ensureSystemRoles();
+  // Idempotent: the lease can be lost (SIGHUP) and reacquired, which fires this
+  // callback again. Without stopping the previous schedule first, the handle
+  // would be overwritten, its timers leaked, and snapshots taken twice.
+  snapshotSchedule?.stop();
+
+  // Each step is isolated, so a transient SQLite failure in one does not stop
+  // the others — in particular it must not stop snapshots from starting, since
+  // this callback does not run again unless the lease moves.
+  try {
+    // Reconcile the code-owned predefined system roles into the permission database,
+    // so a release that adds a role or a permission upgrades in place (R8).
+    ensureSystemRoles();
+  } catch (error) {
+    console.error('[Boot] Could not reconcile system roles:', error);
+  }
 
   // Give an installation with no migration role templates the starter ones, so the
   // create-migration form has something to offer and a new migration gets more than
@@ -252,6 +264,12 @@ void startWriteLease()
 // drops it when the instance does.
 // How long to wait for in-flight work before exiting regardless.
 const SHUTDOWN_GRACE_MS = 15_000;
+/**
+ * How long SIGHUP lets in-flight writes finish before the lease is released.
+ * Short, because the host has already deregistered this instance by the time it
+ * signals, so only requests already running can still be writing.
+ */
+const SIGHUP_DRAIN_MS = 5_000;
 let shuttingDown = false;
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
@@ -298,9 +316,19 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
 // reopen read-only by themselves.
 process.on('SIGHUP', () => {
   console.log(
-    '[WriteLease] SIGHUP: releasing the write lease, continuing to serve reads',
+    '[WriteLease] SIGHUP: draining in-flight work, then releasing the write ' +
+      'lease and continuing to serve reads',
   );
-  releaseWriteLease();
+  // Drained first, for the same reason the shutdown path drains: releasing
+  // while a write is still running lets the replacement write alongside it,
+  // which is the concurrency this change exists to remove. The snapshot
+  // schedule is stopped because a snapshot in progress is itself a reader of
+  // the database we are about to stop owning.
+  snapshotSchedule?.stop();
+  setTimeout(() => {
+    releaseWriteLease();
+    console.log('[WriteLease] released after drain');
+  }, SIGHUP_DRAIN_MS).unref?.();
 });
 
 // Repoint deploy-managed engines at the images this deployment ships before

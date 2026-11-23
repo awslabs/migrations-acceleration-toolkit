@@ -435,6 +435,11 @@ export async function startWriteLease(
       const deadline = Date.now() + waitMs;
       while (Date.now() < deadline && !state.stopped) {
         await new Promise((r) => setTimeout(r, pollMs));
+        // Re-checked after the sleep: `stopWriteLease()` may have run during
+        // it, and acquiring then would take a lease nobody wants — held past
+        // the start of shutdown, running the post-acquire callbacks, and
+        // blocking the replacement until this process exits.
+        if (state.stopped) break;
         if (tryAcquireWriteLease()) {
           console.log('[WriteLease] acquired after handoff');
           break;
