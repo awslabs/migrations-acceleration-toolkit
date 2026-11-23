@@ -171,15 +171,45 @@ describe('assessOracleRecord — source RAC usage vs the target RAC requirement'
     );
   });
 
-  it('defaults a record with no answer to not needing RAC on the target', async () => {
-    // Belt and braces for the `?? false` in the questionnaire mapping: upload
-    // fills the answer in, so a record reaching here without one is a hand-made
-    // or legacy one, and it must not blow up or silently assume Yes.
-    const result = await assessOracleRecord(
-      record({ featureUsage: ['Oracle Multitenant', RAC], nodeCount: 2 }),
-    );
+  describe('a record with no answer at all', () => {
+    // Upload fills the answer in, so a record arriving here without one was
+    // stored before the question existed — an inventory mid-migration when the
+    // engine was upgraded. "Unanswered" there means "nobody was asked", not
+    // "No", so it must inherit the source's RAC usage: a flat `false` would
+    // silently turn a stored RAC database's specialist referral into an RDS
+    // recommendation on its first re-assessment. This mirrors the upload-time
+    // default in ORACLE_QUESTIONNAIRE_DEFAULTS, which the schema documents the
+    // two paths must agree on.
+    it('still refers a RAC source to a specialist', async () => {
+      const result = await assessOracleRecord(
+        record({ featureUsage: ['Oracle Multitenant', RAC], nodeCount: 2 }),
+      );
 
-    expect(result.assessmentStatus).toBe('success');
-    expect(result.recTargetPlatform).toBe('rds-byol');
+      expect(result.assessmentStatus).toBe('failure');
+      expect(result.assessmentErrorCode).toBe(
+        'TARGET_SELECTION_CONTACT_SPECIALIST_RAC_EXADATA',
+      );
+    });
+
+    it('sizes a single-instance source for RDS', async () => {
+      const result = await assessOracleRecord(
+        record({ featureUsage: ['Oracle Multitenant'] }),
+      );
+
+      expect(result.assessmentStatus).toBe('success');
+      expect(result.recTargetPlatform).toBe('rds-byol');
+    });
+
+    it("does not throw when a stored record's featureUsage is not an array", async () => {
+      // The record schema passes unknown keys through and revisions are read
+      // back off disk, so featureUsage is not guaranteed to be the array its
+      // type claims. A malformed one must answer "no RAC", not crash.
+      const result = await assessOracleRecord(
+        record({ featureUsage: 'Oracle Multitenant' as unknown as string[] }),
+      );
+
+      expect(result.assessmentStatus).toBe('success');
+      expect(result.recTargetPlatform).toBe('rds-byol');
+    });
   });
 });

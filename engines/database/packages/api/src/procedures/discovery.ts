@@ -218,7 +218,7 @@ function applyOracleQuestionnaireDefaults(
   // that IS present and blank is a deliberate "No", like every other
   // questionnaire boolean.
   if (filled.racRequired === undefined) {
-    filled.racRequired = usesRacFeature(record.featureUsage ?? []);
+    filled.racRequired = usesRacFeature(record.featureUsage);
   }
 
   for (const [key, value] of Object.entries(ORACLE_QUESTIONNAIRE_DEFAULTS)) {

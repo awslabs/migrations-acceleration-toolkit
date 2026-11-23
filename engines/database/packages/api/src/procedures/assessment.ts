@@ -597,7 +597,7 @@ function buildUtilisationMetrics(
       },
       // Whether the SOURCE runs RAC, read from its collected feature usage —
       // it decides how the source's SGA+PGA figure is spread over its nodes.
-      racCluster: usesRacFeature(record.featureUsage ?? []),
+      racCluster: usesRacFeature(record.featureUsage),
     },
   };
 }
@@ -642,7 +642,12 @@ export async function assessOracleRecord(
     minimalCutoverDowntimeRequired:
       record.minimalCutoverDowntimeRequired ?? false,
     preferGoldenGate: record.preferGoldenGate ?? false,
-    racRequired: record.racRequired ?? false,
+    // Unanswered means "this inventory predates the question", not "No" — so
+    // assume the target keeps what the source runs, exactly as upload does
+    // (ORACLE_QUESTIONNAIRE_DEFAULTS). Falling back to a flat `false` here
+    // would quietly turn a stored RAC database's specialist referral into an
+    // RDS recommendation the first time it was re-assessed after an upgrade.
+    racRequired: record.racRequired ?? usesRacFeature(record.featureUsage),
     requireMultiAZ: record.requireMultiAZ ?? false,
     targetAWSRegion: record.targetAWSRegion,
     environment: record.environment,

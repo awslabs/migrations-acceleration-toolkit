@@ -10,9 +10,20 @@
  */
 const RAC_FEATURE_USAGE = 'Real Application Clusters (RAC)';
 
-/** Whether the source database runs RAC, per its collected feature usage. */
-function usesRacFeature(featureUsage: readonly string[]): boolean {
-  return featureUsage.includes(RAC_FEATURE_USAGE);
+/**
+ * Whether the source database runs RAC, per its collected feature usage.
+ *
+ * Takes `unknown` on purpose: the inventory record schema passes unknown keys
+ * through, and a record can reach here straight from a stored revision, so
+ * `featureUsage` is not guaranteed to be the array its type claims. Anything
+ * that is not an array answers "no" rather than throwing — this question is
+ * asked while building a report over a whole portfolio, where one malformed
+ * record must not take the report with it.
+ */
+function usesRacFeature(featureUsage: unknown): boolean {
+  return (
+    Array.isArray(featureUsage) && featureUsage.includes(RAC_FEATURE_USAGE)
+  );
 }
 
 const rdsOracleConfig = {

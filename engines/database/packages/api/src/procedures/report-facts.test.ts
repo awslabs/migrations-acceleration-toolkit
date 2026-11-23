@@ -504,6 +504,26 @@ describe('buildReportFacts labor cost (DBC calculator)', () => {
       expect(f.discovery.infrastructure.singleInstance).toBe(1);
     });
 
+    it('survives a record whose featureUsage is not an array', () => {
+      // `Rec` is `Record<string, unknown>` and revisions are read back off
+      // disk, so featureUsage can be a non-array however its type reads. One
+      // malformed record must not take the whole report build down with it.
+      const f = buildReportFacts(
+        data([
+          assessedRec({
+            dbIdentifier: 'BAD',
+            featureUsage:
+              'Real Application Clusters (RAC)' as unknown as string[],
+          }),
+          assessedRec({ dbIdentifier: 'OK', featureUsage: [] }),
+        ]),
+      );
+
+      expect(f.discovery.infrastructure.sourceClusters).toBe(2);
+      expect(f.discovery.infrastructure.racClusters).toBe(0);
+      expect(f.discovery.infrastructure.singleInstance).toBe(2);
+    });
+
     it('drops an excluded specialist database from the specialist table', () => {
       const f = buildReportFacts(
         data([
