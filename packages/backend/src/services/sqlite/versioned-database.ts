@@ -459,9 +459,14 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       }
       console.error(
         `${logPrefix} Unavailable (${storeError.reason}): ${storeError.message}` +
-          (transient
+          // Keyed off `!writable`, not `transient`: a contended *writable*
+          // open is transient too, and calling that "read-only" misleads an
+          // operator diagnosing a contended boot on the lease holder.
+          (!writable
             ? ' — read-only; will retry in case the writer is still preparing it'
-            : ''),
+            : transient
+              ? ' — contended; will retry shortly'
+              : ''),
       );
       throw storeError;
     }
