@@ -107,7 +107,12 @@ export class ResourceRegistryStore {
       //
       // Matched on the SQLite error *code*, not the message text, so an
       // unrelated error that happens to mention "readonly" is still a failure.
-      const code = (err as { code?: unknown }).code;
+      // Guarded: a thrown `null` or `undefined` would make the property read
+      // itself throw, replacing the original error and escaping this handler.
+      const code =
+        err !== null && typeof err === 'object'
+          ? (err as { code?: unknown }).code
+          : undefined;
       const readOnly =
         typeof code === 'string' && code.startsWith('SQLITE_READONLY');
       if (!(err instanceof RegistryUnavailableError) && !readOnly) throw err;
@@ -126,17 +131,25 @@ export class ResourceRegistryStore {
       if (!this.pendingIndexRetries.has(engineName)) {
         this.pendingIndexRetries.add(engineName);
         whenWriteLeaseAcquired(() => {
-          this.pendingIndexRetries.delete(engineName);
           const current = this.dimensionsByEngine.get(engineName);
-          if (!current) return;
+          if (!current) {
+            this.pendingIndexRetries.delete(engineName);
+            return;
+          }
           try {
             ingestEngineDimensions(this.db, current);
+            // Cleared only on success. Clearing it first meant a retry that
+            // failed — a lease lost again, a transient error — queued nothing,
+            // and the indexes stayed missing until a restart: the very failure
+            // this retry exists to fix.
+            this.pendingIndexRetries.delete(engineName);
             console.log(
               `[Registry] Created deferred dimension indexes for ${engineName}`,
             );
           } catch (retryErr) {
             console.error(
-              `[Registry] Could not create dimension indexes for ${engineName}:`,
+              `[Registry] Could not create dimension indexes for ${engineName}; ` +
+                `will retry when the write lease is next acquired:`,
               retryErr,
             );
           }

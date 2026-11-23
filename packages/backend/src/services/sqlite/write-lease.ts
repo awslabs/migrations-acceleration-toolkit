@@ -293,9 +293,41 @@ export function tryAcquireWriteLease(): boolean {
 /** Release the lease, closing the databases' one writer. Idempotent. */
 export function releaseWriteLease(): void {
   if (!state.db) return;
-  // Before closing, not after: closing frees the lock, so a waiting instance can
-  // acquire it and write its own sentinel in the gap — which this would then
-  // delete, leaving `heldBy` reporting nobody holds a lease that is held.
+
+  // ROLLBACK first, because ending the EXCLUSIVE transaction is what frees the
+  // `fcntl` lock — not `close()`. That ordering decides everything below:
+  //
+  //   * ROLLBACK succeeded -> the lock is gone, so this instance is no longer
+  //     the writer whatever happens next. Reporting otherwise would let a
+  //     replacement take the lock while we still believed we held it, which is
+  //     two writers on shared storage: the exact corruption this module exists
+  //     to prevent.
+  //   * ROLLBACK failed -> the transaction may still be open and the lock may
+  //     still be held, so the handle is kept and we keep reporting as the
+  //     writer. That is the honest answer, and the kernel frees the lock when
+  //     the process exits.
+  let rolledBack = true;
+  try {
+    state.db.exec('ROLLBACK');
+  } catch (err) {
+    // `cannot rollback - no transaction is active` means there is no
+    // transaction to hold the lock either, so that counts as released.
+    const message = err instanceof Error ? err.message : String(err);
+    rolledBack = /no transaction is active/i.test(message);
+    if (!rolledBack) {
+      console.error(
+        '[WriteLease] ROLLBACK failed, so the lock may still be held; ' +
+          'continuing to report this instance as the writer:',
+        err,
+      );
+      return;
+    }
+  }
+
+  // Only now that the lock is actually released. Removing the sentinel earlier
+  // meant that in the keep-the-handle case above, this instance was still the
+  // holder while every other instance's `heldBy` reported nobody — misleading
+  // in precisely the failure it exists to describe.
   if (
     readJsonFile<{ owner?: string }>(ownerPath())?.owner === instanceIdentity()
   ) {
@@ -305,29 +337,17 @@ export function releaseWriteLease(): void {
       // Diagnostics only.
     }
   }
-  try {
-    state.db.exec('ROLLBACK');
-  } catch {
-    // An unwritten transaction may already be gone; closing releases the lock.
-  }
+
   try {
     state.db.close();
   } catch (err) {
-    // Reported, not propagated: this runs from the watcher and from the
-    // shutdown path, and an exception in either is worse than a stuck handle.
-    //
-    // The handle is deliberately *kept* when the close fails. It may still hold
-    // the fcntl lock, and clearing it would make `holdsWriteLease()` report
-    // false while the lock is live — so every later acquire would conflict with
-    // our own lock and the host's release logic would be reasoning from a lie.
-    // Still the writer is the truthful answer; the kernel frees the lock when
-    // the process exits.
+    // Logged, not acted on: the lock went with the ROLLBACK, so the lease is
+    // released either way. A descriptor that outlives this is reclaimed at
+    // process exit.
     console.error(
-      '[WriteLease] Error closing the lease handle; still treating this ' +
-        'instance as the writer because the lock may be held:',
+      '[WriteLease] Error closing the lease handle after releasing the lock:',
       err,
     );
-    return;
   }
   state.db = null;
   state.heldSince = null;

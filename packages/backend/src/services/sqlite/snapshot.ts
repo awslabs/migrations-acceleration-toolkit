@@ -49,6 +49,12 @@ const FIRST_RUN_DELAY_MS = 2 * 60_000;
  * copy takes. The platform databases are a few MB; this is generous headroom.
  */
 const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
+/**
+ * How long a `.partial` must be untouched before it counts as abandoned. Longer
+ * than any plausible VACUUM, so a run in progress on another instance is never
+ * swept out from under itself.
+ */
+const PARTIAL_ABANDONED_AFTER_MS = 60 * 60_000;
 
 export function snapshotDir(): string {
   return matDataPath(SNAPSHOT_DIR);
@@ -184,14 +190,22 @@ export function pruneSnapshots(
   // snapshot), each carries its own timestamp so a later run's temp name never
   // collides with it, and each can be as large as the database. Left alone they
   // simply accumulate on EFS.
+  // Anchored on the timestamp like the snapshot filter, so `permissions` cannot
+  // sweep `permissions-audit`'s temp files — and only swept once old enough to
+  // be abandoned. During the deploy overlap another instance may be mid-VACUUM,
+  // and deleting its temp file would fail its integrity check or rename and
+  // waste the run.
   const partialRe = new RegExp(
-    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-.*\\.db\\.partial$`,
+    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db\\.partial$`,
   );
+  const abandonedBefore = Date.now() - PARTIAL_ABANDONED_AFTER_MS;
   for (const name of names.filter((n) => partialRe.test(n))) {
+    const partial = join(dir, name);
     try {
-      rmSync(join(dir, name), { force: true });
+      if (statSync(partial).mtimeMs > abandonedBefore) continue;
+      rmSync(partial, { force: true });
     } catch {
-      // Retried on the next run.
+      // Vanished, or retried on the next run.
     }
   }
 
@@ -324,6 +338,7 @@ export function startSnapshotSchedule(
 
 export const SNAPSHOT_TUNING = {
   MAX_SNAPSHOT_BYTES,
+  PARTIAL_ABANDONED_AFTER_MS,
   DEFAULT_KEEP,
   DEFAULT_INTERVAL_MS,
   FIRST_RUN_DELAY_MS,

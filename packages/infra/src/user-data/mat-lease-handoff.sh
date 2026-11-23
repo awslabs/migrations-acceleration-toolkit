@@ -136,12 +136,17 @@ echo "Lease handoff watcher started on $INSTANCE_ID"
 # in-memory flag would send it back to phase 1, where the now-aged request is
 # ignored as stale — leaving the instance deregistered and still the writer.
 COMMIT_FLAG=/data/mat/lease.handoff-committed
+# The groups this instance pulled itself out of. Persisted next to the flag,
+# because they are what `reregister` needs and a resumed run has no memory of
+# them — without this, re-registration after a restart silently did nothing.
+COMMIT_GROUPS=/data/mat/lease.handoff-groups
 COMMITTED=0
 REQUESTER=""
 DEREGISTERED_GROUPS=""
 if [ -f "$COMMIT_FLAG" ]; then
   COMMITTED=1
   REQUESTER=$(cat "$COMMIT_FLAG" 2>/dev/null || echo "")
+  DEREGISTERED_GROUPS=$(cat "$COMMIT_GROUPS" 2>/dev/null || echo "")
   echo "Lease handoff: resuming a committed handoff for ${REQUESTER:-the replacement}"
 fi
 
@@ -261,8 +266,9 @@ while true; do
     # Point of no return: from here the only acceptable outcome is that the
     # backend stops being the writer.
     COMMITTED=1
-    printf '%s' "$REQUESTER" > "$COMMIT_FLAG"
     DEREGISTERED_GROUPS="$TARGET_GROUPS"
+    printf '%s' "$REQUESTER" > "$COMMIT_FLAG"
+    printf '%s' "$DEREGISTERED_GROUPS" > "$COMMIT_GROUPS"
   fi
 
   # ---- Phase 2: committed. Keep asking until the backend actually releases. --
@@ -283,15 +289,24 @@ while true; do
     sleep 2
   done
   if [ "$RELEASED" -ne 1 ]; then
-    # No TTL check and no second drain here: this instance is already
-    # deregistered, so abandoning would strand it as a writer with no traffic.
+    # The backend is not releasing. Both obvious responses are wrong:
     #
-    # It is also put *back* into its target groups. Being registered and the
-    # writer is a consistent state that serves users; being deregistered and the
-    # writer serves nobody. The instruction keeps being re-posted, and the
-    # deregistration is redone if the backend ever does release.
-    echo "Lease handoff: the backend has not released yet; re-registering to keep serving, and will re-post the instruction" >&2
+    #   * stay deregistered and keep asking -> a writer with no traffic;
+    #   * re-register and keep asking -> if the backend then releases, this
+    #     instance is registered and *not* the writer, so sticky-session users
+    #     get their writes refused. That is the state the header forbids.
+    #
+    # So the committed phase is abandoned properly instead: withdraw the
+    # instruction first, then re-register, then drop back to phase 1. If the
+    # request is still live, the whole sequence runs again from a clean state
+    # (deregister, confirm, drain, release); if it has aged out, the handoff
+    # should not be happening anyway.
+    echo "Lease handoff: the backend has not released; withdrawing the instruction and restarting the handoff" >&2
+    rm -f "$RELEASE"
     reregister "$DEREGISTERED_GROUPS"
+    rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+    COMMITTED=0
+    DEREGISTERED_GROUPS=""
     continue
   fi
 
@@ -302,7 +317,7 @@ while true; do
   if [ "$(json_field "$REQUEST" requester)" = "$REQUESTER" ]; then
     rm -f "$REQUEST"
   fi
-  rm -f "$COMMIT_FLAG"
+  rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
 
   # Re-registered before going back to watching. This instance can become the
   # writer again — the replacement may fail, or the deploy may roll back — and

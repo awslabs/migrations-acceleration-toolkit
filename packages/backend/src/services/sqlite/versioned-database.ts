@@ -98,6 +98,28 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+/**
+ * The SQLite error code for a thrown value, looking through wrappers.
+ *
+ * `open()` reports failures as a `StoreError` with the driver's error as
+ * `cause`, so the code is one level down — reading it off the wrapper silently
+ * yields undefined, which is how a contention check can look right and never
+ * fire.
+ */
+function sqliteCode(err: unknown): string | undefined {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current; depth++) {
+    if (typeof current === 'object') {
+      const code = (current as { code?: unknown }).code;
+      if (typeof code === 'string') return code;
+      current = (current as { cause?: unknown }).cause;
+    } else {
+      return undefined;
+    }
+  }
+  return undefined;
+}
+
 export function createVersionedDatabase<E extends VersionedDatabaseError>(
   options: VersionedDatabaseOptions<E>,
 ): VersionedDatabase<E> {
@@ -235,7 +257,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // `corrupt` would both mislead the operator and (because `corrupt` is a
       // deterministic reason) cache the store as unavailable until the lease
       // moves.
-      const code = (err as { code?: unknown }).code;
+      const code = sqliteCode(err);
       const corrupting =
         typeof code === 'string' &&
         (code.startsWith('SQLITE_CORRUPT') || code === 'SQLITE_NOTADB');
@@ -366,6 +388,11 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       const stale = singleton;
       singleton = undefined;
       failure = undefined;
+      // Cleared with `failure`: otherwise the backoff below replays a read-only
+      // error for up to 5s after the lease is acquired, leaving the new writer
+      // unavailable when a read-write open would now succeed.
+      transientFailure = undefined;
+      lastReadOnlyFailureAt = 0;
       try {
         stale?.close();
       } catch {
@@ -415,7 +442,11 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // switch or `quick_check` can fail with BUSY/LOCKED on a *writable* open
       // too. Caching that would leave the new writer unavailable until the
       // lease moved again — one contended boot, permanent outage.
-      const code = (err as { code?: unknown }).code;
+      //
+      // Read from the `cause`, not the wrapper: `open()` throws a StoreError
+      // carrying the SQLite error underneath, so reading `.code` off the
+      // wrapper always yielded undefined and this check never fired.
+      const code = sqliteCode(err);
       const contended =
         typeof code === 'string' &&
         (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));

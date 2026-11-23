@@ -168,6 +168,10 @@ console.log(`TRPC server listening on port ${BACKEND_PORT}`);
  * health check does not wait for the lease. See
  * `services/sqlite/write-lease.ts`.
  */
+/** Attempts at reconciling the code-owned roles before giving up. */
+const ROLE_SEED_ATTEMPTS = 5;
+const ROLE_SEED_RETRY_MS = 10_000;
+
 let snapshotSchedule: SnapshotSchedule | undefined;
 /**
  * Set by the signal handlers below. Checked by `seedAndSchedule` because the
@@ -191,13 +195,38 @@ function seedAndSchedule(): void {
   // Each step is isolated, so a transient SQLite failure in one does not stop
   // the others — in particular it must not stop snapshots from starting, since
   // this callback does not run again unless the lease moves.
-  try {
-    // Reconcile the code-owned predefined system roles into the permission database,
-    // so a release that adds a role or a permission upgrades in place (R8).
-    ensureSystemRoles();
-  } catch (error) {
-    console.error('[Boot] Could not reconcile system roles:', error);
-  }
+  //
+  // Reconcile the code-owned predefined system roles into the permission
+  // database, so a release that adds a role or a permission upgrades in place
+  // (R8). Retried with a backoff rather than logged once: because the callback
+  // does not run again unless the lease moves, a transient SQLite error here
+  // used to leave the predefined roles behind this build until a restart.
+  const reconcileRoles = (attempt = 1): void => {
+    try {
+      ensureSystemRoles();
+      if (attempt > 1) {
+        console.log(`[Boot] Reconciled system roles on attempt ${attempt}`);
+      }
+    } catch (error) {
+      if (attempt >= ROLE_SEED_ATTEMPTS) {
+        console.error(
+          `[Boot] Could not reconcile system roles after ${attempt} attempts; ` +
+            `predefined roles may be behind this build:`,
+          error,
+        );
+        return;
+      }
+      console.warn(
+        `[Boot] Could not reconcile system roles (attempt ${attempt}); retrying:`,
+        error,
+      );
+      setTimeout(
+        () => reconcileRoles(attempt + 1),
+        ROLE_SEED_RETRY_MS * attempt,
+      ).unref?.();
+    }
+  };
+  reconcileRoles();
 
   // Give an installation with no migration role templates the starter ones, so the
   // create-migration form has something to offer and a new migration gets more than

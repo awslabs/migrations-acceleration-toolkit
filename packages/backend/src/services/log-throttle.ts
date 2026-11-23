@@ -105,6 +105,10 @@ export function createThrottledLogger(
     try {
       emit(line);
     } catch {
+      // Counted even though it could not be logged, so the next line that does
+      // get through reports the true number rather than silently under-stating
+      // how much was lost while the sink was down.
+      skipped.set(key, (skipped.get(key) ?? 0) + 1);
       return;
     }
     lastEmitted.set(key, at);

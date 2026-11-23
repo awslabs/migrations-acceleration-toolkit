@@ -37,9 +37,30 @@ const SHARED_ENV = 'MAT_DATA_SHARED';
 export const DATA_DIR_MODE: DataDirMode =
   process.env[SHARED_ENV] === '1' ? 'shared' : 'local';
 
+const warnedValues = new Set<string>();
+
 export function dataDirMode(): DataDirMode {
   // Read through rather than cached so tests can flip the env var.
-  return process.env[SHARED_ENV] === '1' ? 'shared' : 'local';
+  const raw = process.env[SHARED_ENV];
+  if (raw === '1') return 'shared';
+  // A truthy-looking value that is not exactly '1' silently selected local
+  // mode — which on EFS means WAL with no busy timeout, the corruption this
+  // file exists to prevent. Still local (guessing the other way would be
+  // worse), but never silently.
+  if (
+    raw !== undefined &&
+    raw !== '' &&
+    raw !== '0' &&
+    !warnedValues.has(raw)
+  ) {
+    warnedValues.add(raw);
+    console.warn(
+      `[Sqlite] ${SHARED_ENV}="${raw}" is not recognised; only "1" enables ` +
+        `shared-storage mode. Treating this data directory as local, which ` +
+        `means WAL — do not do this on a shared file system.`,
+    );
+  }
+  return 'local';
 }
 
 /**
@@ -196,19 +217,28 @@ export function checkMountLocking(
   const localLock =
     /(?:^|,)local_lock=([^,]*)/.exec(entry.superOptions)?.[1] ?? null;
   const isNetwork = entry.fsType === 'nfs' || entry.fsType === 'nfs4';
+  // `nolock` makes every lock host-local regardless of `local_lock`, and NFSv3
+  // without a running lockd has the same effect — so an NFS mount that reports
+  // no version at all is not something to assume is safe either.
+  const noLock = /(?:^|,)nolock(?:,|$)/.test(entry.superOptions);
+  const version = /(?:^|,)vers=(\d+)/.exec(entry.superOptions)?.[1];
+  const preV4 = version !== undefined && Number(version) < 4;
   // Only `none` keeps both flock() and POSIX locks server-side.
   const locksAreHostLocal =
-    isNetwork && localLock !== null && localLock !== 'none';
+    isNetwork &&
+    (noLock || preV4 || (localLock !== null && localLock !== 'none'));
 
   return {
     fsType: entry.fsType,
     localLock,
     locksAreHostLocal,
-    detail: `${dataDir} is on ${entry.fsType}${
-      localLock !== null
+    detail:
+      `${dataDir} is on ${entry.fsType}` +
+      (localLock !== null
         ? ` with local_lock=${localLock}`
-        : ' (local_lock not reported)'
-    }`,
+        : ' (local_lock not reported)') +
+      (noLock ? ', nolock' : '') +
+      (version !== undefined ? `, vers=${version}` : ''),
   };
 }
 
