@@ -90,9 +90,17 @@ export class ResourceRegistryStore {
     try {
       ingestEngineDimensions(this.db, dimensions);
     } catch (err) {
-      if (!(err instanceof RegistryUnavailableError)) throw err;
+      // Read-only counts the same as unavailable here: on shared storage an
+      // instance without the write lease cannot create indexes, and the
+      // declaration above — the part that matters for serving reads — is
+      // already recorded. Failing here would take the startup rehydrate with
+      // it.
+      const readOnly = err instanceof Error && /readonly/i.test(err.message);
+      if (!(err instanceof RegistryUnavailableError) && !readOnly) throw err;
       console.warn(
-        `[Registry] Skipped dimension indexes for ${engineName}: ${err.message}`,
+        `[Registry] Skipped dimension indexes for ${engineName}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
       );
     }
   }

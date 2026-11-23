@@ -86,6 +86,19 @@ interface MountEntry {
   superOptions: string;
 }
 
+/**
+ * `/proc/self/mountinfo` octal-escapes space, tab, newline and backslash in
+ * paths (`\040` for a space). Left undecoded, a data directory under such a
+ * mount point never matches its real entry — the lookup falls back to `/`,
+ * which is not NFS, so the lock guard passes silently even with
+ * `local_lock=all`.
+ */
+function unescapeMountPath(raw: string): string {
+  return raw.replace(/\\([0-7]{3})/g, (_m, oct: string) =>
+    String.fromCharCode(parseInt(oct, 8)),
+  );
+}
+
 function parseMountInfo(contents: string): MountEntry[] {
   const entries: MountEntry[] = [];
   for (const line of contents.split('\n')) {
@@ -95,7 +108,9 @@ function parseMountInfo(contents: string): MountEntry[] {
     if (!after) continue;
     const beforeFields = before.split(' ');
     const afterFields = after.split(' ');
-    const mountPoint = beforeFields[4];
+    const mountPoint = beforeFields[4]
+      ? unescapeMountPath(beforeFields[4])
+      : beforeFields[4];
     const fsType = afterFields[0];
     const superOptions = afterFields[2] ?? '';
     if (mountPoint && fsType) {

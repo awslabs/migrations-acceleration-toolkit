@@ -22,6 +22,8 @@ const MIGRATIONS = [
 type DbModules = typeof import('./versioned-database.js') &
   typeof import('./write-lease.js');
 let mod: DbModules | undefined;
+/** Stores created by a test, reset in `afterEach` so handles never outlive it. */
+const stores: { reset: () => void }[] = [];
 
 /** Both modules read env at load, so import fresh per test. */
 async function loadModules(): Promise<DbModules> {
@@ -44,6 +46,9 @@ async function makeStore() {
     errorClass: TestError,
     logPrefix: '[Test]',
   });
+  // Tracked so `afterEach` closes the singleton handle even when an assertion
+  // throws before the test body's own reset.
+  stores.push(store);
   return { store, ...rest };
 }
 
@@ -76,11 +81,22 @@ function corruptDatabaseFile(file: string): void {
 beforeEach(() => {
   tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'versioned-db-'));
   vi.stubEnv('MAT_DATA_DIR', tmpDir);
+  // Cleared explicitly: the local-mode cases would otherwise read the ambient
+  // environment and fail wherever MAT_DATA_SHARED=1 happens to be exported.
+  vi.stubEnv('MAT_DATA_SHARED', '');
 });
 
 afterEach(() => {
+  for (const store of stores.splice(0, stores.length)) {
+    try {
+      store.reset();
+    } catch {
+      // Already closed.
+    }
+  }
   mod?.stopWriteLease();
   mod = undefined;
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -218,7 +234,5 @@ describe('write lease gates writing, not reading', () => {
     expect(() =>
       store.get().prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'b'),
     ).not.toThrow();
-
-    store.reset();
   });
 });

@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { mkdirSync, readdirSync, rmSync, statSync } from 'fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'fs';
 import { join } from 'path';
 import type Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
@@ -60,6 +60,11 @@ export function writeSnapshot(
 ): string {
   mkdirSync(dir, { recursive: true });
   const target = join(dir, snapshotName(label, at));
+  // Whether the target was already there decides whether the cleanup below may
+  // touch it: VACUUM INTO also refuses an existing file, and deleting it then
+  // would destroy a good snapshot to "clean up" after a write that never
+  // happened.
+  const preexisting = existsSync(target);
   try {
     // Not bindable: VACUUM INTO takes a literal. The path is built from a
     // code-owned label and a timestamp, never from user input.
@@ -67,11 +72,13 @@ export function writeSnapshot(
   } catch (err) {
     // A failure partway — a full disk is the usual one — leaves a truncated
     // file behind. Pruning would count it as the newest snapshot by mtime and
-    // evict a good older one, so the wreckage goes now.
-    try {
-      rmSync(target, { force: true });
-    } catch {
-      // Nothing more to do; the throw below is what matters.
+    // evict a good older one, so the wreckage goes now. Only ours, though.
+    if (!preexisting) {
+      try {
+        rmSync(target, { force: true });
+      } catch {
+        // Nothing more to do; the throw below is what matters.
+      }
     }
     throw err;
   }
@@ -115,7 +122,10 @@ export function pruneSnapshots(
     })
     .sort((a, b) => b.at - a.at);
 
-  const doomed = mine.slice(Math.max(keep, 0)).map((f) => f.path);
+  // Clamped to at least one: `keep: 0` would select every snapshot for
+  // deletion, including the one just written, so the backup would be taken and
+  // then removed. Pruning must never be able to leave zero copies.
+  const doomed = mine.slice(Math.max(keep, 1)).map((f) => f.path);
   for (const path of doomed) {
     try {
       rmSync(path, { force: true });
@@ -124,6 +134,11 @@ export function pruneSnapshots(
     }
   }
   return doomed;
+}
+
+/** Handle for a running schedule. `stop()` cancels every timer it started. */
+export interface SnapshotSchedule {
+  stop(): void;
 }
 
 export interface SnapshotTarget {
@@ -182,7 +197,7 @@ export function startSnapshotSchedule(
     /** Test seam; defaults to {@link FIRST_RUN_DELAY_MS}. */
     firstRunDelayMs?: number;
   } = {},
-): NodeJS.Timeout {
+): SnapshotSchedule {
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
   const keep = options.keep ?? DEFAULT_KEEP;
 
@@ -210,7 +225,15 @@ export function startSnapshotSchedule(
 
   const timer = setInterval(tick, intervalMs);
   timer.unref?.();
-  return timer;
+
+  // Both timers, because the one-shot primer would otherwise still fire after
+  // shutdown (or after a test's teardown) against a closed database.
+  return {
+    stop: () => {
+      clearTimeout(primer);
+      clearInterval(timer);
+    },
+  };
 }
 
 export const SNAPSHOT_TUNING = {

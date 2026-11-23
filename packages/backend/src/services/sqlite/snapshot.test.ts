@@ -31,6 +31,10 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // restoreAllMocks as well as unstubAllEnvs: `vi.resetModules()` does not undo
+  // spies, so a `console.error` spy set in one test would stay mocked for every
+  // later test in the worker and hide real errors.
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

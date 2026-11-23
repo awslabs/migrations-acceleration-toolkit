@@ -29,6 +29,11 @@ export interface ThrottledLogger {
  * bounded in practice — but this is a general utility, and a caller that keyed
  * on a path or a request id would otherwise grow these maps without limit in a
  * long-running process.
+ *
+ * Eviction is by least-recently-*seen*, not least-recently-emitted. A key being
+ * actively throttled has an old emit time by definition, so evicting on that
+ * would drop precisely the repeating fault this utility exists to collapse —
+ * and the next occurrence would then log in full with no suppressed count.
  */
 const MAX_KEYS = 256;
 
@@ -43,12 +48,15 @@ export function createThrottledLogger(
 ): ThrottledLogger {
   const lastEmitted = new Map<string, number>();
   const skipped = new Map<string, number>();
+  /** Last time a key was *seen*, emitted or suppressed — drives eviction. */
+  const lastSeen = new Map<string, number>();
 
   const log = ((key: string, message: string) => {
     const at = now();
     const last = lastEmitted.get(key);
     // A negative delta means the clock moved backwards; treat it as a full
     // interval rather than suppressing until it catches up.
+    lastSeen.set(key, at);
     const elapsed = last === undefined ? Infinity : at - last;
     if (elapsed >= 0 && elapsed < intervalMs) {
       skipped.set(key, (skipped.get(key) ?? 0) + 1);
@@ -69,13 +77,14 @@ export function createThrottledLogger(
     skipped.delete(key);
 
     // Evict the oldest keys rather than growing without bound.
-    if (lastEmitted.size > MAX_KEYS) {
-      const oldest = [...lastEmitted.entries()]
+    if (lastSeen.size > MAX_KEYS) {
+      const stalest = [...lastSeen.entries()]
         .sort((a, b) => a[1] - b[1])
-        .slice(0, lastEmitted.size - MAX_KEYS);
-      for (const [k] of oldest) {
+        .slice(0, lastSeen.size - MAX_KEYS);
+      for (const [k] of stalest) {
         lastEmitted.delete(k);
         skipped.delete(k);
+        lastSeen.delete(k);
       }
     }
   }) as ThrottledLogger;
@@ -84,6 +93,7 @@ export function createThrottledLogger(
   log.reset = () => {
     lastEmitted.clear();
     skipped.clear();
+    lastSeen.clear();
   };
   return log;
 }

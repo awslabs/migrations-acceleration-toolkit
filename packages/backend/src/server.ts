@@ -35,7 +35,10 @@ import {
 import { IMiddlewareContext } from './middleware/index.js';
 import { installCrashGuard } from './crash-guard.js';
 import { assertDataDirIsLockable } from './services/sqlite/data-dir-mode.js';
-import { startSnapshotSchedule } from './services/sqlite/snapshot.js';
+import {
+  startSnapshotSchedule,
+  type SnapshotSchedule,
+} from './services/sqlite/snapshot.js';
 import { getPermissionDatabase } from './services/permissions/db.js';
 import { getRegistryDatabase } from './services/resource-registry/db.js';
 import {
@@ -165,13 +168,9 @@ console.log(`TRPC server listening on port ${BACKEND_PORT}`);
  * health check does not wait for the lease. See
  * `services/sqlite/write-lease.ts`.
  */
-let snapshotTimer: NodeJS.Timeout | undefined;
+let snapshotSchedule: SnapshotSchedule | undefined;
 
 function seedAndSchedule(): void {
-  // Reload declared registry dimensions from persisted engine records so they
-  // survive a backend restart ahead of any re-discovery.
-  rehydrateRegistryDimensions();
-
   // Reconcile the code-owned predefined system roles into the permission database,
   // so a release that adds a role or a permission upgrades in place (R8).
   ensureSystemRoles();
@@ -198,28 +197,54 @@ function seedAndSchedule(): void {
   // Consistent, restorable copies of both databases. The schedule itself also
   // re-checks the lease on every tick, so it stops producing snapshots if this
   // instance stops being the writer.
-  snapshotTimer = startSnapshotSchedule([
+  snapshotSchedule = startSnapshotSchedule([
     { label: 'permissions', database: getPermissionDatabase },
     { label: 'resource-registry', database: getRegistryDatabase },
   ]);
 }
 
-async function bootstrapDatabaseWrites(): Promise<void> {
-  const held = await startWriteLease();
-  if (!held) {
-    console.warn(
-      '[Boot] Write lease not held yet; schema seed and snapshots are deferred ' +
-        'until this instance becomes the writer.',
-    );
-  }
-  // Runs immediately when the lease is already held, otherwise the first time
-  // it is acquired.
-  whenWriteLeaseAcquired(seedAndSchedule);
+// Reload declared registry dimensions from persisted engine records so they
+// survive a backend restart ahead of any re-discovery.
+//
+// Deliberately NOT behind the write lease: the declaration it restores is
+// in-memory, and only the expression indexes it then tries to create touch the
+// database (a query optimisation that tolerates an unavailable or read-only
+// store). A replacement without the lease serves reads for minutes and its
+// health check passes, so traffic reaches it — it needs its dimensions.
+try {
+  rehydrateRegistryDimensions();
+} catch (error) {
+  console.error('[Boot] Could not rehydrate registry dimensions:', error);
 }
 
-void bootstrapDatabaseWrites().catch((error) =>
-  console.error('[Boot] Database bootstrap failed:', error),
-);
+/**
+ * Registered before the await, not after: if `startWriteLease()` rejects, the
+ * await throws and a registration placed below it would never happen — leaving
+ * an instance that later becomes the writer with no seeded roles and no
+ * snapshots.
+ */
+whenWriteLeaseAcquired(() => {
+  try {
+    seedAndSchedule();
+  } catch (error) {
+    // Thrown from inside a lease callback, where it would otherwise surface as
+    // an uncaught exception and reach the crash guard.
+    console.error('[Boot] Schema seed failed:', error);
+  }
+});
+
+void startWriteLease()
+  .then((held) => {
+    if (!held) {
+      console.warn(
+        '[Boot] Write lease not held yet; schema seed and snapshots are ' +
+          'deferred until this instance becomes the writer.',
+      );
+    }
+  })
+  .catch((error) =>
+    console.error('[Boot] Write lease acquisition failed:', error),
+  );
 
 // Give up the lease on an orderly stop so the replacement can take it without
 // waiting out the NFS lock lease (~85s). A hard kill is covered too, just more
@@ -234,7 +259,12 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     if (shuttingDown) return;
     shuttingDown = true;
 
+    let finished = false;
     const finish = () => {
+      // Guarded: `server.close()`'s callback also fires on error, and the grace
+      // timer below can fire too, so this runs at most once.
+      if (finished) return;
+      finished = true;
       // Released only after in-flight requests have finished: giving the lease
       // up while a write is still running would let the replacement start
       // writing alongside us, which is the concurrency this whole change exists
@@ -243,8 +273,13 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       process.exit(0);
     };
 
-    if (snapshotTimer) clearInterval(snapshotTimer);
+    snapshotSchedule?.stop();
     try {
+      // Existing sockets are terminated, not just the listener closed: an open
+      // WebSocket keeps `server.close()` from ever completing, so a shutdown
+      // with any connected client would always burn the full grace period and
+      // then release the lease from the timeout instead of after the drain.
+      for (const client of wss.clients) client.terminate();
       wss.close();
       server.close(finish);
     } catch {

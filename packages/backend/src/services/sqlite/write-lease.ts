@@ -90,6 +90,8 @@ interface LeaseState {
   db: Database.Database | null;
   heldSince: string | null;
   lastDetail: string | undefined;
+  /** Set when retrying cannot help, so callers stop waiting and report. */
+  permanentFailure: string | undefined;
   watcher: NodeJS.Timeout | null;
   acquiring: boolean;
   stopped: boolean;
@@ -99,6 +101,7 @@ const state: LeaseState = {
   db: null,
   heldSince: null,
   lastDetail: undefined,
+  permanentFailure: undefined,
   watcher: null,
   acquiring: false,
   stopped: false,
@@ -227,15 +230,25 @@ export function tryAcquireWriteLease(): boolean {
     const mode = String(db.pragma('journal_mode', { simple: true }));
     if (mode.toLowerCase() === 'wal') {
       // Would silently stop protecting anything, so refuse rather than pretend.
-      throw new Error(
+      // Flagged as permanent: this is not contention, so waiting and asking the
+      // holder to drain would be 180s of pointless delay plus a handoff request
+      // that wrongly tells a healthy holder to step aside.
+      state.permanentFailure =
         `${leasePath()} is in WAL mode, which cannot arbitrate between ` +
-          `instances on a network file system. Delete it so it is recreated.`,
-      );
+        `instances on a network file system. Delete it so it is recreated.`;
+      throw new Error(state.permanentFailure);
     }
 
     db.exec('BEGIN EXCLUSIVE');
   } catch (err) {
-    db?.close();
+    // Wrapped: a close that itself throws (an unfinalised statement, an NFS I/O
+    // error) would otherwise escape before `lastDetail` is set — and when the
+    // caller is the interval watcher, nothing catches it.
+    try {
+      db?.close();
+    } catch {
+      // Nothing useful to do; the original error below is what matters.
+    }
     state.lastDetail = err instanceof Error ? err.message : String(err);
     return false;
   }
@@ -281,6 +294,12 @@ export function releaseWriteLease(): void {
   }
   try {
     state.db.close();
+  } catch (err) {
+    // Reported, not propagated: this runs from the watcher and from the
+    // shutdown path, and an exception in either is worse than a stuck handle.
+    // The handle is still dropped below — if the close genuinely failed the
+    // kernel releases the lock when the process exits.
+    console.error('[WriteLease] Error closing the lease handle:', err);
   } finally {
     state.db = null;
     state.heldSince = null;
@@ -305,7 +324,10 @@ export function requestHandoff(requester = instanceIdentity()): void {
 function clearHandoffRequest(onlyIfRequester?: string): void {
   if (onlyIfRequester) {
     const current = readJsonFile<{ requester?: string }>(requestPath());
-    if (current && current.requester !== onlyIfRequester) return;
+    // An unreadable file is left alone rather than deleted: the usual cause is
+    // another instance partway through writing its own request, and removing it
+    // would lose that instance's bid and leave the holder never asked to drain.
+    if (!current || current.requester !== onlyIfRequester) return;
   }
   try {
     rmSync(requestPath(), { force: true });
@@ -397,6 +419,10 @@ export async function startWriteLease(
       // the legitimate writer to drain for us, and the lease would ping-pong.
       console.log(
         '[WriteLease] stood down by the host; not requesting a handoff. Serving reads only.',
+      );
+    } else if (state.permanentFailure) {
+      console.error(
+        `[WriteLease] cannot be acquired: ${state.permanentFailure}`,
       );
     } else {
       // Tell the holder we are here, so it drains promptly instead of holding
@@ -495,6 +521,7 @@ export function resetWriteLeaseForTests(): void {
   state.db = null;
   state.heldSince = null;
   state.lastDetail = undefined;
+  state.permanentFailure = undefined;
   state.watcher = null;
   state.acquiring = false;
   state.stopped = false;

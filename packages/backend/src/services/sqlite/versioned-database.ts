@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { existsSync, mkdirSync } from 'fs';
+import { mkdirSync } from 'fs';
 import { dirname } from 'path';
 import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
@@ -229,10 +229,21 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     try {
       rows = db.pragma('quick_check(1)') as { quick_check?: string }[];
     } catch (err) {
-      // A sufficiently damaged file makes the check itself fail.
+      // Only an actual corruption code means corruption. The check also throws
+      // for contention — SQLITE_BUSY/SQLITE_LOCKED are routine on shared
+      // storage, where another instance may hold a lock — and reporting that as
+      // `corrupt` would both mislead the operator and (because `corrupt` is a
+      // deterministic reason) cache the store as unavailable until the lease
+      // moves.
+      const code = (err as { code?: unknown }).code;
+      const corrupting =
+        typeof code === 'string' &&
+        (code.startsWith('SQLITE_CORRUPT') || code === 'SQLITE_NOTADB');
       throw new StoreError(
-        'corrupt',
-        `${dbPath} failed its integrity check: ${errorMessage(err)}`,
+        corrupting ? 'corrupt' : 'open_failed',
+        `${dbPath} ${
+          corrupting ? 'failed its integrity check' : 'could not be checked'
+        }: ${errorMessage(err)}`,
         { cause: err },
       );
     }
@@ -353,19 +364,26 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       singleton = opened;
       return singleton;
     } catch (err) {
+      // Recorded even on failure: leaving it at the previous value keeps the
+      // mismatch check above true on every later call, which clears the cached
+      // failure and re-opens on every request instead of failing fast.
+      openedWritable = writable;
       const storeError =
         err instanceof VersionedDatabaseError
           ? (err as E)
           : new StoreError('open_failed', errorMessage(err), { cause: err });
-      // A read-only replica that starts before the writer has created the file
-      // gets a transient failure, not a deterministic one. Caching it would
-      // leave the replica reporting `open_failed` for the rest of its life even
-      // after the file appears, so it is reported and retried next call.
-      const transient = !writable && !existsSync(databasePath());
+      // Nothing a *read-only* open reports is deterministic: the writer may not
+      // have created the file yet, or may be partway through migrating it, in
+      // which case the schema legitimately does not match yet. Caching any of
+      // those would leave the replica permanently unavailable even after the
+      // writer finishes, because the cache is only cleared by a lease change.
+      const transient = !writable;
       if (!transient) failure = storeError;
       console.error(
         `${logPrefix} Unavailable (${storeError.reason}): ${storeError.message}` +
-          (transient ? ' — will retry; the writer has not created it yet' : ''),
+          (transient
+            ? ' — read-only; will retry in case the writer is still preparing it'
+            : ''),
       );
       throw storeError;
     }

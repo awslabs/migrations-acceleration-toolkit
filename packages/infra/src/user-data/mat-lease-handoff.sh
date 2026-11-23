@@ -157,11 +157,17 @@ while true; do
   for _ in $(seq 1 30); do
     PENDING=0
     for TG in $TARGET_GROUPS; do
+      # Only an explicit draining/unused counts as deregistered. `--output text`
+      # prints "None" whenever the description is absent, which also happens for
+      # a wrong target-group arn or an empty result — so treating None (or an
+      # empty string, or a failed call) as "gone" would skip the very check this
+      # loop exists to perform. Those all count as pending, and the attempt is
+      # abandoned if they never resolve.
       STATE=$(aws elbv2 describe-target-health --target-group-arn "$TG" \
         --targets "Id=$INSTANCE_ID" --region "$REGION" \
         --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text 2>/dev/null || echo unknown)
       case "$STATE" in
-        draining|unused|None|"") ;;
+        draining|unused) ;;
         *) PENDING=1 ;;
       esac
     done
@@ -189,11 +195,38 @@ while true; do
   #    The backend already polls this directory, so it picks the file up within
   #    one poll interval.
   echo "Instructing the backend to release the write lease for $REQUESTER"
+  # Written to a temp file and renamed: the backend polls this directory, and a
+  # plain redirect lets it read a partially written (or momentarily empty) file.
+  # rename(2) within one directory is atomic, so it sees all or nothing.
   printf '{\n  "instance": "%s",\n  "at": "%s"\n}\n' \
-    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE"
+    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE.tmp"
+  mv -f "$RELEASE.tmp" "$RELEASE"
 
-  # Acknowledge the request so a restart of this unit cannot replay a handoff
-  # that has already happened.
+  # Wait for the backend to actually stop being the writer before declaring the
+  # handoff done. It drops its owner sentinel on release, so that disappearing
+  # (or naming someone else) is the acknowledgement. Removing the request before
+  # this — as an earlier version did — meant that if the backend never released,
+  # the instance was left deregistered, still the writer, with nothing retrying
+  # and no request left to retry from.
+  RELEASED=0
+  for _ in $(seq 1 30); do
+    CURRENT=$(json_field "$OWNER" owner 2>/dev/null || echo "")
+    if [ ! -f "$OWNER" ] || [ "$CURRENT" != "$INSTANCE_ID" ]; then
+      RELEASED=1
+      break
+    fi
+    sleep 2
+  done
+  if [ "$RELEASED" -ne 1 ]; then
+    # Leave the request in place and keep looping: the backend may be slow, and
+    # the next pass re-posts the instruction. Nothing here can un-deregister
+    # this instance, so retrying is the only way forward.
+    echo "Lease handoff: the backend has not released the lease yet; will retry" >&2
+    continue
+  fi
+
+  # Acknowledged only now that the release actually happened, so a restart of
+  # this unit cannot replay a handoff — and cannot lose one either.
   rm -f "$REQUEST"
 
   echo "Handoff complete"
