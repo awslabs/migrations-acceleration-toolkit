@@ -1,0 +1,389 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import Database from 'better-sqlite3';
+
+let tmpDir: string;
+
+/** `MAT_DATA_DIR` is read at module load, so import fresh per test. */
+async function loadModule() {
+  vi.resetModules();
+  return import('./write-lease.js');
+}
+
+/**
+ * A rival holder, standing in for the other instance during a deploy. A separate
+ * connection taking SQLite's EXCLUSIVE lock is the same `fcntl` byte-range lock
+ * the real second instance takes; verified across two EC2 instances on EFS in
+ * `.claude/tasks/fix-permissions-db-corruption/lock-verification.md`.
+ */
+function rivalHolder(): Database.Database {
+  const db = new Database(path.join(tmpDir, 'lease.db'), { timeout: 0 });
+  db.pragma('journal_mode = TRUNCATE');
+  db.pragma('busy_timeout = 0');
+  db.exec('BEGIN EXCLUSIVE');
+  return db;
+}
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-lease-'));
+  vi.stubEnv('MAT_DATA_DIR', tmpDir);
+  vi.stubEnv('MAT_DATA_SHARED', '1');
+  vi.stubEnv('MAT_INSTANCE_ID', 'i-self');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('on local storage', () => {
+  it('needs no lease and always permits writes', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '0');
+    const { writeLeaseRequired, holdsWriteLease, writeLeaseStatus } =
+      await loadModule();
+
+    expect(writeLeaseRequired()).toBe(false);
+    expect(holdsWriteLease()).toBe(true);
+    expect(writeLeaseStatus()).toMatchObject({ required: false, held: true });
+  });
+
+  it('creates no lease file', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '0');
+    const { startWriteLease } = await loadModule();
+
+    await expect(startWriteLease()).resolves.toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, 'lease.db'))).toBe(false);
+  });
+});
+
+describe('acquisition', () => {
+  it('takes the lease when it is free', async () => {
+    const { tryAcquireWriteLease, holdsWriteLease, stopWriteLease } =
+      await loadModule();
+
+    expect(tryAcquireWriteLease()).toBe(true);
+    expect(holdsWriteLease()).toBe(true);
+    stopWriteLease();
+  });
+
+  // The core guarantee: two writers must be impossible.
+  it('refuses the lease while another holder has it', async () => {
+    const { tryAcquireWriteLease, holdsWriteLease, writeLeaseStatus } =
+      await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      expect(tryAcquireWriteLease()).toBe(false);
+      expect(holdsWriteLease()).toBe(false);
+      expect(writeLeaseStatus().detail).toMatch(/locked|busy/i);
+    } finally {
+      rival.close();
+    }
+  });
+
+  it('takes the lease as soon as the other holder goes away', async () => {
+    const { tryAcquireWriteLease, stopWriteLease } = await loadModule();
+    const rival = rivalHolder();
+    expect(tryAcquireWriteLease()).toBe(false);
+
+    // Closing the connection is what a stopped backend does; the kernel drops
+    // the lock with the fd, which is why no stale-lock reaping is needed.
+    rival.close();
+
+    expect(tryAcquireWriteLease()).toBe(true);
+    stopWriteLease();
+  });
+
+  it('is idempotent once held', async () => {
+    const { tryAcquireWriteLease, stopWriteLease } = await loadModule();
+
+    expect(tryAcquireWriteLease()).toBe(true);
+    expect(tryAcquireWriteLease()).toBe(true);
+    stopWriteLease();
+  });
+
+  it('records the holder in a sentinel file and removes it on release', async () => {
+    const { tryAcquireWriteLease, releaseWriteLease } = await loadModule();
+    const owner = path.join(tmpDir, 'lease.owner');
+
+    tryAcquireWriteLease();
+    expect(JSON.parse(fs.readFileSync(owner, 'utf-8')).owner).toBe('i-self');
+
+    releaseWriteLease();
+    expect(fs.existsSync(owner)).toBe(false);
+  });
+
+  it('reports who holds it when we do not', async () => {
+    const { writeLeaseStatus } = await loadModule();
+    const rival = rivalHolder();
+    fs.writeFileSync(
+      path.join(tmpDir, 'lease.owner'),
+      JSON.stringify({ owner: 'i-other' }),
+    );
+
+    try {
+      const status = writeLeaseStatus();
+      expect(status.held).toBe(false);
+      expect(status.heldBy).toBe('i-other');
+    } finally {
+      rival.close();
+    }
+  });
+
+  // A hard-killed holder leaves its sentinel behind. The sentinel must never be
+  // what decides whether the lease is takeable — only the lock may decide.
+  it('ignores a stale sentinel from a holder that died', async () => {
+    const { tryAcquireWriteLease, stopWriteLease } = await loadModule();
+    fs.writeFileSync(
+      path.join(tmpDir, 'lease.owner'),
+      JSON.stringify({ owner: 'i-dead' }),
+    );
+
+    expect(tryAcquireWriteLease()).toBe(true);
+    stopWriteLease();
+  });
+});
+
+describe('release', () => {
+  it('frees the lease for another holder', async () => {
+    const { tryAcquireWriteLease, releaseWriteLease } = await loadModule();
+    tryAcquireWriteLease();
+
+    releaseWriteLease();
+
+    const rival = rivalHolder();
+    expect(rival).toBeDefined();
+    rival.close();
+  });
+
+  it('is safe to call when not held', async () => {
+    const { releaseWriteLease } = await loadModule();
+    expect(() => releaseWriteLease()).not.toThrow();
+    expect(() => releaseWriteLease()).not.toThrow();
+  });
+});
+
+describe('handoff requests', () => {
+  it('posts a request naming this instance', async () => {
+    const { requestHandoff } = await loadModule();
+
+    requestHandoff();
+
+    const req = JSON.parse(
+      fs.readFileSync(path.join(tmpDir, 'lease.request'), 'utf-8'),
+    );
+    expect(req.requester).toBe('i-self');
+    expect(req.at).toBeTruthy();
+  });
+
+  it('does not report our own request back to us', async () => {
+    const { requestHandoff, pendingHandoffRequest } = await loadModule();
+    requestHandoff('i-self');
+
+    expect(pendingHandoffRequest('i-self')).toBeNull();
+  });
+
+  it('reports another instance asking for the lease', async () => {
+    const { requestHandoff, pendingHandoffRequest } = await loadModule();
+    requestHandoff('i-incoming');
+
+    expect(pendingHandoffRequest('i-self')).toBe('i-incoming');
+  });
+
+  // Otherwise a request left behind by an instance that never arrived would ask
+  // the holder to hand over to nobody, forever.
+  it('ignores a request old enough to be abandoned', async () => {
+    const { requestHandoff, pendingHandoffRequest, WRITE_LEASE_TUNING } =
+      await loadModule();
+    requestHandoff('i-incoming');
+
+    const wellPast = Date.now() + WRITE_LEASE_TUNING.REQUEST_TTL_MS + 1_000;
+    expect(pendingHandoffRequest('i-self', wellPast)).toBeNull();
+  });
+
+  it('clears the request once we have the lease it asked for', async () => {
+    const { requestHandoff, tryAcquireWriteLease, stopWriteLease } =
+      await loadModule();
+    requestHandoff('i-self');
+
+    tryAcquireWriteLease();
+
+    expect(fs.existsSync(path.join(tmpDir, 'lease.request'))).toBe(false);
+    stopWriteLease();
+  });
+
+  it('surfaces a pending handoff on the holder, for a stalled deploy', async () => {
+    const {
+      tryAcquireWriteLease,
+      requestHandoff,
+      writeLeaseStatus,
+      stopWriteLease,
+    } = await loadModule();
+    tryAcquireWriteLease();
+
+    requestHandoff('i-incoming');
+
+    expect(writeLeaseStatus().handoffRequestedBy).toBe('i-incoming');
+    stopWriteLease();
+  });
+
+  it('tolerates an unreadable request file', async () => {
+    const { pendingHandoffRequest } = await loadModule();
+    fs.writeFileSync(path.join(tmpDir, 'lease.request'), 'not json at all');
+
+    expect(pendingHandoffRequest('i-self')).toBeNull();
+  });
+});
+
+describe('release instruction from the host', () => {
+  // Replaces SIGHUP, which does not reach node: the container's PID 1 is the
+  // shell that backgrounds it, so `docker kill -s HUP` is delivered to the
+  // shell. Verified on a deployed instance — the lease stayed held and the
+  // handler never ran, leaving the instance out of the load balancer but still
+  // the writer.
+  it('is recognised when it names this instance', async () => {
+    const { instructRelease, releaseInstructedForUs } = await loadModule();
+
+    instructRelease('i-self');
+
+    expect(releaseInstructedForUs('i-self')).toBe(true);
+  });
+
+  it('is ignored when it names a different instance', async () => {
+    const { instructRelease, releaseInstructedForUs } = await loadModule();
+
+    instructRelease('i-someone-else');
+
+    expect(releaseInstructedForUs('i-self')).toBe(false);
+  });
+
+  it('is absent by default', async () => {
+    const { releaseInstructedForUs } = await loadModule();
+    expect(releaseInstructedForUs('i-self')).toBe(false);
+  });
+
+  it('makes the watcher drop the lease', async () => {
+    const {
+      startWriteLease,
+      holdsWriteLease,
+      instructRelease,
+      stopWriteLease,
+    } = await loadModule();
+    await startWriteLease({ waitMs: 50, pollMs: 10 });
+    expect(holdsWriteLease()).toBe(true);
+
+    instructRelease('i-self');
+    for (let i = 0; i < 50 && holdsWriteLease(); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+
+    expect(holdsWriteLease()).toBe(false);
+    stopWriteLease();
+  });
+
+  // The flaw in the first version of this fix, found on a deployed instance:
+  // the loop that releases is also the loop that re-acquires, so it took the
+  // lease straight back on the next tick and starved the replacement it had
+  // just handed to.
+  it('does not let the watcher re-acquire after standing down', async () => {
+    const {
+      startWriteLease,
+      holdsWriteLease,
+      instructRelease,
+      stopWriteLease,
+    } = await loadModule();
+    await startWriteLease({ waitMs: 50, pollMs: 10 });
+    instructRelease('i-self');
+    for (let i = 0; i < 50 && holdsWriteLease(); i++) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(holdsWriteLease()).toBe(false);
+
+    // Many further ticks; it must stay off the lease.
+    await new Promise((r) => setTimeout(r, 200));
+
+    expect(holdsWriteLease()).toBe(false);
+    stopWriteLease();
+  });
+
+  // `mat-backend.sh` restarts the container in a loop, so an in-memory flag
+  // would be forgotten and the instance would take the lease back on restart.
+  it('keeps a restarted process off the lease', async () => {
+    const { instructRelease } = await loadModule();
+    instructRelease('i-self');
+
+    // A fresh module load is a fresh process as far as this state is concerned.
+    const restarted = await loadModule();
+
+    expect(restarted.tryAcquireWriteLease()).toBe(false);
+    expect(restarted.holdsWriteLease()).toBe(false);
+    expect(restarted.writeLeaseStatus().detail).toMatch(/stood down/i);
+  });
+
+  // A deploy that rolls back must not strand this instance read-only for life.
+  it('expires, so a rolled-back deploy recovers', async () => {
+    const { instructRelease, releaseInstructedForUs, WRITE_LEASE_TUNING } =
+      await loadModule();
+    instructRelease('i-self');
+    expect(releaseInstructedForUs('i-self')).toBe(true);
+
+    const wellPast = Date.now() + WRITE_LEASE_TUNING.RELEASE_TTL_MS + 1_000;
+
+    expect(releaseInstructedForUs('i-self', wellPast)).toBe(false);
+  });
+});
+
+describe('startWriteLease', () => {
+  it('acquires immediately when free and reports success', async () => {
+    const { startWriteLease, holdsWriteLease, stopWriteLease } =
+      await loadModule();
+
+    await expect(startWriteLease({ waitMs: 50, pollMs: 10 })).resolves.toBe(
+      true,
+    );
+    expect(holdsWriteLease()).toBe(true);
+    stopWriteLease();
+  });
+
+  // Not fatal: the backend serves reads without the lease, which is what keeps
+  // the deploy from deadlocking.
+  it('gives up after the wait window without throwing, and posts a request', async () => {
+    const { startWriteLease, holdsWriteLease, stopWriteLease } =
+      await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      await expect(startWriteLease({ waitMs: 60, pollMs: 20 })).resolves.toBe(
+        false,
+      );
+      expect(holdsWriteLease()).toBe(false);
+      // The holder needs to know somebody is waiting, so it can drain early.
+      expect(fs.existsSync(path.join(tmpDir, 'lease.request'))).toBe(true);
+    } finally {
+      stopWriteLease();
+      rival.close();
+    }
+  });
+
+  it('acquires on a later poll once the holder releases', async () => {
+    const { startWriteLease, holdsWriteLease, stopWriteLease } =
+      await loadModule();
+    const rival = rivalHolder();
+    setTimeout(() => rival.close(), 30);
+
+    try {
+      await expect(
+        startWriteLease({ waitMs: 2_000, pollMs: 10 }),
+      ).resolves.toBe(true);
+      expect(holdsWriteLease()).toBe(true);
+    } finally {
+      stopWriteLease();
+    }
+  });
+});

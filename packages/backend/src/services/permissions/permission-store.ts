@@ -109,18 +109,24 @@ function isUniqueViolation(err: unknown, index: string): boolean {
 }
 
 export class PermissionStore {
-  private resolvedDb: Database.Database | undefined;
+  /** Only set when a caller injects one (tests). Production resolves per access. */
+  private readonly injectedDb: Database.Database | undefined;
 
   constructor(db?: Database.Database) {
-    this.resolvedDb = db;
+    this.injectedDb = db;
   }
 
-  // Resolved on first use, not in the constructor: the store is constructed at
-  // module load, so resolving here would make an unopenable permission database
-  // stop the backend booting. Throws PermissionStoreUnavailableError instead, at
-  // the point of use.
+  // Resolved on use, not in the constructor: the store is constructed at module
+  // load, so resolving here would make an unopenable permission database stop
+  // the backend booting. Throws PermissionStoreUnavailableError instead, at the
+  // point of use.
+  //
+  // Not memoised, so that taking the write lease is picked up: a handle resolved
+  // while this instance was still waiting for the lease is read-only, and
+  // keeping it would make every write fail for the life of the process. See the
+  // equivalent note in resource-registry-store.ts.
   private get db(): Database.Database {
-    return (this.resolvedDb ??= getPermissionDatabase());
+    return this.injectedDb ?? getPermissionDatabase();
   }
 
   // ---------------------------------------------------------------- roles

@@ -1,0 +1,197 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import Database from 'better-sqlite3';
+
+let tmpDir: string;
+
+async function loadModule() {
+  vi.resetModules();
+  return import('./snapshot.js');
+}
+
+/** A small populated database, in rollback-journal mode as shared storage uses. */
+function seededDatabase(): Database.Database {
+  const db = new Database(path.join(tmpDir, 'source.db'));
+  db.pragma('journal_mode = TRUNCATE');
+  db.exec('CREATE TABLE users (user_id TEXT PRIMARY KEY, email TEXT)');
+  const insert = db.prepare('INSERT INTO users VALUES (?, ?)');
+  for (let i = 0; i < 25; i++) insert.run(`u${i}`, `u${i}@example.com`);
+  return db;
+}
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'snapshot-'));
+  vi.stubEnv('MAT_DATA_DIR', tmpDir);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('writeSnapshot', () => {
+  it('produces a readable database with the same rows', async () => {
+    const { writeSnapshot } = await loadModule();
+    const db = seededDatabase();
+
+    const target = writeSnapshot(db, 'permissions');
+    db.close();
+
+    const restored = new Database(target, { readonly: true });
+    expect(restored.prepare('SELECT count(*) c FROM users').get()).toEqual({
+      c: 25,
+    });
+    restored.close();
+  });
+
+  // The whole point over a file copy: the snapshot is internally consistent.
+  it('produces a snapshot that passes its own integrity check', async () => {
+    const { writeSnapshot } = await loadModule();
+    const db = seededDatabase();
+
+    const target = writeSnapshot(db, 'permissions');
+    db.close();
+
+    const restored = new Database(target, { readonly: true });
+    expect(restored.pragma('integrity_check', { simple: true })).toBe('ok');
+    restored.close();
+  });
+
+  it('creates the snapshot directory if it is missing', async () => {
+    const { writeSnapshot, snapshotDir } = await loadModule();
+    const db = seededDatabase();
+
+    writeSnapshot(db, 'permissions');
+    db.close();
+
+    expect(fs.existsSync(snapshotDir())).toBe(true);
+  });
+
+  it('never overwrites an existing snapshot', async () => {
+    const { writeSnapshot } = await loadModule();
+    const db = seededDatabase();
+    const at = new Date('2026-11-19T01:00:00Z');
+
+    writeSnapshot(db, 'permissions', at);
+
+    // Same label and same instant resolves to the same name, and VACUUM INTO
+    // refuses rather than destroying a good copy.
+    expect(() => writeSnapshot(db, 'permissions', at)).toThrow();
+    db.close();
+  });
+
+  it('keeps each database separate', async () => {
+    const { writeSnapshot, snapshotDir } = await loadModule();
+    const db = seededDatabase();
+
+    writeSnapshot(db, 'permissions');
+    writeSnapshot(db, 'resource-registry');
+    db.close();
+
+    const names = fs.readdirSync(snapshotDir());
+    expect(names.filter((n) => n.startsWith('permissions-'))).toHaveLength(1);
+    expect(
+      names.filter((n) => n.startsWith('resource-registry-')),
+    ).toHaveLength(1);
+  });
+});
+
+describe('pruneSnapshots', () => {
+  /** `count` snapshots for `label`, oldest first by mtime. */
+  function makeSnapshots(dir: string, label: string, count: number): string[] {
+    fs.mkdirSync(dir, { recursive: true });
+    const paths: string[] = [];
+    for (let i = 0; i < count; i++) {
+      const p = path.join(dir, `${label}-snapshot-${i}.db`);
+      fs.writeFileSync(p, 'x');
+      // Distinct, increasing mtimes so "newest" is unambiguous.
+      const when = new Date(Date.UTC(2026, 0, 1) + i * 60_000);
+      fs.utimesSync(p, when, when);
+      paths.push(p);
+    }
+    return paths;
+  }
+
+  it('keeps the newest and deletes the rest', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    const paths = makeSnapshots(snapshotDir(), 'permissions', 5);
+
+    const removed = pruneSnapshots('permissions', 2);
+
+    expect(removed).toHaveLength(3);
+    // The two newest survive.
+    expect(fs.existsSync(paths[4])).toBe(true);
+    expect(fs.existsSync(paths[3])).toBe(true);
+    expect(fs.existsSync(paths[0])).toBe(false);
+  });
+
+  it('does nothing when there are fewer than the retention count', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    makeSnapshots(snapshotDir(), 'permissions', 2);
+
+    expect(pruneSnapshots('permissions', 7)).toEqual([]);
+  });
+
+  // Pruning one database must never reach into another's copies.
+  it('only touches snapshots of its own label', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    makeSnapshots(snapshotDir(), 'permissions', 5);
+    const others = makeSnapshots(snapshotDir(), 'resource-registry', 5);
+
+    pruneSnapshots('permissions', 1);
+
+    for (const p of others) expect(fs.existsSync(p)).toBe(true);
+  });
+
+  it('tolerates a missing snapshot directory', async () => {
+    const { pruneSnapshots } = await loadModule();
+    expect(pruneSnapshots('permissions', 3)).toEqual([]);
+  });
+});
+
+describe('snapshotOnce', () => {
+  it('snapshots every target', async () => {
+    const { snapshotOnce } = await loadModule();
+    const db = seededDatabase();
+
+    const results = snapshotOnce([
+      { label: 'permissions', database: () => db },
+      { label: 'resource-registry', database: () => db },
+    ]);
+
+    expect(results.map((r) => r.label)).toEqual([
+      'permissions',
+      'resource-registry',
+    ]);
+    expect(results.every((r) => r.path && !r.error)).toBe(true);
+    db.close();
+  });
+
+  // An unavailable store is exactly the situation in which the *other*
+  // database's backup matters most.
+  it('keeps going when one database is unavailable', async () => {
+    const { snapshotOnce } = await loadModule();
+    const db = seededDatabase();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const results = snapshotOnce([
+      {
+        label: 'permissions',
+        database: () => {
+          throw new Error('permission store unavailable');
+        },
+      },
+      { label: 'resource-registry', database: () => db },
+    ]);
+
+    expect(results[0].error).toMatch(/unavailable/);
+    expect(results[1].path).toBeTruthy();
+    db.close();
+  });
+});

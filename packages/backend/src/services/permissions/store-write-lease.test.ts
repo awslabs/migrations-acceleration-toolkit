@@ -1,0 +1,108 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+/**
+ * Regression: a store must pick up the write lease being acquired.
+ *
+ * On shared storage a replacement instance serves reads for a minute or more
+ * before it can take the write lease. The stores used to memoise their database
+ * handle on first use, so one that resolved during that window captured a
+ * **read-only** connection and kept it for the life of the process — every
+ * write then failed with `SQLITE_READONLY` even though the instance had become
+ * the writer and the health check said so.
+ *
+ * That is not hypothetical: on a deployed instance it produced 36 consecutive
+ * `[RegistryStep] Failed to ingest step inventory … attempt to write a readonly
+ * database` failures after a deploy, and failed an end-to-end assessment whose
+ * UI state silently never persisted.
+ */
+
+let tmpDir: string;
+
+async function load() {
+  vi.resetModules();
+  const lease = await import('../sqlite/write-lease.js');
+  const db = await import('./db.js');
+  const store = await import('./permission-store.js');
+  return { ...lease, ...db, ...store };
+}
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'store-lease-'));
+  vi.stubEnv('MAT_DATA_DIR', tmpDir);
+  vi.stubEnv('MAT_INSTANCE_ID', 'i-self');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+/** Create the database at head schema, as the first writer would. */
+async function seedDatabaseFile(): Promise<void> {
+  const { openPermissionDatabase } = await load();
+  openPermissionDatabase().close();
+}
+
+describe('PermissionStore under the write lease', () => {
+  it('writes once the lease is acquired, even though it first ran read-only', async () => {
+    await seedDatabaseFile();
+
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { PermissionStore, tryAcquireWriteLease, stopWriteLease } =
+      await load();
+    const store = new PermissionStore();
+
+    // The lease-wait window: reads work, writes do not.
+    expect(() => store.listUsers()).not.toThrow();
+    expect(() => store.upsertUser({ userId: 'before' })).toThrow(/readonly/i);
+
+    // Becoming the writer must make the very next write succeed.
+    expect(tryAcquireWriteLease()).toBe(true);
+
+    expect(() => store.upsertUser({ userId: 'after' })).not.toThrow();
+    expect(store.listUsers().map((u) => u.user_id)).toContain('after');
+
+    stopWriteLease();
+  });
+
+  it('keeps serving reads while it cannot write', async () => {
+    await seedDatabaseFile();
+
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { PermissionStore, stopWriteLease } = await load();
+    const store = new PermissionStore();
+
+    // This is what keeps a replacement instance useful during a deploy, and what
+    // stops the health check from deadlocking the rollout.
+    expect(store.listUsers()).toEqual([]);
+
+    stopWriteLease();
+  });
+
+  it('writes normally on local storage, with no lease involved', async () => {
+    const { PermissionStore } = await load();
+    const store = new PermissionStore();
+
+    expect(() => store.upsertUser({ userId: 'local' })).not.toThrow();
+    expect(store.listUsers().map((u) => u.user_id)).toContain('local');
+  });
+
+  // An injected handle is the test seam; it must keep being honoured exactly.
+  it('uses an injected database when one is given', async () => {
+    const { PermissionStore, openPermissionDatabase } = await load();
+    const injected = openPermissionDatabase(':memory:');
+    const store = new PermissionStore(injected);
+
+    store.upsertUser({ userId: 'injected' });
+
+    expect(store.listUsers().map((u) => u.user_id)).toEqual(['injected']);
+    injected.close();
+  });
+});

@@ -1,0 +1,201 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+
+let tmpDir: string;
+
+/** `MAT_DATA_DIR` is read at module load, so import fresh per test. */
+async function loadModule() {
+  vi.resetModules();
+  return import('./data-dir-mode.js');
+}
+
+/** A `/proc/self/mountinfo` line in the real format. */
+function mountInfoLine(
+  mountPoint: string,
+  fsType: string,
+  superOptions: string,
+): string {
+  return `36 35 0:33 / ${mountPoint} rw,relatime shared:1 - ${fsType} 127.0.0.1:/ ${superOptions}`;
+}
+
+function writeMountInfo(lines: string[]): string {
+  const file = path.join(tmpDir, 'mountinfo');
+  fs.writeFileSync(file, `${lines.join('\n')}\n`);
+  return file;
+}
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'data-dir-mode-'));
+  vi.stubEnv('MAT_DATA_DIR', tmpDir);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('dataDirMode', () => {
+  it('is local unless the infrastructure says the data directory is shared', async () => {
+    const { dataDirMode } = await loadModule();
+    expect(dataDirMode()).toBe('local');
+  });
+
+  it('is shared when MAT_DATA_SHARED=1', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { dataDirMode } = await loadModule();
+    expect(dataDirMode()).toBe('shared');
+  });
+
+  // Anything other than an explicit "1" must not be read as shared: guessing
+  // wrong in this direction is what corrupts the database.
+  it('treats any other value as local', async () => {
+    const { dataDirMode } = await loadModule();
+    for (const value of ['0', 'true', 'yes', 'efs', '']) {
+      vi.stubEnv('MAT_DATA_SHARED', value);
+      expect(dataDirMode()).toBe('local');
+    }
+  });
+});
+
+describe('journalModeFor', () => {
+  // The whole point of the change: WAL must never be chosen for a file two
+  // instances can open, because its -shm index needs a coherent mmap that NFS
+  // does not provide between clients.
+  it('never chooses WAL on shared storage', async () => {
+    const { journalModeFor } = await loadModule();
+    expect(journalModeFor('shared')).toBe('TRUNCATE');
+    expect(journalModeFor('shared')).not.toMatch(/wal/i);
+  });
+
+  it('keeps WAL on local storage', async () => {
+    const { journalModeFor } = await loadModule();
+    expect(journalModeFor('local')).toBe('WAL');
+  });
+});
+
+describe('busyTimeoutMsFor', () => {
+  it('waits on shared storage, where the lock may belong to another instance', async () => {
+    const { busyTimeoutMsFor } = await loadModule();
+    expect(busyTimeoutMsFor('shared')).toBeGreaterThan(0);
+  });
+
+  it('does not wait on local storage, where contention would be a bug', async () => {
+    const { busyTimeoutMsFor } = await loadModule();
+    expect(busyTimeoutMsFor('local')).toBe(0);
+  });
+});
+
+describe('checkMountLocking', () => {
+  it('reads nfs4 with local_lock=none as server-mediated locking', async () => {
+    const { checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine('/', 'ext4', 'rw'),
+      mountInfoLine(
+        tmpDir,
+        'nfs4',
+        'rw,vers=4.1,local_lock=none,addr=127.0.0.1',
+      ),
+    ]);
+
+    const check = checkMountLocking(tmpDir, file);
+
+    expect(check.fsType).toBe('nfs4');
+    expect(check.localLock).toBe('none');
+    expect(check.locksAreHostLocal).toBe(false);
+  });
+
+  // The configuration that would make the lease silently useless.
+  it.each(['all', 'flock', 'posix'])(
+    'flags local_lock=%s as host-local locking',
+    async (value) => {
+      const { checkMountLocking } = await loadModule();
+      const file = writeMountInfo([
+        mountInfoLine(tmpDir, 'nfs4', `rw,vers=4.1,local_lock=${value}`),
+      ]);
+
+      expect(checkMountLocking(tmpDir, file).locksAreHostLocal).toBe(true);
+    },
+  );
+
+  it('picks the most specific mount when several could match', async () => {
+    const { checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine('/', 'ext4', 'rw'),
+      mountInfoLine(tmpDir, 'nfs4', 'rw,local_lock=all'),
+    ]);
+
+    expect(checkMountLocking(tmpDir, file).fsType).toBe('nfs4');
+  });
+
+  // Indeterminate must never read as "host-local": the backend runs in a
+  // container where /data is a bind mount, so lookup can legitimately fail, and
+  // turning that into a refusal to boot would be an outage from a diagnostic.
+  it('stays undecided when mountinfo cannot be read', async () => {
+    const { checkMountLocking } = await loadModule();
+    const check = checkMountLocking(tmpDir, path.join(tmpDir, 'nope'));
+
+    expect(check.locksAreHostLocal).toBe(false);
+    expect(check.fsType).toBeNull();
+    expect(check.detail).toContain('could not read');
+  });
+
+  it('stays undecided when no mount entry covers the data directory', async () => {
+    const { checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine('/somewhere/else', 'nfs4', 'rw'),
+    ]);
+
+    expect(checkMountLocking(tmpDir, file).locksAreHostLocal).toBe(false);
+  });
+
+  it('does not flag a local filesystem, whatever its options', async () => {
+    const { checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine(tmpDir, 'ext4', 'rw,local_lock=all'),
+    ]);
+
+    expect(checkMountLocking(tmpDir, file).locksAreHostLocal).toBe(false);
+  });
+});
+
+describe('assertDataDirIsLockable', () => {
+  it('refuses to start shared storage whose locks are host-local', async () => {
+    const { assertDataDirIsLockable, checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine(tmpDir, 'nfs4', 'rw,vers=4.1,local_lock=all'),
+    ]);
+
+    expect(() =>
+      assertDataDirIsLockable('shared', checkMountLocking(tmpDir, file)),
+    ).toThrow(/local_lock=none/);
+  });
+
+  it('allows shared storage with server-mediated locks', async () => {
+    const { assertDataDirIsLockable, checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine(tmpDir, 'nfs4', 'rw,vers=4.1,local_lock=none'),
+    ]);
+
+    expect(() =>
+      assertDataDirIsLockable('shared', checkMountLocking(tmpDir, file)),
+    ).not.toThrow();
+  });
+
+  // Local mode is single-writer by construction, so the mount is irrelevant.
+  it('ignores the mount entirely on local storage', async () => {
+    const { assertDataDirIsLockable, checkMountLocking } = await loadModule();
+    const file = writeMountInfo([
+      mountInfoLine(tmpDir, 'nfs4', 'rw,local_lock=all'),
+    ]);
+
+    expect(() =>
+      assertDataDirIsLockable('local', checkMountLocking(tmpDir, file)),
+    ).not.toThrow();
+  });
+});

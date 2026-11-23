@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as efs from 'aws-cdk-lib/aws-efs';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -66,6 +67,11 @@ const HEALTH_ATTEMPTS = 90;
 // How long the outgoing instance waits after deregistering from the ALB before
 // stopping the app, to let in-flight requests finish (EFS mode).
 const DRAIN_SECONDS = 30;
+
+// How often the outgoing instance checks whether a replacement is waiting for
+// the SQLite write lease. Short, because this interval is added to how long the
+// replacement spends unable to write.
+const LEASE_HANDOFF_POLL_SECONDS = 5;
 
 // Listener rule priority for the maintenance page (EBS mode). Application
 // rules start at 10, so 1 always wins while a cutover is in progress.
@@ -152,6 +158,12 @@ export function createEc2Hosting(
       throughputMode: efs.ThroughputMode.ELASTIC,
       performanceMode: efs.PerformanceMode.GENERAL_PURPOSE,
       securityGroup: dataFileSystemSecurityGroup,
+      // Every byte of platform state — migrations, the resource registry, the
+      // permission database — lives here, and until now none of it was backed
+      // up: when `permissions.db` was corrupted there was no recovery point to
+      // restore from, so the only option was to rebuild the damaged table by
+      // hand. Daily backups make the next occurrence a restore instead.
+      enableAutomaticBackups: true,
     });
   }
 
@@ -163,6 +175,64 @@ export function createEc2Hosting(
     retention: logs.RetentionDays.ONE_WEEK,
     removalPolicy: props.removalPolicy,
   });
+
+  // SQLite integrity faults, surfaced as metrics so they are detectable rather
+  // than something a user reports days later.
+  //
+  // `permissions.db` was corrupt for over two days before anyone noticed, and
+  // an *earlier* transient fault on the same cause went entirely unnoticed: it
+  // denied 435 requests over 47 minutes and then self-healed. Both of those are
+  // represented below, because alarming only on the one that happened to be
+  // permanent would have missed the first — and the first was the warning.
+  const sqliteFaultPatterns: Record<string, { pattern: string; why: string }> =
+    {
+      Corrupt: {
+        // Permanent damage: the file opened and a b-tree read failed.
+        pattern: 'database disk image is malformed',
+        why: 'a platform database is corrupt',
+      },
+      NotADatabase: {
+        // The transient form, seen 2026-11-12: an unreadable journal/header that
+        // cleared once the second writer went away.
+        pattern: 'file is not a database',
+        why: 'a platform database header or journal is unreadable',
+      },
+      IoError: {
+        // What concurrent WAL access on a network file system produces most of
+        // the time. Production has never logged one, so any at all is a signal
+        // that two writers are back.
+        pattern: 'disk I/O error',
+        why: 'a platform database hit an I/O error',
+      },
+    };
+
+  for (const [name, { pattern, why }] of Object.entries(sqliteFaultPatterns)) {
+    const metric = matLogGroup
+      .addMetricFilter(`mat-sqlite-${name.toLowerCase()}-filter`, {
+        filterPattern: logs.FilterPattern.literal(`"${pattern}"`),
+        metricNamespace: 'MAT/Sqlite',
+        metricName: name,
+        metricValue: '1',
+        defaultValue: 0,
+      })
+      .metric({ statistic: 'Sum', period: Duration.minutes(5) });
+
+    new cloudwatch.Alarm(scope, `mat-sqlite-${name.toLowerCase()}-alarm`, {
+      metric,
+      // One occurrence is already too many: none of these are normal, and the
+      // failure mode they signal destroys data rather than degrading service.
+      threshold: 1,
+      evaluationPeriods: 1,
+      comparisonOperator:
+        cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+      // Absent data is the healthy case — these patterns should never appear.
+      treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+      alarmDescription:
+        `${why}. Check the write lease is held by exactly one instance ` +
+        `(/api/healthcheck reports it) and restore from the EFS backup rather ` +
+        `than letting the fault persist.`,
+    });
+  }
 
   const useStrandsAgent = props.chatAgent === 'strands';
   // The chat agent image/container/log group follow the selected runtime so a
@@ -242,7 +312,17 @@ export function createEc2Hosting(
         // `iam` authenticates the mount with the instance role, which the file
         // system policy requires; `tls` encrypts in transit (both via
         // efs-utils stunnel); `_netdev` defers the mount until network is up.
-        `echo "${dataFileSystem!.fileSystemId}:/ /data efs _netdev,tls,iam,noresvport 0 0" >> /etc/fstab`,
+        //
+        // `local_lock=none` is load-bearing, not decoration. It keeps both
+        // `flock()` and POSIX locks with the NFS *server*, which is what makes
+        // the backend's cross-instance write lease mean anything. With
+        // `local_lock=all` or `=flock` the kernel would answer lock requests on
+        // each client, so two instances would each "hold" the lease and write
+        // concurrently — the condition that corrupted the permission database.
+        // It is the default today, so this states an intent that was previously
+        // only an accident; the backend also refuses to start if it ever
+        // changes (see services/sqlite/data-dir-mode.ts).
+        `echo "${dataFileSystem!.fileSystemId}:/ /data efs _netdev,tls,iam,noresvport,local_lock=none 0 0" >> /etc/fstab`,
         'echo Mounting MAT data file system',
         // Retry: the mount targets may still be coming up when a fresh stack
         // boots its first instance.
@@ -338,8 +418,12 @@ export function createEc2Hosting(
       ];
 
   // EFS mode: stop writing to the shared file system before this instance goes
-  // away — leave the load balancer, drain, then stop the app so SQLite
-  // checkpoints its WAL and closes cleanly.
+  // away — leave the load balancer, drain, then stop the app so SQLite closes
+  // cleanly and releases the write lease.
+  //
+  // This runs at *shutdown*, which is the end of the overlap, not the start —
+  // which is why it could never have prevented two instances writing at once.
+  // The handoff watcher below is the part that acts at the start.
   const drainCommands: string[] = useEfs
     ? [
         ...writeFileCommands('mat-drain.sh', '/usr/local/bin/mat-drain.sh', {
@@ -353,6 +437,25 @@ export function createEc2Hosting(
           '/etc/systemd/system/mat-drain.service',
         ),
         'systemctl enable --now mat-drain',
+        // Hand the write lease over as soon as the replacement asks for it,
+        // rather than minutes later when this instance is terminated. Without
+        // it the replacement is correct but read-only for the whole overlap,
+        // so any write routed to it would be refused.
+        ...writeFileCommands(
+          'mat-lease-handoff.sh',
+          '/usr/local/bin/mat-lease-handoff.sh',
+          {
+            REGION: props.awsRegion,
+            DRAIN_SECONDS: String(DRAIN_SECONDS),
+            POLL_SECONDS: String(LEASE_HANDOFF_POLL_SECONDS),
+          },
+        ),
+        `chmod +x /usr/local/bin/mat-lease-handoff.sh`,
+        ...writeFileCommands(
+          'mat-lease-handoff.service',
+          '/etc/systemd/system/mat-lease-handoff.service',
+        ),
+        'systemctl enable --now mat-lease-handoff',
       ]
     : [];
 
@@ -462,6 +565,15 @@ export function createEc2Hosting(
     `    -e MAT_VPC_CIDR=${props.vpc.vpcCidrBlock} \\`,
     `    -e USE_TRAEFIK=1 \\`,
     `    -e MAT_SERVICE_TOKEN=$(cat /data/service-token) \\`,
+    // Names this instance in the write lease's owner and handoff files, so a
+    // stalled handover says *which* instance is holding things up.
+    `    -e MAT_INSTANCE_ID=$INSTANCE_ID \\`,
+    // Tells the backend that /data is a file system another instance can mount
+    // at the same time, which decides the journal mode (never WAL) and turns on
+    // the cross-instance write lease. Passed explicitly rather than sniffed:
+    // the infrastructure knows which mode it deployed, and guessing wrong here
+    // is the difference between a loud error and a corrupt database.
+    ...(useEfs ? [`    -e MAT_DATA_SHARED=1 \\`] : []),
     ...(props.cognitoUserPoolId
       ? [`    -e COGNITO_USER_POOL_ID=${props.cognitoUserPoolId} \\`]
       : []),

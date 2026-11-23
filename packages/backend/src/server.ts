@@ -34,6 +34,15 @@ import {
 
 import { IMiddlewareContext } from './middleware/index.js';
 import { installCrashGuard } from './crash-guard.js';
+import { assertDataDirIsLockable } from './services/sqlite/data-dir-mode.js';
+import { startSnapshotSchedule } from './services/sqlite/snapshot.js';
+import { getPermissionDatabase } from './services/permissions/db.js';
+import { getRegistryDatabase } from './services/resource-registry/db.js';
+import {
+  releaseWriteLease,
+  startWriteLease,
+  stopWriteLease,
+} from './services/sqlite/write-lease.js';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
 import { ensureCoreEngineRegistered } from './services/core-engine.js';
@@ -51,6 +60,13 @@ import {
 // still exits, so systemd restarts us rather than leaving a process that faulted
 // during startup alive and never listening. See crash-guard.ts.
 const crashGuard = installCrashGuard();
+
+// Before any database is opened: if the data directory is shared storage whose
+// mount handles file locks on the client rather than the NFS server, the write
+// lease cannot do its job and two instances would write concurrently — which is
+// what corrupted the permission database. Refuse to start rather than run in a
+// configuration whose guarantee is silently absent.
+assertDataDirIsLockable();
 
 if (!IS_AWS_DEPLOYMENT && !process.env.KIRO_API_KEY) {
   try {
@@ -130,25 +146,83 @@ server.listen(BACKEND_PORT, () => crashGuard.markStarted());
 
 console.log(`TRPC server listening on port ${BACKEND_PORT}`);
 
-// Reload declared registry dimensions from persisted engine records so they
-// survive a backend restart ahead of any re-discovery.
-rehydrateRegistryDimensions();
+/**
+ * Everything that *writes* to a platform database waits for the write lease.
+ *
+ * On shared storage (EFS mode) two instances overlap for minutes during a
+ * deploy, and only the lease holder may write — the stores open read-only
+ * otherwise, so these calls would fail rather than corrupt anything. Running
+ * them behind the lease means a replacement does its schema and seed work once
+ * it is genuinely the writer, instead of racing the instance it is replacing.
+ *
+ * Reads are already serving by this point: `server.listen` is above, and the
+ * health check does not wait for the lease. See
+ * `services/sqlite/write-lease.ts`.
+ */
+async function bootstrapDatabaseWrites(): Promise<void> {
+  const held = await startWriteLease();
+  if (!held) {
+    console.warn(
+      '[Boot] Write lease not held; skipping schema seed. It will run once the ' +
+        'lease is acquired and this instance becomes the writer.',
+    );
+    return;
+  }
 
-// Reconcile the code-owned predefined system roles into the permission database,
-// so a release that adds a role or a permission upgrades in place (R8).
-ensureSystemRoles();
+  // Reload declared registry dimensions from persisted engine records so they
+  // survive a backend restart ahead of any re-discovery.
+  rehydrateRegistryDimensions();
 
-// Give an installation with no migration role templates the starter ones, so the
-// create-migration form has something to offer and a new migration gets more than
-// its owner's role. Once they exist they are the operator's to curate — unlike the
-// roles above, they are never restored or overwritten.
-//
-// Deferred while no engine task has been discovered: the database starter template is
-// built around the database engine's tasks, and at this point in boot the engines are
-// usually not up. The first read of the templates seeds them instead.
-void ensureStarterRoleTemplates({
-  deferWhileNoTasksKnown: true,
-  listTaskDefinitions: () => taskManager.listTasks(),
+  // Reconcile the code-owned predefined system roles into the permission database,
+  // so a release that adds a role or a permission upgrades in place (R8).
+  ensureSystemRoles();
+
+  // Give an installation with no migration role templates the starter ones, so the
+  // create-migration form has something to offer and a new migration gets more than
+  // its owner's role. Once they exist they are the operator's to curate — unlike the
+  // roles above, they are never restored or overwritten.
+  //
+  // Deferred while no engine task has been discovered: the database starter template is
+  // built around the database engine's tasks, and at this point in boot the engines are
+  // usually not up. The first read of the templates seeds them instead.
+  void ensureStarterRoleTemplates({
+    deferWhileNoTasksKnown: true,
+    listTaskDefinitions: () => taskManager.listTasks(),
+  });
+
+  // Consistent, restorable copies of both databases. Only the lease holder
+  // takes them, so a deploy does not produce two snapshots of the same moment.
+  startSnapshotSchedule([
+    { label: 'permissions', database: getPermissionDatabase },
+    { label: 'resource-registry', database: getRegistryDatabase },
+  ]);
+}
+
+void bootstrapDatabaseWrites().catch((error) =>
+  console.error('[Boot] Database bootstrap failed:', error),
+);
+
+// Give up the lease on an orderly stop so the replacement can take it without
+// waiting out the NFS lock lease (~85s). A hard kill is covered too, just more
+// slowly: the kernel drops the lock when the process dies, and the NFS server
+// drops it when the instance does.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.once(signal, () => {
+    stopWriteLease();
+    process.exit(0);
+  });
+}
+
+// SIGHUP means "stop being the writer, but keep serving". The host's handoff
+// unit sends it once this instance has left the load balancer, so the
+// replacement can take the lease immediately instead of waiting out the
+// deregistration delay. Reads continue; the stores notice the lease is gone and
+// reopen read-only by themselves.
+process.on('SIGHUP', () => {
+  console.log(
+    '[WriteLease] SIGHUP: releasing the write lease, continuing to serve reads',
+  );
+  releaseWriteLease();
 });
 
 // Repoint deploy-managed engines at the images this deployment ships before

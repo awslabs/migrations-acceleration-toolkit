@@ -1,0 +1,207 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import Database from 'better-sqlite3';
+
+let tmpDir: string;
+
+const MIGRATIONS = [
+  `CREATE TABLE widgets (id TEXT PRIMARY KEY, payload TEXT NOT NULL);`,
+];
+
+/** Both modules read env at load, so import fresh per test. */
+async function loadModules() {
+  vi.resetModules();
+  const sqlite = await import('./versioned-database.js');
+  const lease = await import('./write-lease.js');
+  return { ...sqlite, ...lease };
+}
+
+async function makeStore() {
+  const { createVersionedDatabase, VersionedDatabaseError, ...rest } =
+    await loadModules();
+
+  class TestError extends VersionedDatabaseError {}
+
+  const store = createVersionedDatabase({
+    fileName: 'widgets.db',
+    migrations: MIGRATIONS,
+    errorClass: TestError,
+    logPrefix: '[Test]',
+  });
+  return { store, ...rest };
+}
+
+/**
+ * Build a database with enough pages to damage one, then overwrite the middle of
+ * a b-tree page. The header is left intact so the file still *opens* — which is
+ * exactly how the production failure presented: `permissions.db` opened fine and
+ * only reported a malformed image when the damaged page was read.
+ */
+function corruptDatabaseFile(file: string): void {
+  const db = new Database(file);
+  db.pragma('journal_mode = DELETE');
+  db.exec('CREATE TABLE widgets (id TEXT PRIMARY KEY, payload TEXT NOT NULL)');
+  db.pragma('user_version = 1');
+  const insert = db.prepare('INSERT INTO widgets VALUES (?, ?)');
+  for (let i = 0; i < 400; i++) insert.run(`w${i}`, 'x'.repeat(200));
+  db.close();
+
+  const pageSize = 4096;
+  const fd = fs.openSync(file, 'r+');
+  try {
+    // Page 2 onward holds table and index data; page 1 keeps the valid header.
+    const garbage = Buffer.alloc(pageSize * 3, 0xa5);
+    fs.writeSync(fd, garbage, 0, garbage.length, pageSize);
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+beforeEach(() => {
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'versioned-db-'));
+  vi.stubEnv('MAT_DATA_DIR', tmpDir);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('journal mode follows the storage', () => {
+  it('uses WAL on local storage', async () => {
+    const { store } = await makeStore();
+    const db = store.open(path.join(tmpDir, 'local.db'));
+
+    expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
+    db.close();
+  });
+
+  // The fix for the incident: a file two instances can open must never be in WAL.
+  it('uses a rollback journal on shared storage, never WAL', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease, stopWriteLease } = await makeStore();
+    tryAcquireWriteLease();
+
+    const db = store.open(path.join(tmpDir, 'shared.db'));
+
+    expect(db.pragma('journal_mode', { simple: true })).toBe('truncate');
+    db.close();
+    stopWriteLease();
+  });
+});
+
+describe('integrity checking at open', () => {
+  it('opens a healthy database', async () => {
+    const { store } = await makeStore();
+    const db = store.open(path.join(tmpDir, 'healthy.db'));
+
+    expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
+    db.close();
+  });
+
+  // Previously this file opened happily and logged a malformed-image stack trace
+  // on every request for days. It should be refused at open, once, with a reason
+  // that says what to do.
+  it('refuses a corrupt database with reason "corrupt"', async () => {
+    const { store } = await makeStore();
+    const file = path.join(tmpDir, 'corrupt.db');
+    corruptDatabaseFile(file);
+
+    let reason: string | undefined;
+    let message = '';
+    try {
+      store.open(file);
+    } catch (err) {
+      reason = (err as { reason?: string }).reason;
+      message = (err as Error).message;
+    }
+
+    expect(reason).toBe('corrupt');
+    expect(message).toMatch(/integrity check/i);
+  });
+
+  it('names the file in the failure, so the operator knows what to restore', async () => {
+    const { store } = await makeStore();
+    const file = path.join(tmpDir, 'corrupt.db');
+    corruptDatabaseFile(file);
+
+    expect(() => store.open(file)).toThrow(new RegExp('corrupt\\.db'));
+  });
+});
+
+describe('write lease gates writing, not reading', () => {
+  it('opens read-write when the lease is held', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease, stopWriteLease } = await makeStore();
+    tryAcquireWriteLease();
+
+    const db = store.open(store.databasePath());
+    expect(() =>
+      db.prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'b'),
+    ).not.toThrow();
+
+    db.close();
+    stopWriteLease();
+  });
+
+  it('opens read-only without the lease, so reads keep working', async () => {
+    // Create the file first as the writer would.
+    const {
+      store: writer,
+      tryAcquireWriteLease,
+      stopWriteLease,
+    } = await makeStore();
+    const file = writer.databasePath();
+    const seeded = writer.open(file);
+    seeded.prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'seeded');
+    seeded.close();
+
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store: reader } = await makeStore();
+    const db = reader.open(file);
+
+    // Reads must work: this is what keeps the replacement serving during a
+    // deploy, and what stops the health check from deadlocking the rollout.
+    expect(
+      db.prepare('SELECT payload FROM widgets WHERE id = ?').get('a'),
+    ).toEqual({ payload: 'seeded' });
+    // Writes must not.
+    expect(() =>
+      db.prepare('INSERT INTO widgets VALUES (?, ?)').run('b', 'nope'),
+    ).toThrow(/readonly/i);
+
+    db.close();
+    stopWriteLease();
+    void tryAcquireWriteLease;
+  });
+
+  it('reopens read-write when the lease is acquired later', async () => {
+    const { store: writer } = await makeStore();
+    const file = writer.databasePath();
+    writer.open(file).close();
+
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease, stopWriteLease } = await makeStore();
+
+    // Without the lease the singleton is read-only...
+    expect(() =>
+      store.get().prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'b'),
+    ).toThrow(/readonly/i);
+
+    // ...and taking the lease makes the next caller a writer, with no explicit
+    // invalidation anywhere: that is what makes the handoff self-healing.
+    tryAcquireWriteLease();
+    expect(() =>
+      store.get().prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'b'),
+    ).not.toThrow();
+
+    store.reset();
+    stopWriteLease();
+  });
+});

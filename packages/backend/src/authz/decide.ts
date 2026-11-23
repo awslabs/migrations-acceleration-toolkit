@@ -21,6 +21,7 @@ import {
   isServiceId,
 } from './catalogue.js';
 import { matches } from './match.js';
+import { createThrottledLogger } from '../services/log-throttle.js';
 import { MigrationStore } from '../services/migration-store.js';
 import {
   PermissionStore,
@@ -148,10 +149,23 @@ export function resolvePrincipal(ctx: AuthzContext): Principal {
 }
 
 /**
+ * This write happens on every authenticated request, so a persistent failure
+ * here is a persistent failure *per request*. Throttled to one line a minute per
+ * distinct cause after a corrupt database turned it into 56,417 CloudWatch
+ * events carrying a full stack trace each. The cause is alarmed on separately —
+ * the log line is for context, not for detection.
+ */
+const warnDirectoryWrite = createThrottledLogger(60_000);
+
+/**
  * Record a user in the directory so role assignment can offer people who have
  * been seen, and so `last_seen_at` is current. Never fails a request: the
  * directory is a convenience, and an unavailable permission store is handled by
  * the authz plugin (fail closed), not by throwing from a bookkeeping write.
+ *
+ * On shared storage the instance without the write lease cannot do this at all,
+ * and that is fine — it is bookkeeping, the lease holder keeps it current, and
+ * `last_seen_at` being a few minutes stale during a deploy costs nothing.
  */
 export function rememberUser(
   principal: Principal,
@@ -165,9 +179,10 @@ export function rememberUser(
       sub: principal.sub,
     });
   } catch (err) {
-    console.warn(
-      `[Authz] Could not record user ${principal.userId} in the directory:`,
-      err,
+    const reason = err instanceof Error ? err.message : String(err);
+    warnDirectoryWrite(
+      reason,
+      `[Authz] Could not record user ${principal.userId} in the directory: ${reason}`,
     );
   }
 }

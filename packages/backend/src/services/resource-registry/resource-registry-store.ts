@@ -58,18 +58,28 @@ const NO_VALUE_LABEL = '(no value)';
  * staleness guard in the projection stays correct.
  */
 export class ResourceRegistryStore {
-  private resolvedDb: Database.Database | undefined;
+  /** Only set when a caller injects one (tests). Production resolves per access. */
+  private readonly injectedDb: Database.Database | undefined;
   private readonly dimensionsByEngine = new Map<string, Dimension[]>();
 
   constructor(db?: Database.Database) {
-    this.resolvedDb = db;
+    this.injectedDb = db;
   }
 
-  // Resolved on first use, not in the constructor: the store is constructed at
-  // module load, so resolving here would make an unmigratable registry stop the
-  // backend booting. Throws RegistryUnavailableError instead, at the point of use.
+  // Resolved on use, not in the constructor: the store is constructed at module
+  // load, so resolving here would make an unmigratable registry stop the backend
+  // booting. Throws RegistryUnavailableError instead, at the point of use.
+  //
+  // Resolved on *every* use rather than memoised, which matters on shared
+  // storage: a store that first resolved while this instance was waiting for the
+  // write lease would capture a read-only connection and keep it for the life of
+  // the process, so every write would fail with `SQLITE_READONLY` long after the
+  // lease was acquired. That is not hypothetical — it happened on a deployed
+  // instance, where 36 inventory ingests failed this way after a deploy while
+  // the health check reported the instance as the writer. `getRegistryDatabase()`
+  // is a singleton lookup plus a writability comparison, so per-access is cheap.
   private get db(): Database.Database {
-    return (this.resolvedDb ??= getRegistryDatabase());
+    return this.injectedDb ?? getRegistryDatabase();
   }
 
   registerEngineDimensions(engineName: string, dimensions: Dimension[]): void {

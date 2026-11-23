@@ -1,0 +1,455 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { readFileSync, rmSync, writeFileSync } from 'fs';
+import { hostname } from 'os';
+import Database from 'better-sqlite3';
+import { matDataPath } from ':mat/common';
+import type { WriteLeaseStatus } from '../../schema/sqlite.js';
+import {
+  busyTimeoutMsFor,
+  dataDirMode,
+  journalModeFor,
+} from './data-dir-mode.js';
+
+/**
+ * The cross-instance write lease: on shared storage, exactly one backend may
+ * write to the platform databases at a time.
+ *
+ * The lock *is* an `fcntl` byte-range lock — we hold `BEGIN EXCLUSIVE` open on a
+ * dedicated file for the lifetime of the process, which is how SQLite takes its
+ * EXCLUSIVE lock on unix. That buys two things no hand-rolled lock file can:
+ *
+ * - **The kernel releases it when we die.** Crash, SIGKILL, OOM, `docker stop` —
+ *   the lock goes when the fd closes. No heartbeat, no stale-lock reaping.
+ * - **The NFS server releases it when the instance dies.** A partitioned client's
+ *   lock state expires with its lease. Measured at ~85 s on EFS, which is what
+ *   `DEFAULT_WAIT_MS` has to clear.
+ *
+ * Reads are deliberately *not* gated. "Many readers, at most one writer" is the
+ * configuration SQLite supports on a network file system, and gating reads would
+ * deadlock the deploy — the replacement cannot be declared healthy until it can
+ * read, and the outgoing instance does not release until the replacement is
+ * healthy. See `.claude/tasks/fix-permissions-db-corruption/design-correction.md`.
+ */
+
+const LEASE_FILE = 'lease.db';
+/** Who holds it. Advisory only — diagnostics, never an input to acquisition. */
+const OWNER_FILE = 'lease.owner';
+/** An incoming instance asking the holder to hand over. */
+const REQUEST_FILE = 'lease.request';
+/**
+ * The host telling *this* process to stop being the writer, once it has left
+ * the load balancer.
+ *
+ * A file rather than a signal, because signals do not arrive. The container's
+ * PID 1 is `/bin/sh -c "... & node backend/index.js & ... & wait -n"`, so
+ * `docker kill -s HUP` is delivered to the shell and node never sees it —
+ * verified on a deployed instance, where the lease stayed held and the handler
+ * never ran. Since this module already polls the data directory every few
+ * seconds, an instruction file reuses a loop that is known to work instead of
+ * depending on the container's process topology.
+ */
+const RELEASE_FILE = 'lease.release';
+
+/**
+ * Must comfortably exceed the NFS lock-lease expiry, or a hard failure of the
+ * previous instance would make us give up on a lease that was seconds from
+ * being free. Measured at ~85 s on EFS; 180 s leaves margin and still fits
+ * inside the deploy's health-wait budget.
+ */
+const DEFAULT_WAIT_MS = 180_000;
+const DEFAULT_POLL_MS = 5_000;
+/** A handoff request older than this is treated as abandoned. */
+const REQUEST_TTL_MS = 10 * 60_000;
+/**
+ * How long a release instruction keeps an instance off the lease. Long enough
+ * to cover a termination, short enough that a rolled-back deploy which leaves
+ * the instance in service recovers by itself.
+ */
+const RELEASE_TTL_MS = 10 * 60_000;
+
+/** Identity used in the owner and request files. */
+export function instanceIdentity(): string {
+  return process.env.MAT_INSTANCE_ID || `${hostname()}:${process.pid}`;
+}
+
+/** Process-wide lease state. The open `db` handle *is* the held lock. */
+interface LeaseState {
+  db: Database.Database | null;
+  heldSince: string | null;
+  lastDetail: string | undefined;
+  watcher: NodeJS.Timeout | null;
+  acquiring: boolean;
+  stopped: boolean;
+}
+
+const state: LeaseState = {
+  db: null,
+  heldSince: null,
+  lastDetail: undefined,
+  watcher: null,
+  acquiring: false,
+  stopped: false,
+};
+
+const leasePath = () => matDataPath(LEASE_FILE);
+const ownerPath = () => matDataPath(OWNER_FILE);
+const requestPath = () => matDataPath(REQUEST_FILE);
+const releasePath = () => matDataPath(RELEASE_FILE);
+
+function readJsonFile<T>(path: string): T | null {
+  try {
+    return JSON.parse(readFileSync(path, 'utf-8')) as T;
+  } catch {
+    return null;
+  }
+}
+
+/** True when this process may write to the platform databases. */
+export function holdsWriteLease(): boolean {
+  if (dataDirMode() !== 'shared') return true;
+  return state.db !== null;
+}
+
+/** Whether a lease is needed at all on this storage. */
+export function writeLeaseRequired(): boolean {
+  return dataDirMode() === 'shared';
+}
+
+export function writeLeaseStatus(): WriteLeaseStatus {
+  const required = writeLeaseRequired();
+  if (!required) {
+    return {
+      required: false,
+      held: true,
+      heldSince: null,
+      heldBy: null,
+      handoffRequestedBy: null,
+    };
+  }
+  const held = state.db !== null;
+  const owner = held
+    ? null
+    : (readJsonFile<{ owner?: string }>(ownerPath())?.owner ?? null);
+  return {
+    required: true,
+    held,
+    heldSince: state.heldSince,
+    heldBy: owner,
+    handoffRequestedBy: held ? pendingHandoffRequest() : null,
+    ...(state.lastDetail ? { detail: state.lastDetail } : {}),
+  };
+}
+
+/**
+ * One acquisition attempt. Returns true if we now hold the lease.
+ *
+ * No table is created and nothing is written inside the transaction: a
+ * zero-length file is a valid SQLite database, and `BEGIN EXCLUSIVE` takes the
+ * EXCLUSIVE lock on its own. Keeping the transaction empty means a contending
+ * instance fails on `BEGIN` with a clean `SQLITE_BUSY` rather than part-way
+ * through a statement.
+ */
+export function tryAcquireWriteLease(): boolean {
+  if (state.db) return true;
+
+  // Stood down by the host: this instance has left the load balancer and is on
+  // its way out, so taking the lease back would starve the replacement that is
+  // waiting for it.
+  if (releaseInstructedForUs()) {
+    state.lastDetail = 'stood down by the host after leaving the load balancer';
+    return false;
+  }
+
+  let db: Database.Database | null = null;
+  try {
+    // `timeout: 0` matters: better-sqlite3 otherwise installs a 5s busy handler,
+    // which would make every probe below *block* for five seconds while another
+    // instance holds the lease instead of failing fast. The caller owns the
+    // retry cadence, so an attempt must return immediately either way.
+    db = new Database(leasePath(), { timeout: 0 });
+
+    // Never WAL: a WAL database locks through its `-shm` index, which is the
+    // thing that does not work on a network file system. Setting this can
+    // itself need the lock, so a failure here is not fatal — the file is
+    // created in rollback mode and nothing ever switches it, and if another
+    // instance holds the lease the BEGIN below reports it properly.
+    try {
+      db.pragma('journal_mode = TRUNCATE');
+    } catch {
+      // Contended; the BEGIN below is the real test.
+    }
+
+    const mode = String(db.pragma('journal_mode', { simple: true }));
+    if (mode.toLowerCase() === 'wal') {
+      // Would silently stop protecting anything, so refuse rather than pretend.
+      throw new Error(
+        `${leasePath()} is in WAL mode, which cannot arbitrate between ` +
+          `instances on a network file system. Delete it so it is recreated.`,
+      );
+    }
+
+    db.exec('BEGIN EXCLUSIVE');
+  } catch (err) {
+    db?.close();
+    state.lastDetail = err instanceof Error ? err.message : String(err);
+    return false;
+  }
+
+  state.db = db;
+  state.heldSince = new Date().toISOString();
+  state.lastDetail = undefined;
+
+  const identity = instanceIdentity();
+  try {
+    writeFileSync(
+      ownerPath(),
+      JSON.stringify({ owner: identity, since: state.heldSince }, null, 2),
+    );
+  } catch {
+    // Diagnostics only; losing the sentinel does not affect correctness.
+  }
+  // Our own request, if any, has been satisfied.
+  clearHandoffRequest(identity);
+  return true;
+}
+
+/** Release the lease, closing the databases' one writer. Idempotent. */
+export function releaseWriteLease(): void {
+  if (!state.db) return;
+  try {
+    state.db.exec('ROLLBACK');
+  } catch {
+    // An unwritten transaction may already be gone; closing releases the lock.
+  }
+  try {
+    state.db.close();
+  } finally {
+    state.db = null;
+    state.heldSince = null;
+    try {
+      rmSync(ownerPath(), { force: true });
+    } catch {
+      // Best effort.
+    }
+  }
+}
+
+/**
+ * Ask the current holder to hand over. Written by an instance that wants the
+ * lease but cannot take it.
+ */
+export function requestHandoff(requester = instanceIdentity()): void {
+  try {
+    writeFileSync(
+      requestPath(),
+      JSON.stringify({ requester, at: new Date().toISOString() }, null, 2),
+    );
+  } catch {
+    // If we cannot post the request we simply wait for the holder to exit.
+  }
+}
+
+function clearHandoffRequest(onlyIfRequester?: string): void {
+  if (onlyIfRequester) {
+    const current = readJsonFile<{ requester?: string }>(requestPath());
+    if (current && current.requester !== onlyIfRequester) return;
+  }
+  try {
+    rmSync(requestPath(), { force: true });
+  } catch {
+    // Best effort.
+  }
+}
+
+/**
+ * Instruct a holder to stop being the writer. Written by the host's handoff
+ * unit *after* it has taken the instance out of the load balancer, so the
+ * ordering — stop serving, then stop writing — is preserved.
+ */
+export function instructRelease(instance: string): void {
+  try {
+    writeFileSync(
+      releasePath(),
+      JSON.stringify({ instance, at: new Date().toISOString() }, null, 2),
+    );
+  } catch {
+    // The holder will release when it stops; this only makes it prompt.
+  }
+}
+
+/**
+ * True when the host has told *this* process to give up the lease and stay off
+ * it.
+ *
+ * The file, not a flag in memory, is the state — which matters because
+ * `mat-backend.sh` restarts the container in a loop. A flag would be forgotten
+ * on restart and the instance would take the lease straight back, which is
+ * exactly the race this is meant to end: it has already left the load balancer,
+ * so it must not become the writer again.
+ *
+ * Expires, so that a deploy which rolls back and leaves this instance in
+ * service does not strand it read-only for the rest of its life.
+ */
+export function releaseInstructedForUs(
+  self = instanceIdentity(),
+  now = Date.now(),
+): boolean {
+  const note = readJsonFile<{ instance?: string; at?: string }>(releasePath());
+  if (note?.instance !== self) return false;
+  const at = note.at ? Date.parse(note.at) : NaN;
+  if (!Number.isNaN(at) && now - at > RELEASE_TTL_MS) return false;
+  return true;
+}
+
+/** A live handoff request from somebody other than us, if there is one. */
+export function pendingHandoffRequest(
+  self = instanceIdentity(),
+  now = Date.now(),
+): string | null {
+  const req = readJsonFile<{ requester?: string; at?: string }>(requestPath());
+  if (!req?.requester || req.requester === self) return null;
+  const at = req.at ? Date.parse(req.at) : NaN;
+  // An abandoned request must not make us hand over to nobody, forever.
+  if (!Number.isNaN(at) && now - at > REQUEST_TTL_MS) return null;
+  return req.requester;
+}
+
+/**
+ * Bring this process to a steady state with respect to the lease, and keep it
+ * there. Resolves once the lease is held, or once `waitMs` has elapsed without
+ * it — the backend serves reads either way, so a timeout is not fatal.
+ */
+export async function startWriteLease(
+  options: { waitMs?: number; pollMs?: number } = {},
+): Promise<boolean> {
+  if (!writeLeaseRequired()) return true;
+  if (state.acquiring) return holdsWriteLease();
+
+  const waitMs = options.waitMs ?? DEFAULT_WAIT_MS;
+  const pollMs = options.pollMs ?? DEFAULT_POLL_MS;
+  state.acquiring = true;
+  state.stopped = false;
+
+  try {
+    if (tryAcquireWriteLease()) {
+      console.log('[WriteLease] acquired immediately');
+    } else {
+      // Tell the holder we are here, so it drains promptly instead of holding
+      // until the ASG terminates it minutes later.
+      requestHandoff();
+      const holder = writeLeaseStatus().heldBy ?? 'another instance';
+      console.log(
+        `[WriteLease] held by ${holder}; requested handoff, waiting up to ${Math.round(waitMs / 1000)}s`,
+      );
+      const deadline = Date.now() + waitMs;
+      while (Date.now() < deadline && !state.stopped) {
+        await new Promise((r) => setTimeout(r, pollMs));
+        if (tryAcquireWriteLease()) {
+          console.log('[WriteLease] acquired after handoff');
+          break;
+        }
+      }
+    }
+  } finally {
+    state.acquiring = false;
+  }
+
+  if (!holdsWriteLease()) {
+    console.error(
+      `[WriteLease] NOT acquired within the wait window (${state.lastDetail ?? 'unknown'}). ` +
+        `Serving reads only; writes will be refused until the lease is free.`,
+    );
+    // Keep trying: whoever holds it will eventually drain or go away.
+    scheduleWatcher(pollMs);
+    return false;
+  }
+
+  scheduleWatcher(pollMs);
+  return true;
+}
+
+/**
+ * While we do not hold the lease, keep trying to take it, so that the moment the
+ * outgoing instance's backend stops we become the writer without waiting for a
+ * restart. The stores notice the change by themselves and reopen read-write.
+ *
+ * Deliberately does **not** release the lease when another instance asks for it.
+ * Releasing while still registered with the load balancer would be worse than
+ * holding: this instance would keep serving requests it can no longer write for,
+ * and with ALB stickiness some users would be pinned to it and have every write
+ * refused. An instance must leave the load balancer *before* it stops being the
+ * writer — and deregistering is the host's job, not the backend's.
+ * `mat-drain.sh` already does exactly that sequence (deregister, wait out
+ * in-flight requests, stop the backend) with the AWS CLI and instance role it
+ * needs. So the handoff is: this module *posts* the request, a systemd timer on
+ * the holder notices it and runs the existing drain, and the lease is released
+ * as a consequence of the backend process exiting — by the kernel, which cannot
+ * forget.
+ */
+function scheduleWatcher(pollMs: number): void {
+  if (state.watcher) return;
+  state.watcher = setInterval(() => {
+    if (state.stopped) return;
+
+    // Holding: the only thing that makes us let go early is the host telling us
+    // it has already taken this instance out of the load balancer.
+    if (state.db) {
+      if (releaseInstructedForUs()) {
+        console.log(
+          '[WriteLease] host instructed release (instance has left the load ' +
+            'balancer); giving up the lease, continuing to serve reads',
+        );
+        releaseWriteLease();
+      }
+      return;
+    }
+
+    // Not holding. tryAcquire refuses while the instruction stands, so this
+    // loop cannot take the lease back from the replacement it just handed to.
+    if (tryAcquireWriteLease()) {
+      console.log('[WriteLease] acquired (lease became free)');
+    }
+  }, pollMs);
+  state.watcher.unref?.();
+}
+
+/** Stop watching and release. For shutdown and for tests. */
+export function stopWriteLease(): void {
+  state.stopped = true;
+  if (state.watcher) {
+    clearInterval(state.watcher);
+    state.watcher = null;
+  }
+  releaseWriteLease();
+}
+
+/** Test seam: forget all state without touching the file system. */
+export function resetWriteLeaseForTests(): void {
+  if (state.watcher) clearInterval(state.watcher);
+  state.db?.close();
+  state.db = null;
+  state.heldSince = null;
+  state.lastDetail = undefined;
+  state.watcher = null;
+  state.acquiring = false;
+  state.stopped = false;
+}
+
+/** Exposed for tests that need the on-disk layout. */
+export const WRITE_LEASE_PATHS = {
+  leasePath,
+  ownerPath,
+  requestPath,
+  releasePath,
+};
+export const WRITE_LEASE_TUNING = {
+  DEFAULT_WAIT_MS,
+  DEFAULT_POLL_MS,
+  REQUEST_TTL_MS,
+  RELEASE_TTL_MS,
+  busyTimeoutMsFor,
+  journalModeFor,
+};

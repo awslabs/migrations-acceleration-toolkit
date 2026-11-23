@@ -1,0 +1,214 @@
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
+import { MAT_DATA_DIR } from ':mat/common';
+import type { DataDirMode } from '../../schema/sqlite.js';
+
+/**
+ * Whether `$MAT_DATA_DIR` is a disk only this instance can see, or a network
+ * file system two instances can mount at once — and what that means for SQLite.
+ *
+ * This exists because of a real incident. Both platform databases were opened
+ * with `journal_mode = WAL` regardless of where the file lived, and in EFS mode
+ * the platform deliberately runs a replacement instance alongside the outgoing
+ * one. WAL keeps its index in a `-shm` file that every connection must see
+ * through a *coherent* `mmap`; NFS does not provide coherence between clients,
+ * so two instances each believed they owned the WAL index and corrupted the
+ * permission database's `users` b-tree beyond repair.
+ *
+ * Byte-range locking (`fcntl`), by contrast, *is* mediated by the NFS server and
+ * works correctly on EFS — verified across two instances. So on shared storage
+ * we drop to a rollback journal, where concurrent access degrades to lock
+ * contention (`SQLITE_BUSY`: loud and retryable) instead of silent corruption,
+ * and add a cross-instance write lease on top so that it does not even contend.
+ */
+
+/**
+ * Set to `1` by the infrastructure when `/data` is a shared file system
+ * (`dataStorage: 'efs'`). Explicit rather than sniffed: the infrastructure
+ * already knows which mode it deployed, and a wrong guess here is the
+ * difference between a loud error and a corrupt database.
+ */
+const SHARED_ENV = 'MAT_DATA_SHARED';
+
+export const DATA_DIR_MODE: DataDirMode =
+  process.env[SHARED_ENV] === '1' ? 'shared' : 'local';
+
+export function dataDirMode(): DataDirMode {
+  // Read through rather than cached so tests can flip the env var.
+  return process.env[SHARED_ENV] === '1' ? 'shared' : 'local';
+}
+
+/**
+ * The journal mode a database file on this storage may safely use.
+ *
+ * `TRUNCATE` rather than `DELETE` on shared storage: both are rollback journals
+ * with identical locking, but `TRUNCATE` truncates the journal instead of
+ * unlinking it, which avoids a directory metadata round trip per commit — the
+ * expensive operation on NFS.
+ */
+export function journalModeFor(mode: DataDirMode = dataDirMode()): string {
+  return mode === 'shared' ? 'TRUNCATE' : 'WAL';
+}
+
+/**
+ * How long a statement waits on another connection's lock before failing.
+ *
+ * Only meaningful on shared storage, where a lock may be held by a *different
+ * instance*. Zero on local storage preserves the previous behaviour, where a
+ * single process serialises its own writes and a wait would indicate a bug.
+ */
+export function busyTimeoutMsFor(mode: DataDirMode = dataDirMode()): number {
+  return mode === 'shared' ? 15_000 : 0;
+}
+
+/** Result of inspecting how the data directory is mounted. */
+export interface MountLockCheck {
+  /** `nfs`/`nfs4` when we could identify it, else null. */
+  fsType: string | null;
+  /** The `local_lock` mount option, when present. */
+  localLock: string | null;
+  /**
+   * True only when we positively established that locks are *not* mediated by
+   * the server, which makes a cross-instance lease worthless.
+   */
+  locksAreHostLocal: boolean;
+  /** Human-readable summary for the boot log. */
+  detail: string;
+}
+
+interface MountEntry {
+  mountPoint: string;
+  fsType: string;
+  superOptions: string;
+}
+
+function parseMountInfo(contents: string): MountEntry[] {
+  const entries: MountEntry[] = [];
+  for (const line of contents.split('\n')) {
+    if (!line.trim()) continue;
+    // /proc/self/mountinfo: ... mountPoint ... - fsType source superOptions
+    const [before, after] = line.split(' - ');
+    if (!after) continue;
+    const beforeFields = before.split(' ');
+    const afterFields = after.split(' ');
+    const mountPoint = beforeFields[4];
+    const fsType = afterFields[0];
+    const superOptions = afterFields[2] ?? '';
+    if (mountPoint && fsType) {
+      entries.push({ mountPoint, fsType, superOptions });
+    }
+  }
+  return entries;
+}
+
+/** The mount entry whose mount point is the longest prefix of `target`. */
+function mountFor(
+  entries: MountEntry[],
+  target: string,
+): MountEntry | undefined {
+  let best: MountEntry | undefined;
+  for (const entry of entries) {
+    const mp = entry.mountPoint;
+    const isPrefix =
+      target === mp || target.startsWith(mp === '/' ? '/' : `${mp}/`);
+    if (!isPrefix) continue;
+    if (!best || mp.length > best.mountPoint.length) best = entry;
+  }
+  return best;
+}
+
+/**
+ * Inspect how the data directory is mounted, to catch the one configuration that
+ * would make the write lease silently useless.
+ *
+ * The lease rests entirely on locks being handled by the NFS *server*. With
+ * `local_lock=all` or `local_lock=flock` the kernel handles them on the client
+ * instead, so two instances would each acquire "the" lock and we would be back
+ * to two writers — with no error anywhere. Production is correct today only
+ * because it inherits the default (`local_lock=none`); nothing states that
+ * intent, which is exactly the kind of accident worth asserting on.
+ *
+ * Deliberately only reports `locksAreHostLocal` on *positive* detection. The
+ * backend runs in a container where `/data` is a bind mount, so inspection can
+ * legitimately come back indeterminate; refusing to boot on a failed lookup
+ * would turn a diagnostic into an outage.
+ */
+export function checkMountLocking(
+  dataDir: string = MAT_DATA_DIR,
+  mountInfoPath = '/proc/self/mountinfo',
+): MountLockCheck {
+  let entries: MountEntry[];
+  try {
+    entries = parseMountInfo(readFileSync(mountInfoPath, 'utf-8'));
+  } catch (err) {
+    return {
+      fsType: null,
+      localLock: null,
+      locksAreHostLocal: false,
+      detail: `could not read ${mountInfoPath} (${err instanceof Error ? err.message : String(err)})`,
+    };
+  }
+
+  const entry = mountFor(entries, resolve(dataDir));
+  if (!entry) {
+    return {
+      fsType: null,
+      localLock: null,
+      locksAreHostLocal: false,
+      detail: `no mount entry covers ${dataDir}`,
+    };
+  }
+
+  const localLock =
+    /(?:^|,)local_lock=([^,]*)/.exec(entry.superOptions)?.[1] ?? null;
+  const isNetwork = entry.fsType === 'nfs' || entry.fsType === 'nfs4';
+  // Only `none` keeps both flock() and POSIX locks server-side.
+  const locksAreHostLocal =
+    isNetwork && localLock !== null && localLock !== 'none';
+
+  return {
+    fsType: entry.fsType,
+    localLock,
+    locksAreHostLocal,
+    detail: `${dataDir} is on ${entry.fsType}${
+      localLock !== null
+        ? ` with local_lock=${localLock}`
+        : ' (local_lock not reported)'
+    }`,
+  };
+}
+
+/** Raised when the data directory cannot support a cross-instance lease. */
+export class UnsafeSharedStorageError extends Error {
+  constructor(detail: string) {
+    super(
+      `Refusing to start: ${MAT_DATA_DIR} is shared storage, but its mount ` +
+        `handles file locks on the client rather than the NFS server, so the ` +
+        `cross-instance write lease cannot work and two instances would write ` +
+        `concurrently. Remount with local_lock=none. (${detail})`,
+    );
+    this.name = 'UnsafeSharedStorageError';
+  }
+}
+
+/**
+ * Fail fast when shared storage cannot support the lease the design depends on.
+ * Logs what it found either way, so the boot log records the basis for trusting
+ * the lease.
+ */
+export function assertDataDirIsLockable(
+  mode: DataDirMode = dataDirMode(),
+  check: MountLockCheck = checkMountLocking(),
+): void {
+  if (mode !== 'shared') return;
+  if (check.locksAreHostLocal) {
+    throw new UnsafeSharedStorageError(check.detail);
+  }
+  console.log(
+    `[Sqlite] shared data directory; journal_mode=${journalModeFor(mode)}; ${check.detail}`,
+  );
+}

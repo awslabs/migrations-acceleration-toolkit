@@ -10,6 +10,12 @@ import type {
   SchemaFailureReason,
   VersionedDatabaseStatus,
 } from '../../schema/sqlite.js';
+import {
+  busyTimeoutMsFor,
+  dataDirMode,
+  journalModeFor,
+} from './data-dir-mode.js';
+import { holdsWriteLease } from './write-lease.js';
 
 /**
  * The file-versioned SQLite mechanism both platform databases use: `user_version`
@@ -194,31 +200,91 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     );
   }
 
+  /**
+   * A file on shared storage may only be written by the instance holding the
+   * write lease. Opening read-only when we do not hold it makes that structural:
+   * SQLite itself rejects the write with `SQLITE_READONLY` rather than relying on
+   * every call site to remember to check. In-memory and local-disk databases are
+   * always writable.
+   */
+  function openWritable(dbPath: string): boolean {
+    if (dbPath === ':memory:') return true;
+    if (dataDirMode() !== 'shared') return true;
+    return holdsWriteLease();
+  }
+
+  /**
+   * Catch a damaged file at open instead of letting it surface as a malformed
+   * b-tree on some unrelated query hours later. `quick_check` rather than
+   * `integrity_check`: it skips the index-vs-table cross-check, which is the
+   * expensive part, while still reading every page — about the right trade for
+   * something on the boot path.
+   *
+   * This is what was missing when `permissions.db` was corrupted: the backend
+   * opened it happily and logged a malformed-image stack trace on every request
+   * for days, with no single clear statement of what was wrong.
+   */
+  function assertNotCorrupt(db: Database.Database, dbPath: string): void {
+    let rows: { quick_check?: string }[];
+    try {
+      rows = db.pragma('quick_check(1)') as { quick_check?: string }[];
+    } catch (err) {
+      // A sufficiently damaged file makes the check itself fail.
+      throw new StoreError(
+        'corrupt',
+        `${dbPath} failed its integrity check: ${errorMessage(err)}`,
+        { cause: err },
+      );
+    }
+    const first = rows[0]?.quick_check;
+    if (first && first !== 'ok') {
+      throw new StoreError(
+        'corrupt',
+        `${dbPath} failed its integrity check: ${first}`,
+      );
+    }
+  }
+
   function open(dbPath: string = databasePath()): Database.Database {
+    const writable = openWritable(dbPath);
+    const mode = dataDirMode();
     let db: Database.Database;
     try {
-      if (dbPath !== ':memory:') {
+      if (dbPath !== ':memory:' && writable) {
         mkdirSync(dirname(dbPath), { recursive: true });
       }
-      db = new Database(dbPath);
+      db = new Database(dbPath, writable ? {} : { readonly: true });
 
-      // WAL improves read/write concurrency; NORMAL is the recommended durability
-      // tradeoff under WAL. foreign_keys is what makes the ON DELETE CASCADEs
-      // real. All three precede migrate(): a pragma inside a transaction is
-      // ignored.
-      db.pragma('journal_mode = WAL');
+      // The journal mode follows the storage, because WAL cannot be used on a
+      // shared file system: its `-shm` index needs a coherent mmap that NFS does
+      // not give between clients, and two instances writing under WAL is what
+      // corrupted the permission database. A rollback journal there degrades to
+      // lock contention instead. NORMAL is the recommended durability tradeoff,
+      // and foreign_keys is what makes the ON DELETE CASCADEs real. All of these
+      // precede migrate(): a pragma inside a transaction is ignored.
+      if (writable) {
+        db.pragma(`journal_mode = ${journalModeFor(mode)}`);
+      }
       db.pragma('synchronous = NORMAL');
       db.pragma('foreign_keys = ON');
+      // On shared storage a lock may be held by another instance, so a brief
+      // wait is normal rather than a bug.
+      const busyMs = busyTimeoutMsFor(mode);
+      if (busyMs > 0) db.pragma(`busy_timeout = ${busyMs}`);
     } catch (err) {
       throw new StoreError(
         'open_failed',
-        `Could not open ${dbPath}: ${errorMessage(err)}`,
+        `Could not open ${dbPath}${writable ? '' : ' (read-only)'}: ${errorMessage(err)}`,
         { cause: err },
       );
     }
 
     try {
-      migrate(db);
+      assertNotCorrupt(db, dbPath);
+      // Only the writer migrates. A read-only replica that finds the file behind
+      // the schema this build wants reports `schema_mismatch` through the normal
+      // path rather than trying, and failing, to write.
+      if (writable) migrate(db);
       assertSchemaMatches(db, dbPath);
     } catch (err) {
       db.close();
@@ -230,14 +296,30 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
 
   let singleton: Database.Database | undefined;
   let failure: E | undefined;
+  let openedWritable: boolean | undefined;
 
   // A single connection serialises writes. The failure is cached because every
-  // reason it can fail is deterministic.
+  // reason it can fail is deterministic *for a given writability* — so taking or
+  // losing the write lease invalidates both the connection and the cached
+  // failure, and the next caller re-opens in the right mode. That self-heals the
+  // handoff: no external wiring has to remember to reset these stores when the
+  // lease moves.
   function get(): Database.Database {
+    const writable = openWritable(databasePath());
+    if (openedWritable !== undefined && openedWritable !== writable) {
+      singleton?.close();
+      singleton = undefined;
+      failure = undefined;
+      console.log(
+        `${logPrefix} Reopening ${writable ? 'read-write (write lease acquired)' : 'read-only (write lease released)'}`,
+      );
+    }
+
     if (singleton) return singleton;
     if (failure) throw failure;
 
     try {
+      openedWritable = writable;
       singleton = open();
       return singleton;
     } catch (err) {
@@ -283,6 +365,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     singleton?.close();
     singleton = undefined;
     failure = undefined;
+    openedWritable = undefined;
   }
 
   return {
