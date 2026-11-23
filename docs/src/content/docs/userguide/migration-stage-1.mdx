@@ -228,7 +228,6 @@ Database engine details and cluster topology.
 |-------|-------------|---------------|
 | Database engine version | Full version string of the database engine (e.g. 19.0.0.0.0). | `19` |
 | Database engine edition | Edition of the database engine, such as Enterprise Edition or Standard Edition 2. | `Enterprise Edition` |
-| Is RAC cluster | Whether this database is part of an Oracle Real Application Clusters (RAC) deployment. | `Yes` |
 | Number of nodes | Total number of nodes in the cluster. For non-RAC databases this is typically 1. | `2` |
 | Total PDB count | Number of Pluggable Databases (PDBs) within the Container Database. | `1` |
 
@@ -373,6 +372,7 @@ Application compatibility and deployment preference questions.
 | Read replica required | Does the application require read replica functionality on the target platform? | `Yes` |
 | Prefer Enterprise Edition | Should the target deployment use an Enterprise Edition-equivalent service tier? | `Yes` |
 | Prefer GoldenGate | Is Oracle GoldenGate the preferred replication method for migration? | `Yes` |
+| RAC required | Does the target database have to run an Oracle Real Application Clusters (RAC) cluster? This is about the target, not the source — whether the source runs RAC today is read from Feature usage. Answer No to consolidate a RAC source onto a single instance; Amazon RDS does not offer RAC, so Yes refers the database to an AWS Database Specialist SA. | `No` |
 | Target AWS Region | AWS region where the database will be migrated (e.g. ap-southeast-2, us-east-1). | `ap-southeast-2` |
 
 <h4>Edit comment</h4>

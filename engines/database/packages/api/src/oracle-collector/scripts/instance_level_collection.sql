@@ -21,7 +21,7 @@ SELECT LOWER(SYS_CONTEXT('USERENV', 'SERVER_HOST')) || '_' || LOWER(NAME) || '_o
 SPOOL &spool_file
 
 -- CSV Header
-SELECT 'Server Name,CDB/Instance Name,Database Version,Database Edition,RAC Cluster,Nodes,Total PDB Count,vCPU Count,Total Memory (GB),Free Memory (GB),Total Storage (GB),CPU Average 99th Percentile,CPU Maximum 90th Percentile,IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),Network Throughput Average (MB/s),Network Throughput Maximum (MB/s)' AS header FROM DUAL;
+SELECT 'Server Name,CDB/Instance Name,Database Version,Database Edition,Nodes,Total PDB Count,vCPU Count,Total Memory (GB),Free Memory (GB),Total Storage (GB),CPU Average 99th Percentile,CPU Maximum 90th Percentile,IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),Network Throughput Average (MB/s),Network Throughput Maximum (MB/s)' AS header FROM DUAL;
 
 -- Instance Level Data Collection
 DECLARE
@@ -193,7 +193,6 @@ BEGIN
             v_cdb_name || ',' ||
             v_db_version || ',' ||
             v_db_edition || ',' ||
-            v_rac_cluster || ',' ||
             v_nodes || ',' ||
             v_total_pdb_count || ',' ||
             v_vcpu_count || ',' ||
@@ -311,7 +310,6 @@ BEGIN
                 v_cdb_name || ',' ||
                 v_db_version || ',' ||
                 v_db_edition || ',' ||
-                v_rac_cluster || ',' ||
                 v_nodes || ',' ||
                 v_total_pdb_count || ',' ||
                 v_cluster_vcpu || ',' ||

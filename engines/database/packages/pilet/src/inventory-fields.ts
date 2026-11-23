@@ -446,12 +446,6 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     type: 'string',
   },
   {
-    key: 'isRacCluster',
-    labelKey: 'fields.isRacCluster.label',
-    descriptionKey: 'fields.isRacCluster.description',
-    type: 'boolean',
-  },
-  {
     key: 'nodeCount',
     labelKey: 'fields.nodeCount.label',
     descriptionKey: 'fields.nodeCount.description',
@@ -763,6 +757,12 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     descriptionKey: 'fields.preferGoldenGate.description',
     type: 'boolean',
   },
+  {
+    key: 'racRequired',
+    labelKey: 'fields.racRequired.label',
+    descriptionKey: 'fields.racRequired.description',
+    type: 'boolean',
+  },
 ];
 
 const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
@@ -780,13 +780,7 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
   {
     titleKey: 'fieldGroups.engineClusterConfig.title',
     descriptionKey: 'fieldGroups.engineClusterConfig.description',
-    fields: [
-      'dbEngineVersion',
-      'dbEngineEdition',
-      'isRacCluster',
-      'nodeCount',
-      'pdbCount',
-    ],
+    fields: ['dbEngineVersion', 'dbEngineEdition', 'nodeCount', 'pdbCount'],
     columns: 2,
   },
   {
@@ -901,6 +895,7 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'preferEnterpriseEdition',
       'minimalCutoverDowntimeRequired',
       'preferGoldenGate',
+      'racRequired',
       'requireMultiAZ',
       'targetAWSRegion',
       'targetVpcCidr',
@@ -1402,7 +1397,6 @@ export const INVENTORY_TAB_COLUMNS = {
     'migrationSchemas',
     'dbEngineVersion',
     'dbEngineEdition',
-    'isRacCluster',
     'nodeCount',
     'pdbCount',
     'sgaPgaTotalGb',
@@ -1462,6 +1456,7 @@ export const INVENTORY_TAB_COLUMNS = {
     'preferEnterpriseEdition',
     'minimalCutoverDowntimeRequired',
     'preferGoldenGate',
+    'racRequired',
     'requireMultiAZ',
     'targetAWSRegion',
     'targetVpcCidr',

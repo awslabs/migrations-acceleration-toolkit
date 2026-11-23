@@ -105,7 +105,10 @@ function buildOracle() {
     resolve(baseDir, 'oracle-inventory-sample.csv'),
   );
   // Base template: the non-RAC Enterprise row (clean, assessable to RDS).
-  const clean = rows.find((r) => r.isRacCluster === 'N') ?? rows[0];
+  const clean =
+    rows.find(
+      (r) => !(r.featureUsage ?? '').includes('Real Application Clusters'),
+    ) ?? rows[0];
   const base = { ...clean };
   // Pin region for all rows so golden values resolve against us-east-1.
   const withRegion = (o) => ({ ...o, targetAWSRegion: ORACLE_REGION });
@@ -118,7 +121,7 @@ function buildOracle() {
         dbIdentifier: 'HAPPY/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant, Parallel SQL Query Execution',
         eeFeatureUsage: 'None',
         storageAllocatedGb: '150',
@@ -136,7 +139,7 @@ function buildOracle() {
         dbIdentifier: 'MULTIAZ/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant',
         eeFeatureUsage: 'None',
         storageAllocatedGb: '150',
@@ -145,15 +148,18 @@ function buildOracle() {
         Environment: 'prod',
       }),
     ),
-    // 3) EC2 / specialist: RAC cluster + RDS-unsupported feature → target ec2,
-    //    routed to Review Assessment Issues (failure row).
+    // 3) Specialist: the target has to run RAC (racRequired=Y), which RDS does
+    //    not offer, so target-selection fails the row and routes it to Review
+    //    Assessment Issues. The source runs RAC too and uses an
+    //    RDS-unsupported feature, so clearing racRequired alone is not enough
+    //    to make the row assessable — the spec's fix clears both.
     scenarioRow(
       base,
       withRegion({
         dbIdentifier: 'RACEXA/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'Y',
+        racRequired: 'Y',
         nodeCount: '2',
         featureUsage:
           'Real Application Clusters (RAC), Database Vault, Oracle Multitenant',
@@ -163,16 +169,16 @@ function buildOracle() {
     ),
     // 3b) A SECOND specialist failure, so the review-assessment-issues spec has
     //     one failing row to fix and one to switch to "not included" — the two
-    //     halves of the re-assess behaviour. Same RAC + RDS-unsupported shape as
-    //     (3) because that branch fails in target-selection, before any AWS
-    //     sizing call, and so is environment-independent.
+    //     halves of the re-assess behaviour. Same racRequired + RDS-unsupported
+    //     shape as (3) because that branch fails in target-selection, before any
+    //     AWS sizing call, and so is environment-independent.
     scenarioRow(
       base,
       withRegion({
         dbIdentifier: 'DROPME/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'Y',
+        racRequired: 'Y',
         nodeCount: '2',
         featureUsage:
           'Real Application Clusters (RAC), Database Vault, Oracle Multitenant',
@@ -187,7 +193,7 @@ function buildOracle() {
         dbIdentifier: 'BIGVOL/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant',
         eeFeatureUsage: 'None',
         storageAllocatedGb: '4000',
@@ -207,7 +213,7 @@ function buildOracle() {
         dbIdentifier: 'HIGHIO/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant',
         eeFeatureUsage: 'None',
         storageAllocatedGb: '500',
@@ -226,7 +232,7 @@ function buildOracle() {
         dbIdentifier: 'DOWNGR/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant',
         eeFeatureUsage: 'None',
         clusterVcpuCount: '4',
@@ -245,7 +251,7 @@ function buildOracle() {
         dbIdentifier: 'REPLICA/PDB1',
         dbEngineVersion: '19',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant',
         eeFeatureUsage: 'None',
         storageAllocatedGb: '150',
@@ -261,7 +267,7 @@ function buildOracle() {
         dbIdentifier: 'UPGRADE/PDB1',
         dbEngineVersion: '18c',
         dbEngineEdition: 'Enterprise Edition',
-        isRacCluster: 'N',
+        racRequired: 'N',
         featureUsage: 'Oracle Multitenant',
         eeFeatureUsage: 'None',
         storageAllocatedGb: '150',

@@ -470,6 +470,60 @@ describe('buildReportFacts labor cost (DBC calculator)', () => {
       expect(f.discovery.bySize.reduce((s, b) => s + b.count, 0)).toBe(1);
     });
 
+    it('counts RAC sources from their feature usage, excluded rows aside', () => {
+      // The portfolio's RAC count describes the SOURCE estate, so it is read
+      // from featureUsage — the record no longer carries a RAC boolean of its
+      // own, and `racRequired` answers a different question (what the TARGET
+      // needs), so neither can stand in for it here.
+      const RAC = 'Real Application Clusters (RAC)';
+      const f = buildReportFacts(
+        data([
+          assessedRec({ dbIdentifier: 'RAC-1', featureUsage: [RAC] }),
+          assessedRec({
+            dbIdentifier: 'RAC-2',
+            featureUsage: ['Oracle Multitenant', RAC],
+            // Needing no RAC on the target does not change what the source is.
+            racRequired: false,
+          }),
+          assessedRec({
+            dbIdentifier: 'SINGLE',
+            featureUsage: ['Oracle Multitenant'],
+            // Nor does needing RAC on a target make the source a cluster.
+            racRequired: true,
+          }),
+          assessedRec({
+            dbIdentifier: 'DROPPED-RAC',
+            featureUsage: [RAC],
+            included: false,
+          }),
+        ]),
+      );
+
+      expect(f.discovery.infrastructure.sourceClusters).toBe(3);
+      expect(f.discovery.infrastructure.racClusters).toBe(2);
+      expect(f.discovery.infrastructure.singleInstance).toBe(1);
+    });
+
+    it('survives a record whose featureUsage is not an array', () => {
+      // `Rec` is `Record<string, unknown>` and revisions are read back off
+      // disk, so featureUsage can be a non-array however its type reads. One
+      // malformed record must not take the whole report build down with it.
+      const f = buildReportFacts(
+        data([
+          assessedRec({
+            dbIdentifier: 'BAD',
+            featureUsage:
+              'Real Application Clusters (RAC)' as unknown as string[],
+          }),
+          assessedRec({ dbIdentifier: 'OK', featureUsage: [] }),
+        ]),
+      );
+
+      expect(f.discovery.infrastructure.sourceClusters).toBe(2);
+      expect(f.discovery.infrastructure.racClusters).toBe(0);
+      expect(f.discovery.infrastructure.singleInstance).toBe(2);
+    });
+
     it('drops an excluded specialist database from the specialist table', () => {
       const f = buildReportFacts(
         data([

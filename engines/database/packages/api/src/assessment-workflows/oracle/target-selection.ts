@@ -16,12 +16,19 @@ import {
   calculatevCPURequirements,
 } from './sizing-rds';
 
-import { rdsOracleConfig } from './config';
+import { RAC_FEATURE_USAGE, rdsOracleConfig, usesRacFeature } from './config';
 
 interface TargetAssessmentInput {
   needsOsLevelOrSysAccess: boolean;
   version: string;
-  useRACOrExadata: boolean;
+  /**
+   * Whether the TARGET database has to run RAC — the "RAC required"
+   * questionnaire answer. Independent of whether the source runs RAC today
+   * (`featureUsage`), and takes precedence over it: a RAC source being
+   * consolidated onto a single instance answers No, and a single-instance
+   * source that needs RAC on the target answers Yes.
+   */
+  racRequired: boolean;
   featureUsage: string[];
   preferLicenseIncluded: boolean;
   utilisationMetrics: OracleUtilisationMetrics;
@@ -90,34 +97,41 @@ function checkFeatureCompatibility(
   input: TargetAssessmentInput,
   eventTrail: string[],
 ): TargetAssessmentResult {
+  // Whether the TARGET needs RAC is the questionnaire's answer, not the
+  // source's feature usage: the answer takes precedence either way round.
+  eventTrail.push(
+    `Source ${
+      usesRacFeature(input.featureUsage) ? 'uses' : 'does not use'
+    } RAC; RAC on the target is ${input.racRequired ? 'required' : 'not required'}...`,
+  );
+  if (input.racRequired) {
+    eventTrail.push(
+      'RAC is required on the target, which RDS does not offer — suggesting discussion with AWS DB Specialist SA...',
+    );
+    throw new OracleAssessmentError(
+      TARGET_SELECTION_ERRORS.CONTACT_SPECIALIST_RAC,
+      'Contact AWS DB Specialist SA to discuss',
+      'target-selection',
+    );
+  }
+
   eventTrail.push(
     'Checking if any unsupported features are used by the application...',
   );
-  if (
-    rdsOracleConfig.rdsUnsupportedFeatures.some((x) =>
-      input.featureUsage.includes(x),
-    )
-  ) {
+  // RAC is one of the RDS-unsupported features, but the target is not keeping
+  // it (racRequired is false here), so it is not what blocks RDS — every other
+  // unsupported feature still is.
+  const blockingFeatures = rdsOracleConfig.rdsUnsupportedFeatures.filter(
+    (x) => x !== RAC_FEATURE_USAGE && input.featureUsage.includes(x),
+  );
+  if (blockingFeatures.length > 0) {
     eventTrail.push(
-      `Unsupported features detected ${rdsOracleConfig.rdsUnsupportedFeatures
-        .filter((x) => input.featureUsage.includes(x))
-        .join(', ')}`,
+      `Unsupported features detected ${blockingFeatures.join(', ')}`,
     );
-    if (input.useRACOrExadata) {
-      eventTrail.push(
-        'RAC or Exadata is used, suggesting discussion with AWS DB Specialist SA...',
-      );
-      throw new OracleAssessmentError(
-        TARGET_SELECTION_ERRORS.CONTACT_SPECIALIST_RAC,
-        'Contact AWS DB Specialist SA to discuss',
-        'target-selection',
-      );
-    } else {
-      eventTrail.push(
-        'Unsupported features detected, suggesting EC2 with specialist SA consultation...',
-      );
-      return { target: 'ec2' };
-    }
+    eventTrail.push(
+      'Unsupported features detected, suggesting EC2 with specialist SA consultation...',
+    );
+    return { target: 'ec2' };
   } else {
     eventTrail.push(
       'All features are supported, proceeding with RDS assessment...',

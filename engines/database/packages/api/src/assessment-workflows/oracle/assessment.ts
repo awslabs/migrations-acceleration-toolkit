@@ -110,7 +110,7 @@ export async function getOracleAssessment(
             questionaires.osLevelAccessRequired ||
             questionaires.systemAccessRequired,
           preferLicenseIncluded: questionaires.preferLicenseIncluded,
-          useRACOrExadata: input.isRACCluster,
+          racRequired: questionaires.racRequired,
           utilisationMetrics: input.utilisationMetrics,
         },
         eventTrail,

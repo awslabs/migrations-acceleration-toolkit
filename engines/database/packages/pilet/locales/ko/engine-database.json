@@ -997,10 +997,6 @@
       "label": "데이터베이스 엔진 에디션",
       "description": "Enterprise Edition 또는 Standard Edition 2 등 데이터베이스 엔진의 에디션입니다."
     },
-    "isRacCluster": {
-      "label": "RAC 클러스터 여부",
-      "description": "이 데이터베이스가 Oracle Real Application Clusters(RAC) 배포의 일부인지 여부를 나타냅니다."
-    },
     "nodeCount": {
       "label": "노드 수",
       "description": "클러스터의 총 노드 수입니다. RAC가 아닌 데이터베이스의 경우 일반적으로 1입니다."
@@ -1220,6 +1216,10 @@
     "preferGoldenGate": {
       "label": "GoldenGate 선호",
       "description": "Oracle GoldenGate가 마이그레이션에 선호하는 복제 방법입니까?"
+    },
+    "racRequired": {
+      "label": "RAC 필요",
+      "description": "대상 데이터베이스에서 Oracle Real Application Clusters(RAC) 클러스터를 실행해야 합니까? 이는 소스가 아니라 대상에 대한 설정입니다. 소스가 현재 RAC를 사용하는지는 기능 사용에서 읽습니다. RAC 소스를 단일 인스턴스로 통합하려면 아니요를 선택하십시오. Amazon RDS는 RAC를 제공하지 않으므로 예를 선택하면 데이터베이스가 AWS 데이터베이스 전문 SA에게 전달됩니다."
     },
     "requireMultiAZ": {
       "label": "멀티 AZ 필수",

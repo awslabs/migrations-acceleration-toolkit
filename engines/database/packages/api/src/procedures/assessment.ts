@@ -34,6 +34,7 @@ import {
   findActiveManualOverrides,
 } from './assessment-overrides.js';
 import { getOracleAssessment } from '../assessment-workflows/oracle/assessment.js';
+import { usesRacFeature } from '../assessment-workflows/oracle/config.js';
 import { getSqlServerAssessment } from '../assessment-workflows/sql-server/assessment.js';
 import {
   validateRegions,
@@ -594,7 +595,9 @@ function buildUtilisationMetrics(
         average: record.clusterThroughputAvgP99,
         max: record.clusterThroughputMaxP50,
       },
-      racCluster: record.isRacCluster,
+      // Whether the SOURCE runs RAC, read from its collected feature usage —
+      // it decides how the source's SGA+PGA figure is spread over its nodes.
+      racCluster: usesRacFeature(record.featureUsage),
     },
   };
 }
@@ -602,8 +605,12 @@ function buildUtilisationMetrics(
 /**
  * Map an IInventoryRecord to the OracleAssessmentInput + OracleAssessmentQuestionnaires
  * shapes, call getOracleAssessment, and translate the result into assessmentStatus/Reason.
+ *
+ * Exported for the tests that cover this mapping — a field read from the wrong
+ * side of it (the source's own RAC usage where the target's RAC requirement
+ * belongs, say) assesses every database wrongly and is invisible from here.
  */
-async function assessOracleRecord(
+export async function assessOracleRecord(
   record: IInventoryRecord,
   overrides?: RecommendationOverrides,
 ): Promise<Partial<IInventoryRecord>> {
@@ -613,7 +620,6 @@ async function assessOracleRecord(
     databaseVersion: record.dbEngineVersion,
     databaseEdition: record.dbEngineEdition,
     featureUsage: record.featureUsage ?? [],
-    isRACCluster: record.isRacCluster,
     sourcePlatform: 'linux', // default; not captured in CSV
     utilisationMetrics,
   };
@@ -636,6 +642,12 @@ async function assessOracleRecord(
     minimalCutoverDowntimeRequired:
       record.minimalCutoverDowntimeRequired ?? false,
     preferGoldenGate: record.preferGoldenGate ?? false,
+    // Unanswered means "this inventory predates the question", not "No" — so
+    // assume the target keeps what the source runs, exactly as upload does
+    // (ORACLE_QUESTIONNAIRE_DEFAULTS). Falling back to a flat `false` here
+    // would quietly turn a stored RAC database's specialist referral into an
+    // RDS recommendation the first time it was re-assessed after an upgrade.
+    racRequired: record.racRequired ?? usesRacFeature(record.featureUsage),
     requireMultiAZ: record.requireMultiAZ ?? false,
     targetAWSRegion: record.targetAWSRegion,
     environment: record.environment,

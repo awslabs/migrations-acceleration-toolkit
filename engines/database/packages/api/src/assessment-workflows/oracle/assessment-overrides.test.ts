@@ -55,7 +55,6 @@ const input: OracleAssessmentInput = {
   databaseVersion: '19',
   databaseEdition: 'Enterprise Edition',
   featureUsage: [],
-  isRACCluster: false,
   sourcePlatform: 'linux',
   utilisationMetrics: {
     database: {
@@ -92,6 +91,7 @@ const questionnaires: OracleAssessmentQuestionnaires = {
   tablesWithoutPK: 0,
   minimalCutoverDowntimeRequired: false,
   preferGoldenGate: false,
+  racRequired: false,
   requireMultiAZ: false,
   targetAWSRegion: 'us-east-1',
 };

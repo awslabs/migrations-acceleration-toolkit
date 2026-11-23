@@ -85,6 +85,68 @@ describe('questionnaire defaults are applied at parse time when columns are abse
   });
 });
 
+describe('"RAC required" when the inventory file predates the column', () => {
+  // "RAC required" asks whether the TARGET needs RAC, which an inventory
+  // collected before the question existed cannot answer. Assuming the target
+  // keeps what the source runs leaves such a file assessing as it did when the
+  // source's own RAC usage was the only input.
+  const RAC = 'Real Application Clusters (RAC)';
+
+  it('assumes Yes for a RAC source when the column is absent', () => {
+    const csv = buildRequiredOnlyCsv(
+      REQUIRED_CSV_HEADERS,
+      (h) => CSV_FIELD_DEFS[h].type,
+      { featureUsage: `"Oracle Multitenant,${RAC}"` },
+    );
+
+    const { records, errors } = parseInventoryCsv(csv);
+
+    expect(errors).toEqual([]);
+    expect(records[0].racRequired).toBe(true);
+  });
+
+  it('assumes No for a single-instance source when the column is absent', () => {
+    const csv = buildRequiredOnlyCsv(
+      REQUIRED_CSV_HEADERS,
+      (h) => CSV_FIELD_DEFS[h].type,
+      { featureUsage: 'Oracle Multitenant' },
+    );
+
+    const { records, errors } = parseInventoryCsv(csv);
+
+    expect(errors).toEqual([]);
+    expect(records[0].racRequired).toBe(false);
+  });
+
+  it('takes a supplied No over the source RAC usage', () => {
+    // The whole point of the question: a RAC source being consolidated onto a
+    // single target instance. A blank cell in a column that IS present is that
+    // same deliberate No, like every other questionnaire boolean.
+    const headers = [...REQUIRED_CSV_HEADERS, 'racRequired'];
+    const csv = buildRequiredOnlyCsv(headers, (h) => CSV_FIELD_DEFS[h].type, {
+      featureUsage: `"Oracle Multitenant,${RAC}"`,
+      racRequired: '',
+    });
+
+    const { records, errors } = parseInventoryCsv(csv);
+
+    expect(errors).toEqual([]);
+    expect(records[0].racRequired).toBe(false);
+  });
+
+  it('ignores a retired isRacCluster column instead of keeping it as an annotation', () => {
+    const headers = [...REQUIRED_CSV_HEADERS, 'isRacCluster'];
+    const csv = buildRequiredOnlyCsv(headers, (h) =>
+      h === 'isRacCluster' ? 'boolean' : CSV_FIELD_DEFS[h].type,
+    );
+
+    const { records, errors } = parseInventoryCsv(csv);
+
+    expect(errors).toEqual([]);
+    expect(records[0]).not.toHaveProperty('isRacCluster');
+  });
+});
+
 describe('optional numeric columns left blank', () => {
   // A blank tablesWithoutKeyCount means "not collected". Coercing it to 0 would
   // tell Configure execution settings that every table has a key.

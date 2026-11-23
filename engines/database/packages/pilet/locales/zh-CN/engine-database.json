@@ -997,10 +997,6 @@
       "label": "数据库引擎版本类型",
       "description": "数据库引擎的版本类型，例如企业版或标准版 2。"
     },
-    "isRacCluster": {
-      "label": "是否为 RAC 集群",
-      "description": "此数据库是否属于 Oracle Real Application Clusters (RAC) 部署。"
-    },
     "nodeCount": {
       "label": "节点数量",
       "description": "集群中的节点总数。对于非 RAC 数据库，通常为 1。"
@@ -1220,6 +1216,10 @@
     "preferGoldenGate": {
       "label": "首选 GoldenGate",
       "description": "Oracle GoldenGate 是否为首选的迁移复制方式？"
+    },
+    "racRequired": {
+      "label": "需要 RAC",
+      "description": "目标数据库是否必须运行 Oracle Real Application Clusters (RAC) 集群？此项针对目标而非源 — 源当前是否使用 RAC 从功能使用情况中读取。若要将使用 RAC 的源整合到单个实例上，请选择“否”；Amazon RDS 不提供 RAC，因此选择“是”会将该数据库转交给 AWS 数据库专家 SA。"
     },
     "requireMultiAZ": {
       "label": "需要多可用区",

@@ -887,10 +887,6 @@
       "label": "Database engine edition",
       "description": "Edition of the database engine, such as Enterprise Edition or Standard Edition 2."
     },
-    "isRacCluster": {
-      "label": "Is RAC cluster",
-      "description": "Whether this database is part of an Oracle Real Application Clusters (RAC) deployment."
-    },
     "nodeCount": {
       "label": "Number of nodes",
       "description": "Total number of nodes in the cluster. For non-RAC databases this is typically 1."
@@ -1110,6 +1106,10 @@
     "preferGoldenGate": {
       "label": "Prefer GoldenGate",
       "description": "Is Oracle GoldenGate the preferred replication method for migration?"
+    },
+    "racRequired": {
+      "label": "RAC required",
+      "description": "Does the target database have to run an Oracle Real Application Clusters (RAC) cluster? This is about the target, not the source — whether the source runs RAC today is read from Feature usage. Answer No to consolidate a RAC source onto a single instance; Amazon RDS does not offer RAC, so Yes routes the database to an AWS Database Specialist SA."
     },
     "requireMultiAZ": {
       "label": "Require Multi-AZ",
