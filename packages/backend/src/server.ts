@@ -42,6 +42,7 @@ import {
 import { getPermissionDatabase } from './services/permissions/db.js';
 import { getRegistryDatabase } from './services/resource-registry/db.js';
 import {
+  holdsWriteLease,
   releaseWriteLease,
   startWriteLease,
   stopWriteLease,
@@ -174,6 +175,20 @@ const ROLE_SEED_RETRY_MS = 10_000;
 
 let snapshotSchedule: SnapshotSchedule | undefined;
 /**
+ * Pending role-reconciliation retry, tracked so releasing the lease cancels it.
+ * A retry that fired after the lease was gone would write without holding it —
+ * which is the whole thing this change exists to stop.
+ */
+let roleRetryTimer: NodeJS.Timeout | undefined;
+
+/** Cancel work that must not outlive this instance's hold on the lease. */
+function stopLeaseBoundWork(): void {
+  snapshotSchedule?.stop();
+  snapshotSchedule = undefined;
+  if (roleRetryTimer) clearTimeout(roleRetryTimer);
+  roleRetryTimer = undefined;
+}
+/**
  * Set by the signal handlers below. Checked by `seedAndSchedule` because the
  * lease can be *acquired* after shutdown has begun — the wait loop is
  * asynchronous — and seeding or starting a snapshot schedule at that point
@@ -188,9 +203,9 @@ function seedAndSchedule(): void {
   }
 
   // Idempotent: the lease can be lost (SIGHUP) and reacquired, which fires this
-  // callback again. Without stopping the previous schedule first, the handle
-  // would be overwritten, its timers leaked, and snapshots taken twice.
-  snapshotSchedule?.stop();
+  // callback again. Without stopping the previous work first, handles would be
+  // overwritten, timers leaked, and snapshots taken twice.
+  stopLeaseBoundWork();
 
   // Each step is isolated, so a transient SQLite failure in one does not stop
   // the others — in particular it must not stop snapshots from starting, since
@@ -220,10 +235,20 @@ function seedAndSchedule(): void {
         `[Boot] Could not reconcile system roles (attempt ${attempt}); retrying:`,
         error,
       );
-      setTimeout(
-        () => reconcileRoles(attempt + 1),
-        ROLE_SEED_RETRY_MS * attempt,
-      ).unref?.();
+      roleRetryTimer = setTimeout(() => {
+        roleRetryTimer = undefined;
+        // Re-checked at the point of use, not just at entry: by the time a
+        // retry fires the lease may have been released (SIGHUP) or shutdown
+        // begun, and writing then is exactly what must not happen.
+        if (shuttingDown || !holdsWriteLease()) {
+          console.warn(
+            '[Boot] Skipping a system-role retry: no longer the writer',
+          );
+          return;
+        }
+        reconcileRoles(attempt + 1);
+      }, ROLE_SEED_RETRY_MS * attempt);
+      roleRetryTimer.unref?.();
     }
   };
   reconcileRoles();
@@ -313,7 +338,11 @@ const SHUTDOWN_GRACE_MS = 15_000;
 const SIGHUP_DRAIN_MS = 5_000;
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.once(signal, () => {
+  // `on`, not `once`: with `once` a second signal fell through to Node's
+  // default handler and killed the process without releasing the lease, which
+  // also made the `shuttingDown` guard below dead code. Now repeat signals are
+  // absorbed by that guard instead.
+  process.on(signal, () => {
     if (shuttingDown) return;
     shuttingDown = true;
 
@@ -327,11 +356,19 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       // up while a write is still running would let the replacement start
       // writing alongside us, which is the concurrency this whole change exists
       // to prevent.
-      stopWriteLease();
+      //
+      // Guarded so the exit always happens: a throw here used to leave the
+      // process alive with its listener closed, and the grace timer could not
+      // rescue it because `finished` was already set.
+      try {
+        stopWriteLease();
+      } catch (error) {
+        console.error('[Shutdown] Error releasing the write lease:', error);
+      }
       process.exit(0);
     };
 
-    snapshotSchedule?.stop();
+    stopLeaseBoundWork();
     try {
       // Existing sockets are terminated, not just the listener closed: an open
       // WebSocket keeps `server.close()` from ever completing, so a shutdown
@@ -370,7 +407,7 @@ process.on('SIGHUP', () => {
   // which is the concurrency this change exists to remove. The snapshot
   // schedule is stopped because a snapshot in progress is itself a reader of
   // the database we are about to stop owning.
-  snapshotSchedule?.stop();
+  stopLeaseBoundWork();
   setTimeout(() => {
     sighupPending = false;
     if (shuttingDown) return;

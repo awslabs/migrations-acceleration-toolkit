@@ -217,16 +217,19 @@ export function checkMountLocking(
   const localLock =
     /(?:^|,)local_lock=([^,]*)/.exec(entry.superOptions)?.[1] ?? null;
   const isNetwork = entry.fsType === 'nfs' || entry.fsType === 'nfs4';
-  // `nolock` makes every lock host-local regardless of `local_lock`, and NFSv3
-  // without a running lockd has the same effect — so an NFS mount that reports
-  // no version at all is not something to assume is safe either.
+  // `nolock` makes every lock host-local regardless of `local_lock`, so it is a
+  // positive detection like `local_lock=all`.
+  //
+  // An NFS version below 4 is *not*: v3 with a running lockd locks through the
+  // server perfectly well, and whether lockd is running is not visible here.
+  // Refusing to boot on it would turn this diagnostic into an outage, which is
+  // what this function is explicitly not allowed to do — so it is reported in
+  // `detail` and left to the operator.
   const noLock = /(?:^|,)nolock(?:,|$)/.test(entry.superOptions);
   const version = /(?:^|,)vers=(\d+)/.exec(entry.superOptions)?.[1];
-  const preV4 = version !== undefined && Number(version) < 4;
   // Only `none` keeps both flock() and POSIX locks server-side.
   const locksAreHostLocal =
-    isNetwork &&
-    (noLock || preV4 || (localLock !== null && localLock !== 'none'));
+    isNetwork && (noLock || (localLock !== null && localLock !== 'none'));
 
   return {
     fsType: entry.fsType,

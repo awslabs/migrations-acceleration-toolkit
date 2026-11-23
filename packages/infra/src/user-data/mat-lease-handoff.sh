@@ -107,9 +107,21 @@ reregister() {
 # read a partially written (or momentarily empty) file. rename(2) within one
 # directory is all-or-nothing.
 post_release() {
-  printf '{\n  "instance": "%s",\n  "at": "%s"\n}\n' \
-    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE.tmp"
-  mv -f "$RELEASE.tmp" "$RELEASE"
+  # Both steps checked: a full disk or a missing /data/mat used to fail silently
+  # here while the loop went on waiting for a release that had never been asked
+  # for, leaving a .tmp behind each time.
+  if ! printf '{\n  "instance": "%s",\n  "at": "%s"\n}\n' \
+    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE.tmp"; then
+    echo "Lease handoff: could not write the release instruction" >&2
+    rm -f "$RELEASE.tmp"
+    return 1
+  fi
+  if ! mv -f "$RELEASE.tmp" "$RELEASE"; then
+    echo "Lease handoff: could not install the release instruction" >&2
+    rm -f "$RELEASE.tmp"
+    return 1
+  fi
+  return 0
 }
 
 # The backend drops its owner sentinel when it releases, so the sentinel
@@ -211,6 +223,15 @@ while true; do
       continue
     fi
 
+    # Persisted *before* the deregistration, not after the confirm loop and the
+    # drain: a crash anywhere in that window used to leave the instance
+    # deregistered with no record of it, so a restart returned to phase 1 where
+    # the aged request is ignored and nothing re-registers. Groups first, then
+    # the flag, so the flag is never present without them.
+    printf '%s' "$TARGET_GROUPS" > "$COMMIT_GROUPS"
+    printf '%s' "$REQUESTER" > "$COMMIT_FLAG"
+    DEREGISTERED_GROUPS="$TARGET_GROUPS"
+
     DEREGISTERED=1
     DONE_GROUPS=""
     for TG in $TARGET_GROUPS; do
@@ -228,6 +249,8 @@ while true; do
     done
     if [ "$DEREGISTERED" -ne 1 ]; then
       reregister "$DONE_GROUPS"
+      rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+      DEREGISTERED_GROUPS=""
       echo "Lease handoff: deregistration incomplete; keeping the lease and retrying" >&2
       continue
     fi
@@ -253,6 +276,8 @@ while true; do
     done
     if [ "$CONFIRMED" -ne 1 ]; then
       reregister "$TARGET_GROUPS"
+      rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+      DEREGISTERED_GROUPS=""
       echo "Lease handoff: could not confirm deregistration; keeping the lease and retrying" >&2
       continue
     fi
@@ -266,9 +291,6 @@ while true; do
     # Point of no return: from here the only acceptable outcome is that the
     # backend stops being the writer.
     COMMITTED=1
-    DEREGISTERED_GROUPS="$TARGET_GROUPS"
-    printf '%s' "$REQUESTER" > "$COMMIT_FLAG"
-    printf '%s' "$DEREGISTERED_GROUPS" > "$COMMIT_GROUPS"
   fi
 
   # ---- Phase 2: committed. Keep asking until the backend actually releases. --
@@ -281,7 +303,10 @@ while true; do
   # writer: the one ordering worse than not handing over at all. The backend
   # already polls this directory, so it picks the file up within one poll.
   echo "Instructing the backend to release the write lease for ${REQUESTER:-the replacement}"
-  post_release
+  if ! post_release; then
+    echo "Lease handoff: will retry posting the release instruction" >&2
+    continue
+  fi
 
   RELEASED=0
   for _ in $(seq 1 30); do
