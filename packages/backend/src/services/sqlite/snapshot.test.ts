@@ -77,6 +77,37 @@ describe('writeSnapshot', () => {
     expect(fs.existsSync(snapshotDir())).toBe(true);
   });
 
+  // VACUUM INTO writes straight to the name it is given, so a crash mid-write
+  // would leave a truncated file at the final name — which matches the prune
+  // filter and carries the newest mtime, so pruning would treat the wreckage as
+  // the newest good snapshot. Only the temp name may ever hold a partial.
+  it('leaves nothing but the finished snapshot behind', async () => {
+    const { writeSnapshot, snapshotDir } = await loadModule();
+    const db = seededDatabase();
+
+    const target = writeSnapshot(db, 'permissions');
+    db.close();
+
+    const names = fs.readdirSync(snapshotDir());
+    expect(names).toEqual([path.basename(target)]);
+    expect(names.some((n) => n.endsWith('.partial'))).toBe(false);
+  });
+
+  it('refuses a database too large to copy without blocking', async () => {
+    const { writeSnapshot, SNAPSHOT_TUNING } = await loadModule();
+    const db = seededDatabase();
+
+    // Pretend the database is enormous. `VACUUM INTO` is synchronous, so the
+    // alternative to refusing is stalling every request for the whole copy.
+    vi.spyOn(db, 'pragma').mockImplementation(((q: string) =>
+      q.startsWith('page_count')
+        ? SNAPSHOT_TUNING.MAX_SNAPSHOT_BYTES
+        : 2) as never);
+
+    expect(() => writeSnapshot(db, 'permissions')).toThrow(/snapshot limit/);
+    db.close();
+  });
+
   it('never overwrites an existing snapshot', async () => {
     const { writeSnapshot } = await loadModule();
     const db = seededDatabase();

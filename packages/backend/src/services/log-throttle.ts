@@ -95,10 +95,18 @@ export function createThrottledLogger(
         ? `${message} (${n} further occurrence${n === 1 ? '' : 's'} suppressed in the last ${Math.round(intervalMs / 1000)}s)`
         : message;
 
-    // Emitted before the state is committed: if emit throws, the key is left
-    // un-throttled and its suppressed count intact, so the fault is not
-    // silenced by a logging failure.
-    emit(line);
+    // Emitted before the state is committed, and the state is committed only if
+    // it succeeded: a failing sink then leaves the key un-throttled with its
+    // suppressed count intact, so a logging failure cannot silence the fault
+    // being reported.
+    //
+    // Swallowed rather than propagated: the usual caller is a catch block, and
+    // throwing from the logger there would mask or replace the original error.
+    try {
+      emit(line);
+    } catch {
+      return;
+    }
     lastEmitted.set(key, at);
     skipped.delete(key);
   }) as ThrottledLogger;

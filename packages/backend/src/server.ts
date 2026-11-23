@@ -169,8 +169,20 @@ console.log(`TRPC server listening on port ${BACKEND_PORT}`);
  * `services/sqlite/write-lease.ts`.
  */
 let snapshotSchedule: SnapshotSchedule | undefined;
+/**
+ * Set by the signal handlers below. Checked by `seedAndSchedule` because the
+ * lease can be *acquired* after shutdown has begun — the wait loop is
+ * asynchronous — and seeding or starting a snapshot schedule at that point
+ * would write after the lease was released and leave a schedule nothing stops.
+ */
+let shuttingDown = false;
 
 function seedAndSchedule(): void {
+  if (shuttingDown) {
+    console.log('[Boot] Shutting down; not seeding or scheduling snapshots');
+    return;
+  }
+
   // Idempotent: the lease can be lost (SIGHUP) and reacquired, which fires this
   // callback again. Without stopping the previous schedule first, the handle
   // would be overwritten, its timers leaked, and snapshots taken twice.
@@ -270,7 +282,6 @@ const SHUTDOWN_GRACE_MS = 15_000;
  * signals, so only requests already running can still be writing.
  */
 const SIGHUP_DRAIN_MS = 5_000;
-let shuttingDown = false;
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.once(signal, () => {

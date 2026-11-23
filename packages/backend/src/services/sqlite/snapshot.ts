@@ -2,9 +2,16 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'fs';
 import { join } from 'path';
-import type Database from 'better-sqlite3';
+import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
 import { holdsWriteLease } from './write-lease.js';
 
@@ -36,6 +43,12 @@ const DEFAULT_KEEP = 7;
 const DEFAULT_INTERVAL_MS = 6 * 60 * 60_000;
 /** How soon after start the first snapshot is taken. */
 const FIRST_RUN_DELAY_MS = 2 * 60_000;
+/**
+ * Refuse to snapshot a database larger than this. `VACUUM INTO` is synchronous,
+ * so the alternative to refusing is blocking every request for as long as the
+ * copy takes. The platform databases are a few MB; this is generous headroom.
+ */
+const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
 
 export function snapshotDir(): string {
   return matDataPath(SNAPSHOT_DIR);
@@ -60,25 +73,62 @@ export function writeSnapshot(
 ): string {
   mkdirSync(dir, { recursive: true });
   const target = join(dir, snapshotName(label, at));
-  // Whether the target was already there decides whether the cleanup below may
-  // touch it: VACUUM INTO also refuses an existing file, and deleting it then
-  // would destroy a good snapshot to "clean up" after a write that never
-  // happened.
-  const preexisting = existsSync(target);
+
+  // A snapshot for this instant already exists. Nothing to do, and overwriting
+  // it would be the one thing this must never do.
+  if (existsSync(target)) {
+    throw new Error(`a snapshot already exists at ${target}`);
+  }
+
+  // `VACUUM INTO` is synchronous and holds the event loop for its whole
+  // duration, so an unexpectedly large database would freeze the backend for an
+  // unbounded time. Bounded by refusing rather than by blocking: the platform
+  // databases are a few MB, so crossing this means something is wrong and
+  // wants looking at, not silently stalling every request.
+  const pageCount = Number(db.pragma('page_count', { simple: true }) ?? 0);
+  const pageSize = Number(db.pragma('page_size', { simple: true }) ?? 0);
+  const bytes = pageCount * pageSize;
+  if (bytes > MAX_SNAPSHOT_BYTES) {
+    throw new Error(
+      `${label} is ${Math.round(bytes / 1e6)}MB, over the ` +
+        `${Math.round(MAX_SNAPSHOT_BYTES / 1e6)}MB snapshot limit; skipped to ` +
+        `avoid blocking the event loop for the length of a VACUUM`,
+    );
+  }
+
+  // Written to a temp name and renamed only after it verifies.
+  //
+  // `VACUUM INTO` writes straight to the name it is given, so a crash or a kill
+  // mid-write leaves a *truncated* file at the final name — which matches the
+  // prune filter and carries the newest mtime, so pruning would treat the
+  // wreckage as the newest good snapshot and evict a real one. Cleaning up on
+  // the error path (as this used to do) cannot help: a killed process runs no
+  // catch block. A partial can only ever occupy the temp name now.
+  const temp = `${target}.partial`;
   try {
+    rmSync(temp, { force: true });
     // Not bindable: VACUUM INTO takes a literal. The path is built from a
     // code-owned label and a timestamp, never from user input.
-    db.exec(`VACUUM INTO '${target.replace(/'/g, "''")}'`);
-  } catch (err) {
-    // A failure partway — a full disk is the usual one — leaves a truncated
-    // file behind. Pruning would count it as the newest snapshot by mtime and
-    // evict a good older one, so the wreckage goes now. Only ours, though.
-    if (!preexisting) {
-      try {
-        rmSync(target, { force: true });
-      } catch {
-        // Nothing more to do; the throw below is what matters.
+    db.exec(`VACUUM INTO '${temp.replace(/'/g, "''")}'`);
+
+    // Verified before it is allowed to become the snapshot: a backup nobody has
+    // checked is only a hope, and this is the one moment it is cheap to check.
+    const check = new Database(temp, { readonly: true });
+    try {
+      const result = check.pragma('integrity_check', { simple: true });
+      if (String(result) !== 'ok') {
+        throw new Error(`snapshot failed its own integrity check: ${result}`);
       }
+    } finally {
+      check.close();
+    }
+
+    renameSync(temp, target);
+  } catch (err) {
+    try {
+      rmSync(temp, { force: true });
+    } catch {
+      // Nothing more to do; the throw below is what matters.
     }
     throw err;
   }
@@ -249,6 +299,7 @@ export function startSnapshotSchedule(
 }
 
 export const SNAPSHOT_TUNING = {
+  MAX_SNAPSHOT_BYTES,
   DEFAULT_KEEP,
   DEFAULT_INTERVAL_MS,
   FIRST_RUN_DELAY_MS,
