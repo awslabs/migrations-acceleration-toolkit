@@ -997,10 +997,6 @@
       "label": "Edición del motor de base de datos",
       "description": "Edición del motor de base de datos, como Enterprise Edition o Standard Edition 2."
     },
-    "isRacCluster": {
-      "label": "Es clúster RAC",
-      "description": "Si esta base de datos es parte de un despliegue de Oracle Real Application Clusters (RAC)."
-    },
     "nodeCount": {
       "label": "Número de nodos",
       "description": "Número total de nodos en el clúster. Para bases de datos sin RAC, generalmente es 1."
@@ -1220,6 +1216,10 @@
     "preferGoldenGate": {
       "label": "Preferir GoldenGate",
       "description": "¿Oracle GoldenGate es el método de replicación preferido para la migración?"
+    },
+    "racRequired": {
+      "label": "RAC requerido",
+      "description": "¿La base de datos de destino debe ejecutar un clúster de Oracle Real Application Clusters (RAC)? Esto se refiere al destino, no al origen: si el origen usa RAC actualmente se obtiene del uso de características. Responda No para consolidar un origen RAC en una sola instancia; Amazon RDS no ofrece RAC, por lo que Sí dirige la base de datos a un AWS Database Specialist SA."
     },
     "requireMultiAZ": {
       "label": "Requerir Multi-AZ",

@@ -997,10 +997,6 @@
       "label": "Datenbank-Engine-Edition",
       "description": "Edition der Datenbank-Engine, z. B. Enterprise Edition oder Standard Edition 2."
     },
-    "isRacCluster": {
-      "label": "Ist RAC-Cluster",
-      "description": "Ob diese Datenbank Teil einer Oracle Real Application Clusters (RAC)-Bereitstellung ist."
-    },
     "nodeCount": {
       "label": "Anzahl der Knoten",
       "description": "Gesamtanzahl der Knoten im Cluster. Bei Nicht-RAC-Datenbanken ist dies typischerweise 1."
@@ -1220,6 +1216,10 @@
     "preferGoldenGate": {
       "label": "GoldenGate bevorzugen",
       "description": "Ist Oracle GoldenGate die bevorzugte Replikationsmethode für die Migration?"
+    },
+    "racRequired": {
+      "label": "RAC erforderlich",
+      "description": "Muss die Zieldatenbank einen Oracle Real Application Clusters (RAC)-Cluster betreiben? Dies betrifft das Ziel, nicht die Quelle — ob die Quelle heute RAC verwendet, wird aus der Funktionsnutzung gelesen. Antworten Sie mit Nein, um eine RAC-Quelle auf einer einzelnen Instanz zu konsolidieren; Amazon RDS bietet kein RAC, daher wird die Datenbank bei Ja an einen AWS Database Specialist SA verwiesen."
     },
     "requireMultiAZ": {
       "label": "Multi-AZ erforderlich",

@@ -88,12 +88,6 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
       'Edition of the database engine, such as Enterprise Edition or Standard Edition 2.',
     example: 'Enterprise Edition',
   },
-  isRacCluster: {
-    scope: 'Cluster',
-    purpose:
-      'Whether this database is part of an Oracle Real Application Clusters (RAC) deployment.',
-    example: 'N',
-  },
   nodeCount: {
     scope: 'Cluster',
     purpose:
@@ -414,6 +408,12 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
     scope: 'Questionnaire',
     purpose:
       'Is Oracle GoldenGate the preferred replication method for migration?',
+    example: 'N',
+  },
+  racRequired: {
+    scope: 'Questionnaire',
+    purpose:
+      'Does the target database have to run an Oracle Real Application Clusters (RAC) cluster? This is about the target, not the source: whether the source runs RAC today is read from Feature usage. Answer N to consolidate a RAC source onto a single instance, Y to keep (or introduce) RAC — Amazon RDS does not offer RAC, so Y routes the database to an AWS Database Specialist SA.',
     example: 'N',
   },
   requireMultiAZ: {

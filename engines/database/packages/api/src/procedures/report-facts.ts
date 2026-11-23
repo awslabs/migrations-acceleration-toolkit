@@ -15,6 +15,7 @@
  */
 import type { IInventoryData } from '../schema/discovery.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
+import { usesRacFeature } from '../assessment-workflows/oracle/config.js';
 
 type Rec = IInventoryRecord & Record<string, unknown>;
 
@@ -536,7 +537,12 @@ export function buildReportFacts(data: IInventoryData): ReportFacts {
   );
 
   // ── Discovery: infrastructure (whole portfolio) ────────────────────────
-  const racClusters = all.filter((r) => truthy(r.isRacCluster)).length;
+  // How many SOURCE databases run RAC, read from their collected feature usage
+  // — this is portfolio discovery, so it describes what the customer has today,
+  // not the `racRequired` answer about what the target needs.
+  const racClusters = all.filter((r) =>
+    usesRacFeature(r.featureUsage ?? []),
+  ).length;
   const infrastructure = {
     sourceClusters: totalDatabases,
     racClusters,

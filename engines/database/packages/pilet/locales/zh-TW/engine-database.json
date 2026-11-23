@@ -997,10 +997,6 @@
       "label": "資料庫引擎版次",
       "description": "資料庫引擎的版次，例如 Enterprise Edition 或 Standard Edition 2。"
     },
-    "isRacCluster": {
-      "label": "是否為 RAC 叢集",
-      "description": "此資料庫是否屬於 Oracle Real Application Clusters (RAC) 部署的一部分。"
-    },
     "nodeCount": {
       "label": "節點數量",
       "description": "叢集中的節點總數。非 RAC 資料庫通常為 1。"
@@ -1220,6 +1216,10 @@
     "preferGoldenGate": {
       "label": "偏好 GoldenGate",
       "description": "Oracle GoldenGate 是否為遷移的首選複寫方法？"
+    },
+    "racRequired": {
+      "label": "需要 RAC",
+      "description": "目標資料庫是否必須執行 Oracle Real Application Clusters (RAC) 叢集？此項針對目標而非來源 — 來源目前是否使用 RAC 會從功能使用狀況中讀取。若要將使用 RAC 的來源整合到單一執行個體上，請選擇「否」；Amazon RDS 不提供 RAC，因此選擇「是」會將該資料庫轉交給 AWS 資料庫專家 SA。"
     },
     "requireMultiAZ": {
       "label": "需要多可用區",

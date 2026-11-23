@@ -32,7 +32,6 @@ function sqlServerRecord(): IInventoryRecord {
     sourceEngine: 'sqlserver',
     dbEngineVersion: '2019',
     dbEngineEdition: 'Standard',
-    isRacCluster: false,
     nodeCount: 1,
     targetAWSRegion: 'us-west-2',
     included: true,

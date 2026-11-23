@@ -1020,10 +1020,6 @@
       "label": "データベースエンジンエディション",
       "description": "Enterprise Edition や Standard Edition 2 などのデータベースエンジンのエディションです。"
     },
-    "isRacCluster": {
-      "label": "RAC クラスター",
-      "description": "このデータベースが Oracle Real Application Clusters（RAC）環境の一部かどうかを示します。"
-    },
     "nodeCount": {
       "label": "ノード数",
       "description": "クラスター内のノードの合計数です。RAC 以外のデータベースでは通常 1 です。"
@@ -1243,6 +1239,10 @@
     "preferGoldenGate": {
       "label": "GoldenGate の優先",
       "description": "Oracle GoldenGate がマイグレーションの推奨レプリケーション方法ですか？"
+    },
+    "racRequired": {
+      "label": "RAC が必要",
+      "description": "ターゲットデータベースで Oracle Real Application Clusters (RAC) クラスターを実行する必要がありますか? これはソースではなくターゲットに関する設定です。ソースが現在 RAC を使用しているかどうかは機能使用状況から判断されます。RAC のソースを単一インスタンスに統合する場合は「いいえ」を選択してください。Amazon RDS は RAC を提供していないため、「はい」の場合はデータベースが AWS データベース スペシャリスト SA に引き継がれます。"
     },
     "requireMultiAZ": {
       "label": "マルチ AZ 必須",
