@@ -72,8 +72,9 @@ jobs:
     name: Deploy to AWS
     needs: [build-mat, build-database]
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_dispatch' && inputs.deploy)
+      github.repository == 'awslabs/migrations-acceleration-toolkit' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.deploy))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     concurrency:
