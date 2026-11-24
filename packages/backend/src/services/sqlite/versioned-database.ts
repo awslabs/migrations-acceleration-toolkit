@@ -464,6 +464,8 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
    */
   const DETERMINISTIC_RETRY_MS = 60_000;
   let lastFailureWasDeterministic = false;
+  /** Whether the deferred-reopen warning has been emitted for this deferral. */
+  let deferredReopenLogged = false;
 
   // A single connection serialises writes. The failure is cached because every
   // reason it can fail is deterministic *for a given writability* — so taking or
@@ -495,15 +497,27 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     // not. The lease removes the contention, it is not what makes an overlap
     // safe — and the window here is bounded by one transaction, versus a
     // guaranteed torn write if the handle is pulled away mid-statement.
-    if (
+    const deferringReopen =
       openedWritable !== undefined &&
       openedWritable !== writable &&
-      singleton?.inTransaction
-    ) {
-      console.warn(
-        `${logPrefix} Write lease changed during an open transaction; ` +
-          `deferring the reopen until it completes`,
-      );
+      singleton?.inTransaction === true;
+    // Cleared on any call that is *not* deferring, which is the first point at
+    // which the transaction that caused a deferral is known to be over.
+    // Clearing it unconditionally at the top of `get()` would reset the flag
+    // before the check below reads it, so every statement logged again — the
+    // spam this exists to stop.
+    if (!deferringReopen) deferredReopenLogged = false;
+    if (deferringReopen && singleton) {
+      // Logged once per deferral, not once per `get()`: a store method can
+      // reach `get()` many times inside one transaction, and the same warning
+      // repeated per statement buries the single fact worth knowing.
+      if (!deferredReopenLogged) {
+        deferredReopenLogged = true;
+        console.warn(
+          `${logPrefix} Write lease changed during an open transaction; ` +
+            `deferring the reopen until it completes`,
+        );
+      }
       return singleton;
     }
     if (openedWritable !== undefined && openedWritable !== writable) {

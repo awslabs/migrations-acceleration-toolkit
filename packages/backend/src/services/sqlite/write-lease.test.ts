@@ -37,13 +37,15 @@ const timers: NodeJS.Timeout[] = [];
 
 function rivalHolder(): Database.Database {
   const db = new Database(path.join(tmpDir, 'lease.db'), { timeout: 0 });
+  // Tracked *before* the pragmas and the BEGIN, not after: any of them can
+  // throw — `BEGIN EXCLUSIVE` with SQLITE_BUSY when the code under test still
+  // holds the lease is the likely one — and a connection that was never
+  // tracked holds its lock on lease.db for the rest of the worker's life,
+  // breaking every later test in the file and the temp-dir removal with it.
+  rivals.push(db);
   db.pragma('journal_mode = TRUNCATE');
   db.pragma('busy_timeout = 0');
   db.exec('BEGIN EXCLUSIVE');
-  // Tracked as well as closed inline, so a failing assertion cannot leave an
-  // EXCLUSIVE lock on lease.db held for the rest of the worker's life and
-  // break every later test in the file.
-  rivals.push(db);
   return db;
 }
 

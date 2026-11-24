@@ -281,9 +281,18 @@ describe('handle swapping during an open transaction', () => {
       })();
 
       expect(inserted).toEqual([{ id: 'a' }, { id: 'b' }]);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('deferring the reopen'),
-      );
+      // Logged, and logged *once* — a store method can reach `get()` many
+      // times inside one transaction, and repeating the same warning per
+      // statement buries the single fact worth knowing. The transaction above
+      // called `get()` once after the lease moved; the extra calls here prove
+      // the flag holds.
+      store.get();
+      store.get();
+      expect(
+        warn.mock.calls.filter((c) =>
+          String(c[0]).includes('deferring the reopen'),
+        ),
+      ).toHaveLength(1);
 
       // Once the transaction is done, the next access does swap to read-only.
       const after = store.get();
