@@ -311,14 +311,17 @@ export function snapshotOnce(
     // Skipped entirely if the lease moved while the copy ran: pruning counts
     // every instance's files, so a former holder deleting by retention could
     // evict snapshots the *new* holder had just written.
-    if (!holdsWriteLease()) {
-      console.warn(
-        `[Snapshot] Wrote ${label} but no longer hold the write lease; ` +
-          `leaving pruning to the current holder`,
-      );
-      return { label, path };
-    }
     try {
+      if (!holdsWriteLease()) {
+        // Inside the guard, not above it: a throwing lease check escaped
+        // `snapshotOnce` entirely and the remaining targets in the run were
+        // never snapshotted — breaking the one promise this function makes.
+        console.warn(
+          `[Snapshot] Wrote ${label} but no longer hold the write lease; ` +
+            `leaving pruning to the current holder`,
+        );
+        return { label, path };
+      }
       pruneSnapshots(label, keep, dir, path);
     } catch (err) {
       console.error(

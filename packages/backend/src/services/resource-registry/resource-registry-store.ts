@@ -83,6 +83,18 @@ export class ResourceRegistryStore {
   private readonly indexRetryTimers = new Set<NodeJS.Timeout>();
   /** Engines whose retry was cancelled by a stop; see {@link resumeIndexRetries}. */
   private readonly strandedIndexEngines = new Set<string>();
+  /**
+   * Bumped by {@link stopIndexRetries}. A queued lease callback captures the
+   * value it was created with and does nothing if it no longer matches.
+   *
+   * Needed because a callback already sitting in `whenWriteLeaseAcquired`'s
+   * queue cannot be cancelled. Without this it still ran after the lease was
+   * lost — failing with a read-only error — and worse, on the way out it
+   * deleted the pending and attempt state belonging to a *newer* chain started
+   * after the stop, which let a third chain start and unbounded the budget
+   * again.
+   */
+  private indexRetryGeneration = 0;
 
   constructor(db?: Database.Database) {
     this.injectedDb = db;
@@ -187,7 +199,12 @@ export class ResourceRegistryStore {
     // other's counts and left extra timers running, so the retry budget was
     // not bounded at all.
     this.pendingIndexRetries.add(engineName);
+    const generation = this.indexRetryGeneration;
     whenWriteLeaseAcquired(() => {
+      // Superseded by a stop: this callback belongs to a cancelled chain, so it
+      // must touch nothing — not the database (the lease may be gone) and not
+      // the bookkeeping (it may now describe a newer chain).
+      if (generation !== this.indexRetryGeneration) return;
       const current = this.dimensionsByEngine.get(engineName);
       if (!current) {
         this.pendingIndexRetries.delete(engineName);
@@ -260,14 +277,22 @@ export class ResourceRegistryStore {
     // synchronously, scheduling fresh timers moments after they were cleared.
     // That defeats the whole point of being asked to stop.
     //
-    // The attempt counts are cleared with the move: resuming is a *new*
-    // situation (a reacquired lease), and inheriting a count from the previous
-    // one made it give up before its budget.
-    for (const engineName of this.indexRetryAttempts.keys()) {
+    // Keyed off `pendingIndexRetries`, not the attempt counts: an engine whose
+    // *first* deferred attempt is still queued has no attempt count yet, so
+    // counting from there silently dropped exactly the engines that had never
+    // managed a single try.
+    for (const engineName of this.pendingIndexRetries) {
       if (this.dimensionsByEngine.has(engineName)) {
         this.strandedIndexEngines.add(engineName);
       }
     }
+    // Invalidates every callback already sitting in the lease queue; see the
+    // field's comment. Must happen before the sets are cleared, so a stale
+    // callback cannot observe the cleared state as its own.
+    this.indexRetryGeneration += 1;
+    // The attempt counts go with it: resuming is a *new* situation (a
+    // reacquired lease), and inheriting a count from the previous one made it
+    // give up before its budget.
     this.indexRetryAttempts.clear();
     this.pendingIndexRetries.clear();
   }

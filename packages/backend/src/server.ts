@@ -425,7 +425,15 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
       process.exit(0);
     };
 
-    stopLeaseBoundWork();
+    // Guarded on its own: `shuttingDown` is already true and repeat signals
+    // return early, so a throw escaping here left the process alive with the
+    // lease held, `finish` never defined on any path and no grace timer — the
+    // one shape of shutdown bug nothing else can rescue.
+    try {
+      stopLeaseBoundWork();
+    } catch (error) {
+      console.error('[Shutdown] Error stopping lease-bound work:', error);
+    }
     try {
       // Existing sockets are terminated, not just the listener closed: an open
       // WebSocket keeps `server.close()` from ever completing, so a shutdown

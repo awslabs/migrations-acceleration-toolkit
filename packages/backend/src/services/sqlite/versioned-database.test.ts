@@ -405,6 +405,7 @@ describe('write lease gates writing, not reading', () => {
     expect(tryAcquireWriteLease()).toBe(true);
     const file = writer.databasePath();
     const seeded = writer.open(file);
+    extraHandles.push(seeded);
     seeded.prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'seeded');
     seeded.close();
     // Held in a variable and closed in a finally: an open handle on the seeded
@@ -421,6 +422,7 @@ describe('write lease gates writing, not reading', () => {
 
     const { store: reader } = await makeStore();
     const db = reader.open(file);
+    extraHandles.push(db);
 
     // Reads must work: this is what keeps the replacement serving during a
     // deploy, and what stops the health check from deadlocking the rollout.

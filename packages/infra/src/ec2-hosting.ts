@@ -79,6 +79,16 @@ const LEASE_HANDOFF_POLL_SECONDS = 5;
 // REQUEST_TTL_MS (services/sqlite/write-lease.ts), or the two sides disagree
 // about whether a request is still live.
 const LEASE_REQUEST_TTL_SECONDS = 10 * 60;
+/**
+ * How long the handoff script waits, after withdrawing a release instruction,
+ * before concluding the backend will not act on it.
+ *
+ * Deleting the file does not unread it — the backend may already have it in
+ * hand — so this must comfortably exceed the backend's lease poll interval
+ * (5s). Only reached on the abandon path, so the cost is a short delay before
+ * an instance goes back into the load balancer.
+ */
+const LEASE_RELEASE_SETTLE_SECONDS = 20;
 
 // Listener rule priority for the maintenance page (EBS mode). Application
 // rules start at 10, so 1 always wins while a cutover is in progress.
@@ -480,6 +490,7 @@ export function createEc2Hosting(
             // this is from a replacement that never arrived, and acting on it
             // would deregister the only writer with nobody waiting.
             REQUEST_TTL_SECONDS: String(LEASE_REQUEST_TTL_SECONDS),
+            RELEASE_SETTLE_SECONDS: String(LEASE_RELEASE_SETTLE_SECONDS),
           },
         ),
         `chmod +x /usr/local/bin/mat-lease-handoff.sh`,
@@ -576,7 +587,18 @@ export function createEc2Hosting(
     `#!/usr/bin/env bash`,
     `echo "MAT backend starts"`,
     `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
-    `INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)`,
+    // `-f` and a retry, and a fallback: an empty value here is worse than it
+    // looks. The backend falls back to `os.hostname()`, which inside the
+    // container is the *container id* — it changes on every restart of the
+    // `while` loop below, and the write lease's release instruction is matched
+    // against this identity precisely so a restarted backend stays stood down.
+    // The host's own hostname is stable per instance, so it is the right
+    // fallback.
+    `INSTANCE_ID=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    `if [ -z "$INSTANCE_ID" ]; then`,
+    `  INSTANCE_ID=$(hostname)`,
+    `  echo "Warning: could not read the instance id from IMDS; using hostname $INSTANCE_ID for the write lease identity"`,
+    `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${matEcrRegistry}`,
     `docker pull ${matEcrRepositoryUri}:latest`,
 
@@ -651,7 +673,18 @@ export function createEc2Hosting(
     `#!/usr/bin/env bash`,
     `echo "MAT chat-agent starts"`,
     `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
-    `INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)`,
+    // `-f` and a retry, and a fallback: an empty value here is worse than it
+    // looks. The backend falls back to `os.hostname()`, which inside the
+    // container is the *container id* — it changes on every restart of the
+    // `while` loop below, and the write lease's release instruction is matched
+    // against this identity precisely so a restarted backend stays stood down.
+    // The host's own hostname is stable per instance, so it is the right
+    // fallback.
+    `INSTANCE_ID=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    `if [ -z "$INSTANCE_ID" ]; then`,
+    `  INSTANCE_ID=$(hostname)`,
+    `  echo "Warning: could not read the instance id from IMDS; using hostname $INSTANCE_ID for the write lease identity"`,
+    `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${kiroEcrRegistry}`,
     `docker pull ${kiroEcrRepositoryUri}:latest`,
 

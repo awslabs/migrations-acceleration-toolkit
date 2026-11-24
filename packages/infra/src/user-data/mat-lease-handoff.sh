@@ -58,6 +58,10 @@ REQUEST_TTL_SECONDS={{REQUEST_TTL_SECONDS}}
 # Every AWS call is bounded: a hung CLI invocation would otherwise block the
 # poll loop indefinitely and the handoff would never retry.
 AWS_TIMEOUTS="--cli-connect-timeout 5 --cli-read-timeout 15"
+# How long to wait, after withdrawing a release instruction, before concluding
+# the backend will not act on it. Must comfortably exceed the backend's own poll
+# interval, since deleting the file cannot unread it.
+RELEASE_SETTLE_SECONDS={{RELEASE_SETTLE_SECONDS}}
 
 # IMDS can be briefly unavailable at boot. `-f` so an error body is never
 # mistaken for a value, a timeout so a hang does not wedge the unit, and a few
@@ -503,8 +507,18 @@ while true; do
         echo "Lease handoff: could not withdraw the release instruction; staying out of the load balancer" >&2
         continue
       fi
+      # Settled before the verdict is trusted. Deleting the instruction does not
+      # unread it: the backend may already have it in hand and be partway
+      # through releasing, in which case `released` is still false and
+      # re-registering now would produce the registered-and-not-writer state
+      # the header forbids. Waiting out a backend poll cycle plus a margin, and
+      # re-checking, closes all but the case where the backend read the file
+      # and then stalled for longer than that — and a stalled backend is not one
+      # to put back into the load balancer either.
+      echo "Lease handoff: waiting ${RELEASE_SETTLE_SECONDS}s to see whether the backend acts on the withdrawn instruction" >&2
+      sleep "$RELEASE_SETTLE_SECONDS"
       if released; then
-        echo "Lease handoff: the backend already released; this instance stays out of service" >&2
+        echo "Lease handoff: the backend released despite the withdrawal; this instance stays out of service" >&2
         rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
         COMMITTED=0
         NEEDS_CONFIRM=0
