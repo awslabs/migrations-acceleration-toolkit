@@ -4,9 +4,9 @@
  */
 import {
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
-  renameSync,
   rmSync,
   statSync,
 } from 'fs';
@@ -129,7 +129,13 @@ export function writeSnapshot(
       check.close();
     }
 
-    renameSync(temp, target);
+    // `link` then `unlink`, not `rename`: rename silently overwrites on POSIX,
+    // so two instances that produced the same timestamped name could replace a
+    // good snapshot. `link` fails with EEXIST instead, which is the no-clobber
+    // guarantee this function promises — and it is atomic, unlike the
+    // `existsSync` check above (that one is only an early, friendly error).
+    linkSync(temp, target);
+    rmSync(temp, { force: true });
   } catch (err) {
     try {
       rmSync(temp, { force: true });
@@ -161,29 +167,23 @@ export function pruneSnapshots(
   const mineRe = new RegExp(
     `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db$`,
   );
+  // Ordered by the UTC timestamp in the *name*, not by mtime. The name already
+  // carries the creation instant, so mtime adds a failure mode without adding
+  // information: restoring the backups directory, or copying it with an rsync
+  // that does not preserve times, resets every mtime and would make pruning
+  // delete the newest snapshots and keep the oldest. ISO-8601 with fixed width
+  // sorts lexicographically, so plain string order is chronological.
   const mine = names
     .filter((n) => mineRe.test(n))
-    .map((n) => join(dir, n))
-    // By mtime rather than by name: a clock change would reorder names, and
-    // deleting the wrong file here loses the only good copy.
-    .flatMap((p) => {
-      try {
-        return [{ path: p, at: statSync(p).mtimeMs }];
-      } catch {
-        // Vanished between readdir and stat, or unreadable. Skipping it beats
-        // throwing: an unguarded stat here stops pruning permanently, and
-        // snapshots then grow without bound.
-        return [];
-      }
-    })
-    .sort((a, b) => b.at - a.at);
+    .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
+    .map((n) => join(dir, n));
 
   // Clamped to at least one, and validated: `keep: 0` would select every
   // snapshot for deletion including the one just written, and a NaN from a
   // config or env parse makes `Math.max` return NaN, which `slice` treats as 0
   // — the same outcome. Pruning must never be able to leave zero copies.
   const safeKeep = Number.isFinite(keep) ? Math.max(Math.floor(keep), 1) : 1;
-  const doomed = mine.slice(safeKeep).map((f) => f.path);
+  const doomed = mine.slice(safeKeep);
 
   // Stale `.partial` files from a killed run are swept too. They do not match
   // the snapshot filter (deliberately — a partial must never be mistaken for a
@@ -252,6 +252,17 @@ export function snapshotOnce(
     // Pruning is housekeeping, reported separately: the snapshot above
     // succeeded, and telling the caller the backup failed because a *delete*
     // failed would be a lie in the dangerous direction.
+    //
+    // Skipped entirely if the lease moved while the copy ran: pruning counts
+    // every instance's files, so a former holder deleting by retention could
+    // evict snapshots the *new* holder had just written.
+    if (!holdsWriteLease()) {
+      console.warn(
+        `[Snapshot] Wrote ${label} but no longer hold the write lease; ` +
+          `leaving pruning to the current holder`,
+      );
+      return { label, path };
+    }
     try {
       pruneSnapshots(label, keep, dir);
     } catch (err) {
@@ -313,6 +324,13 @@ export function startSnapshotSchedule(
     try {
       if (holdsWriteLease()) {
         tick();
+        // The interval is restarted from here, so the first scheduled snapshot
+        // is a full interval after the primer's rather than whatever remained
+        // of the original one — otherwise two land close together and burn a
+        // retention slot on near-duplicates.
+        clearInterval(timer);
+        timer = setInterval(tick, intervalMs);
+        timer.unref?.();
         return;
       }
     } catch (err) {
@@ -323,7 +341,7 @@ export function startSnapshotSchedule(
   }, firstRunDelay);
   primer.unref?.();
 
-  const timer = setInterval(tick, intervalMs);
+  let timer = setInterval(tick, intervalMs);
   timer.unref?.();
 
   // Both timers, because the one-shot primer would otherwise still fire after

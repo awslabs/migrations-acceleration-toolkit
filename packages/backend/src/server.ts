@@ -265,12 +265,19 @@ function seedAndSchedule(): void {
   // Caught rather than discarded: a rejection here (the store going read-only on a
   // lease loss, say) would otherwise surface as an unhandled rejection and reach the
   // crash guard.
-  void ensureStarterRoleTemplates({
-    deferWhileNoTasksKnown: true,
-    listTaskDefinitions: () => taskManager.listTasks(),
-  }).catch((error) =>
-    console.error('[Boot] Could not seed starter role templates:', error),
-  );
+  // Wrapped as well as `.catch`-ed: a *synchronous* throw from the call itself
+  // would escape the promise chain and skip the snapshot schedule below, which
+  // contradicts the per-step isolation this block promises.
+  try {
+    void ensureStarterRoleTemplates({
+      deferWhileNoTasksKnown: true,
+      listTaskDefinitions: () => taskManager.listTasks(),
+    }).catch((error) =>
+      console.error('[Boot] Could not seed starter role templates:', error),
+    );
+  } catch (error) {
+    console.error('[Boot] Could not seed starter role templates:', error);
+  }
 
   // Consistent, restorable copies of both databases. The schedule itself also
   // re-checks the lease on every tick, so it stops producing snapshots if this

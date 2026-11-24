@@ -147,10 +147,22 @@ export class ResourceRegistryStore {
               `[Registry] Created deferred dimension indexes for ${engineName}`,
             );
           } catch (retryErr) {
+            // Flag cleared so the next `registerEngineDimensions` — or the
+            // re-queue below — can schedule another attempt. Leaving it set
+            // blocked every future retry for this engine, which is the failure
+            // this retry exists to prevent.
+            this.pendingIndexRetries.delete(engineName);
             console.error(
               `[Registry] Could not create dimension indexes for ${engineName}; ` +
                 `will retry when the write lease is next acquired:`,
               retryErr,
+            );
+            // Re-queued explicitly: `whenWriteLeaseAcquired` fires on every
+            // transition into holding the lease, so this attempt rides the next
+            // one rather than waiting for a restart.
+            this.registerEngineDimensions(
+              engineName,
+              this.dimensionsByEngine.get(engineName) ?? [],
             );
           }
         });

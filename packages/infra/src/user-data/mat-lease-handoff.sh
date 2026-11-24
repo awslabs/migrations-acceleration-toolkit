@@ -20,11 +20,26 @@
 #     lookup, a stale request, a partial deregistration — abandons the attempt
 #     and keeps the lease. A deregistration that got part-way is undone.
 #   * After deregistration is confirmed, this instance is already out of the
-#     load balancer. Abandoning now would leave it deregistered *and* still the
-#     writer, the worst outcome available. So the script is committed: it
-#     re-posts the release instruction and keeps waiting for the backend, and it
-#     stops re-checking the preconditions — notably the request's age — that
-#     only make sense before the point of no return.
+#     load balancer and the only acceptable end state is that it stops being
+#     the writer. So the script is committed: it re-posts the release
+#     instruction and keeps waiting, and it stops re-checking the preconditions
+#     — notably the request's age — that only make sense before the point of no
+#     return.
+#
+# It never re-registers after that point, and two review rounds disagreed about
+# this, so the reasoning is worth stating. Once committed there are three
+# possible states and they are not equally bad:
+#
+#   deregistered + writer      -> serves nobody, but writes nothing wrong, and
+#                                 ends when the ASG terminates this instance
+#   registered + writer        -> fine, but only reachable by undoing the
+#                                 handoff, which flaps the load balancer
+#   registered + NOT writer    -> actively refuses sticky-session users' writes
+#
+# The third is the only one that corrupts the user's experience, and it is
+# exactly what re-registering after a release produces. So after the point of
+# no return this script's job is to finish the handoff, not to restore traffic:
+# the ASG removes the instance moments later, which is the real repair.
 #
 # Deliberately does NOT stop the backend. It stays up serving reads until the
 # ASG terminates it, so a deploy that rolls back leaves a working, if
@@ -155,6 +170,7 @@ COMMIT_GROUPS=/data/mat/lease.handoff-groups
 COMMITTED=0
 REQUESTER=""
 DEREGISTERED_GROUPS=""
+LAST_STALE=""
 if [ -f "$COMMIT_FLAG" ]; then
   COMMITTED=1
   REQUESTER=$(cat "$COMMIT_FLAG" 2>/dev/null || echo "")
@@ -189,7 +205,12 @@ while true; do
     if [ -z "$REQUEST_AGE" ] ||
        [ "$REQUEST_AGE" -gt "$REQUEST_TTL_SECONDS" ] ||
        [ "$REQUEST_AGE" -lt 0 ]; then
-      echo "Lease handoff: ignoring a stale, future-dated or undated request from $REQUESTER (age='${REQUEST_AGE:-unparseable}'s)"
+      # Logged once per distinct request rather than once per poll: a request
+      # that is permanently stale would otherwise fill the log forever.
+      if [ "$LAST_STALE" != "$REQUESTER" ]; then
+        echo "Lease handoff: ignoring a stale, future-dated or undated request from $REQUESTER (age='${REQUEST_AGE:-unparseable}'s)"
+        LAST_STALE="$REQUESTER"
+      fi
       continue
     fi
 
@@ -314,24 +335,11 @@ while true; do
     sleep 2
   done
   if [ "$RELEASED" -ne 1 ]; then
-    # The backend is not releasing. Both obvious responses are wrong:
-    #
-    #   * stay deregistered and keep asking -> a writer with no traffic;
-    #   * re-register and keep asking -> if the backend then releases, this
-    #     instance is registered and *not* the writer, so sticky-session users
-    #     get their writes refused. That is the state the header forbids.
-    #
-    # So the committed phase is abandoned properly instead: withdraw the
-    # instruction first, then re-register, then drop back to phase 1. If the
-    # request is still live, the whole sequence runs again from a clean state
-    # (deregister, confirm, drain, release); if it has aged out, the handoff
-    # should not be happening anyway.
-    echo "Lease handoff: the backend has not released; withdrawing the instruction and restarting the handoff" >&2
-    rm -f "$RELEASE"
-    reregister "$DEREGISTERED_GROUPS"
-    rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
-    COMMITTED=0
-    DEREGISTERED_GROUPS=""
+    # Keep asking, and change nothing else. Withdrawing the instruction races
+    # the backend reading it, and re-registering produces the one state that
+    # refuses users' writes (see the header). This instance has no traffic
+    # either way; the ASG terminates it shortly.
+    echo "Lease handoff: the backend has not released yet; re-posting the instruction on the next poll" >&2
     continue
   fi
 
@@ -344,17 +352,17 @@ while true; do
   fi
   rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
 
-  # Re-registered before going back to watching. This instance can become the
-  # writer again — the replacement may fail, or the deploy may roll back — and
-  # it would otherwise hold the lease while deregistered, serving nobody, with
-  # no handoff designed to run in that direction.
-  reregister "$DEREGISTERED_GROUPS"
-  echo "Handoff complete; re-registered and still watching"
+  # Deliberately NOT re-registered. This instance is no longer the writer, so
+  # putting it back into the load balancer would hand sticky-session users an
+  # instance that refuses their writes. It is out of service and stays out; the
+  # backend's own release instruction also stands it down, so it will not take
+  # the lease back before the ASG removes it.
+  echo "Handoff complete; this instance is out of service pending termination"
 
-  # Back to watching rather than exiting: this instance can become the writer
-  # again — the replacement may fail, or the deploy may roll back — and an
-  # exited unit (a clean exit, so Restart=on-failure never fires) would never
-  # hand over a second time.
+  # Still watching rather than exiting, so that a *re-registered* instance
+  # (only the phase-1 abort path does that) can hand over again later. After a
+  # completed handoff there is nothing left to hand over: this instance is
+  # deregistered and stood down.
   COMMITTED=0
   REQUESTER=""
   DEREGISTERED_GROUPS=""

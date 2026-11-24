@@ -211,21 +211,73 @@ describe('pruneSnapshots', () => {
 
   // An entry that disappears between readdir and stat must not stop pruning:
   // an unguarded stat there halts it permanently and snapshots grow unbounded.
-  it('skips an entry that cannot be stat-ed', async () => {
+  // Pruning orders by the timestamp in the *name*, so it must not care what
+  // the mtimes say. Restoring the backups directory, or copying it with an
+  // rsync that does not preserve times, rewrites every mtime — and the old
+  // mtime-ordered implementation then kept the oldest snapshots and deleted
+  // the newest. Here the mtimes are deliberately inverted against the names.
+  it('keeps the newest by name even when mtimes are inverted', async () => {
     const { pruneSnapshots, snapshotDir } = await loadModule();
     const paths = makeSnapshots(snapshotDir(), 'permissions', 4);
-    // A dangling symlink matches the name filter but cannot be stat-ed.
-    fs.symlinkSync(
-      path.join(snapshotDir(), 'gone.db'),
-      path.join(snapshotDir(), 'permissions-2026-01-02T00-00-00-000Z.db'),
+    paths.forEach((p, i) => {
+      const t = new Date(Date.UTC(2020, 0, 1 + (paths.length - i)));
+      fs.utimesSync(p, t, t);
+    });
+
+    pruneSnapshots('permissions', 1);
+
+    // paths[3] is the newest name; it survives despite having the oldest mtime.
+    expect(fs.existsSync(paths[3])).toBe(true);
+    expect(paths.slice(0, 3).some((p) => fs.existsSync(p))).toBe(false);
+  });
+
+  // A dangling symlink matches the name filter and cannot be stat-ed. Pruning
+  // no longer stats at all, so this must simply work — the point of the test is
+  // that an unreadable entry cannot wedge pruning and let snapshots grow
+  // without bound.
+  it('prunes around an entry that cannot be stat-ed', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    const paths = makeSnapshots(snapshotDir(), 'permissions', 4);
+    const dangling = path.join(
+      snapshotDir(),
+      'permissions-2019-01-02T00-00-00-000Z.db',
     );
+    fs.symlinkSync(path.join(snapshotDir(), 'gone.db'), dangling);
 
     expect(() => pruneSnapshots('permissions', 1)).not.toThrow();
     expect(fs.existsSync(paths[3])).toBe(true);
+    // The unreadable entry is older by name, so it is unlinked like any other.
+    expect(fs.existsSync(dangling)).toBe(false);
   });
 });
 
 describe('snapshotOnce', () => {
+  // The no-clobber promise is made by link(2), not by the existsSync probe, so
+  // it holds even when the file appears between the probe and the write.
+  it('refuses to overwrite an existing snapshot of the same name', async () => {
+    const { snapshotOnce, snapshotDir } = await loadModule();
+    const db = seededDatabase();
+    // Frozen, so the second call derives the same timestamped name as the
+    // first — which is the collision this test is about.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-04T05:06:07.008Z'));
+    const first = snapshotOnce([{ label: 'permissions', database: () => db }]);
+    expect(first[0].error).toBeUndefined();
+    const target = first[0].path!;
+    const before = fs.statSync(target).mtimeMs;
+
+    // Re-running with the clock held still targets the same name.
+    const second = snapshotOnce([{ label: 'permissions', database: () => db }]);
+    expect(second[0].error).toBeDefined();
+    expect(fs.statSync(target).mtimeMs).toBe(before);
+    // No .partial left behind by the refused attempt.
+    expect(
+      fs.readdirSync(snapshotDir()).filter((n) => n.endsWith('.partial')),
+    ).toHaveLength(0);
+    vi.useRealTimers();
+    db.close();
+  });
+
   it('snapshots every target', async () => {
     const { snapshotOnce } = await loadModule();
     const db = seededDatabase();
