@@ -206,9 +206,14 @@ post_release() {
       return 0
     fi
   fi
-  # A genuinely new instruction, so any acknowledgement on disk answers an
-  # earlier one and must not count for this handoff.
-  rm -f "$RELEASED_ACK"
+  # A genuinely new instruction, so an acknowledgement *of ours* on disk answers
+  # an earlier one and must not count for this handoff. Scoped by instance:
+  # `lease.released` is on shared storage, and another instance's ack is its
+  # stand-down record — removing it would let that instance bid for the lease
+  # again once its own instruction expired.
+  if [ "$(json_field "$RELEASED_ACK" instance)" = "$INSTANCE_ID" ]; then
+    rm -f "$RELEASED_ACK"
+  fi
   # Both steps checked: a full disk or a missing /data/mat used to fail silently
   # here while the loop went on waiting for a release that had never been asked
   # for, leaving a .tmp behind each time.

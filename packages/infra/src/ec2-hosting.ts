@@ -89,6 +89,16 @@ const LEASE_REQUEST_TTL_SECONDS = 10 * 60;
  * an instance goes back into the load balancer.
  */
 const LEASE_RELEASE_SETTLE_SECONDS = 20;
+/**
+ * How long the user-data scripts wait for IMDS before falling back to the
+ * hostname for the write-lease identity.
+ *
+ * A wall-clock bound rather than an attempt count: each pass makes two `curl`
+ * calls with their own retries and timeouts, so a fixed number of attempts had
+ * a worst case several times its intended duration — and this delay postpones
+ * the container start and its health check.
+ */
+const IMDS_WAIT_SECONDS = 120;
 
 // Listener rule priority for the maintenance page (EBS mode). Application
 // rules start at 10, so 1 always wins while a cutover is in progress.
@@ -634,13 +644,18 @@ export function createEc2Hosting(
     // retry flag alone covers. Hence the outer loop too, which re-requests the
     // token each time.
     `INSTANCE_ID=""`,
-    `for attempt in $(seq 1 24); do`,
+    // Bounded by the clock, not by an attempt count. Each pass can itself take
+    // ~30s in the worst case (two curls with --retry 2 and --max-time 5, plus
+    // the sleep), so "24 attempts" was minutes of delayed container start and
+    // a postponed health check when IMDS is unreachable.
+    `IMDS_DEADLINE=$(( $(date +%s) + ${IMDS_WAIT_SECONDS} ))`,
+    `while [ "$(date +%s)" -lt "$IMDS_DEADLINE" ]; do`,
     `  TOKEN=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
     `  if [ -n "$TOKEN" ]; then`,
     `    INSTANCE_ID=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
     `  fi`,
     `  case "$INSTANCE_ID" in i-*) break ;; esac`,
-    `  echo "Waiting for the instance id from IMDS ($attempt/24)"`,
+    `  echo "Waiting for the instance id from IMDS ($(( IMDS_DEADLINE - $(date +%s) ))s left)"`,
     `  INSTANCE_ID=""`,
     `  sleep 5`,
     `done`,
@@ -650,7 +665,7 @@ export function createEc2Hosting(
     // loudly because a *change* of identity is what breaks the handoff.
     `if [ -z "$INSTANCE_ID" ]; then`,
     `  INSTANCE_ID=$(hostname)`,
-    `  echo "ERROR: could not read the instance id from IMDS after 24 attempts; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
+    `  echo "ERROR: could not read the instance id from IMDS within ${IMDS_WAIT_SECONDS}s; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
     `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${matEcrRegistry}`,
     `docker pull ${matEcrRepositoryUri}:latest`,
@@ -739,19 +754,24 @@ export function createEc2Hosting(
     // refused connection or an empty token, which is what a not-yet-ready IMDS
     // looks like, so the token is re-requested each pass.
     `INSTANCE_ID=""`,
-    `for attempt in $(seq 1 24); do`,
+    // Bounded by the clock, not by an attempt count. Each pass can itself take
+    // ~30s in the worst case (two curls with --retry 2 and --max-time 5, plus
+    // the sleep), so "24 attempts" was minutes of delayed container start and
+    // a postponed health check when IMDS is unreachable.
+    `IMDS_DEADLINE=$(( $(date +%s) + ${IMDS_WAIT_SECONDS} ))`,
+    `while [ "$(date +%s)" -lt "$IMDS_DEADLINE" ]; do`,
     `  TOKEN=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
     `  if [ -n "$TOKEN" ]; then`,
     `    INSTANCE_ID=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
     `  fi`,
     `  case "$INSTANCE_ID" in i-*) break ;; esac`,
-    `  echo "Waiting for the instance id from IMDS ($attempt/24)"`,
+    `  echo "Waiting for the instance id from IMDS ($(( IMDS_DEADLINE - $(date +%s) ))s left)"`,
     `  INSTANCE_ID=""`,
     `  sleep 5`,
     `done`,
     `if [ -z "$INSTANCE_ID" ]; then`,
     `  INSTANCE_ID=$(hostname)`,
-    `  echo "ERROR: could not read the instance id from IMDS after 24 attempts; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
+    `  echo "ERROR: could not read the instance id from IMDS within ${IMDS_WAIT_SECONDS}s; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
     `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${kiroEcrRegistry}`,
     `docker pull ${kiroEcrRepositoryUri}:latest`,

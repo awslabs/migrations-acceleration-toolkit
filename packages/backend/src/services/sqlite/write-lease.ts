@@ -426,12 +426,20 @@ export function tryAcquireWriteLease(): boolean {
   }
   // Our own request, if any, has been satisfied.
   clearHandoffRequest(identity);
-  // Any previous acknowledgement is void: this instance is the writer again, so
-  // a stale ack must not let a later handoff conclude it has already let go.
-  try {
-    rmSync(releasedPath(), { force: true });
-  } catch {
-    // Best effort; the handoff script's other test still holds.
+  // Only *our own* acknowledgement, exactly as `clearHandoffRequest` scopes
+  // the request file. `lease.released` is on shared storage, so deleting it
+  // unconditionally erased the **outgoing** instance's stand-down record: once
+  // its release instruction aged past `RELEASE_TTL_MS`, a restart of that
+  // backend (the supervisor loop restarts it) would find no record, bid again
+  // and post a handoff request that drains this instance — the ping-pong the
+  // stand-down exists to prevent. It also took away the handoff script's
+  // positive evidence for a release that really happened.
+  if (standDownRecorded()) {
+    try {
+      rmSync(releasedPath(), { force: true });
+    } catch {
+      // Best effort; the handoff script's other test still holds.
+    }
   }
   // Cleared with it, so the in-memory flag and the disk record cannot
   // disagree. `isStoodDown()` caches a `true` from the file, so leaving this
