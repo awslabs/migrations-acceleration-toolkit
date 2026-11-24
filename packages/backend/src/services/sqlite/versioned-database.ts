@@ -586,6 +586,11 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       lastReadOnlyFailureAt = 0;
       lastFailureWasDeterministic = false;
       consecutiveTransientFailures = 0;
+      // The latch goes too. Left set, one escalation anywhere in this process
+      // silenced the escalation for every later lease holder — so the single
+      // line that tells an operator the failures have stopped being transient
+      // would never be emitted again.
+      escalated = false;
       try {
         stale?.close();
       } catch {

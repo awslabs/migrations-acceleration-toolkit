@@ -433,6 +433,12 @@ export function tryAcquireWriteLease(): boolean {
   } catch {
     // Best effort; the handoff script's other test still holds.
   }
+  // Cleared with it, so the in-memory flag and the disk record cannot
+  // disagree. `isStoodDown()` caches a `true` from the file, so leaving this
+  // set after deleting the file meant a stood-down instance that took a *free*
+  // lease — the rolled-back-deploy case the stand-down deliberately allows —
+  // would then never request a handoff again for the life of the process.
+  state.stoodDown = false;
   runAcquiredCallbacks();
   return true;
 }

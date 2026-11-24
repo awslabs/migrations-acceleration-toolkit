@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type Database from 'better-sqlite3';
-import { whenWriteLeaseAcquired } from '../sqlite/write-lease.js';
+import {
+  holdsWriteLease,
+  whenWriteLeaseAcquired,
+} from '../sqlite/write-lease.js';
 import type {
   Dimension,
   EventContext,
@@ -70,6 +73,20 @@ const MAX_INDEX_RETRIES = 3;
  * before anybody queries them.
  */
 const INDEX_RETRY_DELAY_MS = 10_000;
+
+/**
+ * Whether a failure means only "this instance is not the writer yet".
+ *
+ * Those are re-deferred rather than counted against the retry cap: the cap is
+ * there to stop retrying work that cannot succeed, and waiting for the lease is
+ * exactly what the retry is for.
+ */
+function isDeferrable(err: unknown): boolean {
+  if (err instanceof RegistryUnavailableError) return true;
+  if (err === null || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' && code.startsWith('SQLITE_READONLY');
+}
 
 export class ResourceRegistryStore {
   /** Only set when a caller injects one (tests). Production resolves per access. */
@@ -222,6 +239,29 @@ export class ResourceRegistryStore {
           `[Registry] Created deferred dimension indexes for ${engineName}`,
         );
       } catch (retryErr) {
+        // A failure that only means "not the writer right now" does not count
+        // against the budget. The cap exists to stop retrying something that
+        // cannot work — a bad DDL, a full disk — and a read-only or unavailable
+        // store is the opposite: it is precisely what the retry is waiting for.
+        // Counting those spent the whole budget in the gap between the lease
+        // moving and `stopIndexRetries` running, after which nothing re-queued
+        // the engine until it was registered again.
+        // `&& !holdsWriteLease()` matters: the re-queue runs the callback
+        // *synchronously* when the lease is held, so re-deferring in that state
+        // would recurse until the stack overflowed. The exemption is for "not
+        // the writer yet", and not holding the lease is what that means — a
+        // deferrable-looking error while this instance *is* the writer is a
+        // real failure and spends an attempt like any other.
+        if (isDeferrable(retryErr) && !holdsWriteLease()) {
+          console.warn(
+            `[Registry] Dimension indexes for ${engineName} still need the ` +
+              `write lease; re-deferring without spending a retry: ` +
+              `${retryErr instanceof Error ? retryErr.message : String(retryErr)}`,
+          );
+          this.pendingIndexRetries.delete(engineName);
+          this.queueIndexRetry(engineName);
+          return;
+        }
         const attempts = (this.indexRetryAttempts.get(engineName) ?? 0) + 1;
         if (attempts >= MAX_INDEX_RETRIES) {
           this.pendingIndexRetries.delete(engineName);
