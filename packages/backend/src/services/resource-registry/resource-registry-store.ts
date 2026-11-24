@@ -135,9 +135,15 @@ export class ResourceRegistryStore {
 
   registerEngineDimensions(engineName: string, dimensions: Dimension[]): void {
     this.dimensionsByEngine.set(engineName, dimensions);
-    // The declaration itself is in-memory and always recorded. The expression
-    // indexes are only a query optimisation, so an unavailable registry must not
-    // fail engine discovery or the startup rehydrate. Anything else is a real bug.
+    // The declaration is already recorded, on the line above and in memory, so
+    // nothing below can lose it — that ordering is load-bearing, because the
+    // declaration is what `listDimensions` and the deferred retry both read.
+    //
+    // What the catch covers is the whole `ingestEngineDimensions` call, not
+    // only the index creation within it: a read-only, contended or unavailable
+    // registry must not fail engine discovery or the startup rehydrate, and
+    // everything that call does to the *database* is a query optimisation.
+    // Anything other than those reasons is a real bug and is rethrown.
     try {
       // Read once per operation, not per statement: the accessor can hand back
       // a different connection after a lease change, and an operation that read
