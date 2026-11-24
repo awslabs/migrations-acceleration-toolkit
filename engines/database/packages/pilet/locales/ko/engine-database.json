@@ -666,6 +666,9 @@
       "uf4Release": {
         "header": "애플리케이션 연결 문자열 전환"
       },
+      "sqlServerConnectToTarget": {
+        "header": "MAT를 대상 VPC에 연결"
+      },
       "sqlServerSetUpServers": {
         "header": "서버 설정"
       },

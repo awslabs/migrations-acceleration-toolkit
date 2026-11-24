@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { matRegion } from '../execution-runtime/mat-region.js';
+import { resolveMatAwsAccountId } from '../execution-runtime/mat-account.js';
 import { publicProcedure } from '../init.js';
 import {
   GenerateIacInputSchema,
@@ -22,7 +22,6 @@ import type {
   WorkerPlacement,
 } from '../schema/execution-settings.js';
 import {
-  AWS_ACCOUNT_ID_RE,
   MigrationExecutionSettingsSchema,
   nativeBackupSettings,
 } from '../schema/execution-settings.js';
@@ -59,10 +58,17 @@ import ejs from 'ejs';
 import prettier from 'prettier';
 import archiver from 'archiver';
 import { createTaskStateStore } from './task-state-store.js';
-import { GetCallerIdentityCommand, STSClient } from '@aws-sdk/client-sts';
-import { errorMessage } from '../utils/errors.js';
 import { sleep } from '../utils/sleep.js';
-import { freeClientVpnCidr, matVpcCidr } from './target-vpc.js';
+import {
+  admittedMatVpcCidr,
+  DATABASE_SUBNET_GROUP,
+  freeClientVpnCidr,
+  subnetGroupName,
+} from './target-vpc.js';
+import {
+  targetConnectionOf,
+  type TargetConnection,
+} from './execution-settings-rules.js';
 import { ORACLE_DATA_PUMP_AND_DMS } from '../assessment-workflows/types.js';
 import {
   landingBucketKeyAlias,
@@ -180,6 +186,9 @@ interface IacGenerationContext {
   vpcCidr: string;
   /** Admitted to the database's port: MAT reaches it over VPC peering. */
   matVpcCidr?: string;
+  targetConnection: TargetConnection;
+  /** The subnet group the database sits in, which the peering commands route from. */
+  databaseSubnetGroup: string;
   /** The range the laptop VPN gives its clients unless the deploy names one. */
   clientVpnCidr: string;
   dmsEngineName: string;
@@ -577,6 +586,7 @@ export function buildIacGenerationContext(
   });
 
   const projectName = sanitizeProjectName(record.dbIdentifier);
+  const targetConnection = targetConnectionOf(record);
   const vpcCidr = requiredTargetVpcCidr(settings, record.dbIdentifier);
   const restoresNativeBackups = rdsIntegration === 'sqlserver-backup-restore';
   const backupToS3 =
@@ -618,7 +628,9 @@ export function buildIacGenerationContext(
     customEngine: profile.cdk.customEngine(edition),
     dbPort: profile.dbPort,
     vpcCidr,
-    matVpcCidr: matVpcCidr(),
+    matVpcCidr: admittedMatVpcCidr(targetConnection),
+    targetConnection,
+    databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),
     dmsEngineName: profile.dms?.engineName ?? '',
     dmsExtraConnectionAttributes: profile.dms?.extraConnectionAttributes ?? '',
@@ -667,34 +679,6 @@ export function buildIacGenerationContext(
       ? validateMigrationSchemas(record.migrationSchemas, record.dbIdentifier)
       : [],
   };
-}
-
-/** The account of MAT's own credentials, which the executor role trusts. */
-async function resolveMatAwsAccountId(): Promise<string> {
-  const configured = process.env.MAT_AWS_ACCOUNT_ID;
-  if (configured) {
-    if (!AWS_ACCOUNT_ID_RE.test(configured)) {
-      throw new Error(
-        `MAT_AWS_ACCOUNT_ID is "${configured}", not a 12-digit AWS account ID. Set it to the account MAT runs in, or unset it for MAT to look the account up.`,
-      );
-    }
-    return configured;
-  }
-  try {
-    const { Account } = await (
-      await matStsClient()
-    ).send(new GetCallerIdentityCommand({}));
-    if (Account) return Account;
-    throw new Error('STS returned no account');
-  } catch (error) {
-    throw new Error(
-      `MAT could not tell which AWS account it runs in, which the generated executor role has to trust: ${errorMessage(error)}. Check MAT's AWS credentials, or set MAT_AWS_ACCOUNT_ID.`,
-    );
-  }
-}
-
-async function matStsClient(): Promise<STSClient> {
-  return new STSClient({ region: await matRegion() });
 }
 
 function requiredTargetVpcCidr(

@@ -59,6 +59,17 @@
             <bpmn:outgoing>Flow_Manual</bpmn:outgoing>
             <bpmn:outgoing>Flow_NoServers</bpmn:outgoing>
         </bpmn:inclusiveGateway>
+        <bpmn:userTask id="Activity_ConnectTarget" name="Connect MAT to&#10;the target VPC" mat:labelKey="engine-database:executionTask.tasks.sqlServerConnectToTarget.header" implementation="mat-database:sqlServerConnectToTarget">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || [])</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_NativeBackup</bpmn:incoming>
+            <bpmn:outgoing>Flow_ConnectTarget</bpmn:outgoing>
+        </bpmn:userTask>
         <bpmn:userTask id="Activity_SetUp" name="Set up the&#10;servers" mat:labelKey="engine-database:executionTask.tasks.sqlServerSetUpServers.header" implementation="mat-database:sqlServerSetUpServers">
             <bpmn:extensionElements>
                 <camunda:inputOutput>
@@ -70,7 +81,7 @@
                     </camunda:inputParameter>
                 </camunda:inputOutput>
             </bpmn:extensionElements>
-            <bpmn:incoming>Flow_NativeBackup</bpmn:incoming>
+            <bpmn:incoming>Flow_ConnectTarget</bpmn:incoming>
             <bpmn:incoming>Flow_Event_Retry_Check</bpmn:incoming>
             <bpmn:outgoing>Flow_SetUp</bpmn:outgoing>
         </bpmn:userTask>
@@ -435,7 +446,7 @@
         <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_CompleteIac" targetRef="Activity_ReviewIac" />
         <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_ReviewIac" targetRef="Activity_Deploy" />
         <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_Deploy" targetRef="Gateway_ForkPaths" />
-        <bpmn:sequenceFlow id="Flow_NativeBackup" name="Native backup and restore" sourceRef="Gateway_ForkPaths" targetRef="Activity_SetUp">
+        <bpmn:sequenceFlow id="Flow_NativeBackup" name="Native backup and restore" sourceRef="Gateway_ForkPaths" targetRef="Activity_ConnectTarget">
             <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || []).length &gt; 0</bpmn:conditionExpression>
         </bpmn:sequenceFlow>
         <bpmn:sequenceFlow id="Flow_Manual" name="You migrate another way" sourceRef="Gateway_ForkPaths" targetRef="Activity_MigrateToCutover">
@@ -444,6 +455,7 @@
         <bpmn:sequenceFlow id="Flow_NoServers" name="No servers" sourceRef="Gateway_ForkPaths" targetRef="Gateway_JoinReady">
             <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || []).length === 0 &amp;&amp; (((data.Activity_ConfigureExecution || {}).output || {}).otherStrategyEntityIds || []).length === 0</bpmn:conditionExpression>
         </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_ConnectTarget" sourceRef="Activity_ConnectTarget" targetRef="Activity_SetUp" />
         <bpmn:sequenceFlow id="Flow_SetUp" sourceRef="Activity_SetUp" targetRef="Activity_CheckServers" />
         <bpmn:sequenceFlow id="Flow_Activity_CheckServers" sourceRef="Activity_CheckServers" targetRef="Activity_CheckDone" />
         <bpmn:sequenceFlow id="Flow_CheckDone" sourceRef="Activity_CheckDone" targetRef="Gateway_ForkBackups" />
@@ -544,6 +556,9 @@
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Gateway_ForkPaths_di" bpmnElement="Gateway_ForkPaths">
                 <dc:Bounds x="995" y="555" width="50" height="50" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_ConnectTarget_di" bpmnElement="Activity_ConnectTarget">
+                <dc:Bounds x="1100" y="220" width="100" height="80" />
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Activity_SetUp_di" bpmnElement="Activity_SetUp">
                 <dc:Bounds x="1100" y="360" width="100" height="80" />
@@ -703,8 +718,12 @@
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_NativeBackup_di" bpmnElement="Flow_NativeBackup">
                 <di:waypoint x="1020" y="555" />
-                <di:waypoint x="1020" y="400" />
-                <di:waypoint x="1100" y="400" />
+                <di:waypoint x="1020" y="260" />
+                <di:waypoint x="1100" y="260" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_ConnectTarget_di" bpmnElement="Flow_ConnectTarget">
+                <di:waypoint x="1150" y="300" />
+                <di:waypoint x="1150" y="360" />
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_Manual_di" bpmnElement="Flow_Manual">
                 <di:waypoint x="1020" y="605" />

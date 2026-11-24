@@ -6,8 +6,13 @@ import { makeUserTask } from './execution-user-tasks.js';
 import {
   loadWave,
   wavePaths,
+  type IWave,
   type IWavePaths,
 } from './sqlserver-guidance-wave.js';
+import {
+  checkPeeringCommands,
+  noPeeringCommandsNote,
+} from './sqlserver-peering-guidance.js';
 import { renderWaveSections } from './sqlserver-guidance-sections.js';
 import {
   applicationsAccessItem,
@@ -19,6 +24,12 @@ import {
   ROLLBACK_DEPLOYMENT_INTRO,
   rollbackDeploymentSection,
 } from './sqlserver-deploy-guidance.js';
+import {
+  CONNECT_STEP,
+  connectCredentialsItems,
+  connectServerSection,
+  undoConnectionSection,
+} from './sqlserver-connect-guidance.js';
 import {
   setUpSharedSections,
   setUpServerSection,
@@ -48,6 +59,7 @@ import {
 } from './sqlserver-clean-up-guidance.js';
 import {
   CLEAN_UP_FALLBACK,
+  CONNECT_FALLBACK,
   DEPLOY_FALLBACK,
   MANUAL_FINAL_LOG_BACKUP_FALLBACK,
   MANUAL_FULL_BACKUP_FALLBACK,
@@ -142,9 +154,11 @@ function whatFollowsDeploy({
 }: IWavePaths): string {
   const native = matBacksUp || youBackUp;
   if (native && youMigrateAnotherWay) {
-    return 'You then set up the servers migrated by native backup and restore, and migrate the others another way.';
+    return `You then connect MAT to the target VPCs of the servers migrated by native backup and restore, on ${CONNECT_STEP}, and migrate the others another way.`;
   }
-  if (native) return 'You then set up the servers.';
+  if (native) {
+    return `You then connect MAT to each server's target VPC, on ${CONNECT_STEP}.`;
+  }
   if (youMigrateAnotherWay) {
     return 'You then migrate the servers another way, up to the cutover.';
   }
@@ -194,6 +208,11 @@ function afterFailure(
     : otherwise;
 }
 
+function peeringProblemParagraph(wave: IWave): string {
+  const problem = checkPeeringCommands(wave);
+  return problem ? `${noPeeringCommandsNote(problem)}\n` : '';
+}
+
 /** A page's sections, each ending in a newline, a blank line apart, with the empty ones left out. */
 function pageSections(...sections: string[]): string {
   return sections.filter(Boolean).join('\n');
@@ -205,6 +224,25 @@ function matStepLead(work: string, uploads?: string): string {
     ? `**MAT's step**, with an upload for you below: ${work}`
     : `**MAT's step.** Nothing to do here: ${work}`;
 }
+
+export const sqlServerConnectToTarget = makeUserTask(
+  SQLSERVER_STEPS.connectToTarget,
+  async (state) => {
+    const wave = await loadWave(state, { withMatVpc: true });
+    return `**Your step**, for the servers migrated by native backup and restore, before the maintenance window: let MAT reach each server's database in its target VPC.
+
+## Before you start
+
+${connectCredentialsItems(wave)}
+## Connect each server
+
+${renderWaveSections(wave, connectServerSection, CONNECT_FALLBACK)}
+${undoConnectionSection(wave)}${END_OF_SECTIONS}
+Click **Proceed** once MAT can reach every server's database. You then set up the servers, on **Set up the servers**.
+`;
+  },
+  ON_SQLSERVER_ROUTE,
+);
 
 export const sqlServerSetUpServers = makeUserTask(
   SQLSERVER_STEPS.setUpServers,
@@ -572,12 +610,16 @@ Click **Proceed** once the applications are running against their new databases.
 export const sqlServerCleanUp = makeUserTask(
   SQLSERVER_STEPS.cleanUp,
   async (state) => {
-    const wave = await loadWave(state, { withExcluded: true });
+    const wave = await loadWave(state, {
+      withExcluded: true,
+      withMatVpc: true,
+    });
     return pageSections(
       `**Your step**, once you no longer need to roll back to the source servers, as **${SWITCH_STEP}** describes. Until then, leave everything as it is, but agree how long you keep the rollback and clean up as soon as it ends. Until you do:
 
 ${leftUntilCleanUp(wave)}
 `,
+      peeringProblemParagraph(wave),
       renderWaveSections(wave, cleanUpSection, CLEAN_UP_FALLBACK),
       clientVpnCertificateRemoval(wave),
       `## What stays in AWS

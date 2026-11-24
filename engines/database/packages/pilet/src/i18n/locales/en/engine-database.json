@@ -746,6 +746,9 @@
       "uf4Release": {
         "header": "Switch the application connection string"
       },
+      "sqlServerConnectToTarget": {
+        "header": "Connect MAT to the target VPC"
+      },
       "sqlServerSetUpServers": {
         "header": "Set up the servers"
       },

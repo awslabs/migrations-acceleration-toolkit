@@ -666,6 +666,9 @@
       "uf4Release": {
         "header": "Verbindungszeichenfolge der Anwendung umstellen"
       },
+      "sqlServerConnectToTarget": {
+        "header": "MAT mit der Ziel-VPC verbinden"
+      },
       "sqlServerSetUpServers": {
         "header": "Server einrichten"
       },

@@ -19,6 +19,12 @@ export const BACKUP_WRITER_USER_PREFIX = 'mat-backup-writer-';
 /** What a page that knows no project shows for it. */
 export const PROJECT_PLACEHOLDER = '<project>';
 
+/** The project's VPC, with the database's subnets and security group. */
+export function networkStackName(projectName: string): string {
+  assertProjectName(projectName, 'the network stack name');
+  return `${projectName}-network`;
+}
+
 /** What only the migration needs, which Clean up deletes. */
 export function migrationStackName(projectName: string): string {
   if (projectName !== PROJECT_PLACEHOLDER) {

@@ -59,6 +59,7 @@ import {
   SourceLoginMissingError,
 } from './sqlserver-connections.js';
 import { openRdsTargetOf, readDatabaseState } from './rds-target.js';
+import { targetPathAdvice } from '../procedures/sqlserver-connect-guidance.js';
 import { withCommands } from './failure-markdown.js';
 import { assertServerSucceeded, type IServerResult } from './server-result.js';
 import {
@@ -342,9 +343,13 @@ async function checkTarget({
     return {
       findings: [
         problem(
-          error instanceof ConnectionFailedError
+          error instanceof LoginFailedError
             ? error.message
-            : `MAT could not check the RDS target: ${errorMessage(error)}`,
+            : error instanceof ConnectionFailedError
+              ? [error.message, targetPathAdvice(record)]
+                  .filter(Boolean)
+                  .join(' ')
+              : `MAT could not check the RDS target: ${errorMessage(error)}`,
         ),
       ],
     };

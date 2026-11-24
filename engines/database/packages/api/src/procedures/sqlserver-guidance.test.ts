@@ -30,6 +30,7 @@ import {
 import {
   sqlServerCheckServers,
   sqlServerCleanUp,
+  sqlServerConnectToTarget,
   sqlServerFinalLogBackup,
   sqlServerFinishRestore,
   sqlServerFullBackup,
@@ -47,6 +48,8 @@ import {
 const caller = taskCaller({
   initDeploy: deployInfrastructure,
   deployGuidance: getDeployInfrastructureGuidance,
+  initConnect: sqlServerConnectToTarget.init,
+  guidanceConnect: sqlServerConnectToTarget.getGuidance,
   initSetUp: sqlServerSetUpServers.init,
   guidanceSetUp: sqlServerSetUpServers.getGuidance,
   initReady: sqlServerReadyToCutOver.init,
@@ -94,11 +97,13 @@ async function seedWave(): Promise<void> {
       recTargetPlatform: 'rds-custom',
     }),
     record('sql6', ['Crm'], { recTargetPlatform: 'ec2' }),
+    record('sql7', ['Stock'], { recTargetPlatform: 'rds-custom' }),
   ] as IInventoryRecord[]);
   const targetAwsAccountId = '123456789012';
   await saveDatabaseSettings(migrationId, {
     sql1: {
       targetAwsAccountId,
+      targetVpcCidr: '10.1.0.0/16',
       nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
     },
     sql_2: { targetAwsAccountId, nativeBackup: { backupTo: 's3' } },
@@ -116,6 +121,7 @@ async function seedWave(): Promise<void> {
     },
     sql5: { executionMode: 'dba' },
     sql6: { targetAwsAccountId },
+    sql7: { targetAwsAccountId, targetVpcCidr: '10.7.0.0/16' },
   });
 }
 
@@ -147,6 +153,7 @@ describe('SQL Server pages', () => {
   }
 
   type Page =
+    | 'Connect'
     | 'SetUp'
     | 'Ready'
     | 'Migrate'
@@ -651,27 +658,214 @@ describe('SQL Server pages', () => {
     ).resolves.toHaveProperty('stoppedAt');
   });
 
-  it("deploys each server's stacks, and connects MAT on a laptop through a VPN to each database it restores", async () => {
+  it("deploys each server's stacks with its VPN, and connects MAT on a laptop through it on its own step", async () => {
     const markdown = await deployGuidance(['sql1', 'sql5']);
+    const { sql1 } = await guidance('Connect', ['sql1']);
 
     expect(markdown).toContain('aws acm import-certificate --region eu-west-1');
     expect(markdown).toContain('-c clientVpnCertificateArn=<certificate ARN>');
-    expect(markdown).toContain('export-client-vpn-client-configuration');
     expect(markdown).toContain('`<project>-rds-custom`');
+    expect(markdown).not.toContain('export-client-vpn-client-configuration');
+    expect(
+      markdown.split('\n').find((line) => line.startsWith('Click **Proceed**')),
+    ).toContain('**Connect MAT to the target VPC**');
+    expect(await deployGuidance(['sql5'])).not.toContain(
+      'Connect MAT to the target VPC',
+    );
+    expect(sql1).toContain('export-client-vpn-client-configuration');
+    expect(sql1).not.toContain('vpc-peering');
+    const lines = sql1.split('\n');
+    const restricted = lines.findIndex((line) => line.startsWith('chmod 600 '));
+    expect(restricted).toBeGreaterThan(-1);
+    expect(restricted).toBeLessThan(
+      lines.findIndex((line) => line.includes('client.key')),
+    );
+    const untilKey = lines.slice(
+      lines.indexOf('cd <path to>/mat-vpn-certs &&'),
+      lines.findIndex((line) => line.includes('client.key')),
+    );
+    expect(untilKey).toHaveLength(3);
+    expect(untilKey.every((line) => line.endsWith(' &&'))).toBe(true);
   });
 
-  it("peers MAT running in AWS with each server's VPC, with no VPN to set up or remove", async () => {
+  function stubMatInAws(region = 'us-west-2'): void {
     vi.stubEnv('AWS_DEPLOYMENT', '1');
+    vi.stubEnv('AWS_REGION', region);
+    vi.stubEnv('MAT_AWS_ACCOUNT_ID', '444455556666');
+    vi.stubEnv('MAT_VPC_CIDR', '10.0.0.0/16');
+    vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
+  }
 
-    const deploy = await deployGuidance(['sql1', 'sql5']);
-    const { sql1, sql5 } = await guidance('CleanUp', ['sql1', 'sql5']);
+  async function awsPages(entityIds: string[]) {
+    const deployPage = await deployGuidance(entityIds);
+    const [deploying, rollingBack] = deployPage.split(
+      '\n## Roll back the deployment\n',
+    );
+    const token = await startTask({ init: caller.initCleanUp }, migrationId, {
+      entityIds,
+    });
+    const { markdown: cleanUp } = await caller.guidanceCleanUp({ token });
+    const connectToken = await startTask(
+      { init: caller.initConnect },
+      migrationId,
+      { entityIds },
+    );
+    const { markdown: connecting } = await caller.guidanceConnect({
+      token: connectToken,
+    });
+    const [connectingSteps, undoing = ''] = connecting.split(
+      '\n## Undo the connection\n',
+    );
+    return {
+      deployPage,
+      deploying,
+      connecting,
+      connected: sections(connectingSteps),
+      undone: sections(undoing),
+      rolledBack: sections(rollingBack),
+      cleanedUp: sections(cleanUp),
+      cleanUpLead: cleanUp.split('\n### ', 1)[0],
+    };
+  }
 
-    expect(
-      deploy.match(/^2\. \*\*Let MAT reach its database\*\*/gm),
-    ).toHaveLength(1);
-    expect(deploy).not.toContain('clientVpnCertificateArn');
-    expect(deploy).not.toContain('openssl');
-    expect(sql1).toContain('delete-vpc-peering-connection');
-    expect(sql5).not.toContain('delete-vpc-peering-connection');
+  /** The EC2 and CloudFormation commands of a section's code blocks, by the account the text before each says to use. */
+  const awsCommandsByAccount = (section: string) => {
+    const commands = { mat: [] as string[], target: [] as string[] };
+    let last: keyof typeof commands | undefined;
+    for (const [, intro, code] of section.matchAll(
+      /([^\n]*)\n\n```bash[^\n]*\n([\s\S]*?)\n```/g,
+    )) {
+      const account = /credentials for MAT's account/i.test(intro)
+        ? 'mat'
+        : /credentials for the target account/i.test(intro)
+          ? 'target'
+          : /the same credentials/i.test(intro)
+            ? last
+            : undefined;
+      last = account;
+      if (account) {
+        commands[account].push(
+          ...code
+            .split('\n')
+            .filter((line) => /aws (ec2|cloudformation) /.test(line)),
+        );
+      }
+    }
+    return commands;
+  };
+
+  it("peers MAT running in AWS with each server's VPC it restores, and undoes it by removing the routes, then the peering, on the same page", async () => {
+    stubMatInAws();
+
+    const {
+      deployPage,
+      deploying,
+      connecting,
+      connected,
+      undone,
+      rolledBack,
+      cleanedUp,
+    } = await awsPages(['sql1', 'sql5']);
+
+    const inOrder = (section: string, commands: string[]) =>
+      commands.map((command) => section.indexOf(command));
+    const deploySteps = inOrder(connected.sql1, [
+      'describe-stacks --region eu-west-1 --stack-name sql1-network',
+      'create-vpc-peering-connection',
+      'accept-vpc-peering-connection',
+      'describe-route-tables --region us-west-2',
+      'create-route --region us-west-2',
+      'describe-route-tables --region eu-west-1',
+      'create-route --region eu-west-1',
+      'describe-vpc-peering-connections --region eu-west-1 --vpc-peering-connection-ids',
+    ]);
+
+    expect(deploySteps).not.toContain(-1);
+    expect(deploySteps).toEqual([...deploySteps].sort((a, b) => a - b));
+    expect(steps(connected.sql5)).toEqual([]);
+    expect(deploying).not.toContain('vpc-peering');
+    expect(deployPage).toContain('**Connect MAT to the target VPC**');
+    for (const removal of [undone.sql1, cleanedUp.sql1]) {
+      expect(removal.lastIndexOf('delete-route')).toBeLessThan(
+        removal.indexOf('delete-vpc-peering-connection'),
+      );
+    }
+    expect(undone.sql5).toBeUndefined();
+    expect(rolledBack.sql1).not.toContain('vpc-peering');
+    expect(deploying).not.toContain('clientVpnCertificateArn');
+    expect(deploying).not.toContain('openssl');
+    expect(cleanedUp.sql5).not.toContain('vpc-peering');
+  });
+
+  it("runs each account's commands in its own Region, routing each side to the other's range", async () => {
+    stubMatInAws();
+
+    const { connected, undone, cleanedUp } = await awsPages(['sql1']);
+    const { mat, target } = awsCommandsByAccount(
+      [connected.sql1, undone.sql1, cleanedUp.sql1].join('\n'),
+    );
+    const notIn = (commands: string[], text: string) =>
+      commands.filter((command) => !command.includes(text));
+
+    expect(mat.length).toBeGreaterThan(0);
+    expect(target.length).toBeGreaterThan(0);
+    expect(notIn(mat, '--region us-west-2 ')).toEqual([]);
+    expect(notIn(target, '--region eu-west-1 ')).toEqual([]);
+  });
+
+  it.each([
+    ['unset', ''],
+    ['not a VPC ID', 'vpc-12345678; touch x'],
+  ])(
+    "names the problem instead of giving peering commands when MAT's VPC ID is %s",
+    async (_, matVpcId) => {
+      stubMatInAws();
+      vi.stubEnv('MAT_VPC_ID', matVpcId);
+
+      const { connected, rolledBack, cleanedUp, cleanUpLead } = await awsPages([
+        'sql1',
+      ]);
+      const pages = [connected.sql1, rolledBack.sql1, cleanedUp.sql1].join(
+        '\n',
+      );
+
+      expect(pages).not.toContain('vpc-peering');
+      expect(connected.sql1).toContain('`MAT_VPC_ID`');
+      expect(cleanUpLead).toContain('`MAT_VPC_ID`');
+    },
+  );
+
+  it.each([
+    ['RDS Custom', 'sql7'],
+    ['EC2', 'sql6'],
+  ])(
+    'leaves the peering to you for a server on %s, and gives its removal with the peering to fill in, not on the rollback',
+    async (_, server) => {
+      stubMatInAws();
+
+      const { connected, undone, rolledBack, cleanedUp } = await awsPages([
+        server,
+      ]);
+
+      expect(connected[server]).toContain('**Let MAT reach its database**');
+      expect(connected[server]).not.toContain('vpc-peering');
+      expect(rolledBack[server]).not.toContain('peering');
+      for (const removal of [undone[server], cleanedUp[server]]) {
+        expect(removal).toContain(
+          '--vpc-peering-connection-id <peering connection ID>',
+        );
+      }
+    },
+  );
+
+  it("still gives the peering commands when MAT can't look up its own account, with the account to fill in", async () => {
+    stubMatInAws();
+    vi.stubEnv('MAT_AWS_ACCOUNT_ID', 'not-an-account');
+
+    const { connected } = await awsPages(['sql1']);
+
+    expect(connected.sql1).toContain('accept-vpc-peering-connection');
+    expect(connected.sql1).toContain('MAT\\_AWS\\_ACCOUNT\\_ID');
+    expect(connected.sql1).toContain('--peer-owner-id <MAT account>');
   });
 });

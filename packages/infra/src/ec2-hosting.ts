@@ -460,6 +460,7 @@ export function createEc2Hosting(
     `    -e AWS_REGION=${props.awsRegion} \\`,
     `    -e MAT_DOCKER_HOST=host.docker.internal \\`,
     `    -e MAT_VPC_CIDR=${props.vpc.vpcCidrBlock} \\`,
+    `    -e MAT_VPC_ID=${props.vpc.vpcId} \\`,
     `    -e USE_TRAEFIK=1 \\`,
     `    -e MAT_SERVICE_TOKEN=$(cat /data/service-token) \\`,
     ...(props.cognitoUserPoolId

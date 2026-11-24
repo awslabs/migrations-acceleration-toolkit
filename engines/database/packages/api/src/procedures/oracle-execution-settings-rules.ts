@@ -115,8 +115,9 @@ export const ORACLE_EXECUTION_SETTINGS_RULES = {
     },
   ],
   hybridLockReason,
-  // MAT's Import and data validation connect to it.
-  reachedThroughClientVpn: () => true,
+  // MAT's Import and data validation connect to it, over a path built by hand
+  // where MAT runs in AWS.
+  targetConnection: (_record, inAws) => (inAws ? 'none' : 'client-vpn'),
   // The workflow takes one branch per wave after Deploy infrastructure.
   mixedModesRefusal:
     'The Oracle databases of a wave cannot mix Hybrid data migration Yes and No. Use the Wave column to move the Oracle databases of one kind to another wave.',

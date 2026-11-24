@@ -21,12 +21,32 @@ import {
   asSqlServerRecord,
   SQL_SERVER_2022,
 } from '../schema/sqlserver-inventory.js';
-import type { IExecutionSettingsRules } from './execution-settings-rules.js';
+import type {
+  IExecutionSettingsRules,
+  ITargetConnectionInputs,
+  TargetConnection,
+} from './execution-settings-rules.js';
 
 export function usesNativeBackup(record: {
   recMigrationStrategy?: string;
 }): boolean {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
+}
+
+/** Targets on RDS, whose subnets the peering commands route. */
+const PEERING_COMMANDS_ROUTE = ['rds-li', 'rds-byol'];
+
+/** MAT restores the backups into it: through its VPN from a laptop, over a peering of MAT's VPC in AWS. */
+function targetConnection(
+  record: ITargetConnectionInputs,
+  inAws: boolean,
+): TargetConnection {
+  if (!usesNativeBackup(record)) return 'none';
+  if (!inAws) return 'client-vpn';
+  // A missing platform is RDS, as Generate IaC reads it.
+  return PEERING_COMMANDS_ROUTE.includes(record.recTargetPlatform || 'rds-byol')
+    ? 'peering'
+    : 'peering-by-hand';
 }
 
 /**
@@ -88,8 +108,7 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   // The native backups' commands name the bucket and roles the account's
   // stacks hold.
   needsTargetAccountWhenManual: usesNativeBackup,
-  // MAT restores the backups into it.
-  reachedThroughClientVpn: usesNativeBackup,
+  targetConnection,
   canBackUpToS3,
   saveChecks: [
     {
