@@ -482,7 +482,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "属于此步骤",
+        "applies": "等待您完成此步骤",
+        "applied": "属于此步骤",
         "retrying": "已返回此处：{{step}} 失败",
         "notOnPath": "不在此步骤的路径上",
         "notDue": "此步骤无需操作",

@@ -151,6 +151,9 @@ export class MigrationSyncStack extends Stack {
         // about the charset when it fails, so even the generated placeholder
         // avoids them. Excluding all punctuation is the blunt safe superset.
         excludePunctuation: true,
+        // Oracle passwords are at most 30 characters (ORA-00972 beyond that);
+        // Secrets Manager generates 32 unless told otherwise.
+        passwordLength: 30,
       },
     });
     dmsSourceSecret.grantRead(sourceDbSecretAccessRole);

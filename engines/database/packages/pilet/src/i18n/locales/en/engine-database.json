@@ -545,7 +545,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "For this step",
+        "applies": "Waiting for you to complete this step",
+        "applied": "Part of this step",
         "retrying": "Back here: {{step}} failed",
         "notOnPath": "Not on this step's path",
         "notDue": "Nothing to do at this step",

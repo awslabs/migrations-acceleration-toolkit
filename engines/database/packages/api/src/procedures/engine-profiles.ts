@@ -90,6 +90,13 @@ interface EngineProfile {
   rdsIntegration: RdsIntegration;
   /** docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html#gp3-storage */
   gp3(storageGiB: number): Gp3Performance;
+  /**
+   * The most storage autoscaling may grow the primary volume to. RDS refuses
+   * a threshold above the most the engine and instance class can allocate,
+   * which the IaC does not know, so this is a value every current class of
+   * the engine allows (USER_PIOPS.Autoscaling.html).
+   */
+  maxAutoscaledStorageGiB: number;
 }
 
 export const ENGINE_PROFILES = {
@@ -154,6 +161,7 @@ export const ENGINE_PROFILES = {
             minIopsPerGiB: 0,
           };
     },
+    maxAutoscaledStorageGiB: 65536,
   },
   sqlserver: {
     label: 'SQL Server',
@@ -204,6 +212,7 @@ export const ENGINE_PROFILES = {
         minIopsPerGiB: 0.5,
       };
     },
+    maxAutoscaledStorageGiB: 16384,
   },
 } as const satisfies Record<SourceEngine, EngineProfile>;
 

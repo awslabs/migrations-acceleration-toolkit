@@ -11,7 +11,8 @@ AWS infrastructure for migrating the **<%= dbIdentifier %>** <%= engineLabel %> 
 | **<%= engineLabel %> Version** | `<%= targetVersion %>` |
 | **Instance Type** | `<%= instanceType %>` |
 | **Storage** | `<%= totalStorageGiB %> GiB (<%= storageType %>)<% if (additionalVolumes && additionalVolumes.length > 0) { %>, split across <%= additionalVolumes.length + 1 %> volumes (<%= primaryStorageGiB %> GiB each)<% } %>` |
-| **Edition** | `<%= edition %>` |
+<% if (target === 'rds-li' || target === 'rds-byol') { %>| **Storage autoscaling** | <% if (maxAllocatedStorageGiB) { %>`up to <%= maxAllocatedStorageGiB %> GiB` for the primary volume<% } else { %>off: on io2, RDS requires the IOPS to stay within a ratio of the threshold, so set it yourself if you need it<% } %> |
+<% } %>| **Edition** | `<%= edition %>` |
 | **License Model** | `<%= licenseModel %>` |
 | **Multi-AZ** | `<%= multiAz %>` |
 | **Read Replica** | `<%= readReplica %>` |
@@ -178,7 +179,7 @@ Please complete the version upgrade before deploying this infrastructure.
 <% if (needsDms) { %>
 ## DataPump `.dmp` path
 
-The `.dmp` file goes from S3 to the RDS instance's own storage (`DATA_PUMP_DIR`), through `rdsadmin.rdsadmin_s3_tasks.download_from_s3`, and is imported from there. MAT deletes it after the Import, but the storage it took stays allocated: RDS storage cannot be shrunk (design §6.1.4).
+The `.dmp` file goes from S3 to the RDS instance's own storage (`DATA_PUMP_DIR`), through `rdsadmin.rdsadmin_s3_tasks.download_from_s3`, and is imported from there. MAT deletes it after the Import, but the storage it took stays allocated: RDS storage cannot be shrunk (design §6.1.4). The Import needs free space for the whole dump on top of the data it loads.<% if (maxAllocatedStorageGiB) { %> Storage autoscaling (up to <%= maxAllocatedStorageGiB %> GiB) can grow the instance while it runs, but it scales in steps, at most four times a day, so on a large dump check the instance's `FreeStorageSpace` before the Import starts.<% } else { %> Storage autoscaling is not on for this instance, so before the Import of a large dump check the instance's `FreeStorageSpace` and raise its allocated storage if the dump will not fit.<% } %>
 
 ## Worker Placement
 

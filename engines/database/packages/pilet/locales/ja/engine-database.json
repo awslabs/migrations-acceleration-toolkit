@@ -488,7 +488,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "このステップの対象",
+        "applies": "このステップの作業の完了待ち",
+        "applied": "このステップの対象",
         "retrying": "戻ってきました: {{step}} が失敗",
         "notOnPath": "このステップの Path ではない",
         "notDue": "このステップでは作業なし",

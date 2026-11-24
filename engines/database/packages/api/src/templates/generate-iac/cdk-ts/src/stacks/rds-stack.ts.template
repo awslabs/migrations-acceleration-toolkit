@@ -84,15 +84,18 @@ export class RdsStack extends Stack {
 
     this.dbInstance = new rds.DatabaseInstance(this, '<%= dbIdentifier %>', {
       engine: <%- cdkEngine %>,
-      instanceType: ec2.InstanceType.of(
-        ec2.InstanceClass.<%= instanceClass %>,
-        ec2.InstanceSize.<%= instanceSize %>,
-      ),
+      instanceType: new ec2.InstanceType('<%= ec2InstanceType %>'),
       credentials,
       vpc: props.vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       securityGroups: [props.securityGroup],
       allocatedStorage: <%= primaryStorageGiB %>,
+<% if (maxAllocatedStorageGiB) { %>
+      // Storage autoscaling: the DataPump Import keeps the whole dump in
+      // DATA_PUMP_DIR while it loads, and a dump larger than the free space
+      // would otherwise fill the instance (storage-full).
+      maxAllocatedStorage: <%= maxAllocatedStorageGiB %>,
+<% } %>
       storageType: rds.StorageType.<%= storageType === 'gp3' ? 'GP3' : 'IO2' %>,
 <% if (storageType === 'gp3' && primaryThroughputMBps) { %>
       iops: <%= primaryIops %>,
@@ -162,10 +165,7 @@ export class RdsStack extends Stack {
 
     new rds.DatabaseInstanceReadReplica(this, '<%= dbIdentifier %>-replica', {
       sourceDatabaseInstance: this.dbInstance,
-      instanceType: ec2.InstanceType.of(
-        ec2.InstanceClass.<%= instanceClass %>,
-        ec2.InstanceSize.<%= instanceSize %>,
-      ),
+      instanceType: new ec2.InstanceType('<%= ec2InstanceType %>'),
       vpc: props.vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
       securityGroups: [props.securityGroup],
