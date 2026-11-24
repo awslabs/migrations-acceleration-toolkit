@@ -314,7 +314,32 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       const busyMs = busyTimeoutMsFor(mode);
       if (busyMs > 0) db.pragma(`busy_timeout = ${busyMs}`);
       if (writable) {
-        db.pragma(`journal_mode = ${journalModeFor(mode)}`);
+        // The result is checked, not assumed. `PRAGMA journal_mode` does not
+        // raise on failure — it returns the mode that is actually in force — so
+        // a switch that could not be applied (another connection has the
+        // database open in WAL, the lock could not be taken) would otherwise
+        // leave this handle quietly in WAL. On shared storage that is exactly
+        // the configuration that corrupted the permission database, so it is
+        // refused rather than logged: failing to open is recoverable, running
+        // WAL on EFS is not.
+        const wanted = journalModeFor(mode);
+        const applied = String(
+          (
+            db.pragma(`journal_mode = ${wanted}`) as { journal_mode?: string }[]
+          )?.[0]?.journal_mode ?? '',
+        );
+        if (applied.toLowerCase() !== wanted.toLowerCase()) {
+          if (mode === 'shared') {
+            throw new Error(
+              `refused to open ${dbPath}: journal_mode is '${applied}' but ` +
+                `'${wanted}' is required on shared storage`,
+            );
+          }
+          console.warn(
+            `[SQLite] ${dbPath}: journal_mode is '${applied}', not the ` +
+              `requested '${wanted}'`,
+          );
+        }
       }
       db.pragma('synchronous = NORMAL');
       db.pragma('foreign_keys = ON');

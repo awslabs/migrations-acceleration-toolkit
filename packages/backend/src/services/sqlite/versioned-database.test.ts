@@ -121,6 +121,56 @@ describe('journal mode follows the storage', () => {
     expect(db.pragma('journal_mode', { simple: true })).toBe('truncate');
     db.close();
   });
+
+  // `PRAGMA journal_mode` does not raise when the switch cannot be applied — it
+  // returns the mode still in force. Leaving a shared-storage handle in WAL is
+  // precisely what corrupted permissions.db, so the open must fail instead.
+  //
+  // Reproduced the way it happens in production rather than by stubbing: SQLite
+  // refuses to leave WAL while another connection has the database open, and
+  // during a deploy overlap there is one.
+  // `PRAGMA journal_mode` has two failure shapes and neither can be ignored: it
+  // raises SQLITE_BUSY when the lock is unavailable, and otherwise *returns the
+  // mode still in force* without raising at all. The second is why `open`
+  // compares the returned value instead of assuming the switch took.
+  it('refuses to open on shared storage if WAL cannot be switched off', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease } = await makeStore();
+    expect(tryAcquireWriteLease()).toBe(true);
+    const dbPath = path.join(tmpDir, 'stuck-wal.db');
+
+    // A second connection, left open, holding the file in WAL.
+    const holder = new Database(dbPath);
+    expect(holder.pragma('journal_mode = WAL', { simple: true })).toBe('wal');
+    holder.exec('CREATE TABLE pin (a)');
+    holder.prepare('SELECT * FROM pin').all();
+
+    try {
+      let thrown: unknown;
+      try {
+        store.open(dbPath);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(Error);
+      // The reason is checked on the cause: `open` wraps failures in its own
+      // error type, and asserting only "it threw" would pass for any unrelated
+      // open failure.
+      const cause = (thrown as { cause?: unknown }).cause;
+      // Either refusal is correct, and which one SQLite produces depends on
+      // whether it can take the lock: it raises SQLITE_BUSY when the other
+      // connection is active, and otherwise returns the unchanged mode, which
+      // the explicit value check in `open` turns into the second message. What
+      // must never happen is a *successful* open left in WAL.
+      expect(String((cause as Error)?.message ?? '')).toMatch(
+        /database is locked|journal_mode is 'wal'/i,
+      );
+      // And the file is still in WAL, i.e. nothing was half-applied.
+      expect(holder.pragma('journal_mode', { simple: true })).toBe('wal');
+    } finally {
+      holder.close();
+    }
+  });
 });
 
 describe('integrity checking at open', () => {

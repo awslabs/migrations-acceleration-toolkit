@@ -109,13 +109,70 @@ age_seconds() {
 
 # Re-register whatever we already pulled out, so abandoning an attempt never
 # leaves this instance out of some target groups while still holding the lease.
+# Returns non-zero if any group failed, so the caller can keep the persisted
+# record: deleting it after a failed re-registration would leave the instance
+# out of the load balancer with nothing left that knows to put it back.
 reregister() {
+  local rc=0
   for RG in $1; do
     echo "Re-registering $INSTANCE_ID into $RG after an abandoned handoff" >&2
-    aws elbv2 register-targets --target-group-arn "$RG" \
-      --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS || \
+    if ! aws elbv2 register-targets --target-group-arn "$RG" \
+      --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
       echo "Lease handoff: could not re-register into $RG" >&2
+      rc=1
+    fi
   done
+  return $rc
+}
+
+# Deregisters every group and waits for the load balancer to agree. Idempotent,
+# so it is safe to re-run against groups that are already out — which is what
+# the resume path relies on.
+#
+# Only an explicit draining/unused counts: `--output text` prints "None"
+# whenever the description is absent, which also happens for a wrong arn or an
+# empty result, so treating that as "gone" would skip the check entirely.
+ensure_deregistered() {
+  local groups="$1" tg state pending attempt
+  for tg in $groups; do
+    echo "Deregistering $INSTANCE_ID from $tg"
+    if ! aws elbv2 deregister-targets --target-group-arn "$tg" \
+        --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
+      echo "Lease handoff: deregister-targets failed for $tg" >&2
+      return 1
+    fi
+  done
+  for attempt in $(seq 1 30); do
+    pending=0
+    for tg in $groups; do
+      state=$(aws elbv2 describe-target-health --target-group-arn "$tg" \
+        --targets "Id=$INSTANCE_ID" --region "$REGION" \
+        --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text $AWS_TIMEOUTS 2>/dev/null || echo unknown)
+      case "$state" in
+        draining|unused) ;;
+        *) pending=1 ;;
+      esac
+    done
+    if [ "$pending" -eq 0 ]; then
+      echo "Deregistration confirmed on all target groups"
+      return 0
+    fi
+    sleep 2
+  done
+  echo "Lease handoff: could not confirm deregistration" >&2
+  return 1
+}
+
+# Writes one of the small state files, checked. A silent failure here (a full
+# disk, a missing /data/mat) used to let the script deregister with no record
+# to resume from, so this is checked *before* anything is deregistered.
+write_state() {
+  if ! printf '%s' "$2" > "$1.tmp" || ! mv -f "$1.tmp" "$1"; then
+    echo "Lease handoff: could not persist $1" >&2
+    rm -f "$1.tmp"
+    return 1
+  fi
+  return 0
 }
 
 # Atomic, because the backend polls this directory: a plain redirect lets it
@@ -162,20 +219,45 @@ echo "Lease handoff watcher started on $INSTANCE_ID"
 # process: if the unit restarts after deregistering (crash, OOM, systemd), an
 # in-memory flag would send it back to phase 1, where the now-aged request is
 # ignored as stale — leaving the instance deregistered and still the writer.
-COMMIT_FLAG=/data/mat/lease.handoff-committed
+#
+# Named per instance, because /data/mat is *shared* between instances: an
+# unsuffixed file left behind by an instance that was terminated mid-handoff
+# would be picked up by its replacement, which would then release the lease it
+# had just taken while still registered.
+COMMIT_FLAG=/data/mat/lease.handoff-committed-$INSTANCE_ID
 # The groups this instance pulled itself out of. Persisted next to the flag,
 # because they are what `reregister` needs and a resumed run has no memory of
 # them — without this, re-registration after a restart silently did nothing.
-COMMIT_GROUPS=/data/mat/lease.handoff-groups
+COMMIT_GROUPS=/data/mat/lease.handoff-groups-$INSTANCE_ID
 COMMITTED=0
+# Set when phase 2 must re-establish deregistration before releasing anything.
+# The flag is written *before* the deregistration it describes (so a crash
+# during that loop is recoverable at all), which means a resumed run cannot
+# know how far it got: some or all groups may still be registered. Releasing
+# then would leave this instance registered and not the writer — the one state
+# the header forbids. So a resumed run redoes the deregistration, which is
+# idempotent, and re-confirms before it releases.
+NEEDS_CONFIRM=0
 REQUESTER=""
 DEREGISTERED_GROUPS=""
 LAST_STALE=""
+REQUEST_AT=""
+FAILURES=0
 if [ -f "$COMMIT_FLAG" ]; then
   COMMITTED=1
+  NEEDS_CONFIRM=1
   REQUESTER=$(cat "$COMMIT_FLAG" 2>/dev/null || echo "")
   DEREGISTERED_GROUPS=$(cat "$COMMIT_GROUPS" 2>/dev/null || echo "")
-  echo "Lease handoff: resuming a committed handoff for ${REQUESTER:-the replacement}"
+  echo "Lease handoff: resuming a committed handoff for ${REQUESTER:-the replacement}; will re-confirm deregistration first"
+  if [ -z "$DEREGISTERED_GROUPS" ]; then
+    # Nothing to re-confirm against, so nothing can be verified. Phase 1 is the
+    # safe place to be: this instance keeps the lease.
+    echo "Lease handoff: the resumed handoff has no recorded target groups; restarting from phase 1" >&2
+    rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+    COMMITTED=0
+    NEEDS_CONFIRM=0
+    REQUESTER=""
+  fi
 fi
 
 while true; do
@@ -183,6 +265,22 @@ while true; do
 
   if [ "$COMMITTED" -eq 0 ]; then
     # ---- Phase 1: nothing has changed yet, so any problem just aborts. ----
+
+    # First, repair: an abandoned attempt whose re-registration failed left the
+    # record in place deliberately, because this instance is out of some target
+    # groups and nothing else knows it. Retried here until it succeeds, which is
+    # what makes keeping that record worth anything.
+    if [ -f "$COMMIT_FLAG" ]; then
+      PENDING_GROUPS=$(cat "$COMMIT_GROUPS" 2>/dev/null || echo "")
+      if [ -n "$PENDING_GROUPS" ] && reregister "$PENDING_GROUPS"; then
+        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+        DEREGISTERED_GROUPS=""
+        echo "Lease handoff: re-registration of an abandoned attempt completed"
+      else
+        echo "Lease handoff: still re-registering after an abandoned attempt; keeping the lease" >&2
+        continue
+      fi
+    fi
 
     # Only the holder has anything to hand over. The owner file is advisory, but
     # it is exactly the right guard here: without it a non-holding instance
@@ -201,7 +299,8 @@ while true; do
     # would deregister this instance and leave the deployment with no writer.
     # Bounded on both sides: a future-dated request (a skewed clock, or a bad
     # file) has a negative age, which a `-gt TTL` test alone would accept.
-    REQUEST_AGE=$(age_seconds "$(json_field "$REQUEST" at)" || echo "")
+    REQUEST_AT=$(json_field "$REQUEST" at)
+    REQUEST_AGE=$(age_seconds "$REQUEST_AT" || echo "")
     if [ -z "$REQUEST_AGE" ] ||
        [ "$REQUEST_AGE" -gt "$REQUEST_TTL_SECONDS" ] ||
        [ "$REQUEST_AGE" -lt 0 ]; then
@@ -248,61 +347,39 @@ while true; do
     # drain: a crash anywhere in that window used to leave the instance
     # deregistered with no record of it, so a restart returned to phase 1 where
     # the aged request is ignored and nothing re-registers. Groups first, then
-    # the flag, so the flag is never present without them.
-    printf '%s' "$TARGET_GROUPS" > "$COMMIT_GROUPS"
-    printf '%s' "$REQUESTER" > "$COMMIT_FLAG"
+    # the flag, so the flag is never present without them — and both writes are
+    # checked, so a full disk aborts here rather than deregistering blind.
+    if ! write_state "$COMMIT_GROUPS" "$TARGET_GROUPS" ||
+       ! write_state "$COMMIT_FLAG" "$REQUESTER"; then
+      rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+      echo "Lease handoff: could not record the handoff; keeping the lease and retrying" >&2
+      continue
+    fi
     DEREGISTERED_GROUPS="$TARGET_GROUPS"
 
-    DEREGISTERED=1
-    DONE_GROUPS=""
-    for TG in $TARGET_GROUPS; do
-      echo "Deregistering $INSTANCE_ID from $TG"
-      if ! aws elbv2 deregister-targets --target-group-arn "$TG" \
-          --targets "Id=$INSTANCE_ID" --region "$REGION" $AWS_TIMEOUTS; then
-        echo "Lease handoff: deregister-targets failed for $TG" >&2
-        # Included in the re-register set: the CLI timeout is client-side, so a
-        # call that timed out here may still have taken effect on the server.
-        DONE_GROUPS="$DONE_GROUPS $TG"
-        DEREGISTERED=0
-        break
+    if ! ensure_deregistered "$TARGET_GROUPS"; then
+      # Abandoning: put back whatever came out. The record is kept if that
+      # fails, so a later poll (or a restart) still knows this instance is out
+      # of some groups; it is only deleted once the instance is demonstrably
+      # back in the load balancer.
+      if reregister "$TARGET_GROUPS"; then
+        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+        DEREGISTERED_GROUPS=""
+      else
+        echo "Lease handoff: re-registration failed; keeping the record so this is retried" >&2
       fi
-      DONE_GROUPS="$DONE_GROUPS $TG"
-    done
-    if [ "$DEREGISTERED" -ne 1 ]; then
-      reregister "$DONE_GROUPS"
-      rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
-      DEREGISTERED_GROUPS=""
-      echo "Lease handoff: deregistration incomplete; keeping the lease and retrying" >&2
+      # Backed off on repeated failure, so a target group that never reports
+      # draining cannot flap this instance in and out of the load balancer once
+      # per poll for the whole life of the request.
+      FAILURES=$((FAILURES + 1))
+      if [ "$FAILURES" -gt 3 ]; then
+        echo "Lease handoff: $FAILURES consecutive failures; backing off 60s" >&2
+        sleep 60
+      fi
+      echo "Lease handoff: keeping the lease and retrying" >&2
       continue
     fi
-
-    # Confirm it took effect rather than trusting the API call. Only an explicit
-    # draining/unused counts: `--output text` prints "None" whenever the
-    # description is absent, which also happens for a wrong arn or an empty
-    # result, so treating that as "gone" would skip this check entirely.
-    CONFIRMED=0
-    for _ in $(seq 1 30); do
-      PENDING=0
-      for TG in $TARGET_GROUPS; do
-        STATE=$(aws elbv2 describe-target-health --target-group-arn "$TG" \
-          --targets "Id=$INSTANCE_ID" --region "$REGION" \
-          --query 'TargetHealthDescriptions[0].TargetHealth.State' --output text $AWS_TIMEOUTS 2>/dev/null || echo unknown)
-        case "$STATE" in
-          draining|unused) ;;
-          *) PENDING=1 ;;
-        esac
-      done
-      if [ "$PENDING" -eq 0 ]; then CONFIRMED=1; break; fi
-      sleep 2
-    done
-    if [ "$CONFIRMED" -ne 1 ]; then
-      reregister "$TARGET_GROUPS"
-      rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
-      DEREGISTERED_GROUPS=""
-      echo "Lease handoff: could not confirm deregistration; keeping the lease and retrying" >&2
-      continue
-    fi
-    echo "Deregistration confirmed on all target groups"
+    FAILURES=0
 
     # Let in-flight requests finish before we stop being able to write. Done
     # once, here, rather than repeated on every retry below.
@@ -315,6 +392,31 @@ while true; do
   fi
 
   # ---- Phase 2: committed. Keep asking until the backend actually releases. --
+  #
+  # A resumed run re-establishes the deregistration first. The flag says a
+  # handoff was started, not that it got as far as leaving the load balancer, so
+  # releasing on its word alone could strand this instance registered and not
+  # the writer.
+  if [ "$NEEDS_CONFIRM" -eq 1 ]; then
+    OWNER_NOW=$(json_field "$OWNER" owner)
+    if [ "$OWNER_NOW" != "$INSTANCE_ID" ]; then
+      # Already released (or never the owner): there is nothing to hand over,
+      # and posting a release would be a no-op at best. The instance stays out
+      # of service, as a completed handoff leaves it.
+      echo "Lease handoff: resumed handoff but this instance no longer holds the lease; nothing to release"
+      rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+      COMMITTED=0
+      NEEDS_CONFIRM=0
+      continue
+    fi
+    if ! ensure_deregistered "$DEREGISTERED_GROUPS"; then
+      echo "Lease handoff: cannot confirm deregistration on resume; not releasing yet" >&2
+      continue
+    fi
+    echo "Waiting {{DRAIN_SECONDS}}s for in-flight requests"
+    sleep {{DRAIN_SECONDS}}
+    NEEDS_CONFIRM=0
+  fi
   #
   # Written as a file rather than sent as a signal: the container's PID 1 is
   # `/bin/sh -c "... & node backend/index.js & ... & wait -n"`, so
@@ -344,10 +446,12 @@ while true; do
   fi
 
   # Acknowledged only now that the release actually happened, so a restart of
-  # this unit cannot replay a handoff — and cannot lose one either. Compared
-  # first: a *different* requester may have written a new request during the
-  # drain and release wait, and deleting that would lose their bid.
-  if [ "$(json_field "$REQUEST" requester)" = "$REQUESTER" ]; then
+  # this unit cannot replay a handoff — and cannot lose one either. Both the
+  # requester *and* the timestamp are compared: a different requester may have
+  # written a new request during the drain and release wait, and so may the same
+  # one after a restart of its own. Deleting either would lose a live bid.
+  if [ "$(json_field "$REQUEST" requester)" = "$REQUESTER" ] &&
+     [ "$(json_field "$REQUEST" at)" = "$REQUEST_AT" ]; then
     rm -f "$REQUEST"
   fi
   rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
@@ -364,6 +468,8 @@ while true; do
   # completed handoff there is nothing left to hand over: this instance is
   # deregistered and stood down.
   COMMITTED=0
+  NEEDS_CONFIRM=0
   REQUESTER=""
+  REQUEST_AT=""
   DEREGISTERED_GROUPS=""
 done

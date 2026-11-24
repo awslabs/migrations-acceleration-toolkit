@@ -246,8 +246,12 @@ describe('pruneSnapshots', () => {
 
     expect(() => pruneSnapshots('permissions', 1)).not.toThrow();
     expect(fs.existsSync(paths[3])).toBe(true);
-    // The unreadable entry is older by name, so it is unlinked like any other.
-    expect(fs.existsSync(dangling)).toBe(false);
+    // Checked with readdir, not existsSync: existsSync follows symlinks, so it
+    // reports false for a *dangling* link whether or not pruning unlinked it —
+    // the assertion would pass even if the entry had been skipped.
+    expect(fs.readdirSync(snapshotDir())).not.toContain(
+      path.basename(dangling),
+    );
   });
 });
 
@@ -259,23 +263,33 @@ describe('snapshotOnce', () => {
     const db = seededDatabase();
     // Frozen, so the second call derives the same timestamped name as the
     // first — which is the collision this test is about.
+    // Restored in `finally`, not inline at the end: a failing assertion in
+    // between would otherwise leak fake timers into every later test in this
+    // worker and fail them for unrelated reasons.
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-03-04T05:06:07.008Z'));
-    const first = snapshotOnce([{ label: 'permissions', database: () => db }]);
-    expect(first[0].error).toBeUndefined();
-    const target = first[0].path!;
-    const before = fs.statSync(target).mtimeMs;
+    try {
+      const first = snapshotOnce([
+        { label: 'permissions', database: () => db },
+      ]);
+      expect(first[0].error).toBeUndefined();
+      const target = first[0].path!;
+      const before = fs.statSync(target).mtimeMs;
 
-    // Re-running with the clock held still targets the same name.
-    const second = snapshotOnce([{ label: 'permissions', database: () => db }]);
-    expect(second[0].error).toBeDefined();
-    expect(fs.statSync(target).mtimeMs).toBe(before);
-    // No .partial left behind by the refused attempt.
-    expect(
-      fs.readdirSync(snapshotDir()).filter((n) => n.endsWith('.partial')),
-    ).toHaveLength(0);
-    vi.useRealTimers();
-    db.close();
+      // Re-running with the clock held still targets the same name.
+      const second = snapshotOnce([
+        { label: 'permissions', database: () => db },
+      ]);
+      expect(second[0].error).toBeDefined();
+      expect(fs.statSync(target).mtimeMs).toBe(before);
+      // No .partial left behind by the refused attempt.
+      expect(
+        fs.readdirSync(snapshotDir()).filter((n) => n.endsWith('.partial')),
+      ).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+      db.close();
+    }
   });
 
   it('snapshots every target', async () => {

@@ -7,6 +7,7 @@ import {
   linkSync,
   mkdirSync,
   readdirSync,
+  renameSync,
   rmSync,
   statSync,
 } from 'fs';
@@ -134,8 +135,31 @@ export function writeSnapshot(
     // good snapshot. `link` fails with EEXIST instead, which is the no-clobber
     // guarantee this function promises — and it is atomic, unlike the
     // `existsSync` check above (that one is only an early, friendly error).
-    linkSync(temp, target);
-    rmSync(temp, { force: true });
+    //
+    // Falls back to rename where hard links are unavailable. EFS supports them,
+    // but a filesystem that does not would otherwise fail every snapshot
+    // forever: a weaker no-clobber guarantee is much better than no backups.
+    try {
+      linkSync(temp, target);
+      rmSync(temp, { force: true });
+    } catch (err) {
+      const code = (err as { code?: string } | undefined)?.code;
+      if (code === 'EEXIST') throw err;
+      if (
+        code !== 'EPERM' &&
+        code !== 'ENOSYS' &&
+        code !== 'EOPNOTSUPP' &&
+        code !== 'EXDEV' &&
+        code !== 'EMLINK'
+      ) {
+        throw err;
+      }
+      console.warn(
+        `[Snapshot] Hard links unavailable here (${code}); installing ${label} ` +
+          `with rename, which cannot detect a same-name collision`,
+      );
+      renameSync(temp, target);
+    }
   } catch (err) {
     try {
       rmSync(temp, { force: true });
@@ -152,6 +176,14 @@ export function pruneSnapshots(
   label: string,
   keep: number = DEFAULT_KEEP,
   dir: string = snapshotDir(),
+  /**
+   * Never deleted, whatever the ordering says. Pruning keeps the newest
+   * `keep` *by name*, so a snapshot written with an older timestamp than the
+   * ones already there — a restored instance, a skewed clock — would otherwise
+   * be deleted the instant it was created, and the caller would be handed a
+   * path that no longer exists.
+   */
+  protect?: string,
 ): string[] {
   let names: string[];
   try {
@@ -183,7 +215,7 @@ export function pruneSnapshots(
   // config or env parse makes `Math.max` return NaN, which `slice` treats as 0
   // — the same outcome. Pruning must never be able to leave zero copies.
   const safeKeep = Number.isFinite(keep) ? Math.max(Math.floor(keep), 1) : 1;
-  const doomed = mine.slice(safeKeep);
+  const doomed = mine.slice(safeKeep).filter((p) => p !== protect);
 
   // Stale `.partial` files from a killed run are swept too. They do not match
   // the snapshot filter (deliberately — a partial must never be mistaken for a
@@ -264,7 +296,7 @@ export function snapshotOnce(
       return { label, path };
     }
     try {
-      pruneSnapshots(label, keep, dir);
+      pruneSnapshots(label, keep, dir, path);
     } catch (err) {
       console.error(
         `[Snapshot] Wrote ${label} but could not prune older snapshots: ${
@@ -301,7 +333,17 @@ export function startSnapshotSchedule(
   const tick = () => {
     try {
       if (!holdsWriteLease()) return;
-      snapshotOnce(targets, keep);
+      const results = snapshotOnce(targets, keep);
+      // Escalated when nothing at all got written: a per-target error is
+      // already logged, but a run where *every* target failed is the state that
+      // silently leaves the deployment with no backups, so it gets its own line
+      // for the metric filters to match on.
+      if (results.length > 0 && results.every((r) => r.error)) {
+        console.error(
+          '[Snapshot] Every snapshot in this run failed: ' +
+            results.map((r) => `${r.label}: ${r.error}`).join('; '),
+        );
+      }
     } catch (err) {
       console.error('[Snapshot] Scheduled snapshot failed:', err);
     }
@@ -317,6 +359,16 @@ export function startSnapshotSchedule(
   // skipped primer would put the first snapshot a full interval away again,
   // which is the gap this exists to close.
   const firstRunDelay = options.firstRunDelayMs ?? FIRST_RUN_DELAY_MS;
+  // Declared before the primer that reassigns it, so the ordering is readable
+  // rather than relying on the callback firing after the declaration.
+  let timer = setInterval(tick, intervalMs);
+  timer.unref?.();
+  // Checked by the primer before it reinstalls the interval: `stop()` can be
+  // called while the primer is inside `tick()`, and without this the primer
+  // would install a fresh interval *after* `stop()` cleared the old one,
+  // leaving an orphaned timer running against a closed database.
+  let stopped = false;
+
   let primer = setTimeout(function attempt() {
     // Wrapped like `tick`: this also runs in a timer callback, so a throwing
     // lease check would be an uncaught exception — and it would stop the retry
@@ -324,6 +376,7 @@ export function startSnapshotSchedule(
     try {
       if (holdsWriteLease()) {
         tick();
+        if (stopped) return;
         // The interval is restarted from here, so the first scheduled snapshot
         // is a full interval after the primer's rather than whatever remained
         // of the original one — otherwise two land close together and burn a
@@ -336,18 +389,17 @@ export function startSnapshotSchedule(
     } catch (err) {
       console.error('[Snapshot] Lease check failed; will retry:', err);
     }
+    if (stopped) return;
     primer = setTimeout(attempt, firstRunDelay);
     primer.unref?.();
   }, firstRunDelay);
   primer.unref?.();
 
-  let timer = setInterval(tick, intervalMs);
-  timer.unref?.();
-
   // Both timers, because the one-shot primer would otherwise still fire after
   // shutdown (or after a test's teardown) against a closed database.
   return {
     stop: () => {
+      stopped = true;
       clearTimeout(primer);
       clearInterval(timer);
     },

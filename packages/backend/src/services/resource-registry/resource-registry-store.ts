@@ -58,12 +58,20 @@ const NO_VALUE_LABEL = '(no value)';
  * writers to the same resource apply one-at-a-time and the `(occurred_at, seq)`
  * staleness guard in the projection stays correct.
  */
+/**
+ * Bounds the deferred index-retry chain. `whenWriteLeaseAcquired` is
+ * synchronous when the lease is held, so re-queueing on failure must stop.
+ */
+const MAX_INDEX_RETRIES = 3;
+
 export class ResourceRegistryStore {
   /** Only set when a caller injects one (tests). Production resolves per access. */
   private readonly injectedDb: Database.Database | undefined;
   private readonly dimensionsByEngine = new Map<string, Dimension[]>();
   /** Engines with an index-creation retry already queued for the next lease. */
   private readonly pendingIndexRetries = new Set<string>();
+  /** Consecutive failed index retries per engine; see the cap in the catch. */
+  private readonly indexRetryAttempts = new Map<string, number>();
 
   constructor(db?: Database.Database) {
     this.injectedDb = db;
@@ -143,6 +151,7 @@ export class ResourceRegistryStore {
             // and the indexes stayed missing until a restart: the very failure
             // this retry exists to fix.
             this.pendingIndexRetries.delete(engineName);
+            this.indexRetryAttempts.delete(engineName);
             console.log(
               `[Registry] Created deferred dimension indexes for ${engineName}`,
             );
@@ -157,9 +166,23 @@ export class ResourceRegistryStore {
                 `will retry when the write lease is next acquired:`,
               retryErr,
             );
-            // Re-queued explicitly: `whenWriteLeaseAcquired` fires on every
-            // transition into holding the lease, so this attempt rides the next
-            // one rather than waiting for a restart.
+            // Re-queued explicitly, but *bounded*: `whenWriteLeaseAcquired`
+            // runs its callback synchronously when the lease is already held,
+            // so an unbounded re-queue recursed until the stack overflowed —
+            // which crashes the process, a far worse outcome than a missing
+            // index. After the cap the indexes wait for the next
+            // `registerEngineDimensions` (engine re-discovery) or a restart.
+            const attempts = (this.indexRetryAttempts.get(engineName) ?? 0) + 1;
+            if (attempts >= MAX_INDEX_RETRIES) {
+              this.indexRetryAttempts.delete(engineName);
+              console.error(
+                `[Registry] Giving up on dimension indexes for ${engineName} ` +
+                  `after ${attempts} attempts; they will be retried when the ` +
+                  `engine is next registered`,
+              );
+              return;
+            }
+            this.indexRetryAttempts.set(engineName, attempts);
             this.registerEngineDimensions(
               engineName,
               this.dimensionsByEngine.get(engineName) ?? [],

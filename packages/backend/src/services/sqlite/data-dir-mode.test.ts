@@ -57,16 +57,58 @@ describe('dataDirMode', () => {
 
   // Anything other than an explicit "1" must not be read as shared: guessing
   // wrong in this direction is what corrupts the database.
-  it('treats any other value as local', async () => {
+  it('treats the off and unset spellings as local', async () => {
     // Stubbed *before* each load: stubbing after it would leave every iteration
     // reading whatever the first load saw, and none of these inputs would
     // actually be exercised.
-    for (const value of ['0', 'true', 'yes', 'efs', '']) {
+    for (const value of ['0', 'false', 'no', 'off', 'local', '']) {
       vi.stubEnv('MAT_DATA_SHARED', value);
       const { dataDirMode } = await loadModule();
       expect(dataDirMode(), `MAT_DATA_SHARED=${JSON.stringify(value)}`).toBe(
         'local',
       );
+    }
+  });
+
+  // A hand-set `true` used to mean *local*, i.e. WAL on EFS — the exact
+  // configuration that corrupted permissions.db. The obvious synonyms are
+  // accepted so a plausible spelling cannot select the dangerous mode.
+  it('accepts the obvious on spellings as shared', async () => {
+    for (const value of [
+      '1',
+      'true',
+      'TRUE',
+      'yes',
+      'on',
+      'shared',
+      'efs',
+      ' 1 ',
+    ]) {
+      vi.stubEnv('MAT_DATA_SHARED', value);
+      const { dataDirMode } = await loadModule();
+      expect(dataDirMode(), `MAT_DATA_SHARED=${JSON.stringify(value)}`).toBe(
+        'shared',
+      );
+    }
+  });
+
+  // Anything genuinely unrecognised still falls back to local — guessing the
+  // other way would put every single-instance deployment into lock contention
+  // over a typo — but it must say so, because on shared storage the fallback is
+  // the corrupting one.
+  it('warns, and stays local, on an unrecognised value', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', 'perhaps');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const { dataDirMode } = await loadModule();
+      expect(dataDirMode()).toBe('local');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toMatch(/not recognised/i);
+      // Once per distinct value, not once per call.
+      dataDirMode();
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      warn.mockRestore();
     }
   });
 });

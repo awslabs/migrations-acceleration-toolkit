@@ -34,28 +34,31 @@ import type { DataDirMode } from '../../schema/sqlite.js';
  */
 const SHARED_ENV = 'MAT_DATA_SHARED';
 
-export const DATA_DIR_MODE: DataDirMode =
-  process.env[SHARED_ENV] === '1' ? 'shared' : 'local';
+/**
+ * Spellings accepted besides `1`. The infrastructure sets `1`, but a hand-set
+ * `true` used to select *local* mode on a shared file system — WAL with no busy
+ * timeout, which is the corruption this file exists to prevent. Accepting the
+ * obvious synonyms — including `efs`, the infrastructure's own name for
+ * this mode — removes the foot-gun rather than only logging it.
+ */
+const SHARED_VALUES = new Set(['1', 'true', 'yes', 'on', 'shared', 'efs']);
+const LOCAL_VALUES = new Set(['', '0', 'false', 'no', 'off', 'local']);
 
 const warnedValues = new Set<string>();
 
 export function dataDirMode(): DataDirMode {
   // Read through rather than cached so tests can flip the env var.
   const raw = process.env[SHARED_ENV];
-  if (raw === '1') return 'shared';
-  // A truthy-looking value that is not exactly '1' silently selected local
-  // mode — which on EFS means WAL with no busy timeout, the corruption this
-  // file exists to prevent. Still local (guessing the other way would be
-  // worse), but never silently.
-  if (
-    raw !== undefined &&
-    raw !== '' &&
-    raw !== '0' &&
-    !warnedValues.has(raw)
-  ) {
-    warnedValues.add(raw);
+  if (raw === undefined) return 'local';
+  const value = raw.trim().toLowerCase();
+  if (SHARED_VALUES.has(value)) return 'shared';
+  // An unrecognised value stays local — guessing the other way would turn a
+  // typo into lock contention on every single-instance deployment — but never
+  // silently, because on a shared file system the consequence is corruption.
+  if (!LOCAL_VALUES.has(value) && !warnedValues.has(value)) {
+    warnedValues.add(value);
     console.warn(
-      `[Sqlite] ${SHARED_ENV}="${raw}" is not recognised; only "1" enables ` +
+      `[Sqlite] ${SHARED_ENV}="${raw}" is not recognised; use "1" to enable ` +
         `shared-storage mode. Treating this data directory as local, which ` +
         `means WAL — do not do this on a shared file system.`,
     );

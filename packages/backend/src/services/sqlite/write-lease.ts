@@ -136,7 +136,15 @@ const onAcquired: (() => void)[] = [];
 /** Register work to run once, as soon as this process holds the lease. */
 export function whenWriteLeaseAcquired(fn: () => void): void {
   if (holdsWriteLease()) {
-    fn();
+    // Caught here as well as in `runAcquiredCallbacks`, so the two paths behave
+    // the same way. Otherwise whether a failing task takes down its *caller*
+    // depended on whether the lease happened to be held at registration time —
+    // and callers register this during boot, where a throw is fatal.
+    try {
+      fn();
+    } catch (err) {
+      console.error('[WriteLease] post-acquire task failed:', err);
+    }
     return;
   }
   onAcquired.push(fn);
