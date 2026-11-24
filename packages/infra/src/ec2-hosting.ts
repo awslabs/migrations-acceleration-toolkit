@@ -3,13 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import * as autoscaling from 'aws-cdk-lib/aws-autoscaling';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import * as cloudwatchActions from 'aws-cdk-lib/aws-cloudwatch-actions';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as efs from 'aws-cdk-lib/aws-efs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as s3assets from 'aws-cdk-lib/aws-s3-assets';
+import * as sns from 'aws-cdk-lib/aws-sns';
 
-import { Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
+import { Annotations, Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
 
 import { Construct } from 'constructs';
 import { DockerImage } from './docker-image.js';
@@ -18,19 +22,16 @@ import { IRole } from 'aws-cdk-lib/aws-iam';
 import { NagSuppressions } from 'cdk-nag';
 import { fileURLToPath } from 'url';
 import path from 'path';
-import { readFileSync } from 'fs';
+import { mkdtempSync, writeFileSync, readFileSync } from 'fs';
+import { tmpdir } from 'os';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-/**
- * Load a user-data asset from src/user-data, substituting {{PLACEHOLDER}}
- * tokens, and return commands that write it to `target` via a heredoc.
- */
-function writeFileCommands(
+/** Read a user-data asset from src/user-data and substitute {{PLACEHOLDER}}s. */
+function renderUserDataFile(
   asset: string,
-  target: string,
   substitutions: Record<string, string> = {},
-): string[] {
+): string {
   let body = readFileSync(
     path.join(__dirname, 'user-data', asset),
     'utf-8',
@@ -38,7 +39,70 @@ function writeFileCommands(
   for (const [key, value] of Object.entries(substitutions)) {
     body = body.replaceAll(`{{${key}}}`, value);
   }
+  return body;
+}
+
+/**
+ * Load a user-data asset from src/user-data, substituting {{PLACEHOLDER}}
+ * tokens, and return commands that write it to `target` via a heredoc.
+ *
+ * Only for *small* files — the systemd units and the short scripts. EC2 caps
+ * user data at 16 KB of raw text, and anything embedded here is spent against
+ * that budget. {@link stagedScript} is the alternative for the rest.
+ */
+function writeFileCommands(
+  asset: string,
+  target: string,
+  substitutions: Record<string, string> = {},
+): string[] {
+  const body = renderUserDataFile(asset, substitutions);
   return [`cat <<'EOF' > ${target}`, ...body.split('\n'), `EOF`];
+}
+
+/**
+ * Ship a user-data script as an S3 asset and fetch it at boot, instead of
+ * embedding it in the instance's user data.
+ *
+ * **Why this exists.** EC2 rejects a launch template whose user data exceeds
+ * **16 KB** of raw text, with `InvalidUserData.Malformed` — and it rejects it
+ * at *update* time, not at synth: `cdk synth` and `cdk diff` both pass, the
+ * stack starts updating, and the launch-template update fails and rolls back.
+ * `mat-lease-handoff.sh` alone is ~37 KB, which is over the limit for the whole
+ * of user data by itself. That is how this was found, on a real deploy.
+ *
+ * The asset's content hash is its identity, so an unchanged script re-uses the
+ * same S3 object and does not churn the launch template.
+ */
+function stagedScript(
+  scope: Construct,
+  id: string,
+  asset: string,
+  target: string,
+  substitutions: Record<string, string> = {},
+): { commands: string[]; grantRead: (role: IRole) => void } {
+  const body = renderUserDataFile(asset, substitutions);
+  // Written to a temp file because `Asset` stages from a path, and the content
+  // only exists after substitution. Content-addressed by CDK, so the directory
+  // name never reaches the template.
+  const dir = mkdtempSync(path.join(tmpdir(), 'mat-user-data-'));
+  const file = path.join(dir, asset);
+  writeFileSync(file, `${body}\n`, { mode: 0o644 });
+  const staged = new s3assets.Asset(scope, id, { path: file });
+  return {
+    commands: [
+      `echo "Fetching ${asset} from S3"`,
+      // Retried: a brand-new instance can reach S3 before its instance profile
+      // has propagated, and a failed fetch here means the script simply does
+      // not exist — so it must fail the boot loudly rather than silently.
+      `for i in $(seq 1 10); do`,
+      `  aws s3 cp s3://${staged.s3BucketName}/${staged.s3ObjectKey} ${target} && break`,
+      `  echo "Waiting to fetch ${asset} ($i/10)"`,
+      `  sleep 6`,
+      `done`,
+      `[ -s ${target} ] || { echo "Failed to fetch ${asset} from S3"; exit 1; }`,
+    ],
+    grantRead: (role: IRole) => staged.grantRead(role),
+  };
 }
 
 export interface ServiceImageInfo {
@@ -66,6 +130,56 @@ const HEALTH_ATTEMPTS = 90;
 // How long the outgoing instance waits after deregistering from the ALB before
 // stopping the app, to let in-flight requests finish (EFS mode).
 const DRAIN_SECONDS = 30;
+
+// How often the outgoing instance checks whether a replacement is waiting for
+// the SQLite write lease. Short, because this interval is added to how long the
+// replacement spends unable to write.
+const LEASE_HANDOFF_POLL_SECONDS = 5;
+
+// How long a handoff request stays actionable. Must match the backend's
+// REQUEST_TTL_MS (services/sqlite/write-lease.ts), or the two sides disagree
+// about whether a request is still live.
+const LEASE_REQUEST_TTL_SECONDS = 10 * 60;
+/**
+ * How long the handoff script waits, after withdrawing a release instruction,
+ * before concluding the backend will not act on it.
+ *
+ * Deleting the file does not unread it — the backend may already have it in
+ * hand — so this must comfortably exceed the backend's lease poll interval
+ * (5s). Only reached on the abandon path, so the cost is a short delay before
+ * an instance goes back into the load balancer.
+ */
+const LEASE_RELEASE_SETTLE_SECONDS = 20;
+/**
+ * How long the user-data scripts wait for IMDS before falling back to the
+ * hostname for the write-lease identity.
+ *
+ * A wall-clock bound rather than an attempt count: each pass makes two `curl`
+ * calls with their own retries and timeouts, so a fixed number of attempts had
+ * a worst case several times its intended duration — and this delay postpones
+ * the container start and its health check.
+ */
+const IMDS_WAIT_SECONDS = 120;
+/** EC2's hard cap on raw user-data text. Exceeding it fails a launch-template update. */
+const EC2_USER_DATA_LIMIT_BYTES = 16 * 1024;
+/**
+ * Headroom allowed per unresolved CloudFormation token when estimating the
+ * final user-data size.
+ *
+ * A rendered placeholder is about 20 characters; the longest thing one stands
+ * for here is an ECR registry hostname at about 50. Thirty bytes each covers
+ * that difference, so the estimate cannot read low.
+ */
+const TOKEN_GROWTH_ALLOWANCE_BYTES = 30;
+/**
+ * How old a release instruction may get before the handoff script re-posts it.
+ *
+ * Must stay comfortably below the backend's own `RELEASE_TTL_MS` (10 minutes),
+ * because the backend stops honouring an instruction past that — and a script
+ * that never refreshed would then wait forever for a release that could not
+ * happen, with the instance deregistered and still the writer.
+ */
+const LEASE_RELEASE_REFRESH_SECONDS = 4 * 60;
 
 // Listener rule priority for the maintenance page (EBS mode). Application
 // rules start at 10, so 1 always wins while a cutover is in progress.
@@ -101,6 +215,34 @@ export interface Ec2HostingProps {
   cognitoUserPoolId?: string;
   /** Public base URL (e.g. https://mat.example.com) so the backend returns browser-ready engine URLs */
   publicBaseUrl?: string;
+  /**
+   * SNS topic the SQLite corruption alarms notify. Optional because the
+   * destination is a deployment choice — but without it the alarms are visible
+   * only in the console, which does not fix "a database fault went unnoticed
+   * for days". Supply `-c alarmTopicArn=…` to have them actually page someone.
+   *
+   * **The topic must already allow CloudWatch alarms to publish to it.** It is
+   * referenced by ARN, so it is not owned by this stack and CDK cannot attach a
+   * topic policy to it: `SnsAction`'s `grantPublish` is a no-op on an imported
+   * topic. If the topic's resource policy does not allow
+   * `cloudwatch.amazonaws.com` to `sns:Publish` — or it is KMS-encrypted
+   * without a key grant for that principal — the alarm transitions and the
+   * notification is dropped with no error anywhere, which is the silent failure
+   * these alarms exist to remove. Required statement:
+   *
+   * ```json
+   * {
+   *   "Effect": "Allow",
+   *   "Principal": { "Service": "cloudwatch.amazonaws.com" },
+   *   "Action": "sns:Publish",
+   *   "Resource": "<topic arn>",
+   *   "Condition": { "StringEquals": { "AWS:SourceAccount": "<account>" } }
+   * }
+   * ```
+   *
+   * Pass a topic this stack owns instead if you would rather CDK managed that.
+   */
+  alarmTopicArn?: string;
 }
 
 export interface MatHosting {
@@ -152,6 +294,12 @@ export function createEc2Hosting(
       throughputMode: efs.ThroughputMode.ELASTIC,
       performanceMode: efs.PerformanceMode.GENERAL_PURPOSE,
       securityGroup: dataFileSystemSecurityGroup,
+      // Every byte of platform state — migrations, the resource registry, the
+      // permission database — lives here, and until now none of it was backed
+      // up: when `permissions.db` was corrupted there was no recovery point to
+      // restore from, so the only option was to rebuild the damaged table by
+      // hand. Daily backups make the next occurrence a restore instead.
+      enableAutomaticBackups: true,
     });
   }
 
@@ -163,6 +311,92 @@ export function createEc2Hosting(
     retention: logs.RetentionDays.ONE_WEEK,
     removalPolicy: props.removalPolicy,
   });
+
+  // SQLite integrity faults, surfaced as metrics so they are detectable rather
+  // than something a user reports days later.
+  //
+  // `permissions.db` was corrupt for over two days before anyone noticed, and
+  // an *earlier* transient fault on the same cause went entirely unnoticed: it
+  // denied 435 requests over 47 minutes and then self-healed. Both of those are
+  // represented below, because alarming only on the one that happened to be
+  // permanent would have missed the first — and the first was the warning.
+  const sqliteFaultPatterns: Record<string, { pattern: string; why: string }> =
+    {
+      Corrupt: {
+        // Permanent damage: the file opened and a b-tree read failed.
+        pattern: 'database disk image is malformed',
+        why: 'a platform database is corrupt',
+      },
+      NotADatabase: {
+        // The transient form, seen 2026-11-12: an unreadable journal/header that
+        // cleared once the second writer went away.
+        pattern: 'file is not a database',
+        why: 'a platform database header or journal is unreadable',
+      },
+      IoError: {
+        // What concurrent WAL access on a network file system produces most of
+        // the time. Production has never logged one, so any at all is a signal
+        // that two writers are back.
+        pattern: 'disk I/O error',
+        why: 'a platform database hit an I/O error',
+      },
+    };
+
+  // Imported, so this stack does not own it and cannot give CloudWatch
+  // permission to publish — see `alarmTopicArn`'s doc for the policy the topic
+  // needs and why a missing one fails silently. Surfaced as a synth-time
+  // annotation as well, because a comment in a props interface is not where
+  // somebody wiring up an alarm topic will look.
+  const alarmTopic = props.alarmTopicArn
+    ? sns.Topic.fromTopicArn(scope, 'mat-alarm-topic', props.alarmTopicArn)
+    : undefined;
+  if (alarmTopic) {
+    Annotations.of(scope).addInfo(
+      `SQLite corruption alarms will publish to ${props.alarmTopicArn}. That ` +
+        `topic is referenced by ARN, so this stack cannot grant ` +
+        `cloudwatch.amazonaws.com sns:Publish on it — confirm its resource ` +
+        `policy (and any KMS key policy) allows that, or the notifications ` +
+        `will be dropped silently.`,
+    );
+  }
+
+  for (const [name, { pattern, why }] of Object.entries(sqliteFaultPatterns)) {
+    const metric = matLogGroup
+      .addMetricFilter(`mat-sqlite-${name.toLowerCase()}-filter`, {
+        filterPattern: logs.FilterPattern.literal(`"${pattern}"`),
+        metricNamespace: 'MAT/Sqlite',
+        metricName: name,
+        metricValue: '1',
+        defaultValue: 0,
+      })
+      .metric({ statistic: 'Sum', period: Duration.minutes(5) });
+
+    const alarm = new cloudwatch.Alarm(
+      scope,
+      `mat-sqlite-${name.toLowerCase()}-alarm`,
+      {
+        metric,
+        // One occurrence is already too many: none of these are normal, and the
+        // failure mode they signal destroys data rather than degrading service.
+        threshold: 1,
+        evaluationPeriods: 1,
+        comparisonOperator:
+          cloudwatch.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
+        // Absent data is the healthy case — these patterns should never appear.
+        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        alarmDescription:
+          `${why}. Check the write lease is held by exactly one instance ` +
+          `(/api/healthcheck reports it) and restore from the EFS backup rather ` +
+          `than letting the fault persist.`,
+      },
+    );
+
+    // Without an action the alarm only changes colour in a console nobody is
+    // watching, which is the failure mode this change exists to end.
+    if (alarmTopic) {
+      alarm.addAlarmAction(new cloudwatchActions.SnsAction(alarmTopic));
+    }
+  }
 
   const useStrandsAgent = props.chatAgent === 'strands';
   // The chat agent image/container/log group follow the selected runtime so a
@@ -242,7 +476,17 @@ export function createEc2Hosting(
         // `iam` authenticates the mount with the instance role, which the file
         // system policy requires; `tls` encrypts in transit (both via
         // efs-utils stunnel); `_netdev` defers the mount until network is up.
-        `echo "${dataFileSystem!.fileSystemId}:/ /data efs _netdev,tls,iam,noresvport 0 0" >> /etc/fstab`,
+        //
+        // `local_lock=none` is load-bearing, not decoration. It keeps both
+        // `flock()` and POSIX locks with the NFS *server*, which is what makes
+        // the backend's cross-instance write lease mean anything. With
+        // `local_lock=all` or `=flock` the kernel would answer lock requests on
+        // each client, so two instances would each "hold" the lease and write
+        // concurrently — the condition that corrupted the permission database.
+        // It is the default today, so this states an intent that was previously
+        // only an accident; the backend also refuses to start if it ever
+        // changes (see services/sqlite/data-dir-mode.ts).
+        `echo "${dataFileSystem!.fileSystemId}:/ /data efs _netdev,tls,iam,noresvport,local_lock=none 0 0" >> /etc/fstab`,
         'echo Mounting MAT data file system',
         // Retry: the mount targets may still be coming up when a fresh stack
         // boots its first instance.
@@ -295,6 +539,27 @@ export function createEc2Hosting(
     REGION: props.awsRegion,
     PRIORITY: String(MAINTENANCE_RULE_PRIORITY),
   };
+  // Fetched from S3 like the EFS-mode scripts. EBS mode was the *closer* of
+  // the two to EC2's user-data limit before this change — the maintenance
+  // machinery is only in that path — so it needs the headroom at least as much.
+  const stagedMaintenanceOn = useEfs
+    ? undefined
+    : stagedScript(
+        scope,
+        'mat-maintenance-on-script',
+        'mat-maintenance-on.sh',
+        '/usr/local/bin/mat-maintenance-on.sh',
+        maintenanceSubstitutions,
+      );
+  const stagedMaintenanceOff = useEfs
+    ? undefined
+    : stagedScript(
+        scope,
+        'mat-maintenance-off-script',
+        'mat-maintenance-off.sh',
+        '/usr/local/bin/mat-maintenance-off.sh',
+        maintenanceSubstitutions,
+      );
   const maintenanceCommands: string[] = useEfs
     ? []
     : [
@@ -316,17 +581,9 @@ export function createEc2Hosting(
         `cat <<'EOF' > /etc/mat-maintenance-conditions.json`,
         `[{"Field":"path-pattern","PathPatternConfig":{"Values":["/*"]}}]`,
         `EOF`,
-        ...writeFileCommands(
-          'mat-maintenance-on.sh',
-          '/usr/local/bin/mat-maintenance-on.sh',
-          maintenanceSubstitutions,
-        ),
+        ...stagedMaintenanceOn!.commands,
         `chmod +x /usr/local/bin/mat-maintenance-on.sh`,
-        ...writeFileCommands(
-          'mat-maintenance-off.sh',
-          '/usr/local/bin/mat-maintenance-off.sh',
-          maintenanceSubstitutions,
-        ),
+        ...stagedMaintenanceOff!.commands,
         `chmod +x /usr/local/bin/mat-maintenance-off.sh`,
         // Raise the page when this instance shuts down (the start of the
         // cutover window). The incoming instance removes it once healthy.
@@ -338,21 +595,67 @@ export function createEc2Hosting(
       ];
 
   // EFS mode: stop writing to the shared file system before this instance goes
-  // away — leave the load balancer, drain, then stop the app so SQLite
-  // checkpoints its WAL and closes cleanly.
-  const drainCommands: string[] = useEfs
-    ? [
-        ...writeFileCommands('mat-drain.sh', '/usr/local/bin/mat-drain.sh', {
+  // away — leave the load balancer, drain, then stop the app so SQLite closes
+  // cleanly and releases the write lease.
+  //
+  // This runs at *shutdown*, which is the end of the overlap, not the start —
+  // which is why it could never have prevented two instances writing at once.
+  // The handoff watcher below is the part that acts at the start.
+  //
+  // The two shell scripts are fetched from S3 rather than embedded: together
+  // they are ~38 KB, and EC2 caps user data at 16 KB. See `stagedScript`.
+  const stagedDrain = useEfs
+    ? stagedScript(
+        scope,
+        'mat-drain-script',
+        'mat-drain.sh',
+        '/usr/local/bin/mat-drain.sh',
+        {
           CHAT_AGENT_CONTAINER: chatAgentContainerName,
           REGION: props.awsRegion,
           DRAIN_SECONDS: String(DRAIN_SECONDS),
-        }),
+        },
+      )
+    : undefined;
+  const stagedHandoff = useEfs
+    ? stagedScript(
+        scope,
+        'mat-lease-handoff-script',
+        'mat-lease-handoff.sh',
+        '/usr/local/bin/mat-lease-handoff.sh',
+        {
+          REGION: props.awsRegion,
+          DRAIN_SECONDS: String(DRAIN_SECONDS),
+          POLL_SECONDS: String(LEASE_HANDOFF_POLL_SECONDS),
+          // Mirrors the backend's own REQUEST_TTL_MS: a request older than
+          // this is from a replacement that never arrived, and acting on it
+          // would deregister the only writer with nobody waiting.
+          REQUEST_TTL_SECONDS: String(LEASE_REQUEST_TTL_SECONDS),
+          RELEASE_SETTLE_SECONDS: String(LEASE_RELEASE_SETTLE_SECONDS),
+          RELEASE_REFRESH_SECONDS: String(LEASE_RELEASE_REFRESH_SECONDS),
+        },
+      )
+    : undefined;
+  const drainCommands: string[] = useEfs
+    ? [
+        ...stagedDrain!.commands,
         `chmod +x /usr/local/bin/mat-drain.sh`,
         ...writeFileCommands(
           'mat-drain.service',
           '/etc/systemd/system/mat-drain.service',
         ),
         'systemctl enable --now mat-drain',
+        // Hand the write lease over as soon as the replacement asks for it,
+        // rather than minutes later when this instance is terminated. Without
+        // it the replacement is correct but read-only for the whole overlap,
+        // so any write routed to it would be refused.
+        ...stagedHandoff!.commands,
+        `chmod +x /usr/local/bin/mat-lease-handoff.sh`,
+        ...writeFileCommands(
+          'mat-lease-handoff.service',
+          '/etc/systemd/system/mat-lease-handoff.service',
+        ),
+        'systemctl enable --now mat-lease-handoff',
       ]
     : [];
 
@@ -440,8 +743,42 @@ export function createEc2Hosting(
     `cat <<'EOF' > /usr/local/bin/mat-backend.sh`,
     `#!/usr/bin/env bash`,
     `echo "MAT backend starts"`,
-    `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
-    `INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)`,
+    // The write-lease identity has to be *stable for the life of the
+    // instance*: the release instruction is matched against it precisely so a
+    // backend restarted by the loop below stays stood down. An identity that
+    // is `i-...` on one start of this unit and `ip-...` on the next breaks that
+    // matching, so this retries until IMDS answers rather than falling back on
+    // the first failure.
+    //
+    // `--retry-connrefused` as well as `--retry`: plain `--retry` does not
+    // retry a refused connection, which is what a not-yet-ready IMDS looks
+    // like, and an empty token makes the id request 401 — neither of which the
+    // retry flag alone covers. Hence the outer loop too, which re-requests the
+    // token each time.
+    `INSTANCE_ID=""`,
+    // Bounded by the clock, not by an attempt count. Each pass can itself take
+    // ~30s in the worst case (two curls with --retry 2 and --max-time 5, plus
+    // the sleep), so "24 attempts" was minutes of delayed container start and
+    // a postponed health check when IMDS is unreachable.
+    `IMDS_DEADLINE=$(( $(date +%s) + ${IMDS_WAIT_SECONDS} ))`,
+    `while [ "$(date +%s)" -lt "$IMDS_DEADLINE" ]; do`,
+    `  TOKEN=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
+    `  if [ -n "$TOKEN" ]; then`,
+    `    INSTANCE_ID=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    `  fi`,
+    `  case "$INSTANCE_ID" in i-*) break ;; esac`,
+    `  echo "Waiting for the instance id from IMDS ($(( IMDS_DEADLINE - $(date +%s) ))s left)"`,
+    `  INSTANCE_ID=""`,
+    `  sleep 5`,
+    `done`,
+    // Last resort after two minutes. The host's own hostname is stable per
+    // instance (DHCP assigns ip-a-b-c-d once), so it is a usable identity — but
+    // it is only reached if IMDS is down for the whole window, and it is said
+    // loudly because a *change* of identity is what breaks the handoff.
+    `if [ -z "$INSTANCE_ID" ]; then`,
+    `  INSTANCE_ID=$(hostname)`,
+    `  echo "ERROR: could not read the instance id from IMDS within ${IMDS_WAIT_SECONDS}s; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
+    `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${matEcrRegistry}`,
     `docker pull ${matEcrRepositoryUri}:latest`,
 
@@ -463,6 +800,15 @@ export function createEc2Hosting(
     `    -e MAT_VPC_ID=${props.vpc.vpcId} \\`,
     `    -e USE_TRAEFIK=1 \\`,
     `    -e MAT_SERVICE_TOKEN=$(cat /data/service-token) \\`,
+    // Names this instance in the write lease's owner and handoff files, so a
+    // stalled handover says *which* instance is holding things up.
+    `    -e MAT_INSTANCE_ID=$INSTANCE_ID \\`,
+    // Tells the backend that /data is a file system another instance can mount
+    // at the same time, which decides the journal mode (never WAL) and turns on
+    // the cross-instance write lease. Passed explicitly rather than sniffed:
+    // the infrastructure knows which mode it deployed, and guessing wrong here
+    // is the difference between a loud error and a corrupt database.
+    ...(useEfs ? [`    -e MAT_DATA_SHARED=1 \\`] : []),
     ...(props.cognitoUserPoolId
       ? [`    -e COGNITO_USER_POOL_ID=${props.cognitoUserPoolId} \\`]
       : []),
@@ -507,8 +853,39 @@ export function createEc2Hosting(
     `cat <<'EOF' > /usr/local/bin/mat-chat-agent.sh`,
     `#!/usr/bin/env bash`,
     `echo "MAT chat-agent starts"`,
-    `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
-    `INSTANCE_ID=$(curl -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)`,
+    // The token request is hardened too, not just the id request below. A bare
+    // `curl` here could return an error body or nothing, the id request would
+    // then 401, and the identity would silently fall back to the hostname — so
+    // the write-lease identity would be `i-...` on one boot and `ip-...` on the
+    // next, defeating the stable-identity matching the release instruction
+    // depends on.
+    `TOKEN=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
+    // The same retry loop as the backend script, for the same reason: this
+    // script also passes MAT_INSTANCE_ID, so an identity that is `ip-...` on
+    // one start and `i-...` on the next breaks the release-instruction
+    // matching the write lease depends on. `--retry` alone does not cover a
+    // refused connection or an empty token, which is what a not-yet-ready IMDS
+    // looks like, so the token is re-requested each pass.
+    `INSTANCE_ID=""`,
+    // Bounded by the clock, not by an attempt count. Each pass can itself take
+    // ~30s in the worst case (two curls with --retry 2 and --max-time 5, plus
+    // the sleep), so "24 attempts" was minutes of delayed container start and
+    // a postponed health check when IMDS is unreachable.
+    `IMDS_DEADLINE=$(( $(date +%s) + ${IMDS_WAIT_SECONDS} ))`,
+    `while [ "$(date +%s)" -lt "$IMDS_DEADLINE" ]; do`,
+    `  TOKEN=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
+    `  if [ -n "$TOKEN" ]; then`,
+    `    INSTANCE_ID=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    `  fi`,
+    `  case "$INSTANCE_ID" in i-*) break ;; esac`,
+    `  echo "Waiting for the instance id from IMDS ($(( IMDS_DEADLINE - $(date +%s) ))s left)"`,
+    `  INSTANCE_ID=""`,
+    `  sleep 5`,
+    `done`,
+    `if [ -z "$INSTANCE_ID" ]; then`,
+    `  INSTANCE_ID=$(hostname)`,
+    `  echo "ERROR: could not read the instance id from IMDS within ${IMDS_WAIT_SECONDS}s; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
+    `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${kiroEcrRegistry}`,
     `docker pull ${kiroEcrRepositoryUri}:latest`,
 
@@ -716,11 +1093,57 @@ export function createEc2Hosting(
     ],
   });
 
+  // The instance profile only exists once the ASG does, so the grants for the
+  // staged scripts are attached here rather than where they are declared.
+  for (const staged of [
+    stagedDrain,
+    stagedHandoff,
+    stagedMaintenanceOn,
+    stagedMaintenanceOff,
+  ]) {
+    staged?.grantRead(asg.role);
+  }
+
   if (useEfs) {
     // Report the outcome of user data back to CloudFormation. The rolling
     // update waits on this signal, so without it a deploy would stall until
     // timeout.
     userData.addSignalOnExitCommand(asg);
+  }
+
+  // Fail the *synth* if user data is over EC2's limit, instead of letting a
+  // deploy discover it.
+  //
+  // EC2 rejects a launch template whose user data exceeds 16 KB of raw text
+  // with `InvalidUserData.Malformed`, and it does so when the launch template
+  // is *updated* — so `cdk synth` and `cdk diff` both pass, the stack starts
+  // updating, the update fails and the whole stack rolls back. That happened on
+  // a real deploy of this change, when hardening grew the handoff script past
+  // the limit on its own.
+  //
+  // The rendered text still holds unresolved CloudFormation tokens, which are
+  // shorter than some of the values they stand for — an `${Token[TOKEN.n]}`
+  // placeholder is ~20 characters and an ECR registry hostname is ~50 — so the
+  // raw length under-reads. The allowance below scales with the number of
+  // placeholders instead of guessing a flat margin, which keeps the check
+  // honest as the script grows.
+  //
+  // Calibrated against this stack: 13,124 rendered with 68 placeholders, which
+  // resolved to 12,569 bytes in the deployed launch template. So the estimate
+  // runs deliberately high — the point is to refuse before EC2 does.
+  const renderedUserData = userData.render();
+  const placeholders = (renderedUserData.match(/\$\{Token\[[^\]]*\]\}/g) ?? [])
+    .length;
+  const worstCaseUserData =
+    renderedUserData.length + placeholders * TOKEN_GROWTH_ALLOWANCE_BYTES;
+  if (worstCaseUserData > EC2_USER_DATA_LIMIT_BYTES) {
+    throw new Error(
+      `User data could reach ${worstCaseUserData} bytes once CloudFormation ` +
+        `tokens resolve (${renderedUserData.length} rendered + ` +
+        `${placeholders} placeholders x ${TOKEN_GROWTH_ALLOWANCE_BYTES}B), ` +
+        `over EC2's ${EC2_USER_DATA_LIMIT_BYTES}-byte limit. Ship a script ` +
+        `from S3 with stagedScript() rather than trimming it.`,
+    );
   }
 
   // Increase IMDSv2 hop limit to 2 so Docker containers can reach instance metadata
