@@ -3,9 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import {
+  closeSync,
   existsSync,
+  fsyncSync,
   linkSync,
   mkdirSync,
+  openSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -142,6 +145,31 @@ export function writeSnapshot(
       }
     } finally {
       check.close();
+    }
+
+    // Flushed to disk before it is allowed to take the snapshot's name.
+    // `VACUUM INTO` is not documented to leave its output durable, and
+    // `synchronous = NORMAL` on the source does not change that — so after a
+    // power loss or an EFS client crash the "verified" file could come back
+    // truncated or zero-filled while still being the newest snapshot pruning
+    // keeps. That is the one failure mode a backup cannot have.
+    //
+    // Non-fatal on error: the copy is verified and the alternative is no
+    // snapshot at all, which is strictly worse than one that might not have
+    // survived a crash in the next few seconds.
+    try {
+      const fd = openSync(temp, 'r+');
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch (err) {
+      console.warn(
+        `[Snapshot] Could not flush ${label} to disk before publishing it; ` +
+          `it may not survive a crash in the next few seconds:`,
+        err,
+      );
     }
 
     // `link` then `unlink`, not `rename`: rename silently overwrites on POSIX,
