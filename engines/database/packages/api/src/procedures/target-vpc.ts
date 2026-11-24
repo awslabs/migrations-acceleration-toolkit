@@ -48,6 +48,19 @@ export function matVpcCidr(): string | undefined {
 /** The subnet group of the generated network stack that the database sits in. */
 export const DATABASE_SUBNET_GROUP = 'Isolated';
 
+/** What CDK takes for a subnet group's name, which then goes into the subnets' Name tags. */
+const SUBNET_GROUP_RE = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+
+/** A subnet group's name, refused unless it is safe in generated code and in a command's tag filter. */
+export function subnetGroupName(name: string): string {
+  if (!SUBNET_GROUP_RE.test(name)) {
+    throw new Error(
+      `MAT cannot use the subnet group name "${name}": it must start with a letter and hold only letters and digits.`,
+    );
+  }
+  return name;
+}
+
 /** One VPC of a peering, as the commands that make it name it. */
 export interface IPeeringSide {
   readonly accountId: string;

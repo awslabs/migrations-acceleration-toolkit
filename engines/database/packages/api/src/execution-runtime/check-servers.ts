@@ -346,7 +346,9 @@ async function checkTarget({
           error instanceof LoginFailedError
             ? error.message
             : error instanceof ConnectionFailedError
-              ? `${error.message} ${targetPathAdvice(record)}`
+              ? [error.message, targetPathAdvice(record)]
+                  .filter(Boolean)
+                  .join(' ')
               : `MAT could not check the RDS target: ${errorMessage(error)}`,
         ),
       ],

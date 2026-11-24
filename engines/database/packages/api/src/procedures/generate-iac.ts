@@ -63,6 +63,7 @@ import {
   DATABASE_SUBNET_GROUP,
   freeClientVpnCidr,
   matVpcCidr,
+  subnetGroupName,
 } from './target-vpc.js';
 import { restoresToRdsOverPeering } from './execution-settings-rules.js';
 import { ORACLE_DATA_PUMP_AND_DMS } from '../assessment-workflows/types.js';
@@ -585,7 +586,7 @@ export function buildIacGenerationContext(
     vpcCidr,
     matVpcCidr: matVpcCidr(),
     peeredFromConnectPage: restoresToRdsOverPeering(record),
-    databaseSubnetGroup: DATABASE_SUBNET_GROUP,
+    databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),
     dmsEngineName: profile.dms?.engineName ?? '',
     dmsExtraConnectionAttributes: profile.dms?.extraConnectionAttributes ?? '',

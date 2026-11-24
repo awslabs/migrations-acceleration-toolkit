@@ -342,7 +342,7 @@ stopped task. Do it before the wave reaches AF1:
 <% } %>
 ## Clean up
 
-Once the migration is finished and <% if (peeredFromConnectPage) { %>you have removed the peering with MAT's VPC, as
+Once the migration is finished and <% if (matVpcCidr) { %>you have removed the peering with MAT's VPC, as
 MAT's **Clean up** step gives it,<% } else { %>nothing needs the Client VPN any more,<% } %>
 delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>.
 This deletes the landing bucket with every file in it<% if (usesNativeBackup) { %>:
@@ -356,7 +356,7 @@ copy them out first, with the commands on MAT's **Clean up** page<% } %>. Then:
 
 Deleting them also deletes MAT's role and
 secrets (CloudFormation deletes a secret at once, without a recovery window),
-and <% if (peeredFromConnectPage) { %>MAT's rule on the database's security group<% } else { %>the Client VPN endpoint<% } %>. The bucket's KMS key goes 7 days later, the
+and <% if (matVpcCidr) { %>MAT's rule on the database's security group<% } else { %>the Client VPN endpoint<% } %>. The bucket's KMS key goes 7 days later, the
 shortest wait KMS allows before deleting a key. The network and database
 stacks stay, with the database's admin secret `<%= targetDbSecretName %>`. Use
 these commands rather than `cdk destroy`, which would select the database
@@ -364,7 +364,7 @@ stack too.
 
 ## Deleting everything
 
-<% if (peeredFromConnectPage) { %>Remove the peering with MAT's VPC first, with the commands in the **Undo the
+<% if (matVpcCidr) { %>Remove the peering with MAT's VPC first, with the commands in the **Undo the
 connection** section of MAT's **Connect MAT to the target VPC** step: a peering
 left behind can keep CloudFormation from deleting the VPC.
 

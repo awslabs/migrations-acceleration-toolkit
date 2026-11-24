@@ -61,6 +61,10 @@ const SERVER: IWaveServer = {
 };
 
 describe('a server page', () => {
+  beforeEach(() => {
+    vi.stubEnv('AWS_DEPLOYMENT', '');
+  });
+
   afterEach(() => {
     vi.unstubAllEnvs();
   });
@@ -333,6 +337,10 @@ describe("a page's code blocks", () => {
         misnamedPlaceholders(markdown).map((problem) => `${name}: ${problem}`),
       ),
     );
+
+  beforeEach(() => {
+    vi.stubEnv('AWS_DEPLOYMENT', '');
+  });
 
   afterEach(() => {
     vi.unstubAllEnvs();

@@ -71,12 +71,11 @@ For the servers migrated by native backup and restore:
 `;
 }
 
-/** What the peered servers' databases are, or RDS before MAT knows them. */
+/** What the peered servers' databases are. */
 function peeredDatabases(peered: IWaveServer[]): string {
-  const labels = [
+  return [
     ...new Set(peered.map((server) => targetDatabase(server).label)),
-  ];
-  return labels.length > 0 ? labels.join(' or ') : 'RDS';
+  ].join(' or ');
 }
 
 /** Which steps set up each peered server's peering, as the wave's servers get them. */
@@ -104,7 +103,7 @@ function peeringSetUp(peered: IWaveServer[]): string {
       : []),
     ...(blocked.length > 0
       ? [
-          `${forServers(blocked, onRds)}MAT gives no peering steps until it is redeployed: see **${NO_PEERING_COMMANDS_TITLE}** on ${CONNECT_STEP}.`,
+          `${forServers(blocked, withCommands.length > 0 ? 'the other servers on RDS' : onRds)}MAT gives no peering steps until it is redeployed: see **${NO_PEERING_COMMANDS_TITLE}** on ${CONNECT_STEP}.`,
         ]
       : []),
   ].join(' ');
@@ -120,10 +119,10 @@ MAT runs on this computer, so for the servers migrated by native backup and rest
 
 /** How MAT reaches the databases it restores, for a wave that has any. */
 export function matNetworkPathsSection({ servers = [] }: IWave): string {
-  if (!servers.some((server) => server.usesNativeBackup)) return '';
-  return isAwsDeployment()
-    ? deployedNetworkPaths(servers)
-    : LAPTOP_NETWORK_PATHS;
+  if (isAwsDeployment()) {
+    return servers.some(peersWithMat) ? deployedNetworkPaths(servers) : '';
+  }
+  return servers.some(connectsThroughClientVpn) ? LAPTOP_NETWORK_PATHS : '';
 }
 
 /** The certificate the wave's VPNs need, for a wave MAT reaches through any. */

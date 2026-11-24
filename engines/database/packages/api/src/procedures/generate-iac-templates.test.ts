@@ -1042,7 +1042,7 @@ describe('generateCdkProject template smoke test', () => {
       expect(readme).toContain('**This IaC does not create that path.**');
     });
 
-    it('cleans up the Client VPN only for MAT on a laptop, and the peering for MAT in AWS', async () => {
+    it('cleans up the Client VPN only for MAT on a laptop, and the peering for MAT in AWS, by hand or not', async () => {
       const cleanUp = (readme: string) =>
         readme.slice(
           readme.indexOf('## Clean up'),
@@ -1058,9 +1058,15 @@ describe('generateCdkProject template smoke test', () => {
         ).readme,
       );
 
+      const peeredByHand = cleanUp(
+        (await render({ matVpcCidr: '10.0.0.0/16' })).readme,
+      );
+
       expect(onLaptop).toContain('Client VPN');
-      expect(peered).not.toContain('Client VPN');
-      expect(peered).toContain('peering');
+      for (const inAws of [peered, peeredByHand]) {
+        expect(inAws).not.toContain('Client VPN');
+        expect(inAws).toContain('peering');
+      }
     });
   });
 

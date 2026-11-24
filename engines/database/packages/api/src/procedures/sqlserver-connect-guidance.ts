@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { migrationStackName } from '../execution-runtime/project-scoped-names.js';
+import { reachedThroughClientVpn } from './execution-settings-rules.js';
 import {
   restoresOverPeering,
   restoresToRdsOverPeering,
@@ -58,6 +59,7 @@ function clientVpnSteps(server: IWaveServer): ICommandBlock[][] {
           [
             'cd <path to>/mat-vpn-certs',
             `aws ec2 export-client-vpn-client-configuration --region ${region} --client-vpn-endpoint-id "$(${endpointId})" --output text > ${projectName}.ovpn`,
+            `chmod 600 ${projectName}.ovpn`,
             `printf '<cert>\\n%s\\n</cert>\\n<key>\\n%s\\n</key>\\n' "$(cat client.crt)" "$(cat client.key)" >> ${projectName}.ovpn`,
           ].join('\n'),
       },
@@ -94,7 +96,7 @@ export function undoConnectionSection({ servers = [] }: IWave): string {
   ].join('\n');
 }
 
-/** Where to look when MAT can't reach a server's database, by how this page connects MAT to it, in a failure's plain text. */
+/** Where to look when MAT can't reach a server's database, by how this page connects MAT to it, in a failure's plain text; nothing when this page doesn't connect it. */
 export function targetPathAdvice(record: {
   recMigrationStrategy?: string;
   recTargetPlatform?: string;
@@ -105,7 +107,15 @@ export function targetPathAdvice(record: {
   if (restoresOverPeering(record)) {
     return `Check the peering and routes that Let MAT reach its database on ${CONNECT_STEP_TITLE} asks for.`;
   }
-  return `Check that this computer is connected to its VPN, as Connect this computer to the server's VPC on ${CONNECT_STEP_TITLE} says.`;
+  if (
+    reachedThroughClientVpn({
+      sourceEngine: 'sqlserver',
+      recMigrationStrategy: record.recMigrationStrategy,
+    })
+  ) {
+    return `Check that this computer is connected to its VPN, as Connect this computer to the server's VPC on ${CONNECT_STEP_TITLE} says.`;
+  }
+  return '';
 }
 
 /** The credentials the page's commands run with. */

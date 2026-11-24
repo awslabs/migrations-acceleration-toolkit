@@ -14,6 +14,7 @@ import { parseIpv4Cidr } from '../utils/ipv4-cidr.js';
 import {
   DATABASE_SUBNET_GROUP,
   MAT_VPC_PLACEHOLDERS,
+  subnetGroupName,
   type IMatVpc,
   type IPeeringSide,
 } from './target-vpc.js';
@@ -26,8 +27,6 @@ export const ROUTE_TABLE_ID_PLACEHOLDER = '<route table ID>';
 
 /** As MAT's own IaC, `packages/infra/src/network.ts`, names them. */
 const MAT_SUBNET_GROUP = 'private';
-/** What CDK takes for a subnet group's name, which then goes into the subnets' Name tags. */
-const SUBNET_GROUP_RE = /^[A-Za-z][A-Za-z0-9]*$/;
 
 /** A server's VPC and MAT's, which its peering joins. */
 export interface IPeering {
@@ -75,13 +74,6 @@ function project(name: string): string {
   return name;
 }
 
-function subnetGroup(name: string): string {
-  if (!SUBNET_GROUP_RE.test(name)) {
-    throw new Error(`MAT cannot look up the subnet group "${name}".`);
-  }
-  return name;
-}
-
 /** The Name tag the request gets in the target account, which tells it from the VPC's other peerings. */
 export function peeringName({ projectName }: ITargetSide): string {
   return `mat-${project(projectName)}`;
@@ -116,7 +108,7 @@ export function subnetRouteTablesLookup(
     side === 'mat'
       ? [vpcId(peering.matVpcId), MAT_SUBNET_GROUP]
       : [TARGET_VPC_ID_PLACEHOLDER, DATABASE_SUBNET_GROUP];
-  return `aws ec2 describe-route-tables --region ${region(sideRegion)} --filters Name=vpc-id,Values=${vpc} "Name=tag:Name,Values=*/${subnetGroup(group)}Subnet*" --query "RouteTables[].RouteTableId" --output text`;
+  return `aws ec2 describe-route-tables --region ${region(sideRegion)} --filters Name=vpc-id,Values=${vpc} "Name=tag:Name,Values=*/${subnetGroupName(group)}Subnet*" --query "RouteTables[].RouteTableId" --output text`;
 }
 
 /** The other side's range, which a side's tables route to through the peering. */

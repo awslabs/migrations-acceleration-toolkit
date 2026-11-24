@@ -9,7 +9,6 @@ import {
 import { escapeMarkdown, oneLine } from '../utils/markdown.js';
 import {
   MAT_VPC_PLACEHOLDERS,
-  matVpcCidr,
   matVpcSettings,
   type IMatVpc,
 } from './target-vpc.js';
@@ -73,6 +72,12 @@ const MAT_ACCOUNT_PERMISSIONS = [
 
 function matVpcOf(server: IWaveServer): IMatVpc {
   return server.matVpc ?? matVpcSettings();
+}
+
+/** MAT's VPC range, as the server's commands use it, once MAT knows it. */
+function knownMatRangeOf(server: IWaveServer): string | undefined {
+  const { cidr } = matVpcOf(server);
+  return cidr === MAT_VPC_PLACEHOLDERS.cidr ? undefined : cidr;
 }
 
 /** Why MAT can't put its VPC's ID in the commands, if it can't. */
@@ -306,7 +311,7 @@ function matPeeringRemovalSteps(server: IWaveServer): ICommandBlock[][] {
 function uncoveredPeeringNote(server: IWaveServer): ICommandBlock {
   assertSafeServer(server);
   const label = escapeMarkdown(targetDatabase(server).label);
-  const matRange = matVpcCidr();
+  const matRange = knownMatRangeOf(server);
   const targetRange = server.targetVpcCidr
     ? `, \`${server.targetVpcCidr}\`,`
     : '';
@@ -319,7 +324,7 @@ function uncoveredPeeringNote(server: IWaveServer): ICommandBlock {
 function uncoveredPeeringRemovalStep(server: IWaveServer): ICommandBlock[] {
   const targetSide = targetSideOf(server);
   const serverName = escapeMarkdown(server.serverName);
-  const matRange = matVpcCidr();
+  const matRange = knownMatRangeOf(server);
   return [
     commandBlock(
       `**Remove the peering between ${serverName}'s VPC and MAT's** that you made. ${capitalized(targetCredentials(targetSide))}, this prints the ID of ${serverName}'s VPC:`,
@@ -339,9 +344,9 @@ function uncoveredPeeringRemovalStep(server: IWaveServer): ICommandBlock[] {
 /** The step that removes a server's peering with MAT's VPC, for a server with one, after the note that starts it. */
 export function peeringRemovalSteps(server: IWaveServer): ICommandBlock[][] {
   if (canGivePeeringCommands(server)) return matPeeringRemovalSteps(server);
-  return peersWithMatByHand(server)
-    ? [uncoveredPeeringRemovalStep(server)]
-    : [];
+  if (peersWithMatByHand(server)) return [uncoveredPeeringRemovalStep(server)];
+  const problem = checkPeeringCommandsFor(server);
+  return problem ? [[{ intro: noPeeringCommandsNote(problem) }]] : [];
 }
 
 function permissionList(permissions: string[]): string {
@@ -355,6 +360,11 @@ export function peeringCredentialsNote(wave: IWave): string {
     .map(peeringOf);
   if (peerings.length === 0) return '';
   const { mat } = peerings[0];
+  if (peerings.some((peering) => peering.mat.accountId !== mat.accountId)) {
+    throw new Error(
+      `The wave's peerings name more than one account for MAT: ${[...new Set(peerings.map((peering) => peering.mat.accountId))].join(', ')}. MAT runs in one account; check MAT_AWS_ACCOUNT_ID.`,
+    );
+  }
   const targetSide = ` To peer each server's VPC with MAT's, they need ${permissionList(TARGET_ACCOUNT_PERMISSIONS)}.`;
   if (peerings.every(({ target }) => target.accountId === mat.accountId)) {
     return `${targetSide} The target account is also MAT's, so the same credentials accept each peering and add and remove MAT's routes, which needs ${permissionList(MAT_ACCOUNT_PERMISSIONS)} too.`;

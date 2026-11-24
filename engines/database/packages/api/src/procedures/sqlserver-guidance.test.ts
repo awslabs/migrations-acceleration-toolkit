@@ -674,6 +674,12 @@ describe('SQL Server pages', () => {
     );
     expect(sql1).toContain('export-client-vpn-client-configuration');
     expect(sql1).not.toContain('vpc-peering');
+    const lines = sql1.split('\n');
+    const restricted = lines.findIndex((line) => line.startsWith('chmod 600 '));
+    expect(restricted).toBeGreaterThan(-1);
+    expect(restricted).toBeLessThan(
+      lines.findIndex((line) => line.includes('client.key')),
+    );
   });
 
   function stubMatInAws(region = 'us-west-2'): void {

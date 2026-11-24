@@ -37,8 +37,8 @@ export function restoresOverPeering(record: {
   return isAwsDeployment() && usesNativeBackup(record);
 }
 
-/** Targets whose subnets the peering commands don't route. */
-const PEERING_COMMANDS_LEAVE_OUT = ['rds-custom', 'rds-byom', 'ec2'];
+/** Targets on RDS, whose subnets the peering commands route: the inventory's names and the wave's. */
+const PEERING_COMMANDS_ROUTE = ['rds', 'rds-li', 'rds-byol'];
 
 /** MAT in AWS restores its backups to RDS over that peering, whose subnets the peering commands route. */
 export function restoresToRdsOverPeering(record: {
@@ -47,7 +47,7 @@ export function restoresToRdsOverPeering(record: {
 }): boolean {
   return (
     restoresOverPeering(record) &&
-    !PEERING_COMMANDS_LEAVE_OUT.includes(record.recTargetPlatform ?? '')
+    PEERING_COMMANDS_ROUTE.includes(record.recTargetPlatform || 'rds-byol')
   );
 }
 

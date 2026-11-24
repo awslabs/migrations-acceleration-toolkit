@@ -18,15 +18,16 @@ export async function resolveMatAwsAccountId(): Promise<string> {
     }
     return configured;
   }
+  const sts = new STSClient({ region: await matRegion() });
   try {
-    const { Account } = await new STSClient({
-      region: await matRegion(),
-    }).send(new GetCallerIdentityCommand({}));
+    const { Account } = await sts.send(new GetCallerIdentityCommand({}));
     if (Account) return Account;
     throw new Error('STS returned no account');
   } catch (error) {
     throw new Error(
       `MAT could not tell which AWS account it runs in: ${errorMessage(error)}. Check MAT's AWS credentials, or set MAT_AWS_ACCOUNT_ID.`,
     );
+  } finally {
+    sts.destroy();
   }
 }
