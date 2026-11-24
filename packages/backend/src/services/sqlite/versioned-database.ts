@@ -290,9 +290,21 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     // and `corrupt` is cached as a deterministic reason.
     const first = rows[0]?.quick_check;
     if (first === undefined) {
+      // Carries a BUSY code so `get()` classifies it transient. Without one it
+      // was cached permanently on a writable open, which contradicts the
+      // comment above: there is no evidence of damage here, only of a check
+      // that did not run, and the realistic causes of an empty pragma result
+      // (a contended connection, an odd driver state) clear on their own. A
+      // store left unavailable until the lease moves is a much worse answer to
+      // "the check did not run" than retrying it.
       throw new StoreError(
         'open_failed',
         `${dbPath} could not be checked: quick_check returned no result`,
+        {
+          cause: Object.assign(new Error('quick_check returned no rows'), {
+            code: 'SQLITE_BUSY',
+          }),
+        },
       );
     }
     if (first !== 'ok') {

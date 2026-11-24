@@ -218,14 +218,16 @@ post_release() {
       return 0
     fi
   fi
-  # A genuinely new instruction, so an acknowledgement *of ours* on disk answers
-  # an earlier one and must not count for this handoff. Scoped by instance:
-  # `lease.released` is on shared storage, and another instance's ack is its
-  # stand-down record — removing it would let that instance bid for the lease
-  # again once its own instruction expired.
-  if [ "$(json_field "$RELEASED_ACK" instance)" = "$INSTANCE_ID" ]; then
-    rm -f "$RELEASED_ACK"
-  fi
+  # The old acknowledgement is deliberately *not* deleted here any more. Since
+  # `released` always compares an ack against the instruction's own timestamp,
+  # a stale one is already rejected on its date — the deletion added nothing,
+  # and it raced the check: if the backend wrote its ack and dropped its owner
+  # sentinel between the `released` test above and this point, deleting the ack
+  # destroyed the only evidence of a release that had actually happened. The
+  # backend is no longer the holder at that point, so it would never write
+  # another, and the loop re-posted forever with the instance deregistered and
+  # still the writer. The backend removes its own ack when it next acquires the
+  # lease, which is the right owner for that cleanup.
   # Both steps checked: a full disk or a missing /data/mat used to fail silently
   # here while the loop went on waiting for a release that had never been asked
   # for, leaving a .tmp behind each time.
