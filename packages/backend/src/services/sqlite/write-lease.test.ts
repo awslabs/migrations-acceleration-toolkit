@@ -489,3 +489,112 @@ describe('whenWriteLeaseAcquired', () => {
     }
   });
 });
+
+// A stood-down instance must never ask the holder to hand the lease back. The
+// release instruction has its own TTL so a stale file cannot lock a deployment
+// out of its lease forever, but that expiry used to let the outgoing instance
+// start bidding again — draining the replacement it had just handed over to,
+// which then stands down, which hands back, and so on.
+describe('standing down is sticky', () => {
+  it('does not request a handoff after the release instruction expires', async () => {
+    const {
+      startWriteLease,
+      instructRelease,
+      instanceIdentity,
+      holdsWriteLease,
+      stopWriteLease,
+      WRITE_LEASE_PATHS,
+    } = await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      // Stood down by the host while the rival holds the lease.
+      instructRelease(instanceIdentity());
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+      expect(holdsWriteLease()).toBe(false);
+      expect(fs.existsSync(WRITE_LEASE_PATHS.requestPath())).toBe(false);
+
+      // The instruction ages out, as it is designed to.
+      fs.rmSync(WRITE_LEASE_PATHS.releasePath(), { force: true });
+
+      // A second attempt must not post a request *at all*. Asserted on the log
+      // rather than only on the file: the give-up path also withdraws a request
+      // it posted, so an absent file alone cannot tell "never asked" from
+      // "asked and took it back" — and the difference matters, because a
+      // request that exists even briefly can be acted on by the holder's
+      // host-side drain.
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      try {
+        await startWriteLease({ waitMs: 30, pollMs: 10 });
+        expect(holdsWriteLease()).toBe(false);
+        expect(fs.existsSync(WRITE_LEASE_PATHS.requestPath())).toBe(false);
+        expect(
+          log.mock.calls
+            .map((c) => String(c[0]))
+            .some((line) => line.includes('without requesting a handoff')),
+        ).toBe(true);
+      } finally {
+        log.mockRestore();
+      }
+    } finally {
+      rival.close();
+      stopWriteLease();
+    }
+  });
+
+  it('still takes a lease that is simply free', async () => {
+    const {
+      startWriteLease,
+      instructRelease,
+      instanceIdentity,
+      holdsWriteLease,
+      stopWriteLease,
+      WRITE_LEASE_PATHS,
+    } = await loadModule();
+
+    try {
+      const rival = rivalHolder();
+      instructRelease(instanceIdentity());
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+      expect(holdsWriteLease()).toBe(false);
+
+      // Nobody holds it and the instruction has gone: standing down must not
+      // mean refusing a lease nobody else wants, or a rolled-back deploy would
+      // leave the deployment with no writer at all.
+      rival.close();
+      fs.rmSync(WRITE_LEASE_PATHS.releasePath(), { force: true });
+      await startWriteLease({ waitMs: 200, pollMs: 10 });
+      expect(holdsWriteLease()).toBe(true);
+    } finally {
+      stopWriteLease();
+    }
+  });
+});
+
+// The ROLLBACK is what drops the fcntl lock, not the later `close()`. While
+// `state.db` stayed set across that window, `holdsWriteLease()` reported true
+// after the lock had gone, so another module could start a write believing it
+// was protected.
+describe('releaseWriteLease', () => {
+  it('stops reporting the lease as held as soon as the lock is gone', async () => {
+    const {
+      tryAcquireWriteLease,
+      releaseWriteLease,
+      holdsWriteLease,
+      writeLeaseStatus,
+      stopWriteLease,
+    } = await loadModule();
+    try {
+      expect(tryAcquireWriteLease()).toBe(true);
+      releaseWriteLease();
+      expect(holdsWriteLease()).toBe(false);
+      expect(writeLeaseStatus().heldSince).toBeNull();
+
+      // And the lock really is free: another connection can take it.
+      const other = rivalHolder();
+      other.close();
+    } finally {
+      stopWriteLease();
+    }
+  });
+});

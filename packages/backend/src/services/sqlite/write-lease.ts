@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { readFileSync, rmSync, writeFileSync } from 'fs';
+import { readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { hostname } from 'os';
 import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
@@ -92,6 +92,18 @@ interface LeaseState {
   lastDetail: string | undefined;
   /** Set when retrying cannot help, so callers stop waiting and report. */
   permanentFailure: string | undefined;
+  /**
+   * Set once this instance has released the lease because the host instructed
+   * *it* to. Sticky for the life of the process: the release instruction itself
+   * expires after `RELEASE_TTL_MS` so that a stale file cannot lock a
+   * deployment out of its own lease forever, but that expiry used to let a
+   * stood-down instance start bidding again — posting a handoff request that
+   * drains the replacement, which then stands down, and so on. An instance told
+   * to stand down is on its way out; it may still take a *free* lease (harmless,
+   * and useful if the replacement never arrives), but it never again asks a
+   * healthy holder to give one up.
+   */
+  stoodDown: boolean;
   /** Whether the last failure was contention — the only case worth a handoff. */
   contended: boolean;
   watcher: NodeJS.Timeout | null;
@@ -104,6 +116,7 @@ const state: LeaseState = {
   heldSince: null,
   lastDetail: undefined,
   permanentFailure: undefined,
+  stoodDown: false,
   contended: false,
   watcher: null,
   acquiring: false,
@@ -114,6 +127,32 @@ const leasePath = () => matDataPath(LEASE_FILE);
 const ownerPath = () => matDataPath(OWNER_FILE);
 const requestPath = () => matDataPath(REQUEST_FILE);
 const releasePath = () => matDataPath(RELEASE_FILE);
+
+/**
+ * Write one of the small coordination files so a reader never sees it partly
+ * written.
+ *
+ * These files are read by *other instances* and by the host's handoff script,
+ * both of which poll. A plain `writeFileSync` truncates and then fills, so a
+ * poll landing mid-write parses nothing: `heldBy` would report nobody while the
+ * lease was held, and a handoff bid could be dropped on the floor by a reader
+ * that treats an unparseable request as absent. `rename` within one directory
+ * is atomic, so a reader sees either the old content or the new.
+ */
+function writeJsonAtomically(path: string, value: unknown): void {
+  const temp = `${path}.tmp`;
+  try {
+    writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
+    renameSync(temp, path);
+  } catch (err) {
+    try {
+      rmSync(temp, { force: true });
+    } catch {
+      // Best effort; the original error is what matters.
+    }
+    throw err;
+  }
+}
 
 function readJsonFile<T>(path: string): T | null {
   try {
@@ -238,13 +277,36 @@ export function tryAcquireWriteLease(): boolean {
     // itself need the lock, so a failure here is not fatal — the file is
     // created in rollback mode and nothing ever switches it, and if another
     // instance holds the lease the BEGIN below reports it properly.
+    let switchContended = false;
     try {
       db.pragma('journal_mode = TRUNCATE');
-    } catch {
-      // Contended; the BEGIN below is the real test.
+    } catch (err) {
+      // Contended; the BEGIN below is the real test. Remembered, though,
+      // because it changes what a WAL reading below *means*.
+      const code = (err as { code?: unknown }).code;
+      switchContended =
+        typeof code === 'string' &&
+        (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
     }
 
     const mode = String(db.pragma('journal_mode', { simple: true }));
+    if (mode.toLowerCase() === 'wal' && switchContended) {
+      // The file is in WAL *and* the switch out of it was blocked by another
+      // connection. That is contention, not a permanent condition: the usual
+      // cause is a holder that has the file open, and the operator advice
+      // ("delete it") would be wrong and destructive. Reported as ordinary
+      // contention so the normal wait-and-request-handoff path runs.
+      state.lastDetail =
+        `${leasePath()} is in WAL mode and the switch to TRUNCATE was ` +
+        `blocked by another connection`;
+      state.contended = true;
+      try {
+        db.close();
+      } catch {
+        // Nothing useful to do.
+      }
+      return false;
+    }
     if (mode.toLowerCase() === 'wal') {
       // Would silently stop protecting anything, so refuse rather than pretend.
       // Flagged as permanent: this is not contention, so waiting and asking the
@@ -285,10 +347,10 @@ export function tryAcquireWriteLease(): boolean {
 
   const identity = instanceIdentity();
   try {
-    writeFileSync(
-      ownerPath(),
-      JSON.stringify({ owner: identity, since: state.heldSince }, null, 2),
-    );
+    writeJsonAtomically(ownerPath(), {
+      owner: identity,
+      since: state.heldSince,
+    });
   } catch {
     // Diagnostics only; losing the sentinel does not affect correctness.
   }
@@ -332,6 +394,16 @@ export function releaseWriteLease(): void {
     }
   }
 
+  // Cleared immediately, because the ROLLBACK above is what dropped the fcntl
+  // lock — not the `close()` further down. While `state.db` stayed set,
+  // `holdsWriteLease()` kept reporting true for the whole sentinel-removal and
+  // close window, so another module could have started a write believing it was
+  // protected when the lock had already gone. The handle is kept in a local so
+  // it can still be closed.
+  const handle = state.db;
+  state.db = null;
+  state.heldSince = null;
+
   // Only now that the lock is actually released. Removing the sentinel earlier
   // meant that in the keep-the-handle case above, this instance was still the
   // holder while every other instance's `heldBy` reported nobody — misleading
@@ -347,7 +419,7 @@ export function releaseWriteLease(): void {
   }
 
   try {
-    state.db.close();
+    handle.close();
   } catch (err) {
     // Logged, not acted on: the lock went with the ROLLBACK, so the lease is
     // released either way. A descriptor that outlives this is reclaimed at
@@ -357,8 +429,6 @@ export function releaseWriteLease(): void {
       err,
     );
   }
-  state.db = null;
-  state.heldSince = null;
 }
 
 /**
@@ -367,10 +437,10 @@ export function releaseWriteLease(): void {
  */
 export function requestHandoff(requester = instanceIdentity()): void {
   try {
-    writeFileSync(
-      requestPath(),
-      JSON.stringify({ requester, at: new Date().toISOString() }, null, 2),
-    );
+    writeJsonAtomically(requestPath(), {
+      requester,
+      at: new Date().toISOString(),
+    });
   } catch {
     // If we cannot post the request we simply wait for the holder to exit.
   }
@@ -398,10 +468,10 @@ function clearHandoffRequest(onlyIfRequester?: string): void {
  */
 export function instructRelease(instance: string): void {
   try {
-    writeFileSync(
-      releasePath(),
-      JSON.stringify({ instance, at: new Date().toISOString() }, null, 2),
-    );
+    writeJsonAtomically(releasePath(), {
+      instance,
+      at: new Date().toISOString(),
+    });
   } catch {
     // The holder will release when it stops; this only makes it prompt.
   }
@@ -474,6 +544,12 @@ export async function startWriteLease(
       // Stood down: this instance has already handed over and left the load
       // balancer. Posting a request here would ask the replacement that is now
       // the legitimate writer to drain for us, and the lease would ping-pong.
+      //
+      // Recorded stickily, because the instruction file expires after
+      // `RELEASE_TTL_MS`: without this, the expiry let a stood-down instance
+      // start bidding again and drain the replacement it had just handed over
+      // to.
+      state.stoodDown = true;
       console.log(
         '[WriteLease] stood down by the host; not requesting a handoff. Serving reads only.',
       );
@@ -489,6 +565,21 @@ export async function startWriteLease(
         `[WriteLease] cannot be acquired, and not because another instance ` +
           `holds it: ${state.lastDetail ?? 'unknown'}. Serving reads only.`,
       );
+    } else if (state.stoodDown) {
+      // Stood down earlier by the host. It may still acquire a free lease, but
+      // it must not ask the holder to hand one over — that is the ping-pong the
+      // `stoodDown` flag exists to prevent.
+      console.log(
+        '[WriteLease] held by another instance, and this one has already been ' +
+          'stood down; waiting without requesting a handoff',
+      );
+      const deadline = Date.now() + waitMs;
+      while (Date.now() < deadline && !state.stopped) {
+        await new Promise((r) => setTimeout(r, pollMs));
+        if (state.stopped || releaseInstructedForUs()) break;
+        if (tryAcquireWriteLease()) break;
+        if (!state.contended) break;
+      }
     } else {
       // Tell the holder we are here, so it drains promptly instead of holding
       // until the ASG terminates it minutes later. Tracked so the request can
@@ -510,6 +601,7 @@ export async function startWriteLease(
         // A release instruction naming this instance means the host is handing
         // *this* instance's lease away — it must stand down, not keep bidding.
         if (releaseInstructedForUs()) {
+          state.stoodDown = true;
           console.log(
             '[WriteLease] a release was instructed for this instance while ' +
               'waiting; standing down',
@@ -547,18 +639,22 @@ export async function startWriteLease(
     // Not an error when shutdown asked for it: that path deliberately stops
     // trying, and logging it at error level made every clean stop look like a
     // failed acquisition.
+    // Withdrawn whenever this instance has genuinely stopped bidding, which is
+    // every exit except a plain timeout. A request left on disk stays
+    // actionable for its whole TTL, so the holder's host-side handoff could
+    // deregister and drain the only writer on behalf of an instance that is
+    // shutting down, has been stood down, or cannot open the lease file at all.
+    // Only our own request is removed: `clearHandoffRequest` compares the
+    // requester and leaves an unreadable file alone, so another instance's bid
+    // is never lost.
+    //
+    // A plain timeout is deliberately excluded: `scheduleWatcher` below keeps
+    // trying, so the instance really is still waiting and the request is still
+    // a true statement.
+    const stoppedBidding = state.stopped || state.stoodDown || !state.contended;
+    if (requested && stoppedBidding) clearHandoffRequest(instanceIdentity());
+
     if (state.stopped) {
-      // Withdrawn, because this instance really has stopped waiting. A request
-      // left behind stays actionable for its whole TTL, so the holder's
-      // host-side handoff could deregister and drain the only writer on behalf
-      // of an instance that is shutting down. Only our own request is removed:
-      // `clearHandoffRequest` compares the requester and leaves an unreadable
-      // file alone, so another instance's bid is never lost.
-      //
-      // Deliberately *not* done when the wait merely timed out — `scheduleWatcher`
-      // below keeps trying, so this instance is still waiting and the request is
-      // still a true statement.
-      if (requested) clearHandoffRequest(instanceIdentity());
       console.log('[WriteLease] acquisition abandoned: stop requested');
       return false;
     }
@@ -605,6 +701,10 @@ function scheduleWatcher(pollMs: number): void {
     // it has already taken this instance out of the load balancer.
     if (state.db) {
       if (releaseInstructedForUs()) {
+        // Sticky, so the instruction's own TTL expiring later cannot let this
+        // instance bid for the lease back and drain the replacement it just
+        // handed over to.
+        state.stoodDown = true;
         console.log(
           '[WriteLease] host instructed release (instance has left the load ' +
             'balancer); giving up the lease, continuing to serve reads',
@@ -642,7 +742,20 @@ export function stopWriteLease(): void {
 /** Test seam: forget all state without touching the file system. */
 export function resetWriteLeaseForTests(): void {
   if (state.watcher) clearInterval(state.watcher);
-  state.db?.close();
+  // Rolled back and closed defensively, in that order, and neither allowed to
+  // abort the reset: a throwing close used to leave the watcher cleared but
+  // `db`, `stopped` and `acquiring` untouched, so the next test inherited a
+  // half-reset module that reported a lease it did not hold.
+  try {
+    state.db?.exec('ROLLBACK');
+  } catch {
+    // No transaction, or the handle is already gone.
+  }
+  try {
+    state.db?.close();
+  } catch {
+    // Nothing to do; the fields below are reset regardless.
+  }
   state.db = null;
   state.heldSince = null;
   state.lastDetail = undefined;
@@ -651,6 +764,7 @@ export function resetWriteLeaseForTests(): void {
   state.watcher = null;
   state.acquiring = false;
   state.stopped = false;
+  state.stoodDown = false;
 }
 
 /** Exposed for tests that need the on-disk layout. */

@@ -132,7 +132,16 @@ export class ResourceRegistryStore {
           : undefined;
       const readOnly =
         typeof code === 'string' && code.startsWith('SQLITE_READONLY');
-      if (!(err instanceof RegistryUnavailableError) && !readOnly) throw err;
+      // Contention is deferrable too, and it is the case `queueIndexRetry`'s
+      // own documentation names as the reason the retry exists: a lock held by
+      // the outgoing instance during a deploy overlap. Rethrowing it here
+      // failed engine discovery or the boot rehydrate outright and queued no
+      // retry, so the first attempt was not covered by the retry logic at all.
+      const contended =
+        typeof code === 'string' &&
+        (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
+      if (!(err instanceof RegistryUnavailableError) && !readOnly && !contended)
+        throw err;
       console.warn(
         `[Registry] Deferred dimension indexes for ${engineName}: ${
           err instanceof Error ? err.message : String(err)
@@ -231,6 +240,24 @@ export class ResourceRegistryStore {
   stopIndexRetries(): void {
     for (const timer of this.indexRetryTimers) clearTimeout(timer);
     this.indexRetryTimers.clear();
+    // Re-queued, not dropped. Cancelling the timer alone left the engine with
+    // no pending retry at all, so its indexes stayed missing until the engine
+    // was registered again — often not before the next restart. Registering
+    // through `whenWriteLeaseAcquired` is exactly right here: this instance has
+    // just stopped being the writer, so the work waits for the lease rather
+    // than running now, and if the lease never comes back the process is going
+    // away anyway.
+    //
+    // The attempt counts are cleared with it: the next cycle is a *new*
+    // situation (a reacquired lease), and inheriting a count from the previous
+    // one made it give up before its budget.
+    const stranded = [...this.indexRetryAttempts.keys()];
+    this.indexRetryAttempts.clear();
+    for (const engineName of stranded) {
+      if (this.dimensionsByEngine.has(engineName)) {
+        this.queueIndexRetry(engineName);
+      }
+    }
   }
 
   listDimensions(): MetricDimension[] {

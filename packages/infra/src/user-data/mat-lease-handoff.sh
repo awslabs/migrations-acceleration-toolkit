@@ -250,6 +250,9 @@ DEREGISTERED_GROUPS=""
 LAST_STALE=""
 REQUEST_AT=""
 FAILURES=0
+# Target groups this instance is out of, with no durable record of it. Only set
+# when the repair marker could not be written; retried on every poll.
+PENDING_REREGISTER=""
 if [ -f "$COMMIT_FLAG" ]; then
   COMMITTED=1
   NEEDS_CONFIRM=1
@@ -273,7 +276,27 @@ while true; do
   if [ "$COMMITTED" -eq 0 ]; then
     # ---- Phase 1: nothing has changed yet, so any problem just aborts. ----
 
-    # First, repair: an abandoned attempt whose re-registration failed left a
+    # An in-memory repair takes precedence over everything: it exists only when
+    # the on-disk marker could not be written, so nothing else can pick it up.
+    # Retried every poll, and the marker write is retried with it so a disk that
+    # frees up hands the job back to the durable path.
+    if [ -n "$PENDING_REREGISTER" ]; then
+      if reregister "$PENDING_REREGISTER"; then
+        echo "Lease handoff: re-registration completed after an unrecorded abandoned attempt"
+        PENDING_REREGISTER=""
+        DEREGISTERED_GROUPS=""
+        rm -f "$REPAIR_FLAG" "$COMMIT_GROUPS"
+      else
+        if write_state "$REPAIR_FLAG" "$PENDING_REREGISTER"; then
+          echo "Lease handoff: recorded the outstanding repair on disk" >&2
+          PENDING_REREGISTER=""
+        fi
+        echo "Lease handoff: instance $INSTANCE_ID is still deregistered and still holds the write lease; retrying" >&2
+        continue
+      fi
+    fi
+
+    # Next, repair from disk: an abandoned attempt whose re-registration failed left a
     # marker deliberately, because this instance is out of some target groups
     # and nothing else knows it. Retried here until it succeeds, which is what
     # makes keeping that record worth anything. Keyed off REPAIR_FLAG, never
@@ -389,23 +412,15 @@ while true; do
           rm -f "$COMMIT_FLAG"
           echo "Lease handoff: re-registration failed; recorded for retry" >&2
         else
-          echo "Lease handoff: could not record the repair; retrying re-registration inline" >&2
-          for _ in 1 2 3 4 5 6 7 8 9 10; do
-            sleep 6
-            if reregister "$TARGET_GROUPS"; then
-              rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS" "$REPAIR_FLAG"
-              DEREGISTERED_GROUPS=""
-              echo "Lease handoff: inline re-registration completed"
-              break
-            fi
-          done
-          if [ -n "$DEREGISTERED_GROUPS" ]; then
-            # Loud, because nothing else will pick this up: the instance is out
-            # of its target groups and still the writer, and the ASG's health
-            # check is what will ultimately replace it.
-            echo "Lease handoff: ERROR instance $INSTANCE_ID is deregistered from $TARGET_GROUPS and could not be re-registered; it still holds the write lease" >&2
-            rm -f "$COMMIT_FLAG"
-          fi
+          # The marker could not be written, so there is nothing on disk to
+          # resume from. Rather than give up — which would leave the instance
+          # out of its target groups and still the writer, with nothing to
+          # repair it — the re-registration is retried *in memory* for as long
+          # as this process lives, and the marker write is retried with it in
+          # case the disk frees up.
+          echo "Lease handoff: could not record the repair; will keep retrying re-registration" >&2
+          PENDING_REREGISTER="$TARGET_GROUPS"
+          rm -f "$COMMIT_FLAG"
         fi
       fi
       # Backed off on repeated failure, so a target group that never reports

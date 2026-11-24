@@ -313,7 +313,14 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // cached as an open failure.
       const busyMs = busyTimeoutMsFor(mode);
       if (busyMs > 0) db.pragma(`busy_timeout = ${busyMs}`);
-      if (writable) {
+      // An in-memory database has no journal file, and `PRAGMA journal_mode`
+      // reports `memory` whatever is requested — so applying and checking the
+      // mode would fabricate a mismatch and, since round 10 marks that
+      // mismatch BUSY, retry it forever. There is also nothing to protect: an
+      // in-memory database is private to this process.
+      const inMemory =
+        dbPath === ':memory:' || dbPath.startsWith('file::memory:');
+      if (writable && !inMemory) {
         // The result is checked, not assumed. `PRAGMA journal_mode` does not
         // raise on failure — it returns the mode that is actually in force — so
         // a switch that could not be applied (another connection has the
