@@ -600,3 +600,45 @@ describe('releaseWriteLease', () => {
     }
   });
 });
+
+// A bid that has aged past REQUEST_TTL_MS is ignored by the holder, so leaving
+// it on disk is no better than having none — the holder is never asked to drain
+// again and the waiter has to wait for the ASG to terminate it. The watcher has
+// to treat an expired request as absent, not just a missing one.
+describe('the watcher refreshes a stale bid', () => {
+  it('re-posts a request that has aged out while still waiting', async () => {
+    const {
+      startWriteLease,
+      stopWriteLease,
+      pendingHandoffRequest,
+      instanceIdentity,
+      WRITE_LEASE_PATHS,
+      WRITE_LEASE_TUNING,
+    } = await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      // Bids, times out, and keeps watching — the request stays on disk.
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+      const requestPath = WRITE_LEASE_PATHS.requestPath();
+      expect(fs.existsSync(requestPath)).toBe(true);
+
+      // Age it past the TTL. A holder would now ignore it.
+      const stale = new Date(
+        Date.now() - WRITE_LEASE_TUNING.REQUEST_TTL_MS - 60_000,
+      ).toISOString();
+      fs.writeFileSync(
+        requestPath,
+        JSON.stringify({ requester: instanceIdentity(), at: stale }, null, 2),
+      );
+      expect(pendingHandoffRequest('someone-else')).toBeNull();
+
+      // One watcher poll must refresh it.
+      await new Promise((r) => timers.push(setTimeout(r, 40)));
+      expect(pendingHandoffRequest('someone-else')).toBe(instanceIdentity());
+    } finally {
+      rival.close();
+      stopWriteLease();
+    }
+  });
+});

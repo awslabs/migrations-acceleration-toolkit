@@ -14,7 +14,7 @@ import {
   rmSync,
   statSync,
 } from 'fs';
-import { join } from 'path';
+import { dirname, join } from 'path';
 import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
 import { holdsWriteLease, instanceIdentity } from './write-lease.js';
@@ -154,22 +154,17 @@ export function writeSnapshot(
     // truncated or zero-filled while still being the newest snapshot pruning
     // keeps. That is the one failure mode a backup cannot have.
     //
-    // Non-fatal on error: the copy is verified and the alternative is no
-    // snapshot at all, which is strictly worse than one that might not have
-    // survived a crash in the next few seconds.
+    // Fatal, on reflection: publishing an unflushed copy is worse than not
+    // publishing one. The new file would be counted as good by pruning, which
+    // would then delete an older snapshot that *is* on disk — so a crash could
+    // leave the newest copy truncated and the last verified one already gone.
+    // Failing here keeps the previous snapshot, because pruning only runs after
+    // a successful write.
+    const fd = openSync(temp, 'r+');
     try {
-      const fd = openSync(temp, 'r+');
-      try {
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
-    } catch (err) {
-      console.warn(
-        `[Snapshot] Could not flush ${label} to disk before publishing it; ` +
-          `it may not survive a crash in the next few seconds:`,
-        err,
-      );
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
     }
 
     // `link` then `unlink`, not `rename`: rename silently overwrites on POSIX,
@@ -202,6 +197,25 @@ export function writeSnapshot(
       renameSync(temp, target);
       return target;
     }
+    // The directory entry is flushed too. Flushing the file's *contents* does
+    // not make its new name durable: after a crash the data can be on disk with
+    // no entry pointing at it, which is the same missing snapshot by another
+    // route. Non-fatal, because by this point the snapshot does exist.
+    try {
+      const dirFd = openSync(dirname(target), 'r');
+      try {
+        fsyncSync(dirFd);
+      } finally {
+        closeSync(dirFd);
+      }
+    } catch (err) {
+      console.warn(
+        `[Snapshot] Published ${label} but could not flush the directory ` +
+          `entry; the name may not survive a crash:`,
+        err,
+      );
+    }
+
     // Outside the try above, and non-fatal: by this point the snapshot exists
     // at `target`. A failing unlink used to be caught as a *link* failure —
     // EPERM took the rename fallback and logged a misleading "hard links

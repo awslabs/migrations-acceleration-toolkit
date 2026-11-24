@@ -586,7 +586,13 @@ export function createEc2Hosting(
     `cat <<'EOF' > /usr/local/bin/mat-backend.sh`,
     `#!/usr/bin/env bash`,
     `echo "MAT backend starts"`,
-    `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
+    // The token request is hardened too, not just the id request below. A bare
+    // `curl` here could return an error body or nothing, the id request would
+    // then 401, and the identity would silently fall back to the hostname — so
+    // the write-lease identity would be `i-...` on one boot and `ip-...` on the
+    // next, defeating the stable-identity matching the release instruction
+    // depends on.
+    `TOKEN=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
     // `-f` and a retry, and a fallback: an empty value here is worse than it
     // looks. The backend falls back to `os.hostname()`, which inside the
     // container is the *container id* — it changes on every restart of the
@@ -672,7 +678,13 @@ export function createEc2Hosting(
     `cat <<'EOF' > /usr/local/bin/mat-chat-agent.sh`,
     `#!/usr/bin/env bash`,
     `echo "MAT chat-agent starts"`,
-    `TOKEN=$(curl -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")`,
+    // The token request is hardened too, not just the id request below. A bare
+    // `curl` here could return an error body or nothing, the id request would
+    // then 401, and the identity would silently fall back to the hostname — so
+    // the write-lease identity would be `i-...` on one boot and `ip-...` on the
+    // next, defeating the stable-identity matching the release instruction
+    // depends on.
+    `TOKEN=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
     // `-f` and a retry, and a fallback: an empty value here is worse than it
     // looks. The backend falls back to `os.hostname()`, which inside the
     // container is the *container id* — it changes on every restart of the

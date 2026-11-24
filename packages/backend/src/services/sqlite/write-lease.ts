@@ -511,6 +511,24 @@ export function releaseInstructedForUs(
   return true;
 }
 
+/**
+ * True when no request on disk would still be acted on by a holder.
+ *
+ * Covers the three cases that are all equivalent from a bidder's point of view:
+ * the file is missing, it is unreadable, or it is present and *expired* — a
+ * holder ignores an expired request, so leaving it there is the same as having
+ * none. Only the missing/unreadable cases used to count, so this instance's own
+ * bid was never refreshed once it aged past `REQUEST_TTL_MS`: the holder was
+ * never asked to drain again and the waiter had to wait for the ASG to
+ * terminate it.
+ */
+function noActionableRequest(now = Date.now()): boolean {
+  const req = readJsonFile<{ requester?: string; at?: string }>(requestPath());
+  if (!req?.requester) return true;
+  const at = req.at ? Date.parse(req.at) : NaN;
+  return Number.isNaN(at) || now - at > REQUEST_TTL_MS;
+}
+
 /** A live handoff request from somebody other than us, if there is one. */
 export function pendingHandoffRequest(
   self = instanceIdentity(),
@@ -718,16 +736,15 @@ function scheduleWatcher(pollMs: number): void {
         // an instance on its way out.
         state.stoodDown = true;
         clearHandoffRequest(identity);
-      } else if (
-        state.contended &&
-        readJsonFile<{ requester?: string }>(requestPath()) === null
-      ) {
-        // Still bidding, and the request has gone. It may have aged out, or it
-        // may have been removed by another instance's `clearHandoffRequest`
-        // between its read and its unlink — that check-then-act cannot be made
-        // atomic with a plain unlink on a shared filesystem. Re-posting here
-        // makes a lost bid heal within one poll, which is a better guarantee
-        // than trying to win the race.
+      } else if (state.contended && noActionableRequest()) {
+        // Still bidding, and nothing on disk would be acted on. The request may
+        // have aged out — a holder ignores an expired one, so a stale file is
+        // no better than no file — or it may have been removed by another
+        // instance's `clearHandoffRequest` between its read and its unlink,
+        // which cannot be made atomic with a plain unlink on a shared
+        // filesystem. Re-posting here makes both heal within one poll, which is
+        // a better guarantee than trying to win the race or than a bid that
+        // silently stops counting after ten minutes.
         requestHandoff(identity);
       }
     }
