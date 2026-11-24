@@ -491,6 +491,26 @@ while true; do
       # still holds the lease, so it is a working writer again. Recorded as a
       # repair if that fails, exactly like the phase-1 abort path.
       echo "Lease handoff: the request this resumed handoff was for is gone or stale (requester='${RESUME_REQUESTER:-none}', age='${RESUME_AGE:-unparseable}'s); abandoning it" >&2
+      # The release instruction is withdrawn *before* anything is re-registered,
+      # and the outcome is checked. An earlier run may have posted it and then
+      # crashed, in which case the backend can still act on it — and releasing
+      # after this instance is back in the load balancer produces the
+      # registered-and-not-writer state the header forbids. If it cannot be
+      # withdrawn, or the backend has already acted on it, this instance stays
+      # out of service: that is the safe side.
+      rm -f "$RELEASE" 2>/dev/null
+      if [ -f "$RELEASE" ]; then
+        echo "Lease handoff: could not withdraw the release instruction; staying out of the load balancer" >&2
+        continue
+      fi
+      if released; then
+        echo "Lease handoff: the backend already released; this instance stays out of service" >&2
+        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+        COMMITTED=0
+        NEEDS_CONFIRM=0
+        REQUESTER=""
+        continue
+      fi
       if reregister "$DEREGISTERED_GROUPS"; then
         rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS" "$REPAIR_FLAG"
         DEREGISTERED_GROUPS=""

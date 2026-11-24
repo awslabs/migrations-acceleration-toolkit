@@ -134,6 +134,7 @@ describe('journal mode follows the storage', () => {
   it('uses WAL on local storage', async () => {
     const { store } = await makeStore();
     const db = store.open(path.join(tmpDir, 'local.db'));
+    extraHandles.push(db);
 
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal');
     db.close();
@@ -146,6 +147,8 @@ describe('journal mode follows the storage', () => {
     expect(tryAcquireWriteLease()).toBe(true);
 
     const db = store.open(path.join(tmpDir, 'shared.db'));
+
+    extraHandles.push(db);
 
     expect(db.pragma('journal_mode', { simple: true })).toBe('truncate');
     db.close();
@@ -175,8 +178,11 @@ describe('journal mode follows the storage', () => {
     const holder = new Database(dbPath);
     extraHandles.push(holder);
     expect(holder.pragma('journal_mode = WAL', { simple: true })).toBe('wal');
-    holder.exec('CREATE TABLE pin (a)');
-    holder.prepare('SELECT * FROM pin').all();
+    // No tables of its own, and an open read transaction to hold the lock. A
+    // stray table would fail the schema fingerprint, so the test could pass or
+    // fail on the wrong check depending on the order `open` runs them in.
+    holder.exec('BEGIN');
+    holder.prepare('SELECT count(*) FROM sqlite_master').get();
 
     try {
       let thrown: unknown;
@@ -233,6 +239,8 @@ describe('journal mode follows the storage', () => {
     holder.close();
 
     const db = store.open(dbPath);
+
+    extraHandles.push(db);
     expect(db.pragma('journal_mode', { simple: true })).toBe('truncate');
     db.close();
   });
@@ -279,6 +287,7 @@ describe('handle swapping during an open transaction', () => {
 
       // Once the transaction is done, the next access does swap to read-only.
       const after = store.get();
+      extraHandles.push(after);
       expect(after).not.toBe(db);
     } finally {
       warn.mockRestore();
@@ -290,6 +299,7 @@ describe('integrity checking at open', () => {
   it('opens a healthy database', async () => {
     const { store } = await makeStore();
     const db = store.open(path.join(tmpDir, 'healthy.db'));
+    extraHandles.push(db);
 
     expect(db.pragma('integrity_check', { simple: true })).toBe('ok');
     db.close();
@@ -325,12 +335,14 @@ describe('integrity checking at open', () => {
   });
 });
 
-// Waiting fixes a missing file and contention; it never fixes corruption. A
-// read-only replica that retried a corrupt file every 5s ran a full quick_check
-// and logged an error each time, and never reported the one condition an
-// operator has to act on as terminal.
-describe('read-only failures that waiting cannot fix', () => {
-  it('caches a corrupt file instead of rechecking it forever', async () => {
+// A read-only replica sits between two failure modes. Rechecking a corrupt
+// file every 5s runs a full quick_check and logs an error each time, for the
+// life of the process. Caching it permanently strands the replica on a *false*
+// positive — a schema the writer has not finished upgrading mid-deploy, or a
+// torn read of a file another client is committing to, which NFS does not
+// prevent. So it is retried on a long backoff instead of either.
+describe('read-only failures whose reason is deterministic', () => {
+  it('backs off instead of rechecking a corrupt file every few seconds', async () => {
     vi.stubEnv('MAT_DATA_SHARED', '1');
     const { store } = await makeStore();
     // `get()` works on the store's own path, which is what the replica reads.
@@ -343,16 +355,21 @@ describe('read-only failures that waiting cannot fix', () => {
       const afterFirst = error.mock.calls.length;
       expect(afterFirst).toBeGreaterThan(0);
 
-      // Past the transient backoff, which is what makes this discriminating:
-      // *within* the backoff even a transient classification replays the
-      // cached error, so a same-tick second call proves nothing.
       vi.useFakeTimers();
-      vi.setSystemTime(Date.now() + 60_000);
       try {
-        // Must still replay the cached reason rather than reopening and
-        // running another full check — corruption does not heal by waiting.
+        // Past the ordinary 5s read-only backoff, a corrupt file must still be
+        // replayed from cache rather than reopened and re-checked. This is the
+        // discriminating assertion: *within* 5s even the old classification
+        // replayed it, so a same-tick second call proves nothing.
+        vi.setSystemTime(Date.now() + 10_000);
         expect(() => store.get()).toThrow(/integrity check/i);
         expect(error.mock.calls.length).toBe(afterFirst);
+
+        // Past the long backoff it does try again — the replica must be able
+        // to recover by itself once the writer's view settles.
+        vi.setSystemTime(Date.now() + 61_000);
+        expect(() => store.get()).toThrow(/integrity check/i);
+        expect(error.mock.calls.length).toBeGreaterThan(afterFirst);
       } finally {
         vi.useRealTimers();
       }
@@ -369,6 +386,8 @@ describe('write lease gates writing, not reading', () => {
     expect(tryAcquireWriteLease()).toBe(true);
 
     const db = store.open(store.databasePath());
+
+    extraHandles.push(db);
     expect(() =>
       db.prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'b'),
     ).not.toThrow();

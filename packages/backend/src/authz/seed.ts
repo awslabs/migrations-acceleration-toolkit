@@ -379,6 +379,16 @@ export async function ensureStarterRoleTemplates(options?: {
   >;
   /** Wait rather than seed while no task has been discovered yet — see above. */
   readonly deferWhileNoTasksKnown?: boolean;
+  /**
+   * Checked *after* the await and before the first write.
+   *
+   * This function suspends on task discovery, which can take as long as the
+   * engines take to come up, and nothing cancels it. Without this it could
+   * still be writing after the instance had released the write lease — the
+   * overlap the lease exists to remove — and the write is not covered by the
+   * `holdsWriteLease()` guard that the synchronous seeding gets.
+   */
+  readonly shouldProceed?: () => boolean;
 }): Promise<void> {
   try {
     const templates = options?.templateStore ?? getRoleTemplateStore();
@@ -390,6 +400,14 @@ export async function ensureStarterRoleTemplates(options?: {
       console.log(
         '[Authz] No engine tasks discovered yet; deferring the starter migration ' +
           'role templates until they are, so the engine roles are not created empty',
+      );
+      return;
+    }
+
+    if (options?.shouldProceed && !options.shouldProceed()) {
+      console.log(
+        '[Authz] No longer the writer (or shutting down); not seeding the ' +
+          'starter migration role templates',
       );
       return;
     }

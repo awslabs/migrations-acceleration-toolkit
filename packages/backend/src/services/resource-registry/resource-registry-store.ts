@@ -81,6 +81,8 @@ export class ResourceRegistryStore {
   private readonly indexRetryAttempts = new Map<string, number>();
   /** Pending retry timers; see {@link stopIndexRetries}. */
   private readonly indexRetryTimers = new Set<NodeJS.Timeout>();
+  /** Engines whose retry was cancelled by a stop; see {@link resumeIndexRetries}. */
+  private readonly strandedIndexEngines = new Set<string>();
 
   constructor(db?: Database.Database) {
     this.injectedDb = db;
@@ -177,19 +179,27 @@ export class ResourceRegistryStore {
    */
   private queueIndexRetry(engineName: string): void {
     if (this.pendingIndexRetries.has(engineName)) return;
+    // Held for the *whole* chain — callback, backoff timer, next callback — and
+    // cleared only when the chain ends. Clearing it when the callback started
+    // left a window in which a backoff timer was outstanding but the engine
+    // looked un-queued, so `registerEngineDimensions` could start a second
+    // chain: two chains then shared `indexRetryAttempts`, overwrote each
+    // other's counts and left extra timers running, so the retry budget was
+    // not bounded at all.
     this.pendingIndexRetries.add(engineName);
     whenWriteLeaseAcquired(() => {
-      this.pendingIndexRetries.delete(engineName);
       const current = this.dimensionsByEngine.get(engineName);
       if (!current) {
+        this.pendingIndexRetries.delete(engineName);
         this.indexRetryAttempts.delete(engineName);
         return;
       }
       try {
         ingestEngineDimensions(this.db, current);
-        // Both cleared on success, so a later failure cycle for this engine
+        // All cleared on success, so a later failure cycle for this engine
         // starts from a full attempt budget rather than inheriting a stale
         // count and giving up early.
+        this.pendingIndexRetries.delete(engineName);
         this.indexRetryAttempts.delete(engineName);
         console.log(
           `[Registry] Created deferred dimension indexes for ${engineName}`,
@@ -197,6 +207,7 @@ export class ResourceRegistryStore {
       } catch (retryErr) {
         const attempts = (this.indexRetryAttempts.get(engineName) ?? 0) + 1;
         if (attempts >= MAX_INDEX_RETRIES) {
+          this.pendingIndexRetries.delete(engineName);
           this.indexRetryAttempts.delete(engineName);
           console.error(
             `[Registry] Giving up on dimension indexes for ${engineName} ` +
@@ -222,6 +233,9 @@ export class ResourceRegistryStore {
         // (`SQLITE_BUSY`, a lock held by the outgoing instance) time to pass.
         const timer = setTimeout(() => {
           this.indexRetryTimers.delete(timer);
+          // Released immediately before re-queuing, so the chain continues as
+          // one chain rather than being rejected as a duplicate of itself.
+          this.pendingIndexRetries.delete(engineName);
           this.queueIndexRetry(engineName);
         }, INDEX_RETRY_DELAY_MS);
         timer.unref?.();
@@ -240,19 +254,34 @@ export class ResourceRegistryStore {
   stopIndexRetries(): void {
     for (const timer of this.indexRetryTimers) clearTimeout(timer);
     this.indexRetryTimers.clear();
-    // Re-queued, not dropped. Cancelling the timer alone left the engine with
-    // no pending retry at all, so its indexes stayed missing until the engine
-    // was registered again — often not before the next restart. Registering
-    // through `whenWriteLeaseAcquired` is exactly right here: this instance has
-    // just stopped being the writer, so the work waits for the lease rather
-    // than running now, and if the lease never comes back the process is going
-    // away anyway.
+    // Recorded, not re-queued here. `stopIndexRetries` is called from
+    // `stopLeaseBoundWork`, which runs *before* the lease is released — so the
+    // lease is still held, and `whenWriteLeaseAcquired` would run the callback
+    // synchronously, scheduling fresh timers moments after they were cleared.
+    // That defeats the whole point of being asked to stop.
     //
-    // The attempt counts are cleared with it: the next cycle is a *new*
+    // The attempt counts are cleared with the move: resuming is a *new*
     // situation (a reacquired lease), and inheriting a count from the previous
     // one made it give up before its budget.
-    const stranded = [...this.indexRetryAttempts.keys()];
+    for (const engineName of this.indexRetryAttempts.keys()) {
+      if (this.dimensionsByEngine.has(engineName)) {
+        this.strandedIndexEngines.add(engineName);
+      }
+    }
     this.indexRetryAttempts.clear();
+    this.pendingIndexRetries.clear();
+  }
+
+  /**
+   * Re-queue the retries {@link stopIndexRetries} put aside.
+   *
+   * Called when this process becomes the writer again, which is the only point
+   * at which the work can actually be done — and the only point at which
+   * re-queuing cannot immediately undo a stop.
+   */
+  resumeIndexRetries(): void {
+    const stranded = [...this.strandedIndexEngines];
+    this.strandedIndexEngines.clear();
     for (const engineName of stranded) {
       if (this.dimensionsByEngine.has(engineName)) {
         this.queueIndexRetry(engineName);

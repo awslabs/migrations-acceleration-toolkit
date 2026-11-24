@@ -309,11 +309,24 @@ function seedAndSchedule(): void {
     void ensureStarterRoleTemplates({
       deferWhileNoTasksKnown: true,
       listTaskDefinitions: () => taskManager.listTasks(),
+      // Re-checked after task discovery, which is what this call waits on: the
+      // lease can have moved, or shutdown begun, by the time it resumes.
+      shouldProceed: () => holdsWriteLease() && !shuttingDown,
     }).catch((error) =>
       console.error('[Boot] Could not seed starter role templates:', error),
     );
   } catch (error) {
     console.error('[Boot] Could not seed starter role templates:', error);
+  }
+
+  // Index retries that `stopLeaseBoundWork` put aside. This is the point at
+  // which they can actually run — and the only point at which re-queuing them
+  // cannot immediately undo a stop, since that runs while the lease is still
+  // held.
+  try {
+    getResourceRegistryStore().resumeIndexRetries();
+  } catch (error) {
+    console.error('[Boot] Could not resume dimension-index retries:', error);
   }
 
   // Consistent, restorable copies of both databases. The schedule itself also

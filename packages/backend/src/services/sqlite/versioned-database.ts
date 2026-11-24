@@ -438,7 +438,32 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
    * are spaced out.
    */
   let lastReadOnlyFailureAt = 0;
+  /** How long a retryable open failure is replayed before trying again. */
   const READ_ONLY_RETRY_MS = 5_000;
+  /**
+   * The same, for a failure whose *reason* is deterministic — corruption or a
+   * schema this build cannot migrate.
+   *
+   * Two review rounds pulled this in opposite directions, and both were right
+   * about their own case:
+   *
+   * - retried on the 5s cadence, a genuinely corrupt replica ran a full
+   *   `quick_check` and logged an error every five seconds for the life of the
+   *   process, and the one condition an operator must act on was never
+   *   escalated;
+   * - cached permanently, a replica could be stuck unavailable on a *false*
+   *   positive — a schema the lease holder has not finished upgrading during a
+   *   rolling deploy, or a torn read of a file another client is mid-commit on,
+   *   which NFS does not prevent — until the lease happened to move.
+   *
+   * A long backoff resolves both: the hot loop is gone and the log is one line
+   * a minute instead of twelve, while the replica still recovers by itself once
+   * the writer's view settles. A *writable* open is different and still cached
+   * permanently — the writer's view is authoritative, so corruption it sees is
+   * real and needs an operator.
+   */
+  const DETERMINISTIC_RETRY_MS = 60_000;
+  let lastFailureWasDeterministic = false;
 
   // A single connection serialises writes. The failure is cached because every
   // reason it can fail is deterministic *for a given writability* — so taking or
@@ -503,6 +528,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // unavailable when a read-write open would now succeed.
       transientFailure = undefined;
       lastReadOnlyFailureAt = 0;
+      lastFailureWasDeterministic = false;
       try {
         stale?.close();
       } catch {
@@ -517,7 +543,10 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     if (failure) throw failure;
     if (
       transientFailure &&
-      Date.now() - lastReadOnlyFailureAt < READ_ONLY_RETRY_MS
+      Date.now() - lastReadOnlyFailureAt <
+        (lastFailureWasDeterministic
+          ? DETERMINISTIC_RETRY_MS
+          : READ_ONLY_RETRY_MS)
     ) {
       // Inside the backoff window: report the last failure rather than paying
       // for another full open and integrity check on this request.
@@ -560,19 +589,18 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       const contended =
         typeof code === 'string' &&
         (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
-      // A read-only open is *not* automatically transient. Waiting fixes a
-      // missing file (the writer has not created it yet) and contention, but it
-      // will never fix corruption or a schema this build cannot migrate — and
-      // treating those as transient made a replica run a full `quick_check` and
-      // log an error every 5s forever, with the one condition an operator must
-      // act on never reported as terminal.
+      // Corruption and an unmigratable schema are deterministic *for the
+      // writer*, whose view is authoritative. On a read-only replica they may
+      // also be a stale view of a file the writer has not finished with, so
+      // there they are retried — just slowly. See DETERMINISTIC_RETRY_MS.
       const deterministic =
         storeError.reason === 'corrupt' ||
         storeError.reason === 'schema_mismatch';
-      const transient = contended || (!writable && !deterministic);
+      const transient = contended || !writable;
       if (transient) {
         transientFailure = storeError;
         lastReadOnlyFailureAt = Date.now();
+        lastFailureWasDeterministic = deterministic;
       } else {
         failure = storeError;
       }
@@ -582,7 +610,11 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
           // open is transient too, and calling that "read-only" misleads an
           // operator diagnosing a contended boot on the lease holder.
           (!writable
-            ? ' — read-only; will retry in case the writer is still preparing it'
+            ? deterministic
+              ? ` — read-only; rechecking every ${Math.round(DETERMINISTIC_RETRY_MS / 1000)}s ` +
+                `in case the writer is still preparing the file. If this ` +
+                `persists, the file needs an operator.`
+              : ' — read-only; will retry in case the writer is still preparing it'
             : transient
               ? ' — contended; will retry shortly'
               : ''),
