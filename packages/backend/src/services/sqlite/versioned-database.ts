@@ -476,6 +476,21 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
    */
   const DETERMINISTIC_RETRY_MS = 60_000;
   let lastFailureWasDeterministic = false;
+  /**
+   * Consecutive transient failures, which widen the backoff and eventually
+   * escalate.
+   *
+   * A persistently contended *writable* open was the worst case: each attempt
+   * paid for a full open plus a whole-file `quick_check` and logged an error,
+   * every five seconds, for as long as the contention lasted — and because
+   * contention is transient it never escalated, so an operator was never told
+   * the lease holder could not open its own database.
+   */
+  let consecutiveTransientFailures = 0;
+  /** Ceiling for the widened backoff; see `consecutiveTransientFailures`. */
+  const MAX_TRANSIENT_RETRY_MS = 30_000;
+  /** After this many consecutive transient failures, say so loudly once. */
+  const TRANSIENT_ESCALATE_AFTER = 12;
   /** Whether the deferred-reopen warning has been emitted for this deferral. */
   let deferredReopenLogged = false;
 
@@ -487,28 +502,23 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
   // lease moves.
   function get(): Database.Database {
     const writable = openWritable(databasePath());
-    // A handle inside an open transaction is never swapped. The reasoning below
-    // — synchronous driver, no memoised handles, one tick per caller — holds
-    // for a *single* access, but a store method that runs inside a
-    // `db.transaction()` callback and reaches `get()` again (directly, or via a
-    // nested store call) would have the connection closed underneath it, and
-    // the rest of a multi-statement write would fail with "database connection
-    // is not open", losing half of a multi-statement write.
+    // A handle inside an open transaction is never *closed* — closing it under
+    // a running statement fails the rest of the write with "database connection
+    // is not open" — but which of the two directions it is matters.
     //
-    // To be precise about what this does and does not claim: the commit is
-    // *not* prevented by the lease going away. The lease is an `fcntl` lock on
-    // a separate file; this connection was opened writable and SQLite will
-    // commit it. So for the length of the transaction this instance can write
-    // while another instance holds the lease.
+    // Lease **gained** mid-transaction (read-only -> writable): deferred
+    // silently. The read-only handle is still valid for the rest of the
+    // transaction, and the next access after it reopens read-write.
     //
-    // That is accepted, for the same reason the overlap at SIGHUP is accepted:
-    // on shared storage these databases are in a rollback journal, never WAL,
-    // where a second writer contends on SQLite's own file locks and gets
-    // `SQLITE_BUSY` (retried) rather than corrupting anything. WAL on a network
-    // filesystem is what corrupted `permissions.db`; concurrency on its own is
-    // not. The lease removes the contention, it is not what makes an overlap
-    // safe — and the window here is bounded by one transaction, versus a
-    // guaranteed torn write if the handle is pulled away mid-statement.
+    // Lease **lost** mid-transaction (writable -> read-only): refused. This
+    // instance is no longer the writer, so letting it commit is exactly the
+    // overlap the lease exists to remove. Throwing rather than closing is what
+    // makes this safe: `db.transaction()` rolls back when its callback throws,
+    // so the write is abandoned atomically and the caller gets an error —
+    // nothing is left half-applied. Earlier rounds accepted the overlap on the
+    // grounds that a rollback journal makes a second writer contend rather than
+    // corrupt, which is true, but a clean refusal is available and strictly
+    // better than relying on that.
     const deferringReopen =
       openedWritable !== undefined &&
       openedWritable !== writable &&
@@ -520,13 +530,28 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     // spam this exists to stop.
     if (!deferringReopen) deferredReopenLogged = false;
     if (deferringReopen && singleton) {
+      if (!writable) {
+        if (!deferredReopenLogged) {
+          deferredReopenLogged = true;
+          console.error(
+            `${logPrefix} Write lease lost during an open transaction; ` +
+              `refusing the rest of it so this instance cannot write ` +
+              `alongside the new holder. The transaction will roll back.`,
+          );
+        }
+        throw new StoreError(
+          'lease_lost',
+          `${databasePath()} is no longer writable: the write lease moved to ` +
+            `another instance during this transaction`,
+        );
+      }
       // Logged once per deferral, not once per `get()`: a store method can
       // reach `get()` many times inside one transaction, and the same warning
       // repeated per statement buries the single fact worth knowing.
       if (!deferredReopenLogged) {
         deferredReopenLogged = true;
         console.warn(
-          `${logPrefix} Write lease changed during an open transaction; ` +
+          `${logPrefix} Write lease acquired during an open transaction; ` +
             `deferring the reopen until it completes`,
         );
       }
@@ -555,6 +580,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       transientFailure = undefined;
       lastReadOnlyFailureAt = 0;
       lastFailureWasDeterministic = false;
+      consecutiveTransientFailures = 0;
       try {
         stale?.close();
       } catch {
@@ -572,7 +598,10 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       Date.now() - lastReadOnlyFailureAt <
         (lastFailureWasDeterministic
           ? DETERMINISTIC_RETRY_MS
-          : READ_ONLY_RETRY_MS)
+          : Math.min(
+              READ_ONLY_RETRY_MS * consecutiveTransientFailures,
+              MAX_TRANSIENT_RETRY_MS,
+            ))
     ) {
       // Inside the backoff window: report the last failure rather than paying
       // for another full open and integrity check on this request.
@@ -627,8 +656,22 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
         transientFailure = storeError;
         lastReadOnlyFailureAt = Date.now();
         lastFailureWasDeterministic = deterministic;
+        consecutiveTransientFailures += 1;
       } else {
         failure = storeError;
+      }
+      // Escalated once when contention stops looking transient. Contention is
+      // genuinely retryable, so it is never cached — but an hour of it on the
+      // lease holder is an operator's problem, and nothing else would ever say
+      // so.
+      if (consecutiveTransientFailures === TRANSIENT_ESCALATE_AFTER) {
+        console.error(
+          `${logPrefix} ${consecutiveTransientFailures} consecutive failures ` +
+            `opening ${databasePath()}${writable ? '' : ' (read-only)'} — ` +
+            `this is no ` +
+            `longer a transient deploy overlap and needs attention: ` +
+            `${storeError.message}`,
+        );
       }
       console.error(
         `${logPrefix} Unavailable (${storeError.reason}): ${storeError.message}` +
@@ -686,6 +729,15 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     failure = undefined;
     transientFailure = undefined;
     openedWritable = undefined;
+    // The backoff and log-suppression state goes too. Leaving it behind meant a
+    // reset store inherited the previous one's retry window — so the first
+    // access after a reset could replay a failure that no longer applies — and
+    // inherited `deferredReopenLogged`, so the next genuine deferral could be
+    // suppressed and never reported at all.
+    lastReadOnlyFailureAt = 0;
+    lastFailureWasDeterministic = false;
+    deferredReopenLogged = false;
+    consecutiveTransientFailures = 0;
   }
 
   return {

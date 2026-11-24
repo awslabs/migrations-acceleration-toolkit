@@ -35,6 +35,25 @@ const rivals: Database.Database[] = [];
 /** Timers a test created, cleared in `afterEach`. */
 const timers: NodeJS.Timeout[] = [];
 
+/**
+ * Wait for a condition the watcher brings about, instead of sleeping.
+ *
+ * A fixed delay sized to "one watcher poll" fails on a loaded CI worker even
+ * when the code is correct, and passes for the wrong reason when the poll is
+ * faster than expected.
+ */
+async function waitFor(
+  predicate: () => boolean,
+  timeoutMs = 3_000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (predicate()) return;
+    await new Promise((r) => timers.push(setTimeout(r, 10)));
+  }
+  throw new Error(`waitFor timed out after ${timeoutMs}ms`);
+}
+
 function rivalHolder(): Database.Database {
   const db = new Database(path.join(tmpDir, 'lease.db'), { timeout: 0 });
   // Tracked *before* the pragmas and the BEGIN, not after: any of them can
@@ -633,8 +652,10 @@ describe('the watcher refreshes a stale bid', () => {
       );
       expect(pendingHandoffRequest('someone-else')).toBeNull();
 
-      // One watcher poll must refresh it.
-      await new Promise((r) => timers.push(setTimeout(r, 40)));
+      // Polled rather than slept, for the same reason.
+      await waitFor(
+        () => pendingHandoffRequest('someone-else') === instanceIdentity(),
+      );
       expect(pendingHandoffRequest('someone-else')).toBe(instanceIdentity());
     } finally {
       rival.close();
@@ -668,8 +689,9 @@ describe('release acknowledgement', () => {
       expect(fs.existsSync(ack)).toBe(false);
 
       instructRelease(instanceIdentity());
-      // One watcher poll.
-      await new Promise((r) => timers.push(setTimeout(r, 40)));
+      // Polled, not slept: a fixed delay makes this fail on a loaded CI worker
+      // even when the code is correct.
+      await waitFor(() => !holdsWriteLease() && fs.existsSync(ack));
 
       expect(holdsWriteLease()).toBe(false);
       expect(JSON.parse(fs.readFileSync(ack, 'utf-8')).instance).toBe(

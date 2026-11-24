@@ -21,6 +21,12 @@ export const SchemaFailureReasonSchema = z.enum([
   // damaged, so the operator's next step is to restore or rebuild, not to fix
   // permissions or a path.
   'corrupt',
+  // The write lease moved to another instance *during* an open transaction, so
+  // the rest of it is refused rather than committed alongside the new holder.
+  // Distinct from `open_failed`: the file is fine and the instance will be able
+  // to write again as soon as it is the writer, so the caller should retry
+  // rather than page anybody.
+  'lease_lost',
 ]);
 export type SchemaFailureReason = z.infer<typeof SchemaFailureReasonSchema>;
 

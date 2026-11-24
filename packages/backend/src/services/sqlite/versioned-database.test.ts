@@ -246,62 +246,102 @@ describe('journal mode follows the storage', () => {
   });
 });
 
-// A store method that reaches `get()` again from inside a `db.transaction()`
-// callback — directly, or via a nested store call — would have had the
-// connection closed underneath it if the lease changed in between, failing the
-// rest of a multi-statement write with "database connection is not open".
-describe('handle swapping during an open transaction', () => {
-  it('defers the reopen until the transaction completes', async () => {
+// A store method can reach `get()` again from inside a `db.transaction()`
+// callback — directly, or via a nested store call — and what happens then
+// depends on which way the lease moved.
+describe('a lease change during an open transaction', () => {
+  // Lost: this instance is no longer the writer, so the rest of the
+  // transaction is refused. Throwing rather than closing the handle is what
+  // makes that safe — `db.transaction()` rolls back when its callback throws,
+  // so the write is abandoned atomically instead of half-applied.
+  it('refuses the rest of the transaction and rolls it back', async () => {
     vi.stubEnv('MAT_DATA_SHARED', '1');
     const { store, tryAcquireWriteLease, releaseWriteLease } =
       await makeStore();
     expect(tryAcquireWriteLease()).toBe(true);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
       const db = store.get();
-      const inserted: unknown[] = [];
+      extraHandles.push(db);
+      let reason: string | undefined;
+      expect(() =>
+        db.transaction(() => {
+          db.prepare('INSERT INTO widgets (id, payload) VALUES (?, ?)').run(
+            'a',
+            '1',
+          );
+          // The lease goes mid-transaction, exactly as a handoff does it.
+          releaseWriteLease();
+          try {
+            store.get();
+          } catch (err) {
+            reason = (err as { reason?: string }).reason;
+            throw err;
+          }
+        })(),
+      ).toThrow(/no longer writable/i);
+
+      expect(reason).toBe('lease_lost');
+      // Rolled back as a unit: the first insert is gone too.
+      expect(tryAcquireWriteLease()).toBe(true);
+      expect(store.get().prepare('SELECT id FROM widgets').all()).toEqual([]);
+      // And said so once, not once per statement.
+      expect(
+        error.mock.calls.filter((c) =>
+          String(c[0]).includes('Write lease lost during an open transaction'),
+        ),
+      ).toHaveLength(1);
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  // Gained: the read-only handle is still valid for the rest of the
+  // transaction, so the reopen is deferred rather than refused.
+  it('defers the reopen when the lease is acquired mid-transaction', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease, releaseWriteLease, stopWriteLease } =
+      await makeStore();
+    // Seeded by a writer, then released, so the store opens read-only.
+    expect(tryAcquireWriteLease()).toBe(true);
+    store.get().prepare('INSERT INTO widgets VALUES (?, ?)').run('a', 'seed');
+    store.reset();
+    releaseWriteLease();
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const db = store.get();
+      extraHandles.push(db);
       db.transaction(() => {
-        db.prepare('INSERT INTO widgets (id, payload) VALUES (?, ?)').run(
-          'a',
-          '1',
-        );
-        // The lease goes mid-transaction, exactly as a handoff would do it.
-        releaseWriteLease();
-        // The nested access must hand back the *same* live handle rather than
-        // closing it; the second statement would otherwise throw.
-        const again = store.get();
-        expect(again).toBe(db);
-        // Repeated *inside* the deferral, which is the only place the warn-once
-        // flag can be exercised: after the transaction ends the deferral no
-        // longer applies, so calls out there would pass whatever the flag said.
+        expect(db.prepare('SELECT id FROM widgets').all()).toEqual([
+          { id: 'a' },
+        ]);
+        expect(tryAcquireWriteLease()).toBe(true);
+        // Same live handle, repeatedly, and one warning for all of them.
         expect(store.get()).toBe(db);
         expect(store.get()).toBe(db);
-        again
-          .prepare('INSERT INTO widgets (id, payload) VALUES (?, ?)')
-          .run('b', '2');
-        inserted.push(
-          ...again.prepare('SELECT id FROM widgets ORDER BY id').all(),
-        );
+        expect(store.get()).toBe(db);
       })();
 
-      expect(inserted).toEqual([{ id: 'a' }, { id: 'b' }]);
-      // Logged, and logged *once*, across the four deferring `get()` calls the
-      // transaction made after the lease moved. A store method can reach
-      // `get()` once per statement, and repeating the same warning each time
-      // buries the single fact worth knowing.
       expect(
         warn.mock.calls.filter((c) =>
-          String(c[0]).includes('deferring the reopen'),
+          String(c[0]).includes(
+            'Write lease acquired during an open transaction',
+          ),
         ),
       ).toHaveLength(1);
 
-      // Once the transaction is done, the next access does swap to read-only.
+      // Once the transaction is done, the next access does swap to read-write.
       const after = store.get();
       extraHandles.push(after);
       expect(after).not.toBe(db);
+      expect(() =>
+        after.prepare('INSERT INTO widgets VALUES (?, ?)').run('b', 'now'),
+      ).not.toThrow();
     } finally {
       warn.mockRestore();
+      stopWriteLease();
     }
   });
 });
