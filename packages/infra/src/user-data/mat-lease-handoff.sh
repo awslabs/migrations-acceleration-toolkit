@@ -325,15 +325,25 @@ while true; do
     # Only the holder has anything to hand over. The owner file is advisory, but
     # it is exactly the right guard here: without it a non-holding instance
     # would pull itself out of the load balancer for no reason.
-    [ -f "$OWNER" ] || continue
-    OWNER_ID=$(json_field "$OWNER" owner)
-    [ -n "$OWNER_ID" ] || continue
-    [ "$OWNER_ID" = "$INSTANCE_ID" ] || continue
-
-    [ -f "$REQUEST" ] || continue
-    REQUESTER=$(json_field "$REQUEST" requester)
-    [ -n "$REQUESTER" ] || continue
-    [ "$REQUESTER" != "$INSTANCE_ID" ] || continue
+    #
+    # One `if` rather than a ladder of `|| continue`, so that "nothing to hand
+    # over" has a single exit — and that exit clears FAILURES. The counter
+    # means *consecutive failures of one handoff episode*; it was previously
+    # cleared only after a fully successful phase 1, so an instance that had
+    # three bad attempts once went on sleeping 60s after every later failure for
+    # the rest of its life, however long ago and however many successes since.
+    # Clearing it any earlier in the loop would reset it between the attempt and
+    # its retry, and the backoff would never fire at all.
+    OWNER_ID=""
+    [ -f "$OWNER" ] && OWNER_ID=$(json_field "$OWNER" owner)
+    CANDIDATE=""
+    [ -f "$REQUEST" ] && CANDIDATE=$(json_field "$REQUEST" requester)
+    if [ "$OWNER_ID" != "$INSTANCE_ID" ] || [ -z "$OWNER_ID" ] ||
+       [ -z "$CANDIDATE" ] || [ "$CANDIDATE" = "$INSTANCE_ID" ]; then
+      FAILURES=0
+      continue
+    fi
+    REQUESTER="$CANDIDATE"
 
     # A stale request means the requester is long gone. Handing over to nobody
     # would deregister this instance and leave the deployment with no writer.
@@ -430,8 +440,14 @@ while true; do
       # Backed off on repeated failure, so a target group that never reports
       # draining cannot flap this instance in and out of the load balancer once
       # per poll for the whole life of the request.
+      #
+      # Not while a re-registration is outstanding, though: that retry runs at
+      # the top of the loop, and sleeping here would keep the instance out of
+      # the load balancer for the whole backoff while the thing that puts it
+      # back waits on this sleep.
       FAILURES=$((FAILURES + 1))
-      if [ "$FAILURES" -gt 3 ]; then
+      if [ "$FAILURES" -gt 3 ] && [ -z "$PENDING_REREGISTER" ] &&
+         [ ! -f "$REPAIR_FLAG" ]; then
         echo "Lease handoff: $FAILURES consecutive failures; backing off 60s" >&2
         sleep 60
       fi

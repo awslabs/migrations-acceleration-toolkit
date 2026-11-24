@@ -181,10 +181,53 @@ export function rememberUser(
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     warnDirectoryWrite(
-      reason,
-      `[Authz] Could not record user ${principal.userId} in the directory: ${reason}`,
+      throttleKey(err),
+      `[Authz] Could not record a user in the directory ` +
+        `(most recently ${principal.userId}): ${reason}` +
+        // Kept for anything this code does not recognise as a storage failure:
+        // those are the ones whose origin is not obvious from the message, and
+        // dropping the stack lost it. A recognised storage failure is reported
+        // by its reason and does not need 30 frames of tRPC plumbing.
+        (isRecognisedStorageFailure(err) ? '' : `\n${stackOf(err)}`),
     );
   }
+}
+
+/**
+ * A key that groups failures by *cause*, not by message text.
+ *
+ * Keying on the raw message defeated the throttle whenever the message carried
+ * variable text — a row value, a user id, a file offset — because every variant
+ * got its own key, and it grew the throttle's per-key state for no benefit. The
+ * class name plus the SQLite code is stable across those variants and still
+ * separates the cases worth separating (`SQLITE_READONLY` during a lease wait
+ * versus `SQLITE_CORRUPT`).
+ */
+function throttleKey(err: unknown): string {
+  if (!(err instanceof Error)) return 'non-error';
+  const code = (err as { code?: unknown }).code;
+  const reason = (err as { reason?: unknown }).reason;
+  return [
+    err.constructor?.name ?? 'Error',
+    typeof code === 'string' ? code : '',
+    typeof reason === 'string' ? reason : '',
+  ]
+    .filter(Boolean)
+    .join('/');
+}
+
+/** Whether this is a storage failure whose message already explains itself. */
+function isRecognisedStorageFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as { code?: unknown }).code;
+  return (
+    typeof code === 'string' &&
+    (code.startsWith('SQLITE_') || code === 'STORE_UNAVAILABLE')
+  );
+}
+
+function stackOf(err: unknown): string {
+  return err instanceof Error && err.stack ? err.stack : String(err);
 }
 
 /**

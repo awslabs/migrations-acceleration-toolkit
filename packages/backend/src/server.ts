@@ -472,7 +472,15 @@ process.on('SIGHUP', () => {
   // snapshot schedule and the role-reconcile retry, so neither starts a new
   // write after this point. The pause that follows is only a settling delay for
   // writes already in flight — see SIGHUP_SETTLE_MS.
-  stopLeaseBoundWork();
+  //
+  // Guarded like the shutdown path's identical call: a throw here would be
+  // uncaught in a signal handler, and `sighupPending` would stay true, so every
+  // later SIGHUP was ignored and the handoff could never release the lease.
+  try {
+    stopLeaseBoundWork();
+  } catch (error) {
+    console.error('[WriteLease] Error stopping lease-bound work:', error);
+  }
   // The lease identity at signal time. The watcher can reacquire the lease
   // inside the settling window — the request this handoff answers may have been
   // withdrawn, or the replacement may have died — and the timer would then
@@ -493,8 +501,18 @@ process.on('SIGHUP', () => {
       registerSeedAndSchedule();
       return;
     }
-    releaseWriteLease();
-    console.log('[WriteLease] released after the settling pause');
+    // Guarded so the re-registration below always happens: a throw here left
+    // the instance serving reads with no post-acquire work registered, so a
+    // later reacquisition never restarted snapshots or role reconciliation.
+    try {
+      releaseWriteLease();
+      console.log('[WriteLease] released after the settling pause');
+    } catch (error) {
+      console.error(
+        '[WriteLease] Error releasing after the settling pause:',
+        error,
+      );
+    }
     // Re-registered because the post-acquire callbacks are one-shot: they were
     // spliced off when this instance first took the lease, so without this a
     // later reacquisition (the replacement fails, the deploy rolls back) would
