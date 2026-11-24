@@ -204,7 +204,12 @@ export function rememberUser(
  * versus `SQLITE_CORRUPT`).
  */
 function throttleKey(err: unknown): string {
-  if (!(err instanceof Error)) return 'non-error';
+  // A non-`Error` throw (a string, a plain object, `undefined`) still gets a
+  // key of its own rather than all of them sharing one bucket — that collapse
+  // is the same bug this function exists to avoid for plain `Error`s.
+  if (!(err instanceof Error)) {
+    return `non-error/${typeof err}/${normaliseMessage(safeString(err))}`;
+  }
   const code = (err as { code?: unknown }).code;
   const reason = (err as { reason?: unknown }).reason;
   const parts = [
@@ -252,9 +257,14 @@ function originOf(err: Error): string {
   // *multi-line* message line 1 is the rest of the message rather than a frame
   // — and two unrelated errors with similar multi-line text would then share a
   // key, which is the collision this function exists to break.
+  // Guarded like `normaliseMessage`: this runs inside a catch block, and an
+  // `Error`-like object whose `stack` is not a string would make the key
+  // computation throw — which would escape `rememberUser`, documented never to
+  // fail a request.
+  if (typeof err.stack !== 'string') return '';
   const frame =
     err.stack
-      ?.split('\n')
+      .split('\n')
       .find((line) => /^\s*at\s/.test(line))
       ?.trim() ?? '';
   return frame.slice(0, 120);
@@ -271,7 +281,20 @@ function isRecognisedStorageFailure(err: unknown): boolean {
 }
 
 function stackOf(err: unknown): string {
-  return err instanceof Error && err.stack ? err.stack : String(err);
+  // A non-`Error` throw has no stack, so the value itself is all the origin
+  // information there is — and it is exactly the case where the message alone
+  // explains least.
+  if (!(err instanceof Error)) return safeString(err);
+  return typeof err.stack === 'string' ? err.stack : safeString(err);
+}
+
+/** `String(x)` that cannot itself throw on a hostile `toString`. */
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 }
 
 /**

@@ -37,6 +37,13 @@ export interface ThrottledLogger {
  */
 const MAX_KEYS = 256;
 
+/** Human-readable elapsed time that does not round a sub-second gap to zero. */
+function formatElapsed(ms: number): string {
+  if (ms < 1_000) return `${Math.round(ms)}ms`;
+  if (ms < 60_000) return `${(ms / 1_000).toFixed(ms < 10_000 ? 1 : 0)}s`;
+  return `${Math.round(ms / 60_000)}m`;
+}
+
 export function createThrottledLogger(
   intervalMs: number,
   emit: (line: string) => void = (line) => console.warn(line),
@@ -90,9 +97,16 @@ export function createThrottledLogger(
     }
 
     const n = skipped.get(key) ?? 0;
+    // "since the last report" rather than a window computed from `intervalMs`.
+    // The two are not the same: suppressed occurrences accumulate until the
+    // *next* occurrence after the interval, and they also accumulate while the
+    // sink is failing, so the count can span considerably more than one
+    // interval. Stating a window the count may not match is worse than not
+    // stating one, and `Math.round(intervalMs / 1000)` additionally printed
+    // "0s" for a sub-500ms interval and "1s" for 1400ms.
     const line =
       n > 0
-        ? `${message} (${n} further occurrence${n === 1 ? '' : 's'} suppressed in the last ${Math.round(intervalMs / 1000)}s)`
+        ? `${message} (${n} further occurrence${n === 1 ? '' : 's'} suppressed since the last report${Number.isFinite(elapsed) ? `, ${formatElapsed(elapsed)} ago` : ''})`
         : message;
 
     // Emitted before the state is committed, and the state is committed only if

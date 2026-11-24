@@ -346,6 +346,14 @@ function seedAndSchedule(): void {
 // database (a query optimisation that tolerates an unavailable or read-only
 // store). A replacement without the lease serves reads for minutes and its
 // health check passes, so traffic reaches it — it needs its dimensions.
+//
+// This cannot write to the shared database before the lease is taken, and that
+// is enforced rather than assumed: on shared storage `openWritable()` in
+// versioned-database.ts *is* `holdsWriteLease()`, so the connection is opened
+// read-only and the index DDL fails with `SQLITE_READONLY`, which
+// `registerEngineDimensions` defers to `queueIndexRetry`. The regression test
+// `store-write-lease.test.ts` ("writes once the lease is acquired, even though
+// it first ran read-only") pins that behaviour.
 try {
   rehydrateRegistryDimensions();
 } catch (error) {

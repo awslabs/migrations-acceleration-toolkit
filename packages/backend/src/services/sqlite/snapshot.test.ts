@@ -211,6 +211,29 @@ describe('pruneSnapshots', () => {
 
   // An entry that disappears between readdir and stat must not stop pruning:
   // an unguarded stat there halts it permanently and snapshots grow unbounded.
+  // A clock-skewed instance can write a snapshot dated hours ahead. Ordered by
+  // name alone, those would occupy every retention slot and evict the genuine
+  // recent backups one by one — pruning would never leave zero copies, but the
+  // copies it left would be the bogus ones.
+  it('prunes future-dated snapshots before real ones', async () => {
+    const { pruneSnapshots, snapshotDir } = await loadModule();
+    const real = makeSnapshots(snapshotDir(), 'permissions', 3);
+    const ahead = path.join(
+      snapshotDir(),
+      `permissions-${new Date(Date.now() + 86_400_000)
+        .toISOString()
+        .replace(/[:.]/g, '-')}.db`,
+    );
+    fs.writeFileSync(ahead, 'bogus');
+
+    pruneSnapshots('permissions', 2);
+
+    // The future-dated one goes first, so both surviving copies are real.
+    expect(fs.existsSync(ahead)).toBe(false);
+    expect(fs.existsSync(real[2])).toBe(true);
+    expect(fs.existsSync(real[1])).toBe(true);
+  });
+
   // Pruning orders by the timestamp in the *name*, so it must not care what
   // the mtimes say. Restoring the backups directory, or copying it with an
   // rsync that does not preserve times, rewrites every mtime — and the old

@@ -17,7 +17,7 @@ import {
 import { dirname, join } from 'path';
 import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
-import { holdsWriteLease, instanceIdentity } from './write-lease.js';
+import { fileSafeIdentity, holdsWriteLease } from './write-lease.js';
 
 /**
  * Periodic consistent snapshots of the platform databases.
@@ -53,6 +53,14 @@ const FIRST_RUN_DELAY_MS = 2 * 60_000;
  * copy takes. The platform databases are a few MB; this is generous headroom.
  */
 const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
+/**
+ * How far ahead of now a snapshot name may be dated and still count as real.
+ *
+ * Covers ordinary clock jitter between instances and the file being written at
+ * this moment; anything beyond it is a skewed clock, and keeping such a file in
+ * preference to a genuine recent backup is the wrong trade.
+ */
+const FUTURE_SKEW_MARGIN_MS = 5 * 60_000;
 /**
  * How long a `.partial` must be untouched before it counts as abandoned. Longer
  * than any plausible VACUUM, so a run in progress on another instance is never
@@ -97,7 +105,16 @@ export function writeSnapshot(
   // wants looking at, not silently stalling every request.
   const pageCount = Number(db.pragma('page_count', { simple: true }) ?? 0);
   const pageSize = Number(db.pragma('page_size', { simple: true }) ?? 0);
-  const bytes = pageCount * pageSize;
+  let bytes = pageCount * pageSize;
+  // The `-wal` file counts too, where there is one. On shared storage there
+  // never is (that is the fix this module is part of), but on local storage WAL
+  // content is real pages the copy has to read, and leaving it out meant the
+  // figure could understate the work by the size of a whole checkpoint.
+  try {
+    bytes += statSync(`${db.name}-wal`).size;
+  } catch {
+    // No WAL file, which is the normal case here.
+  }
   if (bytes > MAX_SNAPSHOT_BYTES) {
     throw new Error(
       `${label} is ${Math.round(bytes / 1e6)}MB, over the ` +
@@ -120,7 +137,7 @@ export function writeSnapshot(
   // wrote to the same path — so one run failed and the other could verify data
   // it had not written. The identity also keeps the outer catch from deleting a
   // file another instance is still verifying or linking.
-  const temp = `${target}.${instanceIdentity()}.${process.pid}.partial`;
+  const temp = `${target}.${fileSafeIdentity()}.${process.pid}.partial`;
   try {
     rmSync(temp, { force: true });
     // Not bindable: VACUUM INTO takes a literal. The path is built from a
@@ -250,6 +267,11 @@ export function writeSnapshot(
   return target;
 }
 
+/** The `YYYY-MM-DDTHH-MM-SS-mmmZ` part of a snapshot file name. */
+function timestampOf(name: string): string {
+  return /(\d{4}-\d{2}-\d{2}T[\d-]+Z)/.exec(name)?.[1] ?? '';
+}
+
 /** Delete all but the newest `keep` snapshots for a label. Returns what went. */
 export function pruneSnapshots(
   label: string,
@@ -284,10 +306,33 @@ export function pruneSnapshots(
   // that does not preserve times, resets every mtime and would make pruning
   // delete the newest snapshots and keep the oldest. ISO-8601 with fixed width
   // sorts lexicographically, so plain string order is chronological.
-  const mine = names
-    .filter((n) => mineRe.test(n))
-    .sort((a, b) => (a < b ? 1 : a > b ? -1 : 0))
-    .map((n) => join(dir, n));
+  // Future-dated snapshots are prune candidates *first*, whatever the ordering
+  // says. A clock-skewed instance can write a name hours or days ahead, and
+  // name order would then let those occupy every retention slot and evict the
+  // real recent backups one by one. A small margin keeps ordinary clock jitter
+  // (and the snapshot being written right now) out of it.
+  const horizon = new Date(Date.now() + FUTURE_SKEW_MARGIN_MS)
+    .toISOString()
+    .replace(/[:.]/g, '-');
+  const matching = names.filter((n) => mineRe.test(n));
+  const future: string[] = [];
+  const present: string[] = [];
+  for (const name of matching) {
+    (timestampOf(name) > horizon ? future : present).push(name);
+  }
+  const byNameDescending = (a: string, b: string) =>
+    a < b ? 1 : a > b ? -1 : 0;
+  const mine = [
+    ...present.sort(byNameDescending),
+    ...future.sort(byNameDescending),
+  ].map((n) => join(dir, n));
+  if (future.length > 0) {
+    console.warn(
+      `[Snapshot] ${future.length} ${label} snapshot(s) are dated in the ` +
+        `future, which means a skewed clock somewhere; they are pruned before ` +
+        `the real ones so they cannot evict recent backups`,
+    );
+  }
 
   // Clamped to at least one, and validated: `keep: 0` would select every
   // snapshot for deletion including the one just written, and a NaN from a
@@ -314,7 +359,15 @@ export function pruneSnapshots(
     `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db(?:\\..+)?\\.partial$`,
   );
   const abandonedBefore = Date.now() - PARTIAL_ABANDONED_AFTER_MS;
-  for (const name of names.filter((n) => partialRe.test(n))) {
+  // This process's own partials are never swept, whatever their mtime says.
+  // `VACUUM INTO` and `quick_check` do not necessarily touch the file as they
+  // work, so a run slow enough to exceed the abandonment window could have its
+  // own in-progress copy deleted underneath it. The name carries the writer, so
+  // this is exact rather than a guess.
+  const mineSuffix = `.${fileSafeIdentity()}.${process.pid}.partial`;
+  for (const name of names.filter(
+    (n) => partialRe.test(n) && !n.endsWith(mineSuffix),
+  )) {
     const partial = join(dir, name);
     try {
       if (statSync(partial).mtimeMs > abandonedBefore) continue;
@@ -416,9 +469,10 @@ export function startSnapshotSchedule(
   // Wrapped: an exception raised inside a timer callback is an *uncaught*
   // exception, which the crash guard turns into a process exit. A backup job
   // must never be able to take the backend down.
-  const tick = () => {
+  /** Returns whether at least one snapshot was written. */
+  const tick = (): boolean => {
     try {
-      if (!holdsWriteLease()) return;
+      if (!holdsWriteLease()) return false;
       const results = snapshotOnce(targets, keep);
       // Escalated when nothing at all got written: a per-target error is
       // already logged, but a run where *every* target failed is the state that
@@ -429,9 +483,12 @@ export function startSnapshotSchedule(
           '[Snapshot] Every snapshot in this run failed: ' +
             results.map((r) => `${r.label}: ${r.error}`).join('; '),
         );
+        return false;
       }
+      return results.some((r) => r.path);
     } catch (err) {
       console.error('[Snapshot] Scheduled snapshot failed:', err);
+      return false;
     }
   };
 
@@ -460,8 +517,11 @@ export function startSnapshotSchedule(
     // lease check would be an uncaught exception — and it would stop the retry
     // chain, so no first snapshot would ever be taken.
     try {
-      if (holdsWriteLease()) {
-        tick();
+      // Retried, not counted as done, when the run produced nothing. The
+      // primer exists to close the gap between boot and the first interval, and
+      // treating a wholly failed run as success put that first snapshot a full
+      // interval away again — the very outcome it was added to prevent.
+      if (holdsWriteLease() && tick()) {
         if (stopped) return;
         // The interval is restarted from here, so the first scheduled snapshot
         // is a full interval after the primer's rather than whatever remained

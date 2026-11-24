@@ -99,6 +99,54 @@ export function instanceIdentity(): string {
   return process.env.MAT_INSTANCE_ID || hostname();
 }
 
+/**
+ * The identity, reduced to characters that are safe in a file name.
+ *
+ * `MAT_INSTANCE_ID` comes from the environment, so it can contain anything —
+ * and both the temp-file names here and the snapshot partials embed it. A `/`
+ * would make the write land outside its directory (or simply fail), and
+ * whitespace makes the sweeping patterns harder to reason about. Truncated as
+ * well, since a path component has a length limit and a snapshot name already
+ * carries a label and a timestamp.
+ */
+export function fileSafeIdentity(): string {
+  const safe = instanceIdentity().replace(/[^A-Za-z0-9._-]/g, '-');
+  return (safe.replace(/^[.-]+/, '') || 'unknown').slice(0, 64);
+}
+
+/**
+ * Whether this instance has a *recorded* stand-down on disk.
+ *
+ * `state.stoodDown` alone is process memory, and `mat-backend.sh` restarts the
+ * container in a loop — so a restart cleared it, and once the release
+ * instruction aged past `RELEASE_TTL_MS` the restarted process could take the
+ * lease back or post a request that drains the replacement. That is exactly the
+ * ping-pong the flag exists to prevent.
+ *
+ * No new file is needed: the acknowledgement written when this instance
+ * released on instruction already persists, and it is deleted the moment the
+ * instance acquires the lease again. So "the ack names me" means precisely
+ * "I stood down and have not been the writer since", with no TTL — which is
+ * the right shape, because the stand-down should last until this instance is
+ * legitimately the writer again or is terminated.
+ */
+function standDownRecorded(): boolean {
+  const ack = readJsonFile<{ instance?: string }>(releasedPath());
+  return ack?.instance === instanceIdentity();
+}
+
+/** True when this instance must not bid for the lease, from memory or disk. */
+function isStoodDown(): boolean {
+  if (state.stoodDown) return true;
+  if (standDownRecorded()) {
+    // Cached so the file is not re-read on every poll, and so the rest of the
+    // module sees one consistent answer.
+    state.stoodDown = true;
+    return true;
+  }
+  return false;
+}
+
 /** Process-wide lease state. The open `db` handle *is* the held lock. */
 interface LeaseState {
   db: Database.Database | null;
@@ -162,7 +210,7 @@ function writeJsonAtomically(path: string, value: unknown): void {
   // bid or an instruction. The pid is included as well as the identity because
   // `mat-backend.sh` restarts the container in a loop, so two processes on one
   // instance can briefly overlap.
-  const temp = `${path}.${instanceIdentity()}.${process.pid}.tmp`;
+  const temp = `${path}.${fileSafeIdentity()}.${process.pid}.tmp`;
   try {
     writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
     renameSync(temp, path);
@@ -612,7 +660,7 @@ export async function startWriteLease(
         `[WriteLease] cannot be acquired, and not because another instance ` +
           `holds it: ${state.lastDetail ?? 'unknown'}. Serving reads only.`,
       );
-    } else if (state.stoodDown) {
+    } else if (isStoodDown()) {
       // Stood down earlier by the host. It may still acquire a free lease, but
       // it must not ask the holder to hand one over — that is the ping-pong the
       // `stoodDown` flag exists to prevent.
@@ -698,7 +746,7 @@ export async function startWriteLease(
     // A plain timeout is deliberately excluded: `scheduleWatcher` below keeps
     // trying, so the instance really is still waiting and the request is still
     // a true statement.
-    const stoppedBidding = state.stopped || state.stoodDown || !state.contended;
+    const stoppedBidding = state.stopped || isStoodDown() || !state.contended;
     if (requested && stoppedBidding) clearHandoffRequest(instanceIdentity());
 
     if (state.stopped) {
@@ -749,7 +797,7 @@ function scheduleWatcher(pollMs: number): void {
       // the system self-correcting rather than relying on a single write
       // landing at the right moment:
       const identity = instanceIdentity();
-      if (state.stoodDown || releaseInstructedForUs()) {
+      if (isStoodDown() || releaseInstructedForUs()) {
         // Standing down, so any request this instance posted is no longer true.
         // A plain wait-window timeout deliberately leaves the request in place
         // (the watcher below is still bidding), so without this it would stay

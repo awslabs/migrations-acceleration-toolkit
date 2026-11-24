@@ -97,3 +97,37 @@ describe('createThrottledLogger', () => {
     expect(log.suppressed('cause')).toBe(0);
   });
 });
+
+// The window the line states has to be one the count actually spans.
+// `Math.round(intervalMs / 1000)` printed "0s" for a sub-second interval and
+// "1s" for 1400ms, and suppressed occurrences accumulate until the next
+// occurrence *after* the interval — and while the sink is failing — so they can
+// cover considerably more than one interval either way.
+describe('the suppression summary', () => {
+  it('reports time since the last report, not a window from the interval', () => {
+    const lines: string[] = [];
+    let now = 0;
+    const log = createThrottledLogger(
+      400,
+      (line) => lines.push(line),
+      () => now,
+    );
+
+    log('k', 'boom');
+    now = 100;
+    log('k', 'boom');
+    now = 250;
+    log('k', 'boom');
+    // Past the interval: the summary is emitted with the two suppressed.
+    now = 900;
+    log('k', 'boom');
+
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain('2 further occurrences suppressed');
+    expect(lines[1]).toContain('since the last report');
+    // 900ms since the first line, printed as milliseconds rather than rounded
+    // to "0s" or implied to be the 400ms interval.
+    expect(lines[1]).toContain('900ms ago');
+    expect(lines[1]).not.toContain('0s');
+  });
+});
