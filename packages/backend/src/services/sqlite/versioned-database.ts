@@ -454,10 +454,22 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     // `db.transaction()` callback and reaches `get()` again (directly, or via a
     // nested store call) would have the connection closed underneath it, and
     // the rest of a multi-statement write would fail with "database connection
-    // is not open". Keeping the handle until the transaction finishes is right
-    // in both directions: if the lease went away the commit fails anyway, and
-    // if it was acquired, the next access after the transaction reopens
-    // read-write.
+    // is not open", losing half of a multi-statement write.
+    //
+    // To be precise about what this does and does not claim: the commit is
+    // *not* prevented by the lease going away. The lease is an `fcntl` lock on
+    // a separate file; this connection was opened writable and SQLite will
+    // commit it. So for the length of the transaction this instance can write
+    // while another instance holds the lease.
+    //
+    // That is accepted, for the same reason the overlap at SIGHUP is accepted:
+    // on shared storage these databases are in a rollback journal, never WAL,
+    // where a second writer contends on SQLite's own file locks and gets
+    // `SQLITE_BUSY` (retried) rather than corrupting anything. WAL on a network
+    // filesystem is what corrupted `permissions.db`; concurrency on its own is
+    // not. The lease removes the contention, it is not what makes an overlap
+    // safe — and the window here is bounded by one transaction, versus a
+    // guaranteed torn write if the handle is pulled away mid-statement.
     if (
       openedWritable !== undefined &&
       openedWritable !== writable &&
@@ -548,7 +560,16 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       const contended =
         typeof code === 'string' &&
         (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
-      const transient = !writable || contended;
+      // A read-only open is *not* automatically transient. Waiting fixes a
+      // missing file (the writer has not created it yet) and contention, but it
+      // will never fix corruption or a schema this build cannot migrate — and
+      // treating those as transient made a replica run a full `quick_check` and
+      // log an error every 5s forever, with the one condition an operator must
+      // act on never reported as terminal.
+      const deterministic =
+        storeError.reason === 'corrupt' ||
+        storeError.reason === 'schema_mismatch';
+      const transient = contended || (!writable && !deterministic);
       if (transient) {
         transientFailure = storeError;
         lastReadOnlyFailureAt = Date.now();

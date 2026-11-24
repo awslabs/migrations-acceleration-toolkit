@@ -206,6 +206,33 @@ function stopLeaseBoundWork(): void {
  */
 let shuttingDown = false;
 
+/**
+ * True while a `whenWriteLeaseAcquired(seedAndSchedule)` registration is queued
+ * and has not run yet.
+ *
+ * The SIGHUP path re-registers so a later reacquisition restarts the snapshot
+ * schedule. If the signal arrives *before* this instance ever took the lease,
+ * the boot registration is still pending, and registering again would simply
+ * run `seedAndSchedule` twice on acquisition — idempotent, but duplicated work
+ * and duplicated logs at the noisiest moment.
+ */
+let seedRegistrationPending = false;
+
+function registerSeedAndSchedule(): void {
+  if (seedRegistrationPending) return;
+  seedRegistrationPending = true;
+  whenWriteLeaseAcquired(() => {
+    seedRegistrationPending = false;
+    try {
+      seedAndSchedule();
+    } catch (error) {
+      // `whenWriteLeaseAcquired` catches too, on both of its paths; this keeps
+      // the boot-specific message that names what failed.
+      console.error('[Boot] Schema seed failed:', error);
+    }
+  });
+}
+
 function seedAndSchedule(): void {
   if (shuttingDown) {
     console.log('[Boot] Shutting down; not seeding or scheduling snapshots');
@@ -318,15 +345,7 @@ try {
  * an instance that later becomes the writer with no seeded roles and no
  * snapshots.
  */
-whenWriteLeaseAcquired(() => {
-  try {
-    seedAndSchedule();
-  } catch (error) {
-    // Thrown from inside a lease callback, where it would otherwise surface as
-    // an uncaught exception and reach the crash guard.
-    console.error('[Boot] Schema seed failed:', error);
-  }
-});
+registerSeedAndSchedule();
 
 void startWriteLease()
   .then((held) => {
@@ -450,7 +469,7 @@ process.on('SIGHUP', () => {
       );
       // Re-registered for the same reason as below: `stopLeaseBoundWork` above
       // cancelled the snapshot schedule, and this instance is still the writer.
-      whenWriteLeaseAcquired(seedAndSchedule);
+      registerSeedAndSchedule();
       return;
     }
     releaseWriteLease();
@@ -459,7 +478,7 @@ process.on('SIGHUP', () => {
     // spliced off when this instance first took the lease, so without this a
     // later reacquisition (the replacement fails, the deploy rolls back) would
     // never restart the snapshot schedule or re-reconcile the roles.
-    whenWriteLeaseAcquired(seedAndSchedule);
+    registerSeedAndSchedule();
   }, SIGHUP_SETTLE_MS).unref?.();
 });
 

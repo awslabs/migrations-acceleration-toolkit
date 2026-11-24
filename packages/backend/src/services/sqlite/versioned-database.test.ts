@@ -325,6 +325,43 @@ describe('integrity checking at open', () => {
   });
 });
 
+// Waiting fixes a missing file and contention; it never fixes corruption. A
+// read-only replica that retried a corrupt file every 5s ran a full quick_check
+// and logged an error each time, and never reported the one condition an
+// operator has to act on as terminal.
+describe('read-only failures that waiting cannot fix', () => {
+  it('caches a corrupt file instead of rechecking it forever', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store } = await makeStore();
+    // `get()` works on the store's own path, which is what the replica reads.
+    corruptDatabaseFile(path.join(tmpDir, 'widgets.db'));
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      // Read-only, because the lease is not held.
+      expect(() => store.get()).toThrow(/integrity check/i);
+      const afterFirst = error.mock.calls.length;
+      expect(afterFirst).toBeGreaterThan(0);
+
+      // Past the transient backoff, which is what makes this discriminating:
+      // *within* the backoff even a transient classification replays the
+      // cached error, so a same-tick second call proves nothing.
+      vi.useFakeTimers();
+      vi.setSystemTime(Date.now() + 60_000);
+      try {
+        // Must still replay the cached reason rather than reopening and
+        // running another full check — corruption does not heal by waiting.
+        expect(() => store.get()).toThrow(/integrity check/i);
+        expect(error.mock.calls.length).toBe(afterFirst);
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      error.mockRestore();
+    }
+  });
+});
+
 describe('write lease gates writing, not reading', () => {
   it('opens read-write when the lease is held', async () => {
     vi.stubEnv('MAT_DATA_SHARED', '1');

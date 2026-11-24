@@ -506,6 +506,12 @@ while true; do
       continue
     fi
 
+    # Carried forward, because the acknowledgement below compares it: left
+    # empty on a resumed run, the comparison could never match and the
+    # satisfied request file was never deleted, so it sat on the shared volume
+    # until it aged out.
+    REQUEST_AT="$RESUME_AT"
+
     if ! ensure_deregistered "$DEREGISTERED_GROUPS"; then
       echo "Lease handoff: cannot confirm deregistration on resume; not releasing yet" >&2
       continue

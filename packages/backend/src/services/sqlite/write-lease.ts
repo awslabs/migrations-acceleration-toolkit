@@ -704,6 +704,34 @@ function scheduleWatcher(pollMs: number): void {
   state.watcher = setInterval(() => {
     if (state.stopped) return;
 
+    if (!state.db) {
+      // Not holding. Two bits of upkeep on the request file, both of which make
+      // the system self-correcting rather than relying on a single write
+      // landing at the right moment:
+      const identity = instanceIdentity();
+      if (state.stoodDown || releaseInstructedForUs()) {
+        // Standing down, so any request this instance posted is no longer true.
+        // A plain wait-window timeout deliberately leaves the request in place
+        // (the watcher below is still bidding), so without this it would stay
+        // actionable for its whole TTL after the host later stood the instance
+        // down — long enough for the holder's drain to stop the only writer for
+        // an instance on its way out.
+        state.stoodDown = true;
+        clearHandoffRequest(identity);
+      } else if (
+        state.contended &&
+        readJsonFile<{ requester?: string }>(requestPath()) === null
+      ) {
+        // Still bidding, and the request has gone. It may have aged out, or it
+        // may have been removed by another instance's `clearHandoffRequest`
+        // between its read and its unlink — that check-then-act cannot be made
+        // atomic with a plain unlink on a shared filesystem. Re-posting here
+        // makes a lost bid heal within one poll, which is a better guarantee
+        // than trying to win the race.
+        requestHandoff(identity);
+      }
+    }
+
     // Holding: the only thing that makes us let go early is the host telling us
     // it has already taken this instance out of the load balancer.
     if (state.db) {
