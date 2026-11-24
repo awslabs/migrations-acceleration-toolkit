@@ -10,6 +10,7 @@ import * as efs from 'aws-cdk-lib/aws-efs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
+import * as s3assets from 'aws-cdk-lib/aws-s3-assets';
 import * as sns from 'aws-cdk-lib/aws-sns';
 
 import { Annotations, Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
@@ -21,19 +22,16 @@ import { IRole } from 'aws-cdk-lib/aws-iam';
 import { NagSuppressions } from 'cdk-nag';
 import { fileURLToPath } from 'url';
 import path from 'path';
-import { readFileSync } from 'fs';
+import { mkdtempSync, writeFileSync, readFileSync } from 'fs';
+import { tmpdir } from 'os';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-/**
- * Load a user-data asset from src/user-data, substituting {{PLACEHOLDER}}
- * tokens, and return commands that write it to `target` via a heredoc.
- */
-function writeFileCommands(
+/** Read a user-data asset from src/user-data and substitute {{PLACEHOLDER}}s. */
+function renderUserDataFile(
   asset: string,
-  target: string,
   substitutions: Record<string, string> = {},
-): string[] {
+): string {
   let body = readFileSync(
     path.join(__dirname, 'user-data', asset),
     'utf-8',
@@ -41,7 +39,70 @@ function writeFileCommands(
   for (const [key, value] of Object.entries(substitutions)) {
     body = body.replaceAll(`{{${key}}}`, value);
   }
+  return body;
+}
+
+/**
+ * Load a user-data asset from src/user-data, substituting {{PLACEHOLDER}}
+ * tokens, and return commands that write it to `target` via a heredoc.
+ *
+ * Only for *small* files — the systemd units and the short scripts. EC2 caps
+ * user data at 16 KB of raw text, and anything embedded here is spent against
+ * that budget. {@link stagedScript} is the alternative for the rest.
+ */
+function writeFileCommands(
+  asset: string,
+  target: string,
+  substitutions: Record<string, string> = {},
+): string[] {
+  const body = renderUserDataFile(asset, substitutions);
   return [`cat <<'EOF' > ${target}`, ...body.split('\n'), `EOF`];
+}
+
+/**
+ * Ship a user-data script as an S3 asset and fetch it at boot, instead of
+ * embedding it in the instance's user data.
+ *
+ * **Why this exists.** EC2 rejects a launch template whose user data exceeds
+ * **16 KB** of raw text, with `InvalidUserData.Malformed` — and it rejects it
+ * at *update* time, not at synth: `cdk synth` and `cdk diff` both pass, the
+ * stack starts updating, and the launch-template update fails and rolls back.
+ * `mat-lease-handoff.sh` alone is ~37 KB, which is over the limit for the whole
+ * of user data by itself. That is how this was found, on a real deploy.
+ *
+ * The asset's content hash is its identity, so an unchanged script re-uses the
+ * same S3 object and does not churn the launch template.
+ */
+function stagedScript(
+  scope: Construct,
+  id: string,
+  asset: string,
+  target: string,
+  substitutions: Record<string, string> = {},
+): { commands: string[]; grantRead: (role: IRole) => void } {
+  const body = renderUserDataFile(asset, substitutions);
+  // Written to a temp file because `Asset` stages from a path, and the content
+  // only exists after substitution. Content-addressed by CDK, so the directory
+  // name never reaches the template.
+  const dir = mkdtempSync(path.join(tmpdir(), 'mat-user-data-'));
+  const file = path.join(dir, asset);
+  writeFileSync(file, `${body}\n`, { mode: 0o644 });
+  const staged = new s3assets.Asset(scope, id, { path: file });
+  return {
+    commands: [
+      `echo "Fetching ${asset} from S3"`,
+      // Retried: a brand-new instance can reach S3 before its instance profile
+      // has propagated, and a failed fetch here means the script simply does
+      // not exist — so it must fail the boot loudly rather than silently.
+      `for i in $(seq 1 10); do`,
+      `  aws s3 cp s3://${staged.s3BucketName}/${staged.s3ObjectKey} ${target} && break`,
+      `  echo "Waiting to fetch ${asset} ($i/10)"`,
+      `  sleep 6`,
+      `done`,
+      `[ -s ${target} ] || { echo "Failed to fetch ${asset} from S3"; exit 1; }`,
+    ],
+    grantRead: (role: IRole) => staged.grantRead(role),
+  };
 }
 
 export interface ServiceImageInfo {
@@ -99,6 +160,17 @@ const LEASE_RELEASE_SETTLE_SECONDS = 20;
  * the container start and its health check.
  */
 const IMDS_WAIT_SECONDS = 120;
+/** EC2's hard cap on raw user-data text. Exceeding it fails a launch-template update. */
+const EC2_USER_DATA_LIMIT_BYTES = 16 * 1024;
+/**
+ * Headroom allowed per unresolved CloudFormation token when estimating the
+ * final user-data size.
+ *
+ * A rendered placeholder is about 20 characters; the longest thing one stands
+ * for here is an ECR registry hostname at about 50. Thirty bytes each covers
+ * that difference, so the estimate cannot read low.
+ */
+const TOKEN_GROWTH_ALLOWANCE_BYTES = 30;
 /**
  * How old a release instruction may get before the handoff script re-posts it.
  *
@@ -467,6 +539,27 @@ export function createEc2Hosting(
     REGION: props.awsRegion,
     PRIORITY: String(MAINTENANCE_RULE_PRIORITY),
   };
+  // Fetched from S3 like the EFS-mode scripts. EBS mode was the *closer* of
+  // the two to EC2's user-data limit before this change — the maintenance
+  // machinery is only in that path — so it needs the headroom at least as much.
+  const stagedMaintenanceOn = useEfs
+    ? undefined
+    : stagedScript(
+        scope,
+        'mat-maintenance-on-script',
+        'mat-maintenance-on.sh',
+        '/usr/local/bin/mat-maintenance-on.sh',
+        maintenanceSubstitutions,
+      );
+  const stagedMaintenanceOff = useEfs
+    ? undefined
+    : stagedScript(
+        scope,
+        'mat-maintenance-off-script',
+        'mat-maintenance-off.sh',
+        '/usr/local/bin/mat-maintenance-off.sh',
+        maintenanceSubstitutions,
+      );
   const maintenanceCommands: string[] = useEfs
     ? []
     : [
@@ -488,17 +581,9 @@ export function createEc2Hosting(
         `cat <<'EOF' > /etc/mat-maintenance-conditions.json`,
         `[{"Field":"path-pattern","PathPatternConfig":{"Values":["/*"]}}]`,
         `EOF`,
-        ...writeFileCommands(
-          'mat-maintenance-on.sh',
-          '/usr/local/bin/mat-maintenance-on.sh',
-          maintenanceSubstitutions,
-        ),
+        ...stagedMaintenanceOn!.commands,
         `chmod +x /usr/local/bin/mat-maintenance-on.sh`,
-        ...writeFileCommands(
-          'mat-maintenance-off.sh',
-          '/usr/local/bin/mat-maintenance-off.sh',
-          maintenanceSubstitutions,
-        ),
+        ...stagedMaintenanceOff!.commands,
         `chmod +x /usr/local/bin/mat-maintenance-off.sh`,
         // Raise the page when this instance shuts down (the start of the
         // cutover window). The incoming instance removes it once healthy.
@@ -516,13 +601,44 @@ export function createEc2Hosting(
   // This runs at *shutdown*, which is the end of the overlap, not the start —
   // which is why it could never have prevented two instances writing at once.
   // The handoff watcher below is the part that acts at the start.
-  const drainCommands: string[] = useEfs
-    ? [
-        ...writeFileCommands('mat-drain.sh', '/usr/local/bin/mat-drain.sh', {
+  //
+  // The two shell scripts are fetched from S3 rather than embedded: together
+  // they are ~38 KB, and EC2 caps user data at 16 KB. See `stagedScript`.
+  const stagedDrain = useEfs
+    ? stagedScript(
+        scope,
+        'mat-drain-script',
+        'mat-drain.sh',
+        '/usr/local/bin/mat-drain.sh',
+        {
           CHAT_AGENT_CONTAINER: chatAgentContainerName,
           REGION: props.awsRegion,
           DRAIN_SECONDS: String(DRAIN_SECONDS),
-        }),
+        },
+      )
+    : undefined;
+  const stagedHandoff = useEfs
+    ? stagedScript(
+        scope,
+        'mat-lease-handoff-script',
+        'mat-lease-handoff.sh',
+        '/usr/local/bin/mat-lease-handoff.sh',
+        {
+          REGION: props.awsRegion,
+          DRAIN_SECONDS: String(DRAIN_SECONDS),
+          POLL_SECONDS: String(LEASE_HANDOFF_POLL_SECONDS),
+          // Mirrors the backend's own REQUEST_TTL_MS: a request older than
+          // this is from a replacement that never arrived, and acting on it
+          // would deregister the only writer with nobody waiting.
+          REQUEST_TTL_SECONDS: String(LEASE_REQUEST_TTL_SECONDS),
+          RELEASE_SETTLE_SECONDS: String(LEASE_RELEASE_SETTLE_SECONDS),
+          RELEASE_REFRESH_SECONDS: String(LEASE_RELEASE_REFRESH_SECONDS),
+        },
+      )
+    : undefined;
+  const drainCommands: string[] = useEfs
+    ? [
+        ...stagedDrain!.commands,
         `chmod +x /usr/local/bin/mat-drain.sh`,
         ...writeFileCommands(
           'mat-drain.service',
@@ -533,21 +649,7 @@ export function createEc2Hosting(
         // rather than minutes later when this instance is terminated. Without
         // it the replacement is correct but read-only for the whole overlap,
         // so any write routed to it would be refused.
-        ...writeFileCommands(
-          'mat-lease-handoff.sh',
-          '/usr/local/bin/mat-lease-handoff.sh',
-          {
-            REGION: props.awsRegion,
-            DRAIN_SECONDS: String(DRAIN_SECONDS),
-            POLL_SECONDS: String(LEASE_HANDOFF_POLL_SECONDS),
-            // Mirrors the backend's own REQUEST_TTL_MS: a request older than
-            // this is from a replacement that never arrived, and acting on it
-            // would deregister the only writer with nobody waiting.
-            REQUEST_TTL_SECONDS: String(LEASE_REQUEST_TTL_SECONDS),
-            RELEASE_SETTLE_SECONDS: String(LEASE_RELEASE_SETTLE_SECONDS),
-            RELEASE_REFRESH_SECONDS: String(LEASE_RELEASE_REFRESH_SECONDS),
-          },
-        ),
+        ...stagedHandoff!.commands,
         `chmod +x /usr/local/bin/mat-lease-handoff.sh`,
         ...writeFileCommands(
           'mat-lease-handoff.service',
@@ -990,11 +1092,57 @@ export function createEc2Hosting(
     ],
   });
 
+  // The instance profile only exists once the ASG does, so the grants for the
+  // staged scripts are attached here rather than where they are declared.
+  for (const staged of [
+    stagedDrain,
+    stagedHandoff,
+    stagedMaintenanceOn,
+    stagedMaintenanceOff,
+  ]) {
+    staged?.grantRead(asg.role);
+  }
+
   if (useEfs) {
     // Report the outcome of user data back to CloudFormation. The rolling
     // update waits on this signal, so without it a deploy would stall until
     // timeout.
     userData.addSignalOnExitCommand(asg);
+  }
+
+  // Fail the *synth* if user data is over EC2's limit, instead of letting a
+  // deploy discover it.
+  //
+  // EC2 rejects a launch template whose user data exceeds 16 KB of raw text
+  // with `InvalidUserData.Malformed`, and it does so when the launch template
+  // is *updated* — so `cdk synth` and `cdk diff` both pass, the stack starts
+  // updating, the update fails and the whole stack rolls back. That happened on
+  // a real deploy of this change, when hardening grew the handoff script past
+  // the limit on its own.
+  //
+  // The rendered text still holds unresolved CloudFormation tokens, which are
+  // shorter than some of the values they stand for — an `${Token[TOKEN.n]}`
+  // placeholder is ~20 characters and an ECR registry hostname is ~50 — so the
+  // raw length under-reads. The allowance below scales with the number of
+  // placeholders instead of guessing a flat margin, which keeps the check
+  // honest as the script grows.
+  //
+  // Calibrated against this stack: 13,124 rendered with 68 placeholders, which
+  // resolved to 12,569 bytes in the deployed launch template. So the estimate
+  // runs deliberately high — the point is to refuse before EC2 does.
+  const renderedUserData = userData.render();
+  const placeholders = (renderedUserData.match(/\$\{Token\[[^\]]*\]\}/g) ?? [])
+    .length;
+  const worstCaseUserData =
+    renderedUserData.length + placeholders * TOKEN_GROWTH_ALLOWANCE_BYTES;
+  if (worstCaseUserData > EC2_USER_DATA_LIMIT_BYTES) {
+    throw new Error(
+      `User data could reach ${worstCaseUserData} bytes once CloudFormation ` +
+        `tokens resolve (${renderedUserData.length} rendered + ` +
+        `${placeholders} placeholders x ${TOKEN_GROWTH_ALLOWANCE_BYTES}B), ` +
+        `over EC2's ${EC2_USER_DATA_LIMIT_BYTES}-byte limit. Ship a script ` +
+        `from S3 with stagedScript() rather than trimming it.`,
+    );
   }
 
   // Increase IMDSv2 hop limit to 2 so Docker containers can reach instance metadata
