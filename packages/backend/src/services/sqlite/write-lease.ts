@@ -140,7 +140,14 @@ const releasePath = () => matDataPath(RELEASE_FILE);
  * is atomic, so a reader sees either the old content or the new.
  */
 function writeJsonAtomically(path: string, value: unknown): void {
-  const temp = `${path}.tmp`;
+  // Unique per writer, not a fixed `.tmp`: several instances write
+  // `lease.request` and `lease.release` on *shared* storage, and two of them
+  // truncating and filling the same temp file would let a rename publish
+  // interleaved JSON — which `readJsonFile` turns into null, silently losing a
+  // bid or an instruction. The pid is included as well as the identity because
+  // `mat-backend.sh` restarts the container in a loop, so two processes on one
+  // instance can briefly overlap.
+  const temp = `${path}.${instanceIdentity()}.${process.pid}.tmp`;
   try {
     writeFileSync(temp, `${JSON.stringify(value, null, 2)}\n`);
     renameSync(temp, path);
@@ -700,6 +707,25 @@ function scheduleWatcher(pollMs: number): void {
     // Holding: the only thing that makes us let go early is the host telling us
     // it has already taken this instance out of the load balancer.
     if (state.db) {
+      // Re-asserted if it is missing or names somebody else. The outgoing
+      // instance removes the sentinel *after* its ROLLBACK has freed the lock,
+      // so a replacement that acquires in that window can have its own sentinel
+      // deleted a moment later — leaving `heldBy` reporting nobody while the
+      // lease is held. Rewriting here heals that within one poll, and it is the
+      // right place: only the holder can know it is the holder.
+      if (
+        readJsonFile<{ owner?: string }>(ownerPath())?.owner !==
+        instanceIdentity()
+      ) {
+        try {
+          writeJsonAtomically(ownerPath(), {
+            owner: instanceIdentity(),
+            since: state.heldSince,
+          });
+        } catch {
+          // Diagnostics only; retried on the next poll.
+        }
+      }
       if (releaseInstructedForUs()) {
         // Sticky, so the instruction's own TTL expiring later cannot let this
         // instance bid for the lease back and drain the replacement it just

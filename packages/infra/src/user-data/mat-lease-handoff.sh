@@ -473,6 +473,39 @@ while true; do
       NEEDS_CONFIRM=0
       continue
     fi
+    # The request is revalidated before anything is released. The commit flag is
+    # written *before* `ensure_deregistered` runs, so a crash in that window
+    # resumes as committed — and releasing then on the strength of the flag
+    # alone would hand the lease away for a request that may since have been
+    # withdrawn or aged out, leaving the deployment with no writer. That is the
+    # outcome the TTL check exists to prevent, and phase 2 used to skip it.
+    RESUME_REQUESTER=$(json_field "$REQUEST" requester)
+    RESUME_AT=$(json_field "$REQUEST" at)
+    RESUME_AGE=$(age_seconds "$RESUME_AT" || echo "")
+    if [ "$RESUME_REQUESTER" != "$REQUESTER" ] ||
+       [ -z "$RESUME_AGE" ] ||
+       [ "$RESUME_AGE" -gt "$REQUEST_TTL_SECONDS" ] ||
+       [ "$RESUME_AGE" -lt 0 ]; then
+      # Nobody is waiting any more. The handoff is abandoned and the instance
+      # put back into the load balancer, which is the pre-attempt state: it
+      # still holds the lease, so it is a working writer again. Recorded as a
+      # repair if that fails, exactly like the phase-1 abort path.
+      echo "Lease handoff: the request this resumed handoff was for is gone or stale (requester='${RESUME_REQUESTER:-none}', age='${RESUME_AGE:-unparseable}'s); abandoning it" >&2
+      if reregister "$DEREGISTERED_GROUPS"; then
+        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS" "$REPAIR_FLAG"
+        DEREGISTERED_GROUPS=""
+      elif write_state "$REPAIR_FLAG" "$DEREGISTERED_GROUPS"; then
+        rm -f "$COMMIT_FLAG"
+      else
+        PENDING_REREGISTER="$DEREGISTERED_GROUPS"
+        rm -f "$COMMIT_FLAG"
+      fi
+      COMMITTED=0
+      NEEDS_CONFIRM=0
+      REQUESTER=""
+      continue
+    fi
+
     if ! ensure_deregistered "$DEREGISTERED_GROUPS"; then
       echo "Lease handoff: cannot confirm deregistration on resume; not releasing yet" >&2
       continue

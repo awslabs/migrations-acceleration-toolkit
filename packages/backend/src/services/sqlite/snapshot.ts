@@ -120,9 +120,17 @@ export function writeSnapshot(
 
     // Verified before it is allowed to become the snapshot: a backup nobody has
     // checked is only a hope, and this is the one moment it is cheap to check.
+    //
+    // `quick_check`, not `integrity_check`, and for the same reason the live
+    // open uses it: both read every page, but `integrity_check` adds an
+    // index-vs-table cross-check that is typically slower than the VACUUM it
+    // follows. Since both run synchronously on the main thread, the size guard
+    // above could not honestly bound the stall while the heavier check was in
+    // play. Page-level damage — `SQLITE_CORRUPT`, which is what this incident
+    // was — is caught by either.
     const check = new Database(temp, { readonly: true });
     try {
-      const result = check.pragma('integrity_check', { simple: true });
+      const result = check.pragma('quick_check', { simple: true });
       if (String(result) !== 'ok') {
         throw new Error(`snapshot failed its own integrity check: ${result}`);
       }

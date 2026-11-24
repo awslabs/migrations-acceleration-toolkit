@@ -269,8 +269,20 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
         { cause: err },
       );
     }
+    // An explicit `ok` is required, rather than "anything that is not a
+    // complaint". No rows, or a shape this build does not recognise, means the
+    // database was never actually verified — and accepting that as healthy is
+    // the failure this check exists to prevent. Reported as `open_failed`, not
+    // `corrupt`: there is no evidence of damage, only of an unperformed check,
+    // and `corrupt` is cached as a deterministic reason.
     const first = rows[0]?.quick_check;
-    if (first && first !== 'ok') {
+    if (first === undefined) {
+      throw new StoreError(
+        'open_failed',
+        `${dbPath} could not be checked: quick_check returned no result`,
+      );
+    }
+    if (first !== 'ok') {
       throw new StoreError(
         'corrupt',
         `${dbPath} failed its integrity check: ${first}`,
@@ -320,6 +332,28 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // in-memory database is private to this process.
       const inMemory =
         dbPath === ':memory:' || dbPath.startsWith('file::memory:');
+      if (!writable && !inMemory && mode === 'shared') {
+        // A read-only open cannot change the journal mode, so all it can do is
+        // refuse. Reading a WAL database from a second NFS client is not safe:
+        // the `-shm` index needs a coherent mmap that NFS does not provide
+        // between clients, so a reader can see a stale or torn view rather than
+        // an error. Marked BUSY so `get()` treats it as transient — the writer
+        // converts the file to a rollback journal on its next writable open,
+        // and this instance then succeeds — instead of caching the store as
+        // permanently unavailable.
+        const current = String(
+          db.pragma('journal_mode', { simple: true }) ?? '',
+        ).toLowerCase();
+        if (current === 'wal') {
+          throw Object.assign(
+            new Error(
+              `refused to read ${dbPath}: it is in WAL mode, which cannot be ` +
+                `read safely from a second instance on shared storage`,
+            ),
+            { code: 'SQLITE_BUSY' },
+          );
+        }
+      }
       if (writable && !inMemory) {
         // The result is checked, not assumed. `PRAGMA journal_mode` does not
         // raise on failure — it returns the mode that is actually in force — so

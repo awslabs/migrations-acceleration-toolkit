@@ -30,6 +30,15 @@ let mod: DbModules | undefined;
 const loaded: DbModules[] = [];
 /** Stores created by a test, reset in `afterEach` so handles never outlive it. */
 const stores: { reset: () => void }[] = [];
+/**
+ * Raw connections a test opened itself, closed in `afterEach`.
+ *
+ * Inline `close()` calls only run when every assertion before them passes, so a
+ * failing expectation used to leave a handle — and on a WAL file, its locks and
+ * `-shm` — alive past the test, which is what makes `rmSync` fail and leaks
+ * into later tests in the same worker.
+ */
+const extraHandles: Database.Database[] = [];
 
 /** Both modules read env at load, so import fresh per test. */
 async function loadModules(): Promise<DbModules> {
@@ -94,6 +103,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const handle of extraHandles.splice(0, extraHandles.length)) {
+    try {
+      handle.close();
+    } catch {
+      // Already closed by the test body.
+    }
+  }
   for (const store of stores.splice(0, stores.length)) {
     try {
       store.reset();
@@ -153,7 +169,11 @@ describe('journal mode follows the storage', () => {
     const dbPath = path.join(tmpDir, 'stuck-wal.db');
 
     // A second connection, left open, holding the file in WAL.
+    // Tracked before any assertion runs, so `afterEach` closes it even if one
+    // throws: left open, the WAL file and its locks outlive the test and make
+    // `rmSync` fail or leak into later ones.
     const holder = new Database(dbPath);
+    extraHandles.push(holder);
     expect(holder.pragma('journal_mode = WAL', { simple: true })).toBe('wal');
     holder.exec('CREATE TABLE pin (a)');
     holder.prepare('SELECT * FROM pin').all();
@@ -202,6 +222,7 @@ describe('journal mode follows the storage', () => {
     // stray table would fail the schema fingerprint instead of the journal-mode
     // check this test is about.
     const holder = new Database(dbPath);
+    extraHandles.push(holder);
     holder.pragma('journal_mode = WAL');
     holder.exec('BEGIN');
     holder.prepare('SELECT count(*) FROM sqlite_master').get();

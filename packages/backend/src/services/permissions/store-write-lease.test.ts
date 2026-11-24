@@ -57,15 +57,33 @@ afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-/** Create the database at head schema, as the first writer would. */
-async function seedDatabaseFile(): Promise<void> {
-  const { openPermissionDatabase } = await load();
+/**
+ * Create the database at head schema, as the first writer would.
+ *
+ * `shared` matters: a writer on local storage leaves the file in WAL, and one
+ * on shared storage converts it to a rollback journal. The shared-storage
+ * cases below need the latter, because that is what a writer on EFS actually
+ * produces — seeding them in WAL instead was testing the *migration* state
+ * (see the dedicated case for that) rather than steady state.
+ */
+async function seedDatabaseFile(shared = false): Promise<void> {
+  if (!shared) {
+    const { openPermissionDatabase } = await load();
+    openPermissionDatabase().close();
+    return;
+  }
+  vi.stubEnv('MAT_DATA_SHARED', '1');
+  const { openPermissionDatabase, tryAcquireWriteLease, stopWriteLease } =
+    await load();
+  expect(tryAcquireWriteLease()).toBe(true);
   openPermissionDatabase().close();
+  stopWriteLease();
+  vi.stubEnv('MAT_DATA_SHARED', '');
 }
 
 describe('PermissionStore under the write lease', () => {
   it('writes once the lease is acquired, even though it first ran read-only', async () => {
-    await seedDatabaseFile();
+    await seedDatabaseFile(true);
 
     vi.stubEnv('MAT_DATA_SHARED', '1');
     const { PermissionStore, tryAcquireWriteLease, stopWriteLease } =
@@ -86,7 +104,7 @@ describe('PermissionStore under the write lease', () => {
   });
 
   it('keeps serving reads while it cannot write', async () => {
-    await seedDatabaseFile();
+    await seedDatabaseFile(true);
 
     vi.stubEnv('MAT_DATA_SHARED', '1');
     const { PermissionStore, stopWriteLease } = await load();
@@ -95,6 +113,32 @@ describe('PermissionStore under the write lease', () => {
     // This is what keeps a replacement instance useful during a deploy, and what
     // stops the health check from deadlocking the rollout.
     expect(store.listUsers()).toEqual([]);
+
+    stopWriteLease();
+  });
+
+  // The ebs -> efs migration state: the file was last written by an instance on
+  // local storage, so it is in WAL. A second instance must not *read* it from
+  // shared storage — WAL locks through a `-shm` index that needs a coherent
+  // mmap, which NFS does not provide between clients, so a reader can see a
+  // torn view rather than an error. The refusal has to be transient, though,
+  // because the writer converts the file on its next writable open and this is
+  // exactly the migration this change exists to enable.
+  it('refuses to read a WAL file on shared storage, then succeeds once a writer converts it', async () => {
+    await seedDatabaseFile(); // local storage: leaves the file in WAL
+
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { PermissionStore, tryAcquireWriteLease, stopWriteLease } =
+      await load();
+    const store = new PermissionStore();
+
+    // No lease, so the open is read-only, and the file is still WAL.
+    expect(() => store.listUsers()).toThrow(/WAL mode/i);
+
+    // Becoming the writer converts it; reads then work.
+    expect(tryAcquireWriteLease()).toBe(true);
+    expect(() => store.upsertUser({ userId: 'converted' })).not.toThrow();
+    expect(store.listUsers().map((u) => u.user_id)).toContain('converted');
 
     stopWriteLease();
   });
