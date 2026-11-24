@@ -5,7 +5,10 @@
 -- The CSV row is one DBMS_OUTPUT line, and SERVEROUTPUT wraps it at LINESIZE.
 -- Migration Schemas alone may reach 3000 characters, and the CSV readers
 -- split on newlines, so a wrapped row breaks the file. TRIMSPOOL drops the
--- trailing padding a wide LINESIZE would otherwise add.
+-- trailing padding a wide LINESIZE would otherwise add. DBMS_OUTPUT itself
+-- refuses a line over 32767 bytes (ORU-10028) and the row is lost, so each of
+-- the three OWNER.TABLE lists stops at 9000 bytes: with Migration Schemas'
+-- 3000 that leaves some 2700 for every other column.
 SET LINESIZE 32767
 SET TRIMSPOOL ON
 SET PAGESIZE 1000
@@ -22,7 +25,7 @@ FROM V$DATABASE d;
 SPOOL &spool_file
 
 -- CSV Header
-PROMPT Server Name,CDB/DB Name,Database Name,CPU Average 99th Percentile,CPU Maximum 90th Percentile,IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),SGA+PGA Total (GB),Storage Allocated (GB),Storage Used (GB),Table Count,Views Count,Index Count,SP Count,Function Count,Triggers Count,Table w/o PK,RedoRate Average 99th Percentile (MB/s),RedoRate Maximum 50th Percentile (MB/s),Log Mode,Supplemental Log Data Min,Supplemental Log Data PK,Supplemental Log Data UI,Supplemental Log Data All,Table Level Supplemental Log Group Count,Identifiers Over 30 Bytes,LOB Column Count,RMAN Retention Policy,RMAN Archivelog Deletion Policy,FRA Size (GB),FRA Used (GB),Oldest Archived Log SCN,Oldest Archived Log Age (Days),Migration Schemas,Tables w/o PK or UK,Tables w/o PK or UK List,Tables w/ DMS-Unsupported Types,Tables w/ DMS-Unsupported Types List
+PROMPT Server Name,CDB/DB Name,Database Name,CPU Average 99th Percentile,CPU Maximum 90th Percentile,IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,Throughput Average 99th Percentile (MB/s),Throughput Maximum 50th Percentile (MB/s),SGA+PGA Total (GB),Storage Allocated (GB),Storage Used (GB),Table Count,Views Count,Index Count,SP Count,Function Count,Triggers Count,Table w/o PK,RedoRate Average 99th Percentile (MB/s),RedoRate Maximum 50th Percentile (MB/s),Log Mode,Supplemental Log Data Min,Supplemental Log Data PK,Supplemental Log Data UI,Supplemental Log Data All,Table Level Supplemental Log Group Count,Identifiers Over 30 Bytes,LOB Column Count,RMAN Retention Policy,RMAN Archivelog Deletion Policy,FRA Size (GB),FRA Used (GB),Oldest Archived Log SCN,Oldest Archived Log Age (Days),Migration Schemas,Tables w/o PK or UK,Tables w/o PK or UK List,Tables w/ DMS-Unsupported Types,Tables w/ DMS-Unsupported Types List,Table w/o PK List
 
 -- Database Level Data Collection
 DECLARE
@@ -77,9 +80,14 @@ DECLARE
     -- The count is emitted separately so a list truncated at the column
     -- limit is detected rather than read as complete.
     v_keyless_count NUMBER;
-    v_keyless_tables VARCHAR2(20000);
+    v_keyless_tables VARCHAR2(9000);
     v_dms_unsupported_count NUMBER;
-    v_dms_unsupported_tables VARCHAR2(20000);
+    v_dms_unsupported_tables VARCHAR2(9000);
+    -- Tables without a primary key (Table w/o PK), listed as OWNER.TABLE so
+    -- the engine can narrow the count to the final migration schemas; the
+    -- count above tells a truncated list from a complete one.
+    v_table_no_pk_tables VARCHAR2(9000);
+    v_list_limit CONSTANT PLS_INTEGER := 9000;
 BEGIN
     -- Get server name
     SELECT HOST_NAME INTO v_server_name FROM V$INSTANCE;
@@ -180,10 +188,14 @@ BEGIN
             v_trigger_count := 0;
     END;
     
-    -- Get Tables without Primary Key
+    -- Get Tables without Primary Key, counted and listed as OWNER.TABLE
+    DECLARE
+        v_tables SYS_REFCURSOR;
+        v_entry VARCHAR2(300);
     BEGIN
-        EXECUTE IMMEDIATE '
-            SELECT COUNT(*)
+        v_table_no_pk := 0;
+        OPEN v_tables FOR '
+            SELECT t.OWNER || ''.'' || t.TABLE_NAME
             FROM DBA_TABLES t
             WHERE t.OWNER NOT IN (' || v_exclude_schemas || ')
               AND NOT EXISTS (
@@ -192,10 +204,23 @@ BEGIN
                     AND c.TABLE_NAME = t.TABLE_NAME
                     AND c.CONSTRAINT_TYPE = ''P''
               )
-        ' INTO v_table_no_pk;
+            ORDER BY t.OWNER, t.TABLE_NAME
+        ';
+        LOOP
+            FETCH v_tables INTO v_entry;
+            EXIT WHEN v_tables%NOTFOUND;
+            v_table_no_pk := v_table_no_pk + 1;
+            IF v_table_no_pk_tables IS NULL THEN
+                v_table_no_pk_tables := v_entry;
+            ELSIF LENGTHB(v_table_no_pk_tables) + LENGTHB(v_entry) + 2 <= v_list_limit THEN
+                v_table_no_pk_tables := v_table_no_pk_tables || ', ' || v_entry;
+            END IF;
+        END LOOP;
+        CLOSE v_tables;
     EXCEPTION
         WHEN OTHERS THEN
             v_table_no_pk := 0;
+            v_table_no_pk_tables := NULL;
     END;
     
     -- Get Redo Rate metrics (simplified for 11g)
@@ -384,7 +409,7 @@ BEGIN
             v_keyless_count := v_keyless_count + 1;
             IF v_keyless_tables IS NULL THEN
                 v_keyless_tables := k.ENTRY;
-            ELSIF LENGTH(v_keyless_tables) + LENGTH(k.ENTRY) + 2 <= 20000 THEN
+            ELSIF LENGTHB(v_keyless_tables) + LENGTHB(k.ENTRY) + 2 <= v_list_limit THEN
                 v_keyless_tables := v_keyless_tables || ', ' || k.ENTRY;
             END IF;
         END LOOP;
@@ -428,7 +453,7 @@ BEGIN
             v_dms_unsupported_count := v_dms_unsupported_count + 1;
             IF v_dms_unsupported_tables IS NULL THEN
                 v_dms_unsupported_tables := k.ENTRY;
-            ELSIF LENGTH(v_dms_unsupported_tables) + LENGTH(k.ENTRY) + 2 <= 20000 THEN
+            ELSIF LENGTHB(v_dms_unsupported_tables) + LENGTHB(k.ENTRY) + 2 <= v_list_limit THEN
                 v_dms_unsupported_tables := v_dms_unsupported_tables || ', ' || k.ENTRY;
             END IF;
         END LOOP;
@@ -479,7 +504,8 @@ BEGIN
         TO_CHAR(v_keyless_count) || ',' ||
         '"' || NVL(v_keyless_tables, '') || '"' || ',' ||
         TO_CHAR(v_dms_unsupported_count) || ',' ||
-        '"' || NVL(v_dms_unsupported_tables, '') || '"'
+        '"' || NVL(v_dms_unsupported_tables, '') || '"' || ',' ||
+        '"' || NVL(v_table_no_pk_tables, '') || '"'
     );
 END;
 /

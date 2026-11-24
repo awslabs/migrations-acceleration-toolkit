@@ -107,6 +107,7 @@ const DATABASE_HEADER_MAP: ReadonlyMap<string, string> = new Map([
   ['Tables w/o PK or UK List', 'tablesWithoutKey'],
   ['Tables w/ DMS-Unsupported Types', 'dmsUnsupportedTypeTableCount'],
   ['Tables w/ DMS-Unsupported Types List', 'dmsUnsupportedTypeTables'],
+  ['Table w/o PK List', 'tablesWithoutPkTables'],
 ]);
 
 const FEATURES_HEADER_MAP: ReadonlyMap<string, string> = new Map([

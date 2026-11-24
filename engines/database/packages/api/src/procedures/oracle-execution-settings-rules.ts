@@ -15,6 +15,10 @@ import type {
   IExecutionSettingsRules,
 } from './execution-settings-rules.js';
 import { ORACLE_STEPS } from '../execution-runtime/oracle-steps.js';
+import {
+  scopedDmsUnsupportedTypeTableCount,
+  scopedTablesWithoutPk,
+} from './oracle-dms-scope.js';
 
 function usesDmsCdc(record: IInventoryRecord): boolean {
   return record.recMigrationStrategy === ORACLE_DATA_PUMP_AND_DMS;
@@ -35,16 +39,19 @@ function usesDmsCdc(record: IInventoryRecord): boolean {
  *    was not collected (an inventory from before the Collector counted it, or
  *    one filled in by hand with the column blank) locks too: unknown must not
  *    read as "none".
+ * Both are counted in the migration schemas only, the ones DMS CDC replicates
+ * (oracle-dms-scope.ts).
  */
 function hybridLockReason(record: IInventoryRecord): string | undefined {
   if (!usesDmsCdc(record)) return undefined;
-  if (record.tablesWithoutPk > 0) {
+  if (scopedTablesWithoutPk(record) > 0) {
     return 'which has tables without a primary key, so DMS CDC cannot replicate it reliably';
   }
-  if (record.dmsUnsupportedTypeTableCount === undefined) {
+  const dmsUnsupported = scopedDmsUnsupportedTypeTableCount(record);
+  if (dmsUnsupported === undefined) {
     return 'whose tables with a column type DMS does not replicate were not counted';
   }
-  if (record.dmsUnsupportedTypeTableCount > 0) {
+  if (dmsUnsupported > 0) {
     return 'which has tables with a column type DMS does not replicate, so DMS CDC would write NULL into those columns';
   }
   return undefined;

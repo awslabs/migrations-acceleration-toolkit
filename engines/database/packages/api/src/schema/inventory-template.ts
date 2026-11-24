@@ -148,8 +148,16 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   },
   tablesWithoutPk: {
     scope: 'Database',
-    purpose: 'Number of tables that do not have a primary key defined.',
+    purpose:
+      'Number of tables that do not have a primary key defined, across every application schema.',
     example: '7',
+  },
+  tablesWithoutPkTables: {
+    scope: 'Database',
+    purpose:
+      'The tables counted in tablesWithoutPk, as OWNER.TABLE. With every one of them listed, Hybrid data migration counts only those in the migration schemas, as it does the DMS-unsupported-type tables; leave it blank and tablesWithoutPk is used as it is.',
+    example: 'HR.AUDIT_LOG,SH.SALES',
+    range: 'Comma-separated OWNER.TABLE names',
   },
   tablesWithoutKeyCount: {
     scope: 'Database',
@@ -168,7 +176,7 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   dmsUnsupportedTypeTableCount: {
     scope: 'Database',
     purpose:
-      'Number of tables with a column type AWS DMS does not replicate (BFILE, ROWID, UROWID, ANYDATA, REF, or a user-defined type such as an object type, VARRAY or nested table). DMS writes NULL to such a column during CDC, so Hybrid data migration stays off for a DataPump + DMS database unless this is 0. Leave blank if not measured: blank means "not collected", which also keeps Hybrid off.',
+      'Number of tables with a column type AWS DMS does not replicate (BFILE, ROWID, UROWID, ANYDATA, REF, or a user-defined type such as an object type, VARRAY or nested table). DMS writes NULL to such a column during CDC, so Hybrid data migration stays off for a DataPump + DMS database unless none of them is in the migration schemas (dmsUnsupportedTypeTables must list every one for that; otherwise this count is used as it is). Leave blank if not measured: blank means "not collected", which also keeps Hybrid off.',
     example: '0',
     range: 'Non-negative integer, or blank',
   },

@@ -284,9 +284,9 @@
       "logBackupInterval": "SQL Server 네이티브 백업 및 복원 전용입니다. 원본의 로그 백업 작업이 각 데이터베이스의 트랜잭션 로그를 백업하는 빈도이자 새 백업을 S3에 업로드하는 빈도입니다. MAT가 각 백업을 RDS로 복원합니다. 간격이 짧을수록 전환 시 복원할 양이 줄어듭니다."
     },
     "recommendReason": {
-      "tablesWithoutPk": "기본 키가 없는 테이블이 {{count}}개 있어 DMS CDC로 안정적으로 복제할 수 없으므로, MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 인프라 배포 후 수동 단계를 따르세요.",
+      "tablesWithoutPk": "기본 키가 없는 테이블이 {{count}}개 있어 DMS CDC로 안정적으로 복제할 수 없으므로, MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 인프라 배포 후 수동 단계를 따르세요. 인벤토리에 이 테이블 목록이 있으면 마이그레이션 스키마만, 없으면 모든 애플리케이션 스키마를 셉니다.",
       "sqlServerManual": "MAT는 SQL Server 마이그레이션을 네이티브 백업 및 복원으로만 자동화하므로, 이 서버는 사용자가 직접 마이그레이션합니다.",
-      "dmsUnsupportedTypes": "DMS가 복제하지 않는 유형(BFILE, ROWID, UROWID, ANYDATA, REF, 사용자 정의 유형)의 열이 있는 테이블이 {{count}}개 있어 DMS CDC에서는 해당 열이 NULL이 되므로, MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 인프라 배포 후 수동 단계를 따르세요.",
+      "dmsUnsupportedTypes": "DMS가 복제하지 않는 유형(BFILE, ROWID, UROWID, ANYDATA, REF, 사용자 정의 유형)의 열이 있는 테이블이 {{count}}개 있어 DMS CDC에서는 해당 열이 NULL이 되므로, MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 인프라 배포 후 수동 단계를 따르세요. 인벤토리에 이 테이블 목록이 있으면 마이그레이션 스키마만, 없으면 모든 애플리케이션 스키마를 셉니다.",
       "dmsUnsupportedTypesNotCollected": "DMS가 복제하지 않는 유형의 열이 있는 테이블이 있는지 확인하지 않았으므로(인벤토리가 이 확인보다 이전이거나 수가 비어 있음), MAT는 이 마이그레이션을 자동으로 실행하지 않습니다. 데이터를 다시 수집해 확인하거나, 인프라 배포 후 수동 단계를 따르세요."
     },
     "mixedExecutionModes": "하나의 웨이브에 있는 Oracle 데이터베이스는 하이브리드 데이터 마이그레이션 '예'와 '아니요'를 섞을 수 없습니다. '웨이브' 열에서 한쪽 Oracle 데이터베이스를 다른 웨이브로 옮기세요.",
@@ -1045,6 +1045,10 @@
     "tablesWithoutPk": {
       "label": "기본 키가 없는 테이블 수",
       "description": "기본 키가 정의되지 않은 테이블의 수입니다."
+    },
+    "tablesWithoutPkTables": {
+      "label": "기본 키가 없는 테이블(목록)",
+      "description": "위에서 센 테이블(OWNER.TABLE)입니다. 모두 나열되어 있으면 하이브리드 데이터 마이그레이션은 마이그레이션 스키마의 테이블만 셉니다."
     },
     "tablesWithoutKeyCount": {
       "label": "PK 또는 UK가 없는 테이블 수",

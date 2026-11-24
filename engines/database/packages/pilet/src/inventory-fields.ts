@@ -522,6 +522,12 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     type: 'number',
   },
   {
+    key: 'tablesWithoutPkTables',
+    labelKey: 'fields.tablesWithoutPkTables.label',
+    descriptionKey: 'fields.tablesWithoutPkTables.description',
+    type: 'list',
+  },
+  {
     key: 'tablesWithoutKeyCount',
     labelKey: 'fields.tablesWithoutKeyCount.label',
     descriptionKey: 'fields.tablesWithoutKeyCount.description',
@@ -800,6 +806,7 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'functionCount',
       'triggerCount',
       'tablesWithoutPk',
+      'tablesWithoutPkTables',
       'tablesWithoutKeyCount',
       'tablesWithoutKey',
       'dmsUnsupportedTypeTableCount',
@@ -1409,6 +1416,7 @@ export const INVENTORY_TAB_COLUMNS = {
     'functionCount',
     'triggerCount',
     'tablesWithoutPk',
+    'tablesWithoutPkTables',
     'tablesWithoutKeyCount',
     'tablesWithoutKey',
     'dmsUnsupportedTypeTableCount',
@@ -1687,9 +1695,12 @@ const NON_INVENTORY_COLUMNS: (keyof InventoryRecord)[] = [
  * the engine sets it to the list's length when the list is edited instead.
  * The DMS-unsupported-type count decides whether Hybrid is locked, and the
  * list is what it counted, so neither is edited here: collecting again is how
- * they change.
+ * they change. The list of tables without a primary key is not edited either:
+ * the Hybrid lock counts its tables in the migration schemas, which are how
+ * the operator narrows it.
  */
 export const COLLECTOR_ONLY_FIELDS: ReadonlySet<string> = new Set([
+  'tablesWithoutPkTables',
   'tablesWithoutKeyCount',
   'dmsUnsupportedTypeTableCount',
   'dmsUnsupportedTypeTables',

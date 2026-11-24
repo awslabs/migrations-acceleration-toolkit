@@ -144,6 +144,12 @@ export const InventoryRecordSchema = z
     functionCount: nonNegInt.describe('Function Count'),
     triggerCount: nonNegInt.describe('Triggers Count'),
     tablesWithoutPk: nonNegInt.describe('Table w/o PK'),
+    // The tables tablesWithoutPk counts, as OWNER.TABLE, so the count can be
+    // narrowed to the migration schemas (oracle-dms-scope.ts). Empty when the
+    // inventory predates it, in which case the count is used as it is.
+    tablesWithoutPkTables: csvListSchema
+      .default([])
+      .describe('Table w/o PK List (OWNER.TABLE)'),
     // Absent (not 0) when the inventory predates this column or was filled in
     // by hand: "not collected" must not read as "every table has a key".
     tablesWithoutKeyCount: nonNegInt.optional().describe('Tables w/o PK or UK'),
@@ -863,6 +869,11 @@ export const CSV_FIELD_DEFS: Record<string, CsvFieldDef> = {
     fieldName: 'tablesWithoutPk',
     type: 'integer',
     optional: false,
+  },
+  tablesWithoutPkTables: {
+    fieldName: 'tablesWithoutPkTables',
+    type: 'list',
+    optional: true,
   },
   tablesWithoutKeyCount: {
     fieldName: 'tablesWithoutKeyCount',

@@ -53,6 +53,7 @@ import { loadStageEntities } from './inventory-entities.js';
 import { createTaskStateStore } from './task-state-store.js';
 import { applyTablesWithoutKeyEdit } from './tables-without-key.js';
 import { applyDmsUnsupportedTypeEdit } from './dms-unsupported-types.js';
+import { applyTablesWithoutPkListEdit } from './oracle-dms-scope.js';
 import {
   listRegionStatuses,
   validateRegions,
@@ -534,6 +535,7 @@ function parseSqlServerOnlyCsv(csvContent: string): {
           functionCount: 0,
           triggerCount: 0,
           tablesWithoutPk: 0,
+          tablesWithoutPkTables: [],
           tablesWithoutKey: [],
           dmsUnsupportedTypeTables: [],
           featureUsage: parsed.enterpriseLevelFeatureUsed,
@@ -900,9 +902,12 @@ export const updateInventoryRecord = publicProcedure
     const updatedRecords = [...currentData.records];
     updatedRecords[recordIndex] = mergeRecordPreservingAssessment(
       currentData.records[recordIndex],
-      applyDmsUnsupportedTypeEdit(
+      applyTablesWithoutPkListEdit(
         oldRecord,
-        applyTablesWithoutKeyEdit(oldRecord, record),
+        applyDmsUnsupportedTypeEdit(
+          oldRecord,
+          applyTablesWithoutKeyEdit(oldRecord, record),
+        ),
       ),
     );
 

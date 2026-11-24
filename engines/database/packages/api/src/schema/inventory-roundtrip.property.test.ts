@@ -40,6 +40,7 @@ const KNOWN_SCHEMA_KEYS = new Set<string>([
   'functionCount',
   'triggerCount',
   'tablesWithoutPk',
+  'tablesWithoutPkTables',
   'tablesWithoutKeyCount',
   'tablesWithoutKey',
   'dmsUnsupportedTypeTableCount',

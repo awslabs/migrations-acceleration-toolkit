@@ -284,9 +284,9 @@
       "logBackupInterval": "Nur für native Sicherung und Wiederherstellung von SQL Server. Wie oft der Protokollsicherungsauftrag auf der Quelle das Transaktionsprotokoll jeder Datenbank sichert und wie oft die neuen Sicherungen nach S3 hochgeladen werden. MAT stellt jede davon in RDS wieder her. Ein kürzeres Intervall lässt bei der Umstellung weniger wiederherzustellen."
     },
     "recommendReason": {
-      "tablesWithoutPk": "{{count}} Tabelle(n) haben keinen Primärschlüssel, den DMS CDC für eine zuverlässige Replikation benötigt. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten.",
+      "tablesWithoutPk": "{{count}} Tabelle(n) haben keinen Primärschlüssel, den DMS CDC für eine zuverlässige Replikation benötigt. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten. Gezählt werden nur die Migrationsschemas, wenn das Inventar diese Tabellen auflistet, sonst alle Anwendungsschemas.",
       "sqlServerManual": "MAT automatisiert SQL Server-Migrationen nur per nativer Sicherung und Wiederherstellung. Diesen Server migrieren Sie daher selbst.",
-      "dmsUnsupportedTypes": "{{count}} Tabelle(n) haben eine Spalte eines Typs, den DMS nicht repliziert (BFILE, ROWID, UROWID, ANYDATA, REF oder ein benutzerdefinierter Typ): DMS CDC würde dort NULL schreiben. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten.",
+      "dmsUnsupportedTypes": "{{count}} Tabelle(n) haben eine Spalte eines Typs, den DMS nicht repliziert (BFILE, ROWID, UROWID, ANYDATA, REF oder ein benutzerdefinierter Typ): DMS CDC würde dort NULL schreiben. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten. Gezählt werden nur die Migrationsschemas, wenn das Inventar diese Tabellen auflistet, sonst alle Anwendungsschemas.",
       "dmsUnsupportedTypesNotCollected": "MAT hat nicht geprüft, ob Tabellen eine Spalte eines Typs haben, den DMS nicht repliziert (das Inventar ist älter als diese Prüfung oder die Anzahl ist leer). Daher führt MAT diese Migration nicht automatisch aus. Erfassen Sie die Daten erneut oder folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten."
     },
     "mixedExecutionModes": "Die Oracle-Datenbanken einer Welle können „Hybride Datenmigration“ = Ja und Nein nicht mischen. Verschieben Sie über die Spalte „Welle“ die Oracle-Datenbanken einer der beiden Arten in eine andere Welle.",
@@ -1045,6 +1045,10 @@
     "tablesWithoutPk": {
       "label": "Tabellen ohne Primärschlüssel",
       "description": "Anzahl der Tabellen, für die kein Primärschlüssel definiert ist."
+    },
+    "tablesWithoutPkTables": {
+      "label": "Tabellen ohne Primärschlüssel (Liste)",
+      "description": "Die oben gezählten Tabellen als OWNER.TABLE. Sind alle aufgeführt, zählt die hybride Datenmigration nur die in den Migrationsschemas."
     },
     "tablesWithoutKeyCount": {
       "label": "Tabellen ohne PK oder UK",

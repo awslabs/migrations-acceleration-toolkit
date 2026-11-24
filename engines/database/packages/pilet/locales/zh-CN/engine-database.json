@@ -284,9 +284,9 @@
       "logBackupInterval": "仅适用于 SQL Server 本机备份和还原。源上的日志备份作业备份每个数据库事务日志的频率，以及将新备份上传到 S3 的频率。MAT 会将每个备份还原到 RDS。间隔越短，切换时需要还原的内容越少。"
     },
     "recommendReason": {
-      "tablesWithoutPk": "有 {{count}} 个表没有主键，DMS CDC 无法可靠地复制这些表，因此 MAT 不会自动执行此迁移。请在部署基础设施之后按照手动步骤操作。",
+      "tablesWithoutPk": "有 {{count}} 个表没有主键，DMS CDC 无法可靠地复制这些表，因此 MAT 不会自动执行此迁移。请在部署基础设施之后按照手动步骤操作。如果清单列出了这些表，则只统计迁移架构中的表，否则统计所有应用架构。",
       "sqlServerManual": "MAT 仅自动执行通过本机备份和还原进行的 SQL Server 迁移，因此此服务器需由您自行迁移。",
-      "dmsUnsupportedTypes": "有 {{count}} 个表含有 DMS 不复制的类型（BFILE、ROWID、UROWID、ANYDATA、REF 或用户定义类型）的列，DMS CDC 会将该列写为 NULL，因此 MAT 不会自动执行此迁移。请在部署基础设施之后按照手动步骤操作。",
+      "dmsUnsupportedTypes": "有 {{count}} 个表含有 DMS 不复制的类型（BFILE、ROWID、UROWID、ANYDATA、REF 或用户定义类型）的列，DMS CDC 会将该列写为 NULL，因此 MAT 不会自动执行此迁移。请在部署基础设施之后按照手动步骤操作。如果清单列出了这些表，则只统计迁移架构中的表，否则统计所有应用架构。",
       "dmsUnsupportedTypesNotCollected": "MAT 尚未检查是否有表含有 DMS 不复制的类型的列（清单早于此检查，或该数量为空），因此不会自动执行此迁移。请重新收集数据进行检查，或在部署基础设施之后按照手动步骤操作。"
     },
     "mixedExecutionModes": "一个波次中的 Oracle 数据库不能同时包含混合数据迁移为“是”和“否”的数据库。请使用“波次”列将其中一类 Oracle 数据库移到其他波次。",
@@ -1045,6 +1045,10 @@
     "tablesWithoutPk": {
       "label": "无主键的表",
       "description": "未定义主键的表数量。"
+    },
+    "tablesWithoutPkTables": {
+      "label": "无主键的表（列表）",
+      "description": "上面统计的表，格式为 OWNER.TABLE。全部列出时，混合数据迁移只统计迁移架构中的表。"
     },
     "tablesWithoutKeyCount": {
       "label": "没有 PK 或 UK 的表数",
