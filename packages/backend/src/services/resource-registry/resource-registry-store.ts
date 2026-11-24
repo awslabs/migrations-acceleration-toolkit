@@ -187,10 +187,22 @@ export class ResourceRegistryStore {
               return;
             }
             this.indexRetryAttempts.set(engineName, attempts);
-            this.registerEngineDimensions(
-              engineName,
-              this.dimensionsByEngine.get(engineName) ?? [],
-            );
+            // Wrapped: `registerEngineDimensions` rethrows anything that is
+            // not RegistryUnavailable or a read-only error (SQLITE_BUSY,
+            // SQLITE_FULL), and that throw would escape this callback. It is
+            // caught by the lease machinery either way, but a line that already
+            // said "will retry" must not then propagate a failure.
+            try {
+              this.registerEngineDimensions(
+                engineName,
+                this.dimensionsByEngine.get(engineName) ?? [],
+              );
+            } catch (requeueErr) {
+              console.error(
+                `[Registry] Could not re-queue dimension indexes for ${engineName}:`,
+                requeueErr,
+              );
+            }
           }
         });
       }

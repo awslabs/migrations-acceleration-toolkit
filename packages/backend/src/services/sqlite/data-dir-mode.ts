@@ -79,6 +79,17 @@ export function journalModeFor(mode: DataDirMode = dataDirMode()): string {
 }
 
 /**
+ * Kept well under the load balancer's health-check tolerance. `better-sqlite3`
+ * is synchronous, so this is also how long a contended statement can block the
+ * event loop — a longer wait would stall the health check and get the instance
+ * replaced as unhealthy, trading a failed write for a lost instance. Five
+ * seconds is far more than a cross-instance commit needs on EFS, and
+ * contention should only happen inside the brief handoff window anyway, since
+ * the write lease is what normally keeps writers from overlapping.
+ */
+const SHARED_BUSY_TIMEOUT_MS = 5_000;
+
+/**
  * How long a statement waits on another connection's lock before failing.
  *
  * Only meaningful on shared storage, where a lock may be held by a *different
@@ -86,7 +97,7 @@ export function journalModeFor(mode: DataDirMode = dataDirMode()): string {
  * single process serialises its own writes and a wait would indicate a bug.
  */
 export function busyTimeoutMsFor(mode: DataDirMode = dataDirMode()): number {
-  return mode === 'shared' ? 15_000 : 0;
+  return mode === 'shared' ? SHARED_BUSY_TIMEOUT_MS : 0;
 }
 
 /** Result of inspecting how the data directory is mounted. */

@@ -47,6 +47,7 @@ import {
   startWriteLease,
   stopWriteLease,
   whenWriteLeaseAcquired,
+  writeLeaseStatus,
 } from './services/sqlite/write-lease.js';
 import { WebSocketServer } from 'ws';
 import cors from 'cors';
@@ -423,11 +424,33 @@ process.on('SIGHUP', () => {
   // write after this point. The pause that follows is only a settling delay for
   // writes already in flight — see SIGHUP_SETTLE_MS.
   stopLeaseBoundWork();
+  // The lease identity at signal time. The watcher can reacquire the lease
+  // inside the settling window — the request this handoff answers may have been
+  // withdrawn, or the replacement may have died — and the timer would then
+  // release a lease that was *freshly* taken, with no handoff asking for it.
+  const heldSinceAtSignal = writeLeaseStatus().heldSince;
   setTimeout(() => {
     sighupPending = false;
     if (shuttingDown) return;
+    const now = writeLeaseStatus().heldSince;
+    if (now !== heldSinceAtSignal) {
+      console.log(
+        '[WriteLease] SIGHUP: the lease moved during the settling window ' +
+          `(was ${heldSinceAtSignal ?? 'unheld'}, now ${now ?? 'unheld'}); ` +
+          'not releasing',
+      );
+      // Re-registered for the same reason as below: `stopLeaseBoundWork` above
+      // cancelled the snapshot schedule, and this instance is still the writer.
+      whenWriteLeaseAcquired(seedAndSchedule);
+      return;
+    }
     releaseWriteLease();
-    console.log('[WriteLease] released after drain');
+    console.log('[WriteLease] released after the settling pause');
+    // Re-registered because the post-acquire callbacks are one-shot: they were
+    // spliced off when this instance first took the lease, so without this a
+    // later reacquisition (the replacement fails, the deploy rolls back) would
+    // never restart the snapshot schedule or re-reconcile the roles.
+    whenWriteLeaseAcquired(seedAndSchedule);
   }, SIGHUP_SETTLE_MS).unref?.();
 });
 
