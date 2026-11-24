@@ -539,6 +539,17 @@ while true; do
       # and posting a release would be a no-op at best. The instance stays out
       # of service, as a completed handoff leaves it.
       echo "Lease handoff: resumed handoff but this instance no longer holds the lease; nothing to release"
+      # Deregistration is confirmed *before* the records are dropped. The commit
+      # flag is written before `ensure_deregistered` runs, so a crash
+      # mid-deregistration can leave some target groups still registered — and
+      # if the owner changed in that window (the lease expired and the requester
+      # took it), this branch used to delete the only record of which groups
+      # were involved. The instance would then be registered and not the writer,
+      # the one state the header forbids, with nothing left to repair it.
+      if ! ensure_deregistered "$DEREGISTERED_GROUPS"; then
+        echo "Lease handoff: could not confirm deregistration while standing down; keeping the records and retrying" >&2
+        continue
+      fi
       # Both records dropped, and deliberately no repair queued: not being the
       # writer while deregistered *is* the completed-handoff end state, and the
       # ASG terminates this instance shortly. Re-registering here would produce

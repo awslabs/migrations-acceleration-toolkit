@@ -106,6 +106,19 @@ function errorMessage(err: unknown): string {
  * yields undefined, which is how a contention check can look right and never
  * fire.
  */
+/**
+ * Whether this path names a private, in-memory database.
+ *
+ * Shared by `openWritable` and `open`, which had drifted: `openWritable`
+ * recognised only the bare `:memory:`, so a `file::memory:` path in shared mode
+ * without the lease was opened `{ readonly: true }` — SQLite then rejects every
+ * write and `migrate()` is skipped, leaving the store permanently broken rather
+ * than merely read-only.
+ */
+function isInMemory(dbPath: string): boolean {
+  return dbPath === ':memory:' || dbPath.startsWith('file::memory:');
+}
+
 function sqliteCode(err: unknown): string | undefined {
   let current: unknown = err;
   for (let depth = 0; depth < 5 && current; depth++) {
@@ -230,7 +243,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
    * always writable.
    */
   function openWritable(dbPath: string): boolean {
-    if (dbPath === ':memory:') return true;
+    if (isInMemory(dbPath)) return true;
     if (dataDirMode() !== 'shared') return true;
     return holdsWriteLease();
   }
@@ -330,8 +343,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // mode would fabricate a mismatch and, since round 10 marks that
       // mismatch BUSY, retry it forever. There is also nothing to protect: an
       // in-memory database is private to this process.
-      const inMemory =
-        dbPath === ':memory:' || dbPath.startsWith('file::memory:');
+      const inMemory = isInMemory(dbPath);
       if (!writable && !inMemory && mode === 'shared') {
         // A read-only open cannot change the journal mode, so all it can do is
         // refuse. Reading a WAL database from a second NFS client is not safe:
@@ -521,6 +533,16 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     // grounds that a rollback journal makes a second writer contend rather than
     // corrupt, which is true, but a clean refusal is available and strictly
     // better than relying on that.
+    //
+    // What this does *not* promise: it is checked when `get()` is called, so a
+    // transaction that already holds the handle and never reaches a store
+    // method again can still commit after the lease moves. That cannot be
+    // detected from here, and it is bounded by the same two facts the rollback
+    // journal gives — the overlap contends rather than corrupts, and it lasts
+    // one transaction. What makes the guard effective in practice is the
+    // convention it relies on: the stores resolve `getX()` per access and never
+    // memoise a handle, which is itself a regression-tested property (the `??=`
+    // defect that caused 36 production write failures).
     const deferringReopen =
       openedWritable !== undefined &&
       openedWritable !== writable &&

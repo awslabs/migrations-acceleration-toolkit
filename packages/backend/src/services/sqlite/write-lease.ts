@@ -83,6 +83,17 @@ const REQUEST_TTL_MS = 10 * 60_000;
  * the instance in service recovers by itself.
  */
 const RELEASE_TTL_MS = 10 * 60_000;
+/**
+ * How long a recorded stand-down keeps this instance from asking for the lease
+ * back.
+ *
+ * Longer than `RELEASE_TTL_MS`, because its whole purpose is to outlive the
+ * instruction across a container restart — but finite, so a rolled-back deploy
+ * that leaves this instance in service recovers rather than serving refused
+ * writes until the replacement dies. An instance that really did hand over is
+ * terminated by the ASG long before this elapses.
+ */
+const STAND_DOWN_TTL_MS = 60 * 60_000;
 
 /**
  * Identity used in the owner, request and release files.
@@ -117,7 +128,7 @@ export function fileSafeIdentity(): string {
 /**
  * Whether this instance has a *recorded* stand-down on disk.
  *
- * `state.stoodDown` alone is process memory, and `mat-backend.sh` restarts the
+ * The in-memory record alone is process memory, and `mat-backend.sh` restarts the
  * container in a loop — so a restart cleared it, and once the release
  * instruction aged past `RELEASE_TTL_MS` the restarted process could take the
  * lease back or post a request that drains the replacement. That is exactly the
@@ -130,21 +141,43 @@ export function fileSafeIdentity(): string {
  * the right shape, because the stand-down should last until this instance is
  * legitimately the writer again or is terminated.
  */
-function standDownRecorded(): boolean {
-  const ack = readJsonFile<{ instance?: string }>(releasedPath());
-  return ack?.instance === instanceIdentity();
+function standDownRecorded(now = Date.now()): boolean {
+  const ack = readJsonFile<{ instance?: string; at?: string }>(releasedPath());
+  if (ack?.instance !== instanceIdentity()) return false;
+  // Bounded, like the instruction it answers. An unbounded stand-down defeated
+  // the recovery `RELEASE_TTL_MS` exists to provide: after a rolled-back deploy
+  // this instance stays *in service* while the replacement holds the lease, and
+  // a permanent stand-down means it never asks for the lease back, so its
+  // writes are refused until the replacement dies. The window only has to
+  // outlive the instruction's own TTL — long enough that a restart inside the
+  // handoff cannot bid again — not the life of the process.
+  const at = ack.at ? Date.parse(ack.at) : NaN;
+  if (Number.isNaN(at)) return true;
+  return now - at <= STAND_DOWN_TTL_MS;
 }
 
-/** True when this instance must not bid for the lease, from memory or disk. */
-function isStoodDown(): boolean {
-  if (state.stoodDown) return true;
-  if (standDownRecorded()) {
-    // Cached so the file is not re-read on every poll, and so the rest of the
-    // module sees one consistent answer.
-    state.stoodDown = true;
+/**
+ * True when this instance must not ask a holder for the lease.
+ *
+ * Both halves expire. The in-memory half records *when* the instruction was
+ * honoured rather than merely that it was, because a permanent flag defeats the
+ * recovery `STAND_DOWN_TTL_MS` provides just as surely as an unbounded file
+ * would: a rolled-back deploy leaves this instance in service, and it has to be
+ * able to ask for the lease back eventually.
+ */
+function isStoodDown(now = Date.now()): boolean {
+  if (
+    state.stoodDownAt !== null &&
+    now - state.stoodDownAt <= STAND_DOWN_TTL_MS
+  ) {
     return true;
   }
-  return false;
+  return standDownRecorded(now);
+}
+
+/** Record that an instruction to stand down was honoured, as of now. */
+function markStoodDown(): void {
+  state.stoodDownAt = Date.now();
 }
 
 /** Process-wide lease state. The open `db` handle *is* the held lock. */
@@ -155,17 +188,17 @@ interface LeaseState {
   /** Set when retrying cannot help, so callers stop waiting and report. */
   permanentFailure: string | undefined;
   /**
-   * Set once this instance has released the lease because the host instructed
-   * *it* to. Sticky for the life of the process: the release instruction itself
-   * expires after `RELEASE_TTL_MS` so that a stale file cannot lock a
-   * deployment out of its own lease forever, but that expiry used to let a
-   * stood-down instance start bidding again — posting a handoff request that
-   * drains the replacement, which then stands down, and so on. An instance told
-   * to stand down is on its way out; it may still take a *free* lease (harmless,
-   * and useful if the replacement never arrives), but it never again asks a
-   * healthy holder to give one up.
+   * When this instance released the lease because the host instructed *it* to,
+   * or `null`. Outlives the release instruction, which itself
+   * expires after `RELEASE_TTL_MS` so a stale file cannot lock a deployment out
+   * of its own lease forever — but that expiry used to let a stood-down
+   * instance start bidding again, posting a handoff request that drains the
+   * replacement, which then stands down, and so on. An instance told to stand
+   * down is on its way out; it may still take a *free* lease (harmless, and
+   * useful if the replacement never arrives), but for
+   * {@link STAND_DOWN_TTL_MS} it never asks a healthy holder to give one up.
    */
-  stoodDown: boolean;
+  stoodDownAt: number | null;
   /** Whether the last failure was contention — the only case worth a handoff. */
   contended: boolean;
   watcher: NodeJS.Timeout | null;
@@ -178,7 +211,7 @@ const state: LeaseState = {
   heldSince: null,
   lastDetail: undefined,
   permanentFailure: undefined,
-  stoodDown: false,
+  stoodDownAt: null,
   contended: false,
   watcher: null,
   acquiring: false,
@@ -446,7 +479,7 @@ export function tryAcquireWriteLease(): boolean {
   // set after deleting the file meant a stood-down instance that took a *free*
   // lease — the rolled-back-deploy case the stand-down deliberately allows —
   // would then never request a handoff again for the life of the process.
-  state.stoodDown = false;
+  state.stoodDownAt = null;
   runAcquiredCallbacks();
   return true;
 }
@@ -658,7 +691,7 @@ export async function startWriteLease(
       // `RELEASE_TTL_MS`: without this, the expiry let a stood-down instance
       // start bidding again and drain the replacement it had just handed over
       // to.
-      state.stoodDown = true;
+      markStoodDown();
       console.log(
         '[WriteLease] stood down by the host; not requesting a handoff. Serving reads only.',
       );
@@ -677,7 +710,7 @@ export async function startWriteLease(
     } else if (isStoodDown()) {
       // Stood down earlier by the host. It may still acquire a free lease, but
       // it must not ask the holder to hand one over — that is the ping-pong the
-      // `stoodDown` flag exists to prevent.
+      // stand-down exists to prevent.
       console.log(
         '[WriteLease] held by another instance, and this one has already been ' +
           'stood down; waiting without requesting a handoff',
@@ -710,7 +743,7 @@ export async function startWriteLease(
         // A release instruction naming this instance means the host is handing
         // *this* instance's lease away — it must stand down, not keep bidding.
         if (releaseInstructedForUs()) {
-          state.stoodDown = true;
+          markStoodDown();
           console.log(
             '[WriteLease] a release was instructed for this instance while ' +
               'waiting; standing down',
@@ -818,7 +851,7 @@ function scheduleWatcher(pollMs: number): void {
         // actionable for its whole TTL after the host later stood the instance
         // down — long enough for the holder's drain to stop the only writer for
         // an instance on its way out.
-        state.stoodDown = true;
+        markStoodDown();
         clearHandoffRequest(identity);
       } else if (state.contended && noActionableRequest()) {
         // Still bidding, and nothing on disk would be acted on. The request may
@@ -859,7 +892,7 @@ function scheduleWatcher(pollMs: number): void {
         // Sticky, so the instruction's own TTL expiring later cannot let this
         // instance bid for the lease back and drain the replacement it just
         // handed over to.
-        state.stoodDown = true;
+        markStoodDown();
         console.log(
           '[WriteLease] host instructed release (instance has left the load ' +
             'balancer); giving up the lease, continuing to serve reads',
@@ -944,7 +977,7 @@ export function resetWriteLeaseForTests(): void {
   state.watcher = null;
   state.acquiring = false;
   state.stopped = false;
-  state.stoodDown = false;
+  state.stoodDownAt = null;
 }
 
 /** Exposed for tests that need the on-disk layout. */
@@ -957,6 +990,7 @@ export const WRITE_LEASE_PATHS = {
 };
 export const WRITE_LEASE_TUNING = {
   DEFAULT_WAIT_MS,
+  STAND_DOWN_TTL_MS,
   DEFAULT_POLL_MS,
   REQUEST_TTL_MS,
   RELEASE_TTL_MS,

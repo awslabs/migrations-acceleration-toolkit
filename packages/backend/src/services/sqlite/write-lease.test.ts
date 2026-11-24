@@ -708,6 +708,41 @@ describe('release acknowledgement', () => {
     }
   });
 
+  // The stand-down has to outlive the release instruction (so a container
+  // restart inside a handoff cannot bid again) but not outlive the recovery the
+  // instruction's own TTL provides: after a rolled-back deploy this instance
+  // stays in service, and a permanent stand-down means its writes are refused
+  // until the replacement dies.
+  it('stops standing the instance down once the record has aged out', async () => {
+    const {
+      startWriteLease,
+      stopWriteLease,
+      instanceIdentity,
+      WRITE_LEASE_PATHS,
+      WRITE_LEASE_TUNING,
+    } = await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      // A recorded stand-down, well past its window.
+      const longAgo = new Date(
+        Date.now() - WRITE_LEASE_TUNING.STAND_DOWN_TTL_MS - 60_000,
+      ).toISOString();
+      fs.writeFileSync(
+        WRITE_LEASE_PATHS.releasedPath(),
+        JSON.stringify({ instance: instanceIdentity(), at: longAgo }),
+      );
+
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+
+      // Bidding again, which is what lets a rolled-back deploy recover.
+      expect(fs.existsSync(WRITE_LEASE_PATHS.requestPath())).toBe(true);
+    } finally {
+      rival.close();
+      stopWriteLease();
+    }
+  });
+
   it('is cleared again when this instance becomes the writer', async () => {
     const {
       tryAcquireWriteLease,

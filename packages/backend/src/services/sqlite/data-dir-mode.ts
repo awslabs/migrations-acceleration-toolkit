@@ -307,7 +307,13 @@ export class UnsafeSharedStorageError extends Error {
       `Refusing to start: this instance's shared data directory's mount ` +
         `handles file locks on the client rather than the NFS server, so the ` +
         `cross-instance write lease cannot work and two instances would write ` +
-        `concurrently. Remount with local_lock=none. (${detail})`,
+        // Both causes are named, because the advice for one does not fix the
+        // other: with `nolock` in effect, remounting with `local_lock=none`
+        // changes nothing and the instance still refuses to start, so an
+        // operator following the old message would have been sent in a circle.
+        `concurrently. Remount with local_lock=none, and without nolock ` +
+        `(nolock makes every lock client-local on its own, whatever ` +
+        `local_lock says). (${detail})`,
     );
     this.name = 'UnsafeSharedStorageError';
   }
