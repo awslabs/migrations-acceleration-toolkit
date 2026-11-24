@@ -844,14 +844,21 @@ function scheduleWatcher(pollMs: number): void {
       // the system self-correcting rather than relying on a single write
       // landing at the right moment:
       const identity = instanceIdentity();
-      if (isStoodDown() || releaseInstructedForUs()) {
+      const instructed = releaseInstructedForUs();
+      if (instructed || isStoodDown()) {
+        // Stamped only for a *fresh* instruction. Re-stamping on every poll —
+        // which is what calling this unconditionally did — moved the window
+        // forward 5s at a time, so the in-memory stand-down never expired while
+        // the process ran and the recovery `STAND_DOWN_TTL_MS` exists to
+        // provide could never happen: after a rolled-back deploy this instance
+        // would go on refusing writes until the replacement died.
+        if (instructed) markStoodDown();
         // Standing down, so any request this instance posted is no longer true.
         // A plain wait-window timeout deliberately leaves the request in place
         // (the watcher below is still bidding), so without this it would stay
         // actionable for its whole TTL after the host later stood the instance
         // down — long enough for the holder's drain to stop the only writer for
         // an instance on its way out.
-        markStoodDown();
         clearHandoffRequest(identity);
       } else if (state.contended && noActionableRequest()) {
         // Still bidding, and nothing on disk would be acted on. The request may

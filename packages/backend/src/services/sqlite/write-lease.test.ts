@@ -743,6 +743,47 @@ describe('release acknowledgement', () => {
     }
   });
 
+  // The watcher must not re-stamp the in-memory record on every poll. Doing so
+  // moved the window forward 5s at a time, so it never expired while the
+  // process ran — and the recovery the TTL exists for could never happen.
+  // Observable without waiting out the real hour: remove the *file* after some
+  // polls and see whether the instance bids again. If the watcher had stamped
+  // the in-memory copy, it would not.
+  it('does not refresh the stand-down window on every poll', async () => {
+    const {
+      startWriteLease,
+      stopWriteLease,
+      instanceIdentity,
+      WRITE_LEASE_PATHS,
+    } = await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      // A recorded stand-down, freshly dated, with no live instruction.
+      fs.writeFileSync(
+        WRITE_LEASE_PATHS.releasedPath(),
+        JSON.stringify({
+          instance: instanceIdentity(),
+          at: new Date().toISOString(),
+        }),
+      );
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+      expect(fs.existsSync(WRITE_LEASE_PATHS.requestPath())).toBe(false);
+
+      // Several watcher polls go by while the record stands.
+      await new Promise((r) => timers.push(setTimeout(r, 60)));
+
+      // The record goes. Nothing in memory should be standing this instance
+      // down any more, so the watcher must start bidding again.
+      fs.rmSync(WRITE_LEASE_PATHS.releasedPath(), { force: true });
+      await waitFor(() => fs.existsSync(WRITE_LEASE_PATHS.requestPath()));
+      expect(fs.existsSync(WRITE_LEASE_PATHS.requestPath())).toBe(true);
+    } finally {
+      rival.close();
+      stopWriteLease();
+    }
+  });
+
   it('is cleared again when this instance becomes the writer', async () => {
     const {
       tryAcquireWriteLease,

@@ -183,7 +183,13 @@ export function rememberUser(
     // (or `Object.create(null)`) makes `String()` throw a TypeError, and that
     // would escape `rememberUser` — documented never to fail a request. Every
     // other path here was already guarded; this was the one that was not.
-    const reason = err instanceof Error ? err.message : safeString(err);
+    // `err.message` is not guaranteed to be a string either — a `Symbol`, or an
+    // object with a null prototype, throws a TypeError when interpolated. Every
+    // other path in this block guards its input; this one did not.
+    const reason =
+      err instanceof Error && typeof err.message === 'string'
+        ? err.message
+        : safeString(err instanceof Error ? err.message : err);
     warnDirectoryWrite(
       throttleKey(err),
       `[Authz] Could not record a user in the directory ` +
