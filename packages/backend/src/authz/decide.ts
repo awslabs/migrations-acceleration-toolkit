@@ -207,13 +207,44 @@ function throttleKey(err: unknown): string {
   if (!(err instanceof Error)) return 'non-error';
   const code = (err as { code?: unknown }).code;
   const reason = (err as { reason?: unknown }).reason;
-  return [
+  const parts = [
     err.constructor?.name ?? 'Error',
     typeof code === 'string' ? code : '',
     typeof reason === 'string' ? reason : '',
-  ]
-    .filter(Boolean)
-    .join('/');
+  ].filter(Boolean);
+  // A recognised storage failure is fully described by its code and reason, so
+  // those alone are the key. Anything else would otherwise collapse into the
+  // single bucket `Error` — a plain `Error` has no `code` — and a brand new,
+  // unrelated bug would be suppressed for a minute behind an earlier one, with
+  // its stack dropped. So an unrecognised error also carries where it came
+  // from and a normalised shape of its message.
+  if (!isRecognisedStorageFailure(err)) {
+    parts.push(originOf(err), normaliseMessage(err.message));
+  }
+  return parts.filter(Boolean).join('/');
+}
+
+/**
+ * The message with its variable parts removed, so one bug keys to one bucket
+ * however its text varies.
+ *
+ * Numbers, quoted strings and hex blobs are what differ between occurrences of
+ * the same fault — a row id, an offset, a user id — and keying on them is what
+ * defeated the throttle when the raw message was the key. Truncated as well, so
+ * a pathological message cannot make the key itself unbounded.
+ */
+function normaliseMessage(message: string): string {
+  return message
+    .replace(/'[^']*'|"[^"]*"/g, '?')
+    .replace(/\b(?:0x)?[0-9a-f]{6,}\b/gi, '?')
+    .replace(/\d+/g, '#')
+    .slice(0, 80);
+}
+
+/** The first stack frame, which distinguishes two faults with similar text. */
+function originOf(err: Error): string {
+  const frame = err.stack?.split('\n')[1]?.trim() ?? '';
+  return frame.slice(0, 120);
 }
 
 /** Whether this is a storage failure whose message already explains itself. */

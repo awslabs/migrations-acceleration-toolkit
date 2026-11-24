@@ -176,6 +176,7 @@ export function writeSnapshot(
     // Falls back to rename where hard links are unavailable. EFS supports them,
     // but a filesystem that does not would otherwise fail every snapshot
     // forever: a weaker no-clobber guarantee is much better than no backups.
+    let renamed = false;
     try {
       linkSync(temp, target);
     } catch (err) {
@@ -195,7 +196,12 @@ export function writeSnapshot(
           `with rename, which cannot detect a same-name collision`,
       );
       renameSync(temp, target);
-      return target;
+      // Falls through to the directory flush below rather than returning here:
+      // the rename publishes a *name*, and on the filesystems that take this
+      // path a crash could otherwise leave that name missing while the caller
+      // reported the snapshot as published — so pruning would delete an older
+      // snapshot that is on disk in favour of one that is not.
+      renamed = true;
     }
     // The directory entry is flushed too. Flushing the file's *contents* does
     // not make its new name durable: after a crash the data can be on disk with
@@ -216,6 +222,8 @@ export function writeSnapshot(
       );
     }
 
+    // Only the link path has a temp file left to remove; rename moved it.
+    //
     // Outside the try above, and non-fatal: by this point the snapshot exists
     // at `target`. A failing unlink used to be caught as a *link* failure —
     // EPERM took the rename fallback and logged a misleading "hard links
@@ -223,7 +231,7 @@ export function writeSnapshot(
     // inode is a no-op, so the .partial stayed), and any other code was
     // rethrown, reporting a snapshot that had in fact succeeded as failed.
     try {
-      rmSync(temp, { force: true });
+      if (!renamed) rmSync(temp, { force: true });
     } catch (err) {
       console.warn(
         `[Snapshot] Wrote ${label} but could not remove the temporary file ` +

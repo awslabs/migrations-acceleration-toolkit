@@ -586,24 +586,36 @@ export function createEc2Hosting(
     `cat <<'EOF' > /usr/local/bin/mat-backend.sh`,
     `#!/usr/bin/env bash`,
     `echo "MAT backend starts"`,
-    // The token request is hardened too, not just the id request below. A bare
-    // `curl` here could return an error body or nothing, the id request would
-    // then 401, and the identity would silently fall back to the hostname — so
-    // the write-lease identity would be `i-...` on one boot and `ip-...` on the
-    // next, defeating the stable-identity matching the release instruction
-    // depends on.
-    `TOKEN=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
-    // `-f` and a retry, and a fallback: an empty value here is worse than it
-    // looks. The backend falls back to `os.hostname()`, which inside the
-    // container is the *container id* — it changes on every restart of the
-    // `while` loop below, and the write lease's release instruction is matched
-    // against this identity precisely so a restarted backend stays stood down.
-    // The host's own hostname is stable per instance, so it is the right
-    // fallback.
-    `INSTANCE_ID=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    // The write-lease identity has to be *stable for the life of the
+    // instance*: the release instruction is matched against it precisely so a
+    // backend restarted by the loop below stays stood down. An identity that
+    // is `i-...` on one start of this unit and `ip-...` on the next breaks that
+    // matching, so this retries until IMDS answers rather than falling back on
+    // the first failure.
+    //
+    // `--retry-connrefused` as well as `--retry`: plain `--retry` does not
+    // retry a refused connection, which is what a not-yet-ready IMDS looks
+    // like, and an empty token makes the id request 401 — neither of which the
+    // retry flag alone covers. Hence the outer loop too, which re-requests the
+    // token each time.
+    `INSTANCE_ID=""`,
+    `for attempt in $(seq 1 24); do`,
+    `  TOKEN=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
+    `  if [ -n "$TOKEN" ]; then`,
+    `    INSTANCE_ID=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    `  fi`,
+    `  case "$INSTANCE_ID" in i-*) break ;; esac`,
+    `  echo "Waiting for the instance id from IMDS ($attempt/24)"`,
+    `  INSTANCE_ID=""`,
+    `  sleep 5`,
+    `done`,
+    // Last resort after two minutes. The host's own hostname is stable per
+    // instance (DHCP assigns ip-a-b-c-d once), so it is a usable identity — but
+    // it is only reached if IMDS is down for the whole window, and it is said
+    // loudly because a *change* of identity is what breaks the handoff.
     `if [ -z "$INSTANCE_ID" ]; then`,
     `  INSTANCE_ID=$(hostname)`,
-    `  echo "Warning: could not read the instance id from IMDS; using hostname $INSTANCE_ID for the write lease identity"`,
+    `  echo "ERROR: could not read the instance id from IMDS after 24 attempts; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
     `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${matEcrRegistry}`,
     `docker pull ${matEcrRepositoryUri}:latest`,
