@@ -21,7 +21,7 @@ export class NetworkStack extends Stack {
       subnetConfiguration: [
         {
           cidrMask: 24,
-          name: '<%= databaseSubnetGroup %>',
+          name: <%- JSON.stringify(databaseSubnetGroup) %>,
           subnetType: ec2.SubnetType.PRIVATE_ISOLATED,
         },
 <% if (needsEgressSubnets) { %>

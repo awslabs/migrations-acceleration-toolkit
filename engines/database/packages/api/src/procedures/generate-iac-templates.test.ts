@@ -144,6 +144,7 @@ function makeContext(overrides: Record<string, unknown>) {
     dbPort: 1521,
     vpcCidr: '10.1.0.0/16',
     matVpcCidr: undefined,
+    peersWithMat: false,
     peeredFromConnectPage: false,
     databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
@@ -1042,32 +1043,46 @@ describe('generateCdkProject template smoke test', () => {
       expect(readme).toContain('**This IaC does not create that path.**');
     });
 
-    it('cleans up the Client VPN only for MAT on a laptop, and the peering for MAT in AWS, by hand or not', async () => {
-      const cleanUp = (readme: string) =>
-        readme.slice(
+    it.each([
+      ['MAT on a laptop', {}, false],
+      [
+        'peered with commands',
+        {
+          peersWithMat: true,
+          peeredFromConnectPage: true,
+          matVpcCidr: '10.0.0.0/16',
+        },
+        true,
+      ],
+      [
+        'peered by hand on RDS Custom or EC2',
+        { peersWithMat: true, matVpcCidr: '10.0.0.0/16' },
+        true,
+      ],
+      [
+        'MAT in AWS, on a path built by hand',
+        { matVpcCidr: '10.0.0.0/16' },
+        false,
+      ],
+    ])(
+      "sends clean-up to MAT's peering steps only for a VPC they peer: %s",
+      async (_case, overrides, peersWithMat) => {
+        const { readme } = await render(overrides);
+        const cleanUp = readme.slice(
           readme.indexOf('## Clean up'),
           readme.indexOf('## Deleting everything'),
         );
-      const onLaptop = cleanUp((await render({})).readme);
-      const peered = cleanUp(
-        (
-          await render({
-            peeredFromConnectPage: true,
-            matVpcCidr: '10.0.0.0/16',
-          })
-        ).readme,
-      );
+        const deletingEverything = readme.slice(
+          readme.indexOf('## Deleting everything'),
+        );
 
-      const peeredByHand = cleanUp(
-        (await render({ matVpcCidr: '10.0.0.0/16' })).readme,
-      );
-
-      expect(onLaptop).toContain('Client VPN');
-      for (const inAws of [peered, peeredByHand]) {
-        expect(inAws).not.toContain('Client VPN');
-        expect(inAws).toContain('peering');
-      }
-    });
+        expect(cleanUp.includes('removed the peering')).toBe(peersWithMat);
+        expect(cleanUp.includes('nothing needs the Client VPN')).toBe(
+          !peersWithMat,
+        );
+        expect(deletingEverything.includes('**Undo the')).toBe(peersWithMat);
+      },
+    );
   });
 
   it('always generates the executor role, even when DMS and the Source DB secret are both unneeded', async () => {

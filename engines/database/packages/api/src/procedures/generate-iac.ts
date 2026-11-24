@@ -65,7 +65,10 @@ import {
   matVpcCidr,
   subnetGroupName,
 } from './target-vpc.js';
-import { restoresToRdsOverPeering } from './execution-settings-rules.js';
+import {
+  restoresOverPeering,
+  restoresToRdsOverPeering,
+} from './execution-settings-rules.js';
 import { ORACLE_DATA_PUMP_AND_DMS } from '../assessment-workflows/types.js';
 import {
   landingBucketKeyAlias,
@@ -183,6 +186,8 @@ interface IacGenerationContext {
   vpcCidr: string;
   /** Admitted to the database's port: MAT reaches it over VPC peering. */
   matVpcCidr?: string;
+  /** Derived: MAT's Connect MAT to the target VPC and Clean up pages set up and remove this VPC's peering with MAT's, by commands or by hand. */
+  peersWithMat: boolean;
   /** Derived: MAT's Connect MAT to the target VPC page gives the commands that peer this VPC with MAT's. */
   peeredFromConnectPage: boolean;
   /** The subnet group the database sits in, which the peering commands route from. */
@@ -585,6 +590,7 @@ export function buildIacGenerationContext(
     dbPort: profile.dbPort,
     vpcCidr,
     matVpcCidr: matVpcCidr(),
+    peersWithMat: restoresOverPeering(record),
     peeredFromConnectPage: restoresToRdsOverPeering(record),
     databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),

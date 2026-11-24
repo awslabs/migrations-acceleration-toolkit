@@ -112,6 +112,7 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   needsTargetAccountWhenManual: usesNativeBackup,
   // MAT restores the backups into it.
   reachedThroughClientVpn: usesNativeBackup,
+  restoresOverPeering,
   restoresToRdsOverPeering,
   canBackUpToS3,
   saveChecks: [

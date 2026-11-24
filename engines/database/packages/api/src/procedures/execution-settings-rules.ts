@@ -90,6 +90,10 @@ export interface IExecutionSettingsRules<
   readonly reachedThroughClientVpn?: (record: {
     recMigrationStrategy?: string;
   }) => boolean;
+  /** MAT in AWS restores to it over a peering with MAT's VPC, which its pages set up and remove. */
+  readonly restoresOverPeering?: (record: {
+    recMigrationStrategy?: string;
+  }) => boolean;
   /** MAT in AWS restores to it, on RDS, over a peering with MAT's VPC that its pages give the commands for. */
   readonly restoresToRdsOverPeering?: (record: {
     recMigrationStrategy?: string;
@@ -148,6 +152,18 @@ export function reachedThroughClientVpn(record: {
       record,
     ) ??
       false)
+  );
+}
+
+/** MAT in AWS restores to the database over a peering its pages set up and remove, with commands or by hand. */
+export function restoresOverPeering(record: {
+  sourceEngine?: string;
+  recMigrationStrategy?: string;
+}): boolean {
+  return (
+    executionSettingsRulesOf(record.sourceEngine).restoresOverPeering?.(
+      record,
+    ) ?? false
   );
 }
 
