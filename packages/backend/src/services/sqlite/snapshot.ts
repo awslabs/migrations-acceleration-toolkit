@@ -14,7 +14,7 @@ import {
 import { join } from 'path';
 import Database from 'better-sqlite3';
 import { matDataPath } from ':mat/common';
-import { holdsWriteLease } from './write-lease.js';
+import { holdsWriteLease, instanceIdentity } from './write-lease.js';
 
 /**
  * Periodic consistent snapshots of the platform databases.
@@ -111,7 +111,13 @@ export function writeSnapshot(
   // wreckage as the newest good snapshot and evict a real one. Cleaning up on
   // the error path (as this used to do) cannot help: a killed process runs no
   // catch block. A partial can only ever occupy the temp name now.
-  const temp = `${target}.partial`;
+  // Unique per writer. During a deploy overlap two instances can briefly both
+  // pass the lease check, and with a deterministic name the second one's
+  // unconditional `rmSync` deleted the first one's in-progress copy and then
+  // wrote to the same path — so one run failed and the other could verify data
+  // it had not written. The identity also keeps the outer catch from deleting a
+  // file another instance is still verifying or linking.
+  const temp = `${target}.${instanceIdentity()}.${process.pid}.partial`;
   try {
     rmSync(temp, { force: true });
     // Not bindable: VACUUM INTO takes a literal. The path is built from a
@@ -250,8 +256,12 @@ export function pruneSnapshots(
   // be abandoned. During the deploy overlap another instance may be mid-VACUUM,
   // and deleting its temp file would fail its integrity check or rename and
   // waste the run.
+  // Matches the per-writer suffix as well as the bare form, so partials left
+  // by *any* instance (including ones with a different identity) are swept.
+  // Still anchored on the timestamp rather than the label alone, so
+  // `permissions` cannot sweep `permissions-audit`'s temp files.
   const partialRe = new RegExp(
-    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db\\.partial$`,
+    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db(?:\\..+)?\\.partial$`,
   );
   const abandonedBefore = Date.now() - PARTIAL_ABANDONED_AFTER_MS;
   for (const name of names.filter((n) => partialRe.test(n))) {

@@ -272,6 +272,11 @@ describe('handle swapping during an open transaction', () => {
         // closing it; the second statement would otherwise throw.
         const again = store.get();
         expect(again).toBe(db);
+        // Repeated *inside* the deferral, which is the only place the warn-once
+        // flag can be exercised: after the transaction ends the deferral no
+        // longer applies, so calls out there would pass whatever the flag said.
+        expect(store.get()).toBe(db);
+        expect(store.get()).toBe(db);
         again
           .prepare('INSERT INTO widgets (id, payload) VALUES (?, ?)')
           .run('b', '2');
@@ -281,13 +286,10 @@ describe('handle swapping during an open transaction', () => {
       })();
 
       expect(inserted).toEqual([{ id: 'a' }, { id: 'b' }]);
-      // Logged, and logged *once* — a store method can reach `get()` many
-      // times inside one transaction, and repeating the same warning per
-      // statement buries the single fact worth knowing. The transaction above
-      // called `get()` once after the lease moved; the extra calls here prove
-      // the flag holds.
-      store.get();
-      store.get();
+      // Logged, and logged *once*, across the four deferring `get()` calls the
+      // transaction made after the lease moved. A store method can reach
+      // `get()` once per statement, and repeating the same warning each time
+      // buries the single fact worth knowing.
       expect(
         warn.mock.calls.filter((c) =>
           String(c[0]).includes('deferring the reopen'),

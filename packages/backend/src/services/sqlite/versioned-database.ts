@@ -403,9 +403,21 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       } catch {
         // Nothing useful to do; the original error is what matters.
       }
+      // Classified by the SQLite code, not reported as a generic failure. A
+      // damaged file can make the `journal_mode` or `busy_timeout` pragma throw
+      // *before* `assertNotCorrupt` ever runs, and calling that
+      // "could not open" hid the single condition this check exists to
+      // surface — and on the writable path cached it permanently under the
+      // wrong reason, so the operator was never told what to restore.
+      const code = sqliteCode(err);
+      const corrupting =
+        typeof code === 'string' &&
+        (code.startsWith('SQLITE_CORRUPT') || code === 'SQLITE_NOTADB');
       throw new StoreError(
-        'open_failed',
-        `Could not open ${dbPath}${writable ? '' : ' (read-only)'}: ${errorMessage(err)}`,
+        corrupting ? 'corrupt' : 'open_failed',
+        corrupting
+          ? `${dbPath} failed to open because it is damaged: ${errorMessage(err)}`
+          : `Could not open ${dbPath}${writable ? '' : ' (read-only)'}: ${errorMessage(err)}`,
         { cause: err },
       );
     }
