@@ -129,84 +129,75 @@ export class ResourceRegistryStore {
           err instanceof Error ? err.message : String(err)
         }`,
       );
-      // Retried once, the next time this instance becomes the writer: the
-      // registered callback is spliced off before it runs. Without this the
+      // Retried when this instance next becomes the writer. Without this the
       // indexes stayed missing until the next restart — nothing else creates
-      // them — and a partial set from a mid-way failure stayed partial.
-      // One pending retry per engine, and it reads the *current* declaration
-      // when it fires: re-registering an engine (rehydrate, re-discovery) used
-      // to queue another callback holding its own captured array, so stale ones
-      // would run too and build indexes for dimensions since replaced.
-      if (!this.pendingIndexRetries.has(engineName)) {
-        this.pendingIndexRetries.add(engineName);
-        whenWriteLeaseAcquired(() => {
-          const current = this.dimensionsByEngine.get(engineName);
-          if (!current) {
-            this.pendingIndexRetries.delete(engineName);
-            return;
-          }
-          try {
-            ingestEngineDimensions(this.db, current);
-            // Cleared only on success. Clearing it first meant a retry that
-            // failed — a lease lost again, a transient error — queued nothing,
-            // and the indexes stayed missing until a restart: the very failure
-            // this retry exists to fix.
-            this.pendingIndexRetries.delete(engineName);
-            this.indexRetryAttempts.delete(engineName);
-            console.log(
-              `[Registry] Created deferred dimension indexes for ${engineName}`,
-            );
-          } catch (retryErr) {
-            // Flag cleared so the next `registerEngineDimensions` — or the
-            // re-queue below — can schedule another attempt. Leaving it set
-            // blocked every future retry for this engine, which is the failure
-            // this retry exists to prevent.
-            this.pendingIndexRetries.delete(engineName);
-            console.error(
-              `[Registry] Could not create dimension indexes for ${engineName}; ` +
-                `will retry when the write lease is next acquired:`,
-              retryErr,
-            );
-            // Re-queued by registering a *new* callback, because registered
-            // ones are spliced off the list before they run — they fire once,
-            // not on every acquisition, so a failed attempt would otherwise
-            // never be retried. Bounded, though: `whenWriteLeaseAcquired`
-            // runs its callback synchronously when the lease is already held,
-            // so an unbounded re-queue recursed until the stack overflowed —
-            // which crashes the process, a far worse outcome than a missing
-            // index. After the cap the indexes wait for the next
-            // `registerEngineDimensions` (engine re-discovery) or a restart.
-            const attempts = (this.indexRetryAttempts.get(engineName) ?? 0) + 1;
-            if (attempts >= MAX_INDEX_RETRIES) {
-              this.indexRetryAttempts.delete(engineName);
-              console.error(
-                `[Registry] Giving up on dimension indexes for ${engineName} ` +
-                  `after ${attempts} attempts; they will be retried when the ` +
-                  `engine is next registered`,
-              );
-              return;
-            }
-            this.indexRetryAttempts.set(engineName, attempts);
-            // Wrapped: `registerEngineDimensions` rethrows anything that is
-            // not RegistryUnavailable or a read-only error (SQLITE_BUSY,
-            // SQLITE_FULL), and that throw would escape this callback. It is
-            // caught by the lease machinery either way, but a line that already
-            // said "will retry" must not then propagate a failure.
-            try {
-              this.registerEngineDimensions(
-                engineName,
-                this.dimensionsByEngine.get(engineName) ?? [],
-              );
-            } catch (requeueErr) {
-              console.error(
-                `[Registry] Could not re-queue dimension indexes for ${engineName}:`,
-                requeueErr,
-              );
-            }
-          }
-        });
-      }
+      // them — and a partial set from a mid-way failure stayed partial. One
+      // pending retry per engine, reading the *current* declaration when it
+      // fires: re-registering an engine (rehydrate, re-discovery) used to queue
+      // another callback holding its own captured array, so stale ones would
+      // run too and build indexes for dimensions since replaced.
+      this.queueIndexRetry(engineName);
     }
+  }
+
+  /**
+   * Schedule one attempt to build an engine's dimension indexes as soon as this
+   * process is the writer.
+   *
+   * Registered rather than retried in place because `whenWriteLeaseAcquired`
+   * callbacks are one-shot — spliced off before they run — so a failed attempt
+   * has to register a new one. Bounded, because that helper runs its callback
+   * *synchronously* when the lease is already held: an unbounded re-queue
+   * recursed until the stack overflowed, crashing the process over a missing
+   * index.
+   *
+   * The re-queue goes through here and not through `registerEngineDimensions`,
+   * which only schedules a retry for `RegistryUnavailable` and read-only
+   * errors: a retry that failed with `SQLITE_BUSY` or `SQLITE_FULL` was
+   * rethrown and nothing was queued, so the log line promising a retry was
+   * wrong and the indexes stayed missing until a restart.
+   */
+  private queueIndexRetry(engineName: string): void {
+    if (this.pendingIndexRetries.has(engineName)) return;
+    this.pendingIndexRetries.add(engineName);
+    whenWriteLeaseAcquired(() => {
+      this.pendingIndexRetries.delete(engineName);
+      const current = this.dimensionsByEngine.get(engineName);
+      if (!current) {
+        this.indexRetryAttempts.delete(engineName);
+        return;
+      }
+      try {
+        ingestEngineDimensions(this.db, current);
+        // Both cleared on success, so a later failure cycle for this engine
+        // starts from a full attempt budget rather than inheriting a stale
+        // count and giving up early.
+        this.indexRetryAttempts.delete(engineName);
+        console.log(
+          `[Registry] Created deferred dimension indexes for ${engineName}`,
+        );
+      } catch (retryErr) {
+        const attempts = (this.indexRetryAttempts.get(engineName) ?? 0) + 1;
+        if (attempts >= MAX_INDEX_RETRIES) {
+          this.indexRetryAttempts.delete(engineName);
+          console.error(
+            `[Registry] Giving up on dimension indexes for ${engineName} ` +
+              `after ${attempts} attempts; they will be retried when the ` +
+              `engine is next registered:`,
+            retryErr,
+          );
+          return;
+        }
+        this.indexRetryAttempts.set(engineName, attempts);
+        console.error(
+          `[Registry] Could not create dimension indexes for ${engineName} ` +
+            `(attempt ${attempts}); will retry when the write lease is next ` +
+            `acquired:`,
+          retryErr,
+        );
+        this.queueIndexRetry(engineName);
+      }
+    });
   }
 
   listDimensions(): MetricDimension[] {

@@ -330,9 +330,20 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
         );
         if (applied.toLowerCase() !== wanted.toLowerCase()) {
           if (mode === 'shared') {
-            throw new Error(
-              `refused to open ${dbPath}: journal_mode is '${applied}' but ` +
-                `'${wanted}' is required on shared storage`,
+            // Carries a BUSY code, because the reason the switch did not apply
+            // is almost always that *another connection still holds the file*
+            // — the previous lease holder, or its WAL connection — which is
+            // transient. Thrown as a plain Error it was wrapped as
+            // `open_failed`, classified non-transient and cached permanently,
+            // so one contended boot left the new lease holder unavailable
+            // until the lease moved again: the outage the contention handling
+            // exists to prevent.
+            throw Object.assign(
+              new Error(
+                `refused to open ${dbPath}: journal_mode is '${applied}' but ` +
+                  `'${wanted}' is required on shared storage`,
+              ),
+              { code: 'SQLITE_BUSY' },
             );
           }
           console.warn(

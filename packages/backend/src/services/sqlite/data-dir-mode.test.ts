@@ -92,16 +92,17 @@ describe('dataDirMode', () => {
     }
   });
 
-  // Anything genuinely unrecognised still falls back to local — guessing the
-  // other way would put every single-instance deployment into lock contention
-  // over a typo — but it must say so, because on shared storage the fallback is
-  // the corrupting one.
-  it('warns, and stays local, on an unrecognised value', async () => {
-    vi.stubEnv('MAT_DATA_SHARED', 'perhaps');
+  // An unrecognised value must resolve to the *safe* mode. A typo like 'ture'
+  // selecting local meant WAL with no busy timeout, which on EFS is the
+  // configuration that corrupted the permission database — failing open into
+  // the case this module exists to prevent. Shared costs a rollback journal on
+  // a single instance; local risks corruption on a shared one.
+  it('warns, and assumes shared, on an unrecognised value', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', 'ture');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const { dataDirMode } = await loadModule();
-      expect(dataDirMode()).toBe('local');
+      expect(dataDirMode()).toBe('shared');
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]?.[0])).toMatch(/not recognised/i);
       // Once per distinct value, not once per call.

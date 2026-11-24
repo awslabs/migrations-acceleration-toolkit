@@ -52,18 +52,24 @@ export function dataDirMode(): DataDirMode {
   if (raw === undefined) return 'local';
   const value = raw.trim().toLowerCase();
   if (SHARED_VALUES.has(value)) return 'shared';
-  // An unrecognised value stays local — guessing the other way would turn a
-  // typo into lock contention on every single-instance deployment — but never
-  // silently, because on a shared file system the consequence is corruption.
-  if (!LOCAL_VALUES.has(value) && !warnedValues.has(value)) {
+  if (LOCAL_VALUES.has(value)) return 'local';
+  // An unrecognised value resolves to *shared*, not local. A typo like "ture"
+  // used to select local mode — WAL with no busy timeout — which on EFS is
+  // precisely the configuration that corrupted the permission database, so the
+  // function failed open into the case it exists to prevent. Shared mode is the
+  // safe guess in both directions: on genuinely shared storage it is correct,
+  // and on a single instance the only cost is a rollback journal instead of
+  // WAL, because one writer never contends with itself.
+  if (!warnedValues.has(value)) {
     warnedValues.add(value);
     console.warn(
       `[Sqlite] ${SHARED_ENV}="${raw}" is not recognised; use "1" to enable ` +
-        `shared-storage mode. Treating this data directory as local, which ` +
-        `means WAL — do not do this on a shared file system.`,
+        `shared-storage mode or "0" for local. Assuming shared, which is the ` +
+        `safe guess: a rollback journal costs some write throughput, whereas ` +
+        `WAL on a shared file system corrupts the database.`,
     );
   }
-  return 'local';
+  return 'shared';
 }
 
 /**

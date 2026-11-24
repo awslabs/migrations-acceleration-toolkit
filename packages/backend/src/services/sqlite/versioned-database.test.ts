@@ -184,6 +184,37 @@ describe('journal mode follows the storage', () => {
       holder.close();
     }
   });
+
+  // The refusal above must be classified *transient*, not cached. The usual
+  // reason the switch will not apply is that another connection still holds the
+  // file — the previous lease holder, or its WAL connection — which clears. A
+  // non-transient classification is cached in `failure`, so one contended boot
+  // left the new lease holder unavailable until the lease moved again: the
+  // outage the contention handling exists to prevent.
+  it('recovers once the contending connection goes away', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease } = await makeStore();
+    expect(tryAcquireWriteLease()).toBe(true);
+    const dbPath = path.join(tmpDir, 'recovers.db');
+
+    // Holds the file in WAL with an open read transaction, and creates no
+    // tables of its own — the store runs its own migrations on this path, and a
+    // stray table would fail the schema fingerprint instead of the journal-mode
+    // check this test is about.
+    const holder = new Database(dbPath);
+    holder.pragma('journal_mode = WAL');
+    holder.exec('BEGIN');
+    holder.prepare('SELECT count(*) FROM sqlite_master').get();
+    expect(() => store.open(dbPath)).toThrow();
+
+    // The contention goes away; the very next open must succeed rather than
+    // replay a cached failure.
+    holder.close();
+
+    const db = store.open(dbPath);
+    expect(db.pragma('journal_mode', { simple: true })).toBe('truncate');
+    db.close();
+  });
 });
 
 describe('integrity checking at open', () => {

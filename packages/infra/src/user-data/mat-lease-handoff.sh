@@ -229,6 +229,13 @@ COMMIT_FLAG=/data/mat/lease.handoff-committed-$INSTANCE_ID
 # because they are what `reregister` needs and a resumed run has no memory of
 # them — without this, re-registration after a restart silently did nothing.
 COMMIT_GROUPS=/data/mat/lease.handoff-groups-$INSTANCE_ID
+# A *separate* marker for "this attempt was abandoned and re-registration has
+# not succeeded yet". It deliberately does not share COMMIT_FLAG: a leftover
+# commit flag is resumed as committed, which skips the request-age check,
+# deregisters again and posts a release — so an abandoned attempt recorded under
+# the same name would hand the lease away with no replacement waiting and leave
+# the deployment with no writer at all.
+REPAIR_FLAG=/data/mat/lease.handoff-repair-$INSTANCE_ID
 COMMITTED=0
 # Set when phase 2 must re-establish deregistration before releasing anything.
 # The flag is written *before* the deregistration it describes (so a crash
@@ -266,14 +273,20 @@ while true; do
   if [ "$COMMITTED" -eq 0 ]; then
     # ---- Phase 1: nothing has changed yet, so any problem just aborts. ----
 
-    # First, repair: an abandoned attempt whose re-registration failed left the
-    # record in place deliberately, because this instance is out of some target
-    # groups and nothing else knows it. Retried here until it succeeds, which is
-    # what makes keeping that record worth anything.
-    if [ -f "$COMMIT_FLAG" ]; then
-      PENDING_GROUPS=$(cat "$COMMIT_GROUPS" 2>/dev/null || echo "")
-      if [ -n "$PENDING_GROUPS" ] && reregister "$PENDING_GROUPS"; then
-        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+    # First, repair: an abandoned attempt whose re-registration failed left a
+    # marker deliberately, because this instance is out of some target groups
+    # and nothing else knows it. Retried here until it succeeds, which is what
+    # makes keeping that record worth anything. Keyed off REPAIR_FLAG, never
+    # COMMIT_FLAG, so a repair is not mistaken for a handoff to resume.
+    if [ -f "$REPAIR_FLAG" ]; then
+      PENDING_GROUPS=$(cat "$REPAIR_FLAG" 2>/dev/null || echo "")
+      if [ -z "$PENDING_GROUPS" ]; then
+        # Nothing actionable recorded; the marker would otherwise block every
+        # future handoff from this instance.
+        echo "Lease handoff: repair marker has no target groups; discarding it" >&2
+        rm -f "$REPAIR_FLAG"
+      elif reregister "$PENDING_GROUPS"; then
+        rm -f "$REPAIR_FLAG" "$COMMIT_GROUPS"
         DEREGISTERED_GROUPS=""
         echo "Lease handoff: re-registration of an abandoned attempt completed"
       else
@@ -363,10 +376,15 @@ while true; do
       # of some groups; it is only deleted once the instance is demonstrably
       # back in the load balancer.
       if reregister "$TARGET_GROUPS"; then
-        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
+        rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS" "$REPAIR_FLAG"
         DEREGISTERED_GROUPS=""
       else
-        echo "Lease handoff: re-registration failed; keeping the record so this is retried" >&2
+        # Recorded as a repair, not as a commit: the groups file is kept for the
+        # retry, but the commit flag goes, so a restart does not resume this as
+        # a handoff in progress.
+        write_state "$REPAIR_FLAG" "$TARGET_GROUPS" || true
+        rm -f "$COMMIT_FLAG"
+        echo "Lease handoff: re-registration failed; recorded for retry" >&2
       fi
       # Backed off on repeated failure, so a target group that never reports
       # draining cannot flap this instance in and out of the load balancer once
@@ -398,12 +416,21 @@ while true; do
   # releasing on its word alone could strand this instance registered and not
   # the writer.
   if [ "$NEEDS_CONFIRM" -eq 1 ]; then
-    OWNER_NOW=$(json_field "$OWNER" owner)
-    if [ "$OWNER_NOW" != "$INSTANCE_ID" ]; then
+    # `released` rather than a bare string compare: an empty, unreadable or
+    # mid-write owner file makes `json_field` return "", and treating that as
+    # "no longer the owner" would clear the state while this instance is
+    # deregistered and still the writer — with the request then aged out, there
+    # would be nothing left to recover from. A missing file is a release; an
+    # unreadable one is not.
+    if released; then
       # Already released (or never the owner): there is nothing to hand over,
       # and posting a release would be a no-op at best. The instance stays out
       # of service, as a completed handoff leaves it.
       echo "Lease handoff: resumed handoff but this instance no longer holds the lease; nothing to release"
+      # Both records dropped, and deliberately no repair queued: not being the
+      # writer while deregistered *is* the completed-handoff end state, and the
+      # ASG terminates this instance shortly. Re-registering here would produce
+      # the registered-and-not-writer state the header forbids.
       rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
       COMMITTED=0
       NEEDS_CONFIRM=0

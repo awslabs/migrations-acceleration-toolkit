@@ -457,6 +457,8 @@ export function pendingHandoffRequest(
 export async function startWriteLease(
   options: { waitMs?: number; pollMs?: number } = {},
 ): Promise<boolean> {
+  /** Whether this attempt posted a handoff request that may need withdrawing. */
+  let requested = false;
   if (!writeLeaseRequired()) return true;
   if (state.acquiring) return holdsWriteLease();
 
@@ -489,8 +491,10 @@ export async function startWriteLease(
       );
     } else {
       // Tell the holder we are here, so it drains promptly instead of holding
-      // until the ASG terminates it minutes later.
+      // until the ASG terminates it minutes later. Tracked so the request can
+      // be withdrawn if this instance gives up without acquiring.
       requestHandoff();
+      requested = true;
       const holder = writeLeaseStatus().heldBy ?? 'another instance';
       console.log(
         `[WriteLease] held by ${holder}; requested handoff, waiting up to ${Math.round(waitMs / 1000)}s`,
@@ -503,8 +507,29 @@ export async function startWriteLease(
         // the start of shutdown, running the post-acquire callbacks, and
         // blocking the replacement until this process exits.
         if (state.stopped) break;
+        // A release instruction naming this instance means the host is handing
+        // *this* instance's lease away — it must stand down, not keep bidding.
+        if (releaseInstructedForUs()) {
+          console.log(
+            '[WriteLease] a release was instructed for this instance while ' +
+              'waiting; standing down',
+          );
+          break;
+        }
         if (tryAcquireWriteLease()) {
           console.log('[WriteLease] acquired after handoff');
+          break;
+        }
+        // Stopped on a failure that waiting cannot fix (CANTOPEN, EACCES, a
+        // read-only filesystem). The pre-loop branches already treat those as
+        // non-retryable, so polling for the full window here was inconsistent:
+        // it delayed startup by up to three minutes *and* left the handoff
+        // request posted the whole time, which can ask a healthy holder to
+        // drain for a requester that could never take over.
+        if (state.permanentFailure) {
+          console.error(
+            `[WriteLease] cannot be acquired: ${state.permanentFailure}`,
+          );
           break;
         }
       }
@@ -518,6 +543,17 @@ export async function startWriteLease(
     // trying, and logging it at error level made every clean stop look like a
     // failed acquisition.
     if (state.stopped) {
+      // Withdrawn, because this instance really has stopped waiting. A request
+      // left behind stays actionable for its whole TTL, so the holder's
+      // host-side handoff could deregister and drain the only writer on behalf
+      // of an instance that is shutting down. Only our own request is removed:
+      // `clearHandoffRequest` compares the requester and leaves an unreadable
+      // file alone, so another instance's bid is never lost.
+      //
+      // Deliberately *not* done when the wait merely timed out — `scheduleWatcher`
+      // below keeps trying, so this instance is still waiting and the request is
+      // still a true statement.
+      if (requested) clearHandoffRequest(instanceIdentity());
       console.log('[WriteLease] acquisition abandoned: stop requested');
       return false;
     }
@@ -589,6 +625,12 @@ export function stopWriteLease(): void {
     clearInterval(state.watcher);
     state.watcher = null;
   }
+  // Any handoff request this instance posted is withdrawn: it is no longer
+  // waiting for the lease, and a request left on disk stays actionable for its
+  // whole TTL — long enough for the holder's host-side handoff to deregister
+  // and drain the only writer on behalf of a process that has exited. Scoped to
+  // our own request, so another instance's bid is untouched.
+  clearHandoffRequest(instanceIdentity());
   releaseWriteLease();
 }
 
