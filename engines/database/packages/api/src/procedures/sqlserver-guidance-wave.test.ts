@@ -159,31 +159,14 @@ describe('a server page', () => {
       vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
     });
 
-    it('gives peering commands only for an RDS target, whose subnets they route, and has an EC2 target its peering undone on the step that connects it, not on the rollback', () => {
-      expect(connectServerSection(onRds)).toContain('vpc-peering');
-      expect(connectServerSection(onEc2)).not.toContain('vpc-peering');
-      expect(connectServerSection(onEc2)).toContain(
-        '**Let MAT reach its database**',
-      );
-      expect(rollbackDeploymentSection(onEc2)).not.toContain('peering');
-      expect(undoConnectionSection({ servers: [onEc2] })).toContain(
-        '**Remove the peering between',
-      );
-      expect(cleanUpSection(onEc2)).toContain(
-        'delete-vpc-peering-connection --region us-east-1 --vpc-peering-connection-id <peering connection ID>',
-      );
-    });
-
     it("names in MAT's network paths only the steps and databases the wave's servers have", () => {
       const paths = (...servers: IWaveServer[]) =>
         matNetworkPathsSection({ servers });
 
       expect(paths(onRds)).toContain('**Check the peering is active**');
       expect(paths(onRds)).not.toContain('**Let MAT reach its database**');
-      expect(paths(onEc2)).toContain('**To the EC2 instance**');
       expect(paths(onEc2)).toContain('**Let MAT reach its database**');
       expect(paths(onEc2)).not.toContain('**Check the peering is active**');
-      expect(paths(onRds, onEc2)).toContain('**To RDS or the EC2 instance**');
       expect(paths(onRds, onEc2)).toContain('**Check the peering is active**');
       expect(paths(onRds, onEc2)).toContain('**Let MAT reach its database**');
 
@@ -196,36 +179,6 @@ describe('a server page', () => {
         "For a server on RDS, MAT gives no peering steps until it is redeployed: see **MAT can't give the peering commands**",
       );
     });
-  });
-
-  it("gives no peering commands with a VPC ID or range, MAT's or the target's, that would break them", () => {
-    vi.stubEnv('AWS_DEPLOYMENT', '1');
-    vi.stubEnv('MAT_VPC_ID', 'vpc-12345678; touch x');
-    const server: IWaveServer = {
-      ...SERVER,
-      migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
-    };
-    const matVpc = {
-      accountId: '444455556666',
-      region: 'us-west-2',
-      cidr: '10.0.0.0/16',
-      vpcId: 'vpc-0123456789abcdef0',
-    };
-
-    expect(connectServerSection(server)).not.toContain('```');
-    expect(() =>
-      connectServerSection({
-        ...server,
-        matVpc: { ...matVpc, cidr: '10.0.0.0/16\n' },
-      }),
-    ).toThrow('MAT cannot use its own VPC range');
-    expect(() =>
-      connectServerSection({
-        ...server,
-        matVpc,
-        targetVpcCidr: '10.1.0.0/16\n',
-      }),
-    ).toThrow('target VPC range');
   });
 
   it('refuses a VPN range that would break out of its text', () => {

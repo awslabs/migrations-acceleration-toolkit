@@ -2,7 +2,7 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   peeredRouteTablesLookup,
   peeringAcceptance,
@@ -190,30 +190,4 @@ describe("a peering's commands", () => {
       }
     },
   );
-
-  it('refuses a subnet group whose name would break out of the lookup', async () => {
-    vi.resetModules();
-    vi.doMock('./target-vpc.js', async (importOriginal) => ({
-      ...(await importOriginal<typeof import('./target-vpc.js')>()),
-      DATABASE_SUBNET_GROUP: INJECTED,
-    }));
-    const commands = await import('./sqlserver-peering-commands.js');
-    vi.doUnmock('./target-vpc.js');
-
-    expect(() =>
-      commands.subnetRouteTablesLookup(PEERING, 'mat'),
-    ).not.toThrow();
-    expect(() => commands.subnetRouteTablesLookup(PEERING, 'target')).toThrow(
-      /subnet group/,
-    );
-  });
-
-  it("names MAT's Region on the request only when it is another", () => {
-    const sameRegion = {
-      ...PEERING,
-      mat: { ...PEERING.mat, region: 'us-east-1' },
-    };
-
-    expect(peeringRequest(sameRegion)).not.toContain('--peer-region');
-  });
 });

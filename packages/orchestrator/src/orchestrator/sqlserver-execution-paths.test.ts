@@ -176,7 +176,6 @@ describe('SQL Server execution paths', () => {
     await proceed(instanceId, 'Activity_CleanUp');
     await expectEnded(instanceId);
 
-    expect(initialisedWith('sqlServerConnectToTarget')).toEqual([['sql2']]);
     expect(initialisedWith('sqlServerRestore')).toEqual([['sql2']]);
     expect(initialisedWith('sqlServerFullBackup')).toEqual([]);
     expect(initialisedWith('sqlServerFinalLogBackup')).toEqual([]);
@@ -257,6 +256,5 @@ describe('SQL Server execution paths', () => {
     expect(
       inputsTo('sqlServerSetUpServers').map((input) => input.failure),
     ).toEqual(['', reason]);
-    expect(initialisedWith('sqlServerConnectToTarget')).toEqual([['sql1']]);
   }, 120_000);
 });

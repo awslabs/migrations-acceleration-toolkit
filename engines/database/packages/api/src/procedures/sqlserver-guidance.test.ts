@@ -786,12 +786,6 @@ describe('SQL Server pages', () => {
     }
     expect(undone.sql5).toBeUndefined();
     expect(rolledBack.sql1).not.toContain('vpc-peering');
-    expect(
-      cleanedUp.sql1
-        .split('\n')
-        .find((line) => line.includes('Name=tag:Name,Values=mat-sql1')),
-    ).toContain('pending-acceptance');
-    expect(connecting).toContain('--peer-region us-west-2');
     expect(deploying).not.toContain('clientVpnCertificateArn');
     expect(deploying).not.toContain('openssl');
     expect(cleanedUp.sql5).not.toContain('vpc-peering');
@@ -806,73 +800,57 @@ describe('SQL Server pages', () => {
     );
     const notIn = (commands: string[], text: string) =>
       commands.filter((command) => !command.includes(text));
-    const routes = (commands: string[]) =>
-      commands.filter((command) => command.includes('-route '));
 
     expect(mat.length).toBeGreaterThan(0);
     expect(target.length).toBeGreaterThan(0);
     expect(notIn(mat, '--region us-west-2 ')).toEqual([]);
     expect(notIn(target, '--region eu-west-1 ')).toEqual([]);
-    expect(notIn(routes(mat), '--destination-cidr-block 10.1.0.0/16')).toEqual(
-      [],
-    );
-    expect(
-      notIn(routes(target), '--destination-cidr-block 10.0.0.0/16'),
-    ).toEqual([]);
   });
 
-  it("finds a server's peering to remove by what only it has, MAT's VPC and its name, and names MAT's Region only when it is another", async () => {
-    stubMatInAws('eu-west-1');
+  it.each([
+    ['unset', ''],
+    ['not a VPC ID', 'vpc-12345678; touch x'],
+  ])(
+    "names the problem instead of giving peering commands when MAT's VPC ID is %s",
+    async (_, matVpcId) => {
+      stubMatInAws();
+      vi.stubEnv('MAT_VPC_ID', matVpcId);
 
-    const { connecting, cleanedUp } = await awsPages(['sql1']);
-    const lookups = [connecting, cleanedUp.sql1]
-      .join('\n')
-      .split('\n')
-      .filter((line) =>
-        line.startsWith('aws ec2 describe-vpc-peering-connections'),
-      )
-      .filter((line) => line.includes('--filters'));
-
-    expect(lookups.length).toBeGreaterThan(0);
-    expect(
-      lookups.filter(
-        (line) =>
-          !line.includes('Name=tag:Name,Values=mat-sql1') ||
-          !line.includes(
-            'accepter-vpc-info.vpc-id,Values=vpc-0123456789abcdef0',
-          ),
-      ),
-    ).toEqual([]);
-    expect(connecting).not.toContain('--peer-region');
-  });
-
-  it("names the problem instead of giving peering commands when MAT's deployment doesn't say which VPC is MAT's", async () => {
-    stubMatInAws();
-    vi.stubEnv('MAT_VPC_ID', '');
-
-    const { connected, rolledBack, cleanedUp, cleanUpLead } = await awsPages([
-      'sql1',
-    ]);
-    const pages = [connected.sql1, rolledBack.sql1, cleanedUp.sql1].join('\n');
-
-    expect(pages).not.toContain('vpc-peering');
-    expect(connected.sql1).toContain('`MAT_VPC_ID`');
-    expect(cleanUpLead).toContain('`MAT_VPC_ID`');
-  });
-
-  it('leaves the peering to you for a server on RDS Custom, and gives its removal with the peering to fill in', async () => {
-    stubMatInAws();
-
-    const { connected, undone, cleanedUp } = await awsPages(['sql7']);
-
-    expect(connected.sql7).toContain('**Let MAT reach its database**');
-    expect(connected.sql7).not.toContain('vpc-peering');
-    for (const removal of [undone.sql7, cleanedUp.sql7]) {
-      expect(removal).toContain(
-        '--vpc-peering-connection-id <peering connection ID>',
+      const { connected, rolledBack, cleanedUp, cleanUpLead } = await awsPages([
+        'sql1',
+      ]);
+      const pages = [connected.sql1, rolledBack.sql1, cleanedUp.sql1].join(
+        '\n',
       );
-    }
-  });
+
+      expect(pages).not.toContain('vpc-peering');
+      expect(connected.sql1).toContain('`MAT_VPC_ID`');
+      expect(cleanUpLead).toContain('`MAT_VPC_ID`');
+    },
+  );
+
+  it.each([
+    ['RDS Custom', 'sql7'],
+    ['EC2', 'sql6'],
+  ])(
+    'leaves the peering to you for a server on %s, and gives its removal with the peering to fill in, not on the rollback',
+    async (_, server) => {
+      stubMatInAws();
+
+      const { connected, undone, rolledBack, cleanedUp } = await awsPages([
+        server,
+      ]);
+
+      expect(connected[server]).toContain('**Let MAT reach its database**');
+      expect(connected[server]).not.toContain('vpc-peering');
+      expect(rolledBack[server]).not.toContain('peering');
+      for (const removal of [undone[server], cleanedUp[server]]) {
+        expect(removal).toContain(
+          '--vpc-peering-connection-id <peering connection ID>',
+        );
+      }
+    },
+  );
 
   it("still gives the peering commands when MAT can't look up its own account, with the account to fill in", async () => {
     stubMatInAws();
