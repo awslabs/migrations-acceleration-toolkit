@@ -50,6 +50,8 @@ set -u
 REQUEST=/data/mat/lease.request
 OWNER=/data/mat/lease.owner
 RELEASE=/data/mat/lease.release
+# The backend's positive acknowledgement that it has stopped being the writer.
+RELEASED_ACK=/data/mat/lease.released
 REGION={{REGION}}
 # A request older than this is from a deploy that never arrived. Acting on it
 # would deregister and silence the only writer with nobody waiting to take over.
@@ -202,13 +204,25 @@ post_release() {
 
 # The backend drops its owner sentinel when it releases, so the sentinel
 # disappearing — or naming somebody else — is the acknowledgement.
+# Requires *positive* evidence. Absence proves nothing: a holder can
+# legitimately have no owner sentinel — the write that creates it can fail on a
+# full disk, and only the backend's next poll repairs it — so reading "no
+# sentinel" as "released" let this script delete its records and return to
+# phase 1 with the instance deregistered, still the writer, and nothing left to
+# put it back or to ask again.
+#
+# Two things count, and nothing else:
+#   * the backend's own acknowledgement file names this instance, or
+#   * the owner sentinel names somebody else, i.e. a replacement has it.
 released() {
-  local current
-  # A missing file is an acknowledgement; an *empty or unreadable* one is not.
-  # The backend could be mid-write, and treating that as released would clear
-  # the request and go back to watching while this instance is still the writer
-  # and already deregistered.
-  [ -f "$OWNER" ] || return 0
+  local acked current
+  if [ -f "$RELEASED_ACK" ]; then
+    acked=$(json_field "$RELEASED_ACK" instance)
+    [ "$acked" = "$INSTANCE_ID" ] && return 0
+  fi
+  # A missing or unreadable sentinel is *not* evidence; only one naming another
+  # instance is.
+  [ -f "$OWNER" ] || return 1
   current=$(json_field "$OWNER" owner)
   [ -n "$current" ] || return 1
   [ "$current" = "$INSTANCE_ID" ] && return 1

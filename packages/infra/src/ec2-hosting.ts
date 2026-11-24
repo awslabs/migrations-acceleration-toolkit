@@ -12,7 +12,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as sns from 'aws-cdk-lib/aws-sns';
 
-import { Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
+import { Annotations, Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
 
 import { Construct } from 'constructs';
 import { DockerImage } from './docker-image.js';
@@ -129,6 +129,27 @@ export interface Ec2HostingProps {
    * destination is a deployment choice — but without it the alarms are visible
    * only in the console, which does not fix "a database fault went unnoticed
    * for days". Supply `-c alarmTopicArn=…` to have them actually page someone.
+   *
+   * **The topic must already allow CloudWatch alarms to publish to it.** It is
+   * referenced by ARN, so it is not owned by this stack and CDK cannot attach a
+   * topic policy to it: `SnsAction`'s `grantPublish` is a no-op on an imported
+   * topic. If the topic's resource policy does not allow
+   * `cloudwatch.amazonaws.com` to `sns:Publish` — or it is KMS-encrypted
+   * without a key grant for that principal — the alarm transitions and the
+   * notification is dropped with no error anywhere, which is the silent failure
+   * these alarms exist to remove. Required statement:
+   *
+   * ```json
+   * {
+   *   "Effect": "Allow",
+   *   "Principal": { "Service": "cloudwatch.amazonaws.com" },
+   *   "Action": "sns:Publish",
+   *   "Resource": "<topic arn>",
+   *   "Condition": { "StringEquals": { "AWS:SourceAccount": "<account>" } }
+   * }
+   * ```
+   *
+   * Pass a topic this stack owns instead if you would rather CDK managed that.
    */
   alarmTopicArn?: string;
 }
@@ -230,9 +251,23 @@ export function createEc2Hosting(
       },
     };
 
+  // Imported, so this stack does not own it and cannot give CloudWatch
+  // permission to publish — see `alarmTopicArn`'s doc for the policy the topic
+  // needs and why a missing one fails silently. Surfaced as a synth-time
+  // annotation as well, because a comment in a props interface is not where
+  // somebody wiring up an alarm topic will look.
   const alarmTopic = props.alarmTopicArn
     ? sns.Topic.fromTopicArn(scope, 'mat-alarm-topic', props.alarmTopicArn)
     : undefined;
+  if (alarmTopic) {
+    Annotations.of(scope).addInfo(
+      `SQLite corruption alarms will publish to ${props.alarmTopicArn}. That ` +
+        `topic is referenced by ARN, so this stack cannot grant ` +
+        `cloudwatch.amazonaws.com sns:Publish on it — confirm its resource ` +
+        `policy (and any KMS key policy) allows that, or the notifications ` +
+        `will be dropped silently.`,
+    );
+  }
 
   for (const [name, { pattern, why }] of Object.entries(sqliteFaultPatterns)) {
     const metric = matLogGroup

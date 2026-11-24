@@ -642,3 +642,64 @@ describe('the watcher refreshes a stale bid', () => {
     }
   });
 });
+
+// The handoff script reads this file as positive evidence that the backend has
+// stopped being the writer. Absence proves nothing — a holder can legitimately
+// have no owner sentinel, because the write that creates it can fail — so
+// without an explicit ack the script could conclude a release that never
+// happened and strand a deregistered instance that is still the writer.
+describe('release acknowledgement', () => {
+  it('is written when the host instructs a release, and names this instance', async () => {
+    const {
+      startWriteLease,
+      stopWriteLease,
+      instructRelease,
+      instanceIdentity,
+      holdsWriteLease,
+      WRITE_LEASE_PATHS,
+    } = await loadModule();
+
+    try {
+      await expect(startWriteLease({ waitMs: 200, pollMs: 10 })).resolves.toBe(
+        true,
+      );
+      expect(holdsWriteLease()).toBe(true);
+      const ack = WRITE_LEASE_PATHS.releasedPath();
+      expect(fs.existsSync(ack)).toBe(false);
+
+      instructRelease(instanceIdentity());
+      // One watcher poll.
+      await new Promise((r) => timers.push(setTimeout(r, 40)));
+
+      expect(holdsWriteLease()).toBe(false);
+      expect(JSON.parse(fs.readFileSync(ack, 'utf-8')).instance).toBe(
+        instanceIdentity(),
+      );
+    } finally {
+      stopWriteLease();
+    }
+  });
+
+  it('is cleared again when this instance becomes the writer', async () => {
+    const {
+      tryAcquireWriteLease,
+      stopWriteLease,
+      instanceIdentity,
+      WRITE_LEASE_PATHS,
+    } = await loadModule();
+    const ack = WRITE_LEASE_PATHS.releasedPath();
+    // A leftover ack from an earlier episode must not let a later handoff
+    // conclude this instance has already let go.
+    fs.writeFileSync(
+      ack,
+      JSON.stringify({ instance: instanceIdentity(), at: 'then' }),
+    );
+
+    try {
+      expect(tryAcquireWriteLease()).toBe(true);
+      expect(fs.existsSync(ack)).toBe(false);
+    } finally {
+      stopWriteLease();
+    }
+  });
+});

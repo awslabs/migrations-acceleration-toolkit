@@ -52,6 +52,20 @@ const REQUEST_FILE = 'lease.request';
  * depending on the container's process topology.
  */
 const RELEASE_FILE = 'lease.release';
+/**
+ * This process's *positive* acknowledgement that it has stopped being the
+ * writer, in answer to a release instruction.
+ *
+ * Needed because absence proves nothing. The handoff script used to read "no
+ * owner sentinel" as "the release happened", but a holder can legitimately have
+ * no sentinel — the write that creates it can fail on a full disk, and only the
+ * watcher's next poll repairs it. The script would then delete its records and
+ * return to phase 1 with the instance deregistered and nobody to put it back.
+ *
+ * An explicit ack removes the ambiguity: either this file names the instance, or
+ * the owner sentinel names somebody else. Nothing else counts as released.
+ */
+const RELEASED_FILE = 'lease.released';
 
 /**
  * Must comfortably exceed the NFS lock-lease expiry, or a hard failure of the
@@ -127,6 +141,7 @@ const leasePath = () => matDataPath(LEASE_FILE);
 const ownerPath = () => matDataPath(OWNER_FILE);
 const requestPath = () => matDataPath(REQUEST_FILE);
 const releasePath = () => matDataPath(RELEASE_FILE);
+const releasedPath = () => matDataPath(RELEASED_FILE);
 
 /**
  * Write one of the small coordination files so a reader never sees it partly
@@ -363,6 +378,13 @@ export function tryAcquireWriteLease(): boolean {
   }
   // Our own request, if any, has been satisfied.
   clearHandoffRequest(identity);
+  // Any previous acknowledgement is void: this instance is the writer again, so
+  // a stale ack must not let a later handoff conclude it has already let go.
+  try {
+    rmSync(releasedPath(), { force: true });
+  } catch {
+    // Best effort; the handoff script's other test still holds.
+  }
   runAcquiredCallbacks();
   return true;
 }
@@ -781,6 +803,9 @@ function scheduleWatcher(pollMs: number): void {
             'balancer); giving up the lease, continuing to serve reads',
         );
         releaseWriteLease();
+        // Written only after the release, and only when the lock is actually
+        // gone, so the script can trust it as positive evidence.
+        if (!holdsWriteLease()) acknowledgeRelease();
       }
       return;
     }
@@ -792,6 +817,28 @@ function scheduleWatcher(pollMs: number): void {
     }
   }, pollMs);
   state.watcher.unref?.();
+}
+
+/**
+ * Record that this instance has stopped being the writer on instruction.
+ *
+ * Best effort: the script's other test (the owner sentinel naming somebody
+ * else) still works if this cannot be written, and an instance that is
+ * deregistered and not the writer is a safe place to be stuck — it serves
+ * nobody and harms nobody until the ASG removes it.
+ */
+function acknowledgeRelease(): void {
+  try {
+    writeJsonAtomically(releasedPath(), {
+      instance: instanceIdentity(),
+      at: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error(
+      '[WriteLease] Could not record the release acknowledgement:',
+      err,
+    );
+  }
 }
 
 /** Stop watching and release. For shutdown and for tests. */
@@ -844,6 +891,7 @@ export const WRITE_LEASE_PATHS = {
   ownerPath,
   requestPath,
   releasePath,
+  releasedPath,
 };
 export const WRITE_LEASE_TUNING = {
   DEFAULT_WAIT_MS,

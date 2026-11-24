@@ -233,7 +233,12 @@ function throttleKey(err: unknown): string {
  * defeated the throttle when the raw message was the key. Truncated as well, so
  * a pathological message cannot make the key itself unbounded.
  */
-function normaliseMessage(message: string): string {
+function normaliseMessage(message: unknown): string {
+  // Guarded, not typed, because this runs *inside a catch block*: an
+  // `Error`-like object whose `message` is undefined or non-string would make
+  // the key computation throw, and that exception would escape `rememberUser` —
+  // which is documented never to fail a request.
+  if (typeof message !== 'string') return 'non-string-message';
   return message
     .replace(/'[^']*'|"[^"]*"/g, '?')
     .replace(/\b(?:0x)?[0-9a-f]{6,}\b/gi, '?')
@@ -243,7 +248,15 @@ function normaliseMessage(message: string): string {
 
 /** The first stack frame, which distinguishes two faults with similar text. */
 function originOf(err: Error): string {
-  const frame = err.stack?.split('\n')[1]?.trim() ?? '';
+  // Matched, not indexed. `err.stack` starts with "Name: message", so with a
+  // *multi-line* message line 1 is the rest of the message rather than a frame
+  // — and two unrelated errors with similar multi-line text would then share a
+  // key, which is the collision this function exists to break.
+  const frame =
+    err.stack
+      ?.split('\n')
+      .find((line) => /^\s*at\s/.test(line))
+      ?.trim() ?? '';
   return frame.slice(0, 120);
 }
 
