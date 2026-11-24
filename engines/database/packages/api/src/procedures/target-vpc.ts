@@ -7,6 +7,10 @@ import { resolveMatAwsAccountId } from '../execution-runtime/mat-account.js';
 import { AWS_REGION_RE } from '../schema/execution-settings.js';
 import { errorMessage } from '../utils/errors.js';
 import {
+  isPeering,
+  type TargetConnection,
+} from './execution-settings-rules.js';
+import {
   ipv4RangesOverlap,
   parseIpv4Cidr,
   type IIpv4Range,
@@ -40,6 +44,19 @@ export function matVpcCidr(): string | undefined {
   if (!parseIpv4Cidr(cidr)) {
     throw new Error(
       `MAT_VPC_CIDR is not an IPv4 range written as its first address, such as 10.0.0.0/16: ${cidr}`,
+    );
+  }
+  return cidr;
+}
+
+/** The range MAT's rule on the database's security group admits, which a peering needs. */
+export function admittedMatVpcCidr(
+  connection: TargetConnection,
+): string | undefined {
+  const cidr = matVpcCidr();
+  if (cidr === undefined && isPeering(connection)) {
+    throw new Error(
+      "MAT_VPC_CIDR isn't set, so the IaC can't admit MAT's VPC to the database MAT restores to over a peering. Redeploy MAT, then generate the IaC again.",
     );
   }
   return cidr;

@@ -21,8 +21,11 @@ import {
   asSqlServerRecord,
   SQL_SERVER_2022,
 } from '../schema/sqlserver-inventory.js';
-import type { IExecutionSettingsRules } from './execution-settings-rules.js';
-import { isAwsDeployment } from '../dbc-calculator/config.js';
+import type {
+  IExecutionSettingsRules,
+  ITargetConnectionInputs,
+  TargetConnection,
+} from './execution-settings-rules.js';
 
 export function usesNativeBackup(record: {
   recMigrationStrategy?: string;
@@ -30,25 +33,20 @@ export function usesNativeBackup(record: {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
 }
 
-/** MAT in AWS restores its backups over a peering of its own VPC with the target's. */
-export function restoresOverPeering(record: {
-  recMigrationStrategy?: string;
-}): boolean {
-  return isAwsDeployment() && usesNativeBackup(record);
-}
+/** Targets on RDS, whose subnets the peering commands route. */
+const PEERING_COMMANDS_ROUTE = ['rds-li', 'rds-byol'];
 
-/** Targets on RDS, whose subnets the peering commands route: the inventory's names and the wave's. */
-const PEERING_COMMANDS_ROUTE = ['rds', 'rds-li', 'rds-byol'];
-
-/** MAT in AWS restores its backups to RDS over that peering, whose subnets the peering commands route. */
-export function restoresToRdsOverPeering(record: {
-  recMigrationStrategy?: string;
-  recTargetPlatform?: string;
-}): boolean {
-  return (
-    restoresOverPeering(record) &&
-    PEERING_COMMANDS_ROUTE.includes(record.recTargetPlatform || 'rds-byol')
-  );
+/** MAT restores the backups into it: through its VPN from a laptop, over a peering of MAT's VPC in AWS. */
+function targetConnection(
+  record: ITargetConnectionInputs,
+  inAws: boolean,
+): TargetConnection {
+  if (!usesNativeBackup(record)) return 'none';
+  if (!inAws) return 'client-vpn';
+  // A missing platform is RDS, as Generate IaC reads it.
+  return PEERING_COMMANDS_ROUTE.includes(record.recTargetPlatform || 'rds-byol')
+    ? 'peering'
+    : 'peering-by-hand';
 }
 
 /**
@@ -110,10 +108,7 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   // The native backups' commands name the bucket and roles the account's
   // stacks hold.
   needsTargetAccountWhenManual: usesNativeBackup,
-  // MAT restores the backups into it.
-  reachedThroughClientVpn: usesNativeBackup,
-  restoresOverPeering,
-  restoresToRdsOverPeering,
+  targetConnection,
   canBackUpToS3,
   saveChecks: [
     {

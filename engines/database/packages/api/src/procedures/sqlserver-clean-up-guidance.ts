@@ -18,13 +18,12 @@ import {
 } from '../execution-runtime/native-backup-layout.js';
 import { landingBucketKeyAlias } from '../execution-runtime/landing-bucket.js';
 import { escapeMarkdown } from '../utils/markdown.js';
+import { isPeering } from './execution-settings-rules.js';
 import {
   assertSafeServer,
   backsUpStraightToS3,
   backsUpToS3,
-  connectsThroughClientVpn,
   onWindows,
-  peersWithMat,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   uploadsFromItsDisk,
@@ -196,7 +195,7 @@ function localCopiesBlocks({ serverName, plan }: IWaveServer): ICommandBlock[] {
 function migrationStackRemovalStep(server: IWaveServer): ICommandBlock[] {
   assertSafeServer(server);
   const { plan, region } = server;
-  const vpn = connectsThroughClientVpn(server);
+  const vpn = server.connection === 'client-vpn';
   const stacks = { withSyncStack: withSyncStack(server) };
   const stackNames = migrationStackNames(plan.projectName, stacks);
   const noun = migrationStacksNoun(server);
@@ -237,7 +236,7 @@ function removedWithMigrationStack(server: IWaveServer): string {
         ]
       : ['the landing bucket and its KMS key']),
     ...(backedUpByMat ? ["the secret for MAT's source login"] : []),
-    ...(connectsThroughClientVpn(server) ? ['the VPN into its VPC'] : []),
+    ...(server.connection === 'client-vpn' ? ['the VPN into its VPC'] : []),
     ...(withSyncStack(server) ? [SYNC_STACK_CONTENTS] : []),
   ];
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
@@ -249,8 +248,8 @@ export function leftUntilCleanUp(wave: IWave): string {
   const restored = has(({ usesNativeBackup }) => usesNativeBackup);
   const toDisk = has(uploadsFromItsDisk);
   const toS3 = has(backsUpStraightToS3);
-  const vpn = has(connectsThroughClientVpn);
-  const peering = has(peersWithMat);
+  const vpn = has(({ connection }) => connection === 'client-vpn');
+  const peering = has(({ connection }) => isPeering(connection));
   const networkPath = [
     ...(vpn ? ['VPN'] : []),
     ...(peering ? ['peering'] : []),

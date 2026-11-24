@@ -144,8 +144,7 @@ function makeContext(overrides: Record<string, unknown>) {
     dbPort: 1521,
     vpcCidr: '10.1.0.0/16',
     matVpcCidr: undefined,
-    peersWithMat: false,
-    peeredFromConnectPage: false,
+    targetConnection: 'client-vpn',
     databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
     dmsEngineName: 'oracle',
@@ -670,7 +669,7 @@ describe('generateCdkProject template smoke test', () => {
     );
   });
 
-  it("admits MAT's VPC to the database's port only where MAT has one", async () => {
+  it("admits MAT's VPC to the database's port only where MAT has one, which a peering can't do without", async () => {
     const renderMigrationStack = async () =>
       (await renderProject(sqlServerContext()))(
         'src/stacks/migration-stack.ts',
@@ -691,6 +690,9 @@ describe('generateCdkProject template smoke test', () => {
         args.includes('MatIngress'),
       ),
     ).toEqual([]);
+
+    vi.stubEnv('AWS_DEPLOYMENT', '1');
+    expect(() => sqlServerContext()).toThrow('MAT_VPC_CIDR');
   });
 
   it('creates a SQL Server source login secret that verifies the certificate, which only the executor role can read', async () => {
@@ -1047,21 +1049,17 @@ describe('generateCdkProject template smoke test', () => {
       ['MAT on a laptop', {}, false],
       [
         'peered with commands',
-        {
-          peersWithMat: true,
-          peeredFromConnectPage: true,
-          matVpcCidr: '10.0.0.0/16',
-        },
+        { targetConnection: 'peering', matVpcCidr: '10.0.0.0/16' },
         true,
       ],
       [
         'peered by hand on RDS Custom or EC2',
-        { peersWithMat: true, matVpcCidr: '10.0.0.0/16' },
+        { targetConnection: 'peering-by-hand', matVpcCidr: '10.0.0.0/16' },
         true,
       ],
       [
         'MAT in AWS, on a path built by hand',
-        { matVpcCidr: '10.0.0.0/16' },
+        { targetConnection: 'none', matVpcCidr: '10.0.0.0/16' },
         false,
       ],
     ])(

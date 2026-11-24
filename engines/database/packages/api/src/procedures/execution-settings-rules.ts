@@ -85,20 +85,11 @@ export interface IExecutionSettingsRules<
   readonly needsTargetAccountWhenManual?: (record: {
     recMigrationStrategy?: string;
   }) => boolean;
-  /** MAT on a laptop reaches the database through the VPN its IaC creates in
-   * its VPC. */
-  readonly reachedThroughClientVpn?: (record: {
-    recMigrationStrategy?: string;
-  }) => boolean;
-  /** MAT in AWS restores to it over a peering with MAT's VPC, which its pages set up and remove. */
-  readonly restoresOverPeering?: (record: {
-    recMigrationStrategy?: string;
-  }) => boolean;
-  /** MAT in AWS restores to it, on RDS, over a peering with MAT's VPC that its pages give the commands for. */
-  readonly restoresToRdsOverPeering?: (record: {
-    recMigrationStrategy?: string;
-    recTargetPlatform?: string;
-  }) => boolean;
+  /** How MAT, on a laptop or in its own VPC in AWS, reaches the database. */
+  readonly targetConnection: (
+    record: ITargetConnectionInputs,
+    inAws: boolean,
+  ) => TargetConnection;
   /** Its inventory does not rule out backing up straight to S3. */
   readonly canBackUpToS3?: (record: IInventoryRecord) => boolean;
   /** Its workflow takes one branch per wave: the refusal of a submit whose
@@ -140,44 +131,34 @@ export function executionSettingsRulesOf(
   return EXECUTION_SETTINGS_RULES[known.success ? known.data : 'oracle'];
 }
 
-/** MAT runs on this computer, and reaches the database through the VPN its IaC
- * creates in its VPC. */
-export function reachedThroughClientVpn(record: {
-  sourceEngine?: string;
-  recMigrationStrategy?: string;
-}): boolean {
-  return (
-    !isAwsDeployment() &&
-    (executionSettingsRulesOf(record.sourceEngine).reachedThroughClientVpn?.(
-      record,
-    ) ??
-      false)
+/**
+ * How MAT reaches a database: through the VPN its IaC creates, over a peering
+ * of its VPC that its pages give the commands for or leave to the reader, or
+ * over nothing it sets up.
+ */
+export type TargetConnection =
+  | 'client-vpn'
+  | 'peering'
+  | 'peering-by-hand'
+  | 'none';
+
+export interface ITargetConnectionInputs {
+  readonly sourceEngine?: string;
+  readonly recMigrationStrategy?: string;
+  readonly recTargetPlatform?: string;
+}
+
+export function targetConnectionOf(
+  record: ITargetConnectionInputs,
+): TargetConnection {
+  return executionSettingsRulesOf(record.sourceEngine).targetConnection(
+    record,
+    isAwsDeployment(),
   );
 }
 
-/** MAT in AWS restores to the database over a peering its pages set up and remove, with commands or by hand. */
-export function restoresOverPeering(record: {
-  sourceEngine?: string;
-  recMigrationStrategy?: string;
-}): boolean {
-  return (
-    executionSettingsRulesOf(record.sourceEngine).restoresOverPeering?.(
-      record,
-    ) ?? false
-  );
-}
-
-/** MAT in AWS restores to the database, on RDS, over a peering its pages give the commands for. */
-export function restoresToRdsOverPeering(record: {
-  sourceEngine?: string;
-  recMigrationStrategy?: string;
-  recTargetPlatform?: string;
-}): boolean {
-  return (
-    executionSettingsRulesOf(record.sourceEngine).restoresToRdsOverPeering?.(
-      record,
-    ) ?? false
-  );
+export function isPeering(connection: TargetConnection): boolean {
+  return connection === 'peering' || connection === 'peering-by-hand';
 }
 
 /** Of the entries, those of the engine these rules are. */

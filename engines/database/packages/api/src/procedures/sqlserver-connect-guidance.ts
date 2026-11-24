@@ -3,14 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { migrationStackName } from '../execution-runtime/project-scoped-names.js';
-import { reachedThroughClientVpn } from './execution-settings-rules.js';
 import {
-  restoresOverPeering,
-  restoresToRdsOverPeering,
-} from './sqlserver-execution-settings-rules.js';
+  targetConnectionOf,
+  type ITargetConnectionInputs,
+  type TargetConnection,
+} from './execution-settings-rules.js';
 import {
   assertSafeServer,
-  connectsThroughClientVpn,
   type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
@@ -34,9 +33,10 @@ const AWS_VPN_CLIENT_DOWNLOAD =
 
 /** How MAT reaches the server's database: through its VPN on a laptop, or a peering in AWS. */
 export function connectServerSection(server: IWaveServer): string {
-  const steps = connectsThroughClientVpn(server)
-    ? clientVpnSteps(server)
-    : peeringConnectSteps(server);
+  const steps =
+    server.connection === 'client-vpn'
+      ? clientVpnSteps(server)
+      : peeringConnectSteps(server);
   return deploymentSection(
     server,
     steps.length > 1 ? numbered(steps) : steps.flat(),
@@ -96,26 +96,16 @@ export function undoConnectionSection({ servers = [] }: IWave): string {
   ].join('\n');
 }
 
+const TARGET_PATH_ADVICE: Record<TargetConnection, string> = {
+  peering: `Run Check the peering is active on ${CONNECT_STEP_TITLE} to see whether its peering is in place.`,
+  'peering-by-hand': `Check the peering and routes that Let MAT reach its database on ${CONNECT_STEP_TITLE} asks for.`,
+  'client-vpn': `Check that this computer is connected to its VPN, as Connect this computer to the server's VPC on ${CONNECT_STEP_TITLE} says.`,
+  none: '',
+};
+
 /** Where to look when MAT can't reach a server's database, by how this page connects MAT to it, in a failure's plain text; nothing when this page doesn't connect it. */
-export function targetPathAdvice(record: {
-  recMigrationStrategy?: string;
-  recTargetPlatform?: string;
-}): string {
-  if (restoresToRdsOverPeering(record)) {
-    return `Run Check the peering is active on ${CONNECT_STEP_TITLE} to see whether its peering is in place.`;
-  }
-  if (restoresOverPeering(record)) {
-    return `Check the peering and routes that Let MAT reach its database on ${CONNECT_STEP_TITLE} asks for.`;
-  }
-  if (
-    reachedThroughClientVpn({
-      sourceEngine: 'sqlserver',
-      recMigrationStrategy: record.recMigrationStrategy,
-    })
-  ) {
-    return `Check that this computer is connected to its VPN, as Connect this computer to the server's VPC on ${CONNECT_STEP_TITLE} says.`;
-  }
-  return '';
+export function targetPathAdvice(record: ITargetConnectionInputs): string {
+  return TARGET_PATH_ADVICE[targetConnectionOf(record)];
 }
 
 /** The credentials the page's commands run with. */

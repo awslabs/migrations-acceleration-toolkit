@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SQLSERVER_NATIVE_BACKUP_RESTORE } from '../assessment-workflows/types.js';
 import {
   BACKUP_PLAN,
   S3_BACKUP_PLAN,
@@ -53,6 +52,7 @@ const SERVER: IWaveServer = {
   serverName: 'SQL1',
   backedUpByMat: true,
   usesNativeBackup: true,
+  connection: 'client-vpn',
   targetPlatform: 'rds',
   targetMajorVersion: 16,
   accountId: '123456789012',
@@ -108,7 +108,7 @@ describe('a server page', () => {
     const server: IWaveServer = {
       ...SERVER,
       serverName: 'db"; touch /tmp/PWNED; echo "',
-      migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+      connection: 'peering',
     };
     const commands = [
       connectServerSection(server),
@@ -130,7 +130,7 @@ describe('a server page', () => {
     expect(() =>
       connectServerSection({
         ...SERVER,
-        migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+        connection: 'peering-by-hand',
         targetPlatform: 'ec2',
         targetVpcCidr,
       }),
@@ -140,19 +140,18 @@ describe('a server page', () => {
   it("gives MAT on a laptop nothing to undo, as each server's VPN goes with its stacks", () => {
     expect(
       undoConnectionSection({
-        servers: [
-          { ...SERVER, migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE },
-        ],
+        servers: [SERVER],
       }),
     ).toBe('');
   });
 
   describe('for MAT in AWS', () => {
-    const onRds: IWaveServer = {
+    const onRds: IWaveServer = { ...SERVER, connection: 'peering' };
+    const onEc2: IWaveServer = {
       ...SERVER,
-      migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+      connection: 'peering-by-hand',
+      targetPlatform: 'ec2',
     };
-    const onEc2: IWaveServer = { ...onRds, targetPlatform: 'ec2' };
 
     beforeEach(() => {
       vi.stubEnv('AWS_DEPLOYMENT', '1');
@@ -217,7 +216,7 @@ describe('a server page', () => {
 
 describe("a page's code blocks", () => {
   const SERVERS: IWaveServer[] = [
-    { ...SERVER, migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE },
+    SERVER,
     {
       ...SERVER,
       backedUpByMat: false,
@@ -230,6 +229,7 @@ describe("a page's code blocks", () => {
       backedUpByMat: false,
       usesNativeBackup: false,
       migrationStrategy: 'native-backup-restore-dms',
+      connection: 'none',
     },
   ];
   const SERVER_SECTIONS = {
@@ -306,22 +306,27 @@ describe("a page's code blocks", () => {
   it('name every placeholder in them, and nothing else, with MAT in AWS peering with the VPCs', () => {
     vi.stubEnv('AWS_DEPLOYMENT', '1');
     vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
-    const peered = SERVERS.map((server) => ({
-      ...server,
-      ...(server.usesNativeBackup
-        ? { migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE }
-        : {}),
-      targetVpcCidr: '10.1.0.0/16',
-      matVpc: {
-        accountId: '444455556666',
-        region: 'us-west-2',
-        cidr: '10.0.0.0/16',
-        vpcId: 'vpc-0123456789abcdef0',
-      },
-    }));
+    const peered = SERVERS.map(
+      (server): IWaveServer => ({
+        ...server,
+        ...(server.usesNativeBackup
+          ? {
+              connection:
+                server.targetPlatform === 'rds' ? 'peering' : 'peering-by-hand',
+            }
+          : {}),
+        targetVpcCidr: '10.1.0.0/16',
+        matVpc: {
+          accountId: '444455556666',
+          region: 'us-west-2',
+          cidr: '10.0.0.0/16',
+          vpcId: 'vpc-0123456789abcdef0',
+        },
+      }),
+    );
     const unknown: IWaveServer = {
       ...SERVER,
-      migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+      connection: 'peering',
       accountId: ACCOUNT_PLACEHOLDER,
       region: REGION_PLACEHOLDER,
     };

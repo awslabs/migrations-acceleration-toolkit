@@ -51,8 +51,8 @@ import {
   engineSubmitOutput,
   everyEngineWithEntries,
   executionSettingsRulesOf,
-  reachedThroughClientVpn,
   strategySettingsOf,
+  targetConnectionOf,
   unusedStrategySettings,
   type IExecutionSettingsRules,
   type ISettingsCheck,
@@ -349,7 +349,9 @@ function clientVpnCidrsFor(
   saved: IDatabaseVpcCidr[],
   settings: IMigrationExecutionSettings,
 ): Map<string, string> {
-  const reached = rows.filter(reachedThroughClientVpn);
+  const reached = rows.filter(
+    (row) => targetConnectionOf(row) === 'client-vpn',
+  );
   const chosen = new Map<string, string>();
   for (const row of reached) {
     const kept =

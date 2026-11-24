@@ -4,12 +4,9 @@
  */
 import { codeFence } from '../schema/guidance-code-fence.js';
 import { isAwsDeployment } from '../dbc-calculator/config.js';
+import { isPeering } from './execution-settings-rules.js';
 import {
   assertSafeServer,
-  clientVpnContext,
-  connectsThroughClientVpn,
-  peersWithMat,
-  peersWithMatByHand,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   targetDatabase,
@@ -37,7 +34,9 @@ export function deployServerSection(server: IWaveServer): string {
 function deployStacksBlock(server: IWaveServer): ICommandBlock {
   assertSafeServer(server);
   const { plan, accountId, region, vpnClientCidr, targetPlatform } = server;
-  const clientVpn = clientVpnContext(server);
+  const clientVpn = throughClientVpn(server)
+    ? ' -c clientVpnCertificateArn=<certificate ARN>'
+    : '';
   const vpnRange =
     clientVpn && vpnClientCidr
       ? ` Its VPN gives this computer an address in \`${vpnClientCidr}\`. If this computer already uses that range, for example for another VPN, or the source server's network does, add \`-c clientVpnCidr=<another /22 range>\` to the deploy command.`
@@ -60,8 +59,12 @@ function deployStacksBlock(server: IWaveServer): ICommandBlock {
   };
 }
 
+function throughClientVpn({ connection }: IWaveServer): boolean {
+  return connection === 'client-vpn';
+}
+
 function deployedNetworkPaths(servers: IWaveServer[]): string {
-  const peered = servers.filter(peersWithMat);
+  const peered = servers.filter(({ connection }) => isPeering(connection));
   if (peered.length === 0) return '';
   return `### MAT's network paths
 
@@ -87,7 +90,9 @@ function peeringSetUp(peered: IWaveServer[]): string {
     servers.length === peered.length ? "Each server's" : `For ${kind}, its`;
   const onRds = 'a server on RDS';
   const withCommands = peered.filter(canGivePeeringCommands);
-  const byHand = peered.filter(peersWithMatByHand);
+  const byHand = peered.filter(
+    ({ connection }) => connection === 'peering-by-hand',
+  );
   const blocked = peered.filter(
     (server) => checkPeeringCommandsFor(server) !== undefined,
   );
@@ -120,8 +125,9 @@ MAT runs on this computer, so for the servers migrated by native backup and rest
 
 /** How MAT reaches the databases it restores, for a wave that has any. */
 export function matNetworkPathsSection({ servers = [] }: IWave): string {
-  if (isAwsDeployment()) return deployedNetworkPaths(servers);
-  return servers.some(connectsThroughClientVpn) ? LAPTOP_NETWORK_PATHS : '';
+  return servers.some(throughClientVpn)
+    ? LAPTOP_NETWORK_PATHS
+    : deployedNetworkPaths(servers);
 }
 
 /** The certificate the wave's VPNs need, for a wave MAT reaches through any. */
@@ -159,7 +165,7 @@ ${codeFence(
 }
 
 function vpnRegions(servers: IWaveServer[]): string[] {
-  const vpnServers = servers.filter(connectsThroughClientVpn);
+  const vpnServers = servers.filter(throughClientVpn);
   vpnServers.forEach(assertSafeServer);
   return [...new Set(vpnServers.map(({ region }) => region))];
 }

@@ -10,11 +10,7 @@ import { loadServerBackupPlan } from '../execution-runtime/native-backup-plan.js
 import { resolveExecutionRecords } from '../execution-runtime/resolve-record.js';
 import { errorMessage } from '../utils/errors.js';
 import { parseIpv4Cidr } from '../utils/ipv4-cidr.js';
-import {
-  restoresToRdsOverPeering,
-  restoresOverPeering,
-  usesNativeBackup,
-} from './sqlserver-execution-settings-rules.js';
+import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
 import { resolveTargetVersion } from './generate-iac.js';
 import { ENGINE_PROFILES, needsSyncStack } from './engine-profiles.js';
 import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
@@ -27,7 +23,10 @@ import {
   REGION_PLACEHOLDER,
 } from '../schema/execution-settings.js';
 import { assertProjectName } from '../execution-runtime/project-scoped-names.js';
-import { reachedThroughClientVpn } from './execution-settings-rules.js';
+import {
+  targetConnectionOf,
+  type TargetConnection,
+} from './execution-settings-rules.js';
 import { loadExecutionSettings } from './inventory-io.js';
 import { readWaveRoster } from '../execution-runtime/wave-roster-store.js';
 import { userStepApplies } from '../execution-runtime/execution-route.js';
@@ -77,6 +76,7 @@ export interface IWaveServer {
   /** By native backup and restore, whoever runs it. */
   readonly usesNativeBackup: boolean;
   readonly migrationStrategy?: string;
+  readonly connection: TargetConnection;
   readonly targetPlatform: TargetPlatform;
   readonly targetMajorVersion: number;
   readonly accountId: string;
@@ -136,10 +136,12 @@ export async function loadWave(
 async function serversWithMatVpc(
   servers: IWaveServer[],
 ): Promise<IWaveServer[]> {
-  if (!servers.some(peersWithMatOnRds)) return servers;
+  const peeredByCommands = (server: IWaveServer) =>
+    server.connection === 'peering';
+  if (!servers.some(peeredByCommands)) return servers;
   const matVpc = await loadMatVpc();
   return servers.map((server) =>
-    peersWithMatOnRds(server) ? { ...server, matVpc } : server,
+    peeredByCommands(server) ? { ...server, matVpc } : server,
   );
 }
 
@@ -274,42 +276,6 @@ export function targetStackName(server: IWaveServer): string {
   return `${server.plan.projectName}-${targetDatabase(server).stackSuffix}`;
 }
 
-/** MAT on a laptop reaches the database it restores through a VPN into its VPC. */
-export function connectsThroughClientVpn({
-  migrationStrategy,
-}: IWaveServer): boolean {
-  return reachedThroughClientVpn({
-    sourceEngine: 'sqlserver',
-    recMigrationStrategy: migrationStrategy,
-  });
-}
-
-export function peersWithMat({ migrationStrategy }: IWaveServer): boolean {
-  return restoresOverPeering({ recMigrationStrategy: migrationStrategy });
-}
-
-/** It peers with MAT on RDS, whose subnets the peering commands route. */
-export function peersWithMatOnRds({
-  migrationStrategy,
-  targetPlatform,
-}: IWaveServer): boolean {
-  return restoresToRdsOverPeering({
-    recMigrationStrategy: migrationStrategy,
-    recTargetPlatform: targetPlatform,
-  });
-}
-
-/** MAT in AWS restores to it over a peering its pages give no commands for, which the reader sets up. */
-export function peersWithMatByHand(server: IWaveServer): boolean {
-  return peersWithMat(server) && !peersWithMatOnRds(server);
-}
-
-export function clientVpnContext(server: IWaveServer): string {
-  return connectsThroughClientVpn(server)
-    ? ' -c clientVpnCertificateArn=<certificate ARN>'
-    : '';
-}
-
 function targetPlatformOf({
   recTargetPlatform,
 }: IInventoryRecord): TargetPlatform {
@@ -347,6 +313,7 @@ async function loadWaveServer(
     backedUpByMat: backedUpByMat(settings) && usesNativeBackup(record),
     usesNativeBackup: usesNativeBackup(record),
     migrationStrategy: record.recMigrationStrategy,
+    connection: targetConnectionOf(record),
     targetPlatform: targetPlatformOf(record),
     targetMajorVersion: resolveTargetVersion(record),
     accountId: settings?.targetAwsAccountId ?? ACCOUNT_PLACEHOLDER,

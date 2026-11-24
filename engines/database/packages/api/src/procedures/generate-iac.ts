@@ -60,14 +60,14 @@ import archiver from 'archiver';
 import { createTaskStateStore } from './task-state-store.js';
 import { sleep } from '../utils/sleep.js';
 import {
+  admittedMatVpcCidr,
   DATABASE_SUBNET_GROUP,
   freeClientVpnCidr,
-  matVpcCidr,
   subnetGroupName,
 } from './target-vpc.js';
 import {
-  restoresOverPeering,
-  restoresToRdsOverPeering,
+  targetConnectionOf,
+  type TargetConnection,
 } from './execution-settings-rules.js';
 import { ORACLE_DATA_PUMP_AND_DMS } from '../assessment-workflows/types.js';
 import {
@@ -186,10 +186,7 @@ interface IacGenerationContext {
   vpcCidr: string;
   /** Admitted to the database's port: MAT reaches it over VPC peering. */
   matVpcCidr?: string;
-  /** Derived: MAT's Connect MAT to the target VPC and Clean up pages set up and remove this VPC's peering with MAT's, by commands or by hand. */
-  peersWithMat: boolean;
-  /** Derived: MAT's Connect MAT to the target VPC page gives the commands that peer this VPC with MAT's. */
-  peeredFromConnectPage: boolean;
+  targetConnection: TargetConnection;
   /** The subnet group the database sits in, which the peering commands route from. */
   databaseSubnetGroup: string;
   /** The range the laptop VPN gives its clients unless the deploy names one. */
@@ -548,6 +545,7 @@ export function buildIacGenerationContext(
   });
 
   const projectName = sanitizeProjectName(record.dbIdentifier);
+  const targetConnection = targetConnectionOf(record);
   const vpcCidr = requiredTargetVpcCidr(settings, record.dbIdentifier);
   const restoresNativeBackups = rdsIntegration === 'sqlserver-backup-restore';
   const backupToS3 =
@@ -589,9 +587,8 @@ export function buildIacGenerationContext(
     customEngine: profile.cdk.customEngine(edition),
     dbPort: profile.dbPort,
     vpcCidr,
-    matVpcCidr: matVpcCidr(),
-    peersWithMat: restoresOverPeering(record),
-    peeredFromConnectPage: restoresToRdsOverPeering(record),
+    matVpcCidr: admittedMatVpcCidr(targetConnection),
+    targetConnection,
     databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),
     dmsEngineName: profile.dms?.engineName ?? '',

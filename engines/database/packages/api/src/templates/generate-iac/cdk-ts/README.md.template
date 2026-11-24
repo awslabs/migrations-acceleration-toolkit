@@ -117,7 +117,7 @@ MAT connects to the Target <%= engineLabel %> listener (port <%= dbPort %>) from
 wherever MAT itself runs, for the migration steps that run against the
 Target. **This IaC does not create that path.** The Target sits in
 isolated subnets, and its security group admits only this VPC's own CIDR<% if (matVpcCidr) { %>
-and MAT's (`<%= matVpcCidr %>`)<% } %>. <% if (peeredFromConnectPage) { %>Once the stacks are deployed, peer this
+and MAT's (`<%= matVpcCidr %>`)<% } %>. <% if (targetConnection === 'peering') { %>Once the stacks are deployed, peer this
 VPC with MAT's, with the commands for this server on MAT's **Connect MAT to the
 target VPC** step: this VPC requests the peering, MAT's account accepts it,
 MAT's private subnets get a route to `<%= vpcCidr %>` through it, and this VPC's
@@ -132,7 +132,7 @@ connects through the Client VPN endpoint instead (`clientVpnCertificateArn`).
 
 The network stack outputs `VpcId` and `VpcCidr` for this. Rules and routes
 added by hand are not managed by CloudFormation: after updating or recreating
-the network stack, check that they are still in place<% if (peeredFromConnectPage) { %>, and add any that are
+the network stack, check that they are still in place<% if (targetConnection === 'peering') { %>, and add any that are
 gone with the route steps on MAT's **Connect MAT to the target VPC** step<% } %>.
 
 ### Choosing the VPC CIDR
@@ -341,7 +341,7 @@ stopped task. Do it before the wave reaches AF1:
 <% } %>
 <% } %>
 ## Clean up
-
+<% const peersWithMat = ['peering', 'peering-by-hand'].includes(targetConnection); %>
 Once the migration is finished and <% if (peersWithMat) { %>you have removed the peering with MAT's VPC, as
 MAT's **Clean up** step gives it,<% } else { %>nothing needs the Client VPN any more,<% } %>
 delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>.

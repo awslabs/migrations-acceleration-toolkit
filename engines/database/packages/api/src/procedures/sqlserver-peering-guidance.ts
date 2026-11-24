@@ -14,8 +14,6 @@ import {
 } from './target-vpc.js';
 import {
   assertSafeServer,
-  peersWithMatOnRds,
-  peersWithMatByHand,
   targetDatabase,
   type IWave,
   type IWaveServer,
@@ -101,7 +99,7 @@ function checkMatVpcId({ vpcId }: IMatVpc): string | undefined {
 export function checkPeeringCommandsFor(
   server: IWaveServer,
 ): string | undefined {
-  return peersWithMatOnRds(server)
+  return server.connection === 'peering'
     ? checkMatVpcId(matVpcOf(server))
     : undefined;
 }
@@ -109,7 +107,8 @@ export function checkPeeringCommandsFor(
 /** MAT has what the commands need: a server on RDS, and its own VPC's ID. */
 export function canGivePeeringCommands(server: IWaveServer): boolean {
   return (
-    peersWithMatOnRds(server) && checkPeeringCommandsFor(server) === undefined
+    server.connection === 'peering' &&
+    checkPeeringCommandsFor(server) === undefined
   );
 }
 
@@ -192,7 +191,9 @@ const ALREADY_THERE_NOTE =
 /** The steps that let MAT in AWS reach a server's database, or why it can't give them. */
 export function peeringConnectSteps(server: IWaveServer): ICommandBlock[][] {
   if (canGivePeeringCommands(server)) return matPeeringSteps(server);
-  if (peersWithMatByHand(server)) return [[uncoveredPeeringNote(server)]];
+  if (server.connection === 'peering-by-hand') {
+    return [[uncoveredPeeringNote(server)]];
+  }
   const problem = checkPeeringCommandsFor(server);
   return problem ? [[{ intro: noPeeringCommandsNote(problem) }]] : [];
 }
@@ -353,7 +354,9 @@ function uncoveredPeeringRemovalStep(server: IWaveServer): ICommandBlock[] {
 /** The step that removes a server's peering with MAT's VPC, for a server with one, after the note that starts it. */
 export function peeringRemovalSteps(server: IWaveServer): ICommandBlock[][] {
   if (canGivePeeringCommands(server)) return matPeeringRemovalSteps(server);
-  if (peersWithMatByHand(server)) return [uncoveredPeeringRemovalStep(server)];
+  if (server.connection === 'peering-by-hand') {
+    return [uncoveredPeeringRemovalStep(server)];
+  }
   const problem = checkPeeringCommandsFor(server);
   return problem ? [[{ intro: noPeeringCommandsNote(problem) }]] : [];
 }
