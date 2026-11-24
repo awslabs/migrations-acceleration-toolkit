@@ -61,6 +61,15 @@ const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
  * preference to a genuine recent backup is the wrong trade.
  */
 const FUTURE_SKEW_MARGIN_MS = 5 * 60_000;
+/**
+ * Above this, a snapshot's synchronous cost is worth a line in the log.
+ *
+ * `MAX_SNAPSHOT_BYTES` bounds the input, not the duration — `VACUUM INTO` and
+ * `quick_check` both run on the main thread, and how long they take depends on
+ * the content. Measuring is the only honest way to know, and a deployment that
+ * sees this regularly is the one that needs the verification moved off-thread.
+ */
+const SLOW_SNAPSHOT_MS = 1_000;
 
 /**
  * Absolute paths of `.partial` files a copy is in progress on right now.
@@ -146,6 +155,7 @@ export function writeSnapshot(
   // wrote to the same path — so one run failed and the other could verify data
   // it had not written. The identity also keeps the outer catch from deleting a
   // file another instance is still verifying or linking.
+  const startedAt = performance.now();
   const temp = `${target}.${fileSafeIdentity()}.${process.pid}.partial`;
   // Registered for the duration of the copy so the sweep can skip exactly the
   // files being written, rather than inferring it from the name. A container
@@ -200,6 +210,20 @@ export function writeSnapshot(
       closeSync(fd);
     }
 
+    const copyMs = Math.round(performance.now() - startedAt);
+    if (copyMs > SLOW_SNAPSHOT_MS) {
+      // Logged, because the size guard bounds the *input* and not the time: the
+      // copy and the check both run synchronously on the main thread, so the
+      // only honest way to know what they cost on real data is to measure it.
+      // A deployment that sees this regularly wants the verification moved to a
+      // worker thread, which is the recorded follow-up.
+      console.warn(
+        `[Snapshot] ${label} took ${copyMs}ms of synchronous work ` +
+          `(${Math.round(bytes / 1e6)}MB); the event loop was blocked for ` +
+          `that long`,
+      );
+    }
+
     // `link` then `unlink`, not `rename`: rename silently overwrites on POSIX,
     // so two instances that produced the same timestamped name could replace a
     // good snapshot. `link` fails with EEXIST instead, which is the no-clobber
@@ -226,8 +250,21 @@ export function writeSnapshot(
       }
       console.warn(
         `[Snapshot] Hard links unavailable here (${code}); installing ${label} ` +
-          `with rename, which cannot detect a same-name collision`,
+          `with rename, whose no-clobber check cannot be atomic`,
       );
+      // Re-checked immediately before the rename. `rename(2)` overwrites
+      // silently on POSIX, so without this the fallback quietly replaced a
+      // snapshot another instance had created since the early check — breaking
+      // the one guarantee this function makes. The check is not atomic (Linux
+      // has `renameat2(RENAME_NOREPLACE)`, which Node does not expose), so the
+      // residual window is between this `existsSync` and the `rename`; that is
+      // microseconds against the minutes between snapshots, and it only applies
+      // on filesystems without hard-link support at all.
+      if (existsSync(target)) {
+        throw new Error(
+          `refusing to overwrite an existing snapshot at ${target}`,
+        );
+      }
       renameSync(temp, target);
       // Falls through to the directory flush below rather than returning here:
       // the rename publishes a *name*, and on the filesystems that take this

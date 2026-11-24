@@ -179,27 +179,39 @@ export function rememberUser(
       sub: principal.sub,
     });
   } catch (err) {
-    // `safeString`, not `String`: a thrown value with a hostile `toString`
-    // (or `Object.create(null)`) makes `String()` throw a TypeError, and that
-    // would escape `rememberUser` — documented never to fail a request. Every
-    // other path here was already guarded; this was the one that was not.
-    // `err.message` is not guaranteed to be a string either — a `Symbol`, or an
-    // object with a null prototype, throws a TypeError when interpolated. Every
-    // other path in this block guards its input; this one did not.
-    const reason =
-      err instanceof Error && typeof err.message === 'string'
-        ? err.message
-        : safeString(err instanceof Error ? err.message : err);
-    warnDirectoryWrite(
-      throttleKey(err),
-      `[Authz] Could not record a user in the directory ` +
-        `(most recently ${principal.userId}): ${reason}` +
-        // Kept for anything this code does not recognise as a storage failure:
-        // those are the ones whose origin is not obvious from the message, and
-        // dropping the stack lost it. A recognised storage failure is reported
-        // by its reason and does not need 30 frames of tRPC plumbing.
-        (isRecognisedStorageFailure(err) ? '' : `\n${stackOf(err)}`),
-    );
+    // The whole reporting path is wrapped, not just its individual inputs.
+    // Four rounds of review found four separate properties of the caught value
+    // that can throw when read or interpolated — `message` on an `Error`,
+    // `message` on a non-`Error`, `stack`, and the value itself — and the
+    // general lesson is that inside a catch block the type system guarantees
+    // nothing about *any* property: `constructor.name`, `code` and `reason` can
+    // all be hostile getters, and the logger's own sink can throw too. Guarding
+    // them one at a time is a losing game, and `rememberUser` is documented
+    // never to fail a request, so the whole block is belt-and-braces.
+    try {
+      const reason =
+        err instanceof Error && typeof err.message === 'string'
+          ? err.message
+          : safeString(err instanceof Error ? err.message : err);
+      warnDirectoryWrite(
+        throttleKey(err),
+        `[Authz] Could not record a user in the directory ` +
+          `(most recently ${principal.userId}): ${reason}` +
+          // Kept for anything this code does not recognise as a storage
+          // failure: those are the ones whose origin is not obvious from the
+          // message, and dropping the stack lost it. A recognised storage
+          // failure is reported by its reason and does not need 30 frames of
+          // tRPC plumbing.
+          (isRecognisedStorageFailure(err) ? '' : `\n${stackOf(err)}`),
+      );
+    } catch {
+      // Nothing more can be said about it safely. Reported without touching the
+      // value at all, so the fault is still visible.
+      console.warn(
+        '[Authz] Could not record a user in the directory, and the failure ' +
+          'could not be described (a property of the thrown value threw)',
+      );
+    }
   }
 }
 
@@ -218,7 +230,19 @@ function throttleKey(err: unknown): string {
   // key of its own rather than all of them sharing one bucket — that collapse
   // is the same bug this function exists to avoid for plain `Error`s.
   if (!(err instanceof Error)) {
-    return `non-error/${typeof err}/${normaliseMessage(safeString(err))}`;
+    // The object's own shape is included, because `String(obj)` is
+    // "[object Object]" for nearly all of them — so keying on that alone put
+    // every object-shaped throw in one bucket and suppressed a new, unrelated
+    // one behind an earlier one, losing exactly the detail that distinguishes
+    // them.
+    return [
+      'non-error',
+      typeof err,
+      normaliseMessage(safeString(err)),
+      shapeOf(err),
+    ]
+      .filter(Boolean)
+      .join('/');
   }
   const code = (err as { code?: unknown }).code;
   const reason = (err as { reason?: unknown }).reason;
@@ -301,6 +325,20 @@ function stackOf(err: unknown): string {
   // explains least.
   if (!(err instanceof Error)) return safeString(err);
   return typeof err.stack === 'string' ? err.stack : safeString(err);
+}
+
+/**
+ * A bounded description of an object's own keys, for distinguishing two
+ * object-shaped throws that both stringify to `[object Object]`.
+ */
+function shapeOf(value: unknown): string {
+  if (value === null || typeof value !== 'object') return '';
+  try {
+    return Object.keys(value).sort().join(',').slice(0, 80);
+  } catch {
+    // A hostile proxy, or a revoked one.
+    return 'unknown-shape';
+  }
 }
 
 /** `String(x)` that cannot itself throw on a hostile `toString`. */

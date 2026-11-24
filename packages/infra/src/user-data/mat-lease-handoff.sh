@@ -584,8 +584,14 @@ while true; do
       # registered-and-not-writer state the header forbids. If it cannot be
       # withdrawn, or the backend has already acted on it, this instance stays
       # out of service: that is the safe side.
-      rm -f "$RELEASE" 2>/dev/null
-      if [ -f "$RELEASE" ]; then
+      # Scoped by instance: `/data/mat` is shared, so the file on disk may be a
+      # *newer* instruction for a different instance — deleting that would
+      # silently cancel its handoff. The same reasoning already applies to
+      # `lease.released` and `lease.request`.
+      if [ "$(json_field "$RELEASE" instance)" = "$INSTANCE_ID" ]; then
+        rm -f "$RELEASE" 2>/dev/null
+      fi
+      if [ "$(json_field "$RELEASE" instance)" = "$INSTANCE_ID" ]; then
         echo "Lease handoff: could not withdraw the release instruction; staying out of the load balancer" >&2
         continue
       fi
