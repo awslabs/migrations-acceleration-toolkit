@@ -255,21 +255,38 @@ post_release() {
 # Two things count, and nothing else:
 #   * the backend's own acknowledgement file names this instance, or
 #   * the owner sentinel names somebody else, i.e. a replacement has it.
+# Requires *positive* evidence. Absence proves nothing: a holder can
+# legitimately have no owner sentinel — the write that creates it can fail on a
+# full disk, and only the backend's next poll repairs it — so reading "no
+# sentinel" as "released" let this script delete its records and return to
+# phase 1 with the instance deregistered, still the writer, and nothing left to
+# put it back or to ask again.
+#
+# Two things count, and nothing else:
+#   * an acknowledgement naming this instance that post-dates the release
+#     instruction it is answering, or
+#   * the owner sentinel naming somebody else, i.e. a replacement has it.
+#
+# $1 overrides the instruction timestamp to compare against, for the caller that
+# has just withdrawn the instruction and so cannot read it from disk any more.
+#
+# The comparison is never skipped. An earlier version accepted an ack on its
+# name alone when no instruction was on disk, on the grounds that the only
+# caller in that state was the abandon path, where the conclusion is
+# conservative. That stopped being true once the committed phase started calling
+# this *before* posting — a leftover ack from an earlier tenure of this instance
+# then passed as a fresh release, and the script reported "Handoff complete"
+# while still the writer, having never posted a release at all.
 released() {
-  local acked acked_at posted_at current
-  if [ -f "$RELEASED_ACK" ]; then
+  local ref acked acked_at current
+  ref="${1:-$(json_field "$RELEASE" at)}"
+  if [ -n "$ref" ] && [ -f "$RELEASED_ACK" ]; then
     acked=$(json_field "$RELEASED_ACK" instance)
     acked_at=$(json_field "$RELEASED_ACK" at)
-    # The instruction's own timestamp, read from disk rather than remembered in
-    # a variable. `post_release` only sets an in-memory value when it runs, so a
-    # resumed run (restart, or a handoff resumed from the commit flag) had
-    # nothing to compare against and could never accept an acknowledgement —
-    # including one for a release the backend had already completed, which then
-    # got the instance re-registered while it was not the writer, the one state
-    # the header forbids.
-    posted_at=$(json_field "$RELEASE" at)
+    # Both timestamps are UTC `%Y-%m-%dT%H:%M:%SZ`, fixed width, so the string
+    # compare is a time compare.
     if [ "$acked" = "$INSTANCE_ID" ] && [ -n "$acked_at" ] &&
-       { [ -z "$posted_at" ] || [ ! "$acked_at" \< "$posted_at" ]; }; then
+       [ ! "$acked_at" \< "$ref" ]; then
       return 0
     fi
   fi
@@ -320,6 +337,9 @@ REQUESTER=""
 DEREGISTERED_GROUPS=""
 LAST_STALE=""
 REQUEST_AT=""
+# The timestamp of a release instruction this run withdrew, so `released` can
+# still judge an acknowledgement against it.
+WITHDRAWN_AT=""
 FAILURES=0
 # Target groups this instance is out of, with no durable record of it. Only set
 # when the repair marker could not be written; retried on every poll.
@@ -596,6 +616,11 @@ while true; do
       # registered-and-not-writer state the header forbids. If it cannot be
       # withdrawn, or the backend has already acted on it, this instance stays
       # out of service: that is the safe side.
+      # Kept before the withdrawal, because `released` compares an
+      # acknowledgement against it and cannot read it from disk once the file is
+      # gone. Without it this path would have to accept an ack on its name
+      # alone, which is what let a stale one through.
+      WITHDRAWN_AT=$(json_field "$RELEASE" at)
       # Scoped by instance: `/data/mat` is shared, so the file on disk may be a
       # *newer* instruction for a different instance — deleting that would
       # silently cancel its handoff. The same reasoning already applies to
@@ -617,7 +642,7 @@ while true; do
       # to put back into the load balancer either.
       echo "Lease handoff: waiting ${RELEASE_SETTLE_SECONDS}s to see whether the backend acts on the withdrawn instruction" >&2
       sleep "$RELEASE_SETTLE_SECONDS"
-      if released; then
+      if released "$WITHDRAWN_AT"; then
         echo "Lease handoff: the backend released despite the withdrawal; this instance stays out of service" >&2
         rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS"
         COMMITTED=0
