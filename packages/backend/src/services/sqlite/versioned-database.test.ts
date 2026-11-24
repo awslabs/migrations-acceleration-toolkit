@@ -22,6 +22,12 @@ const MIGRATIONS = [
 type DbModules = typeof import('./versioned-database.js') &
   typeof import('./write-lease.js');
 let mod: DbModules | undefined;
+/**
+ * *Every* module instance a test loaded. `loadModules` used to overwrite a
+ * single `mod`, so a test that loaded twice left the first instance's lease
+ * held and its handles open — leaking into later tests in the same worker.
+ */
+const loaded: DbModules[] = [];
 /** Stores created by a test, reset in `afterEach` so handles never outlive it. */
 const stores: { reset: () => void }[] = [];
 
@@ -31,6 +37,7 @@ async function loadModules(): Promise<DbModules> {
   const sqlite = await import('./versioned-database.js');
   const lease = await import('./write-lease.js');
   mod = { ...sqlite, ...lease };
+  loaded.push(mod);
   return mod;
 }
 
@@ -94,7 +101,13 @@ afterEach(() => {
       // Already closed.
     }
   }
-  mod?.stopWriteLease();
+  for (const instance of loaded.splice(0, loaded.length)) {
+    try {
+      instance.stopWriteLease();
+    } catch {
+      // Already stopped.
+    }
+  }
   mod = undefined;
   vi.restoreAllMocks();
   vi.unstubAllEnvs();

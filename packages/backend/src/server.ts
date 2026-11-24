@@ -338,11 +338,19 @@ void startWriteLease()
 // How long to wait for in-flight work before exiting regardless.
 const SHUTDOWN_GRACE_MS = 15_000;
 /**
- * How long SIGHUP lets in-flight writes finish before the lease is released.
+ * How long SIGHUP pauses before releasing the lease.
+ *
+ * Deliberately *not* called a drain: nothing here counts in-flight writes, so
+ * this is a fixed settling pause and a long write can still be running when the
+ * lease goes. That is tolerable rather than ignored — on shared storage the
+ * databases are in a rollback journal, so an overlapping writer contends on
+ * SQLite's own file locks (`SQLITE_BUSY`, retried) instead of corrupting
+ * anything. The lease removes the contention; it is not what makes the overlap
+ * safe. The pause only reduces the churn.
  * Short, because the host has already deregistered this instance by the time it
  * signals, so only requests already running can still be writing.
  */
-const SIGHUP_DRAIN_MS = 5_000;
+const SIGHUP_SETTLE_MS = 5_000;
 
 for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   // `on`, not `once`: with `once` a second signal fell through to Node's
@@ -406,21 +414,21 @@ process.on('SIGHUP', () => {
   if (sighupPending || shuttingDown) return;
   sighupPending = true;
   console.log(
-    '[WriteLease] SIGHUP: draining in-flight work, then releasing the write ' +
-      'lease and continuing to serve reads',
+    '[WriteLease] SIGHUP: stopping lease-bound work, pausing ' +
+      `${SIGHUP_SETTLE_MS}ms, then releasing the write lease and continuing ` +
+      'to serve reads',
   );
-  // Drained first, for the same reason the shutdown path drains: releasing
-  // while a write is still running lets the replacement write alongside it,
-  // which is the concurrency this change exists to remove. The snapshot
-  // schedule is stopped because a snapshot in progress is itself a reader of
-  // the database we are about to stop owning.
+  // Lease-bound work is stopped first, which *is* exact: it cancels the
+  // snapshot schedule and the role-reconcile retry, so neither starts a new
+  // write after this point. The pause that follows is only a settling delay for
+  // writes already in flight — see SIGHUP_SETTLE_MS.
   stopLeaseBoundWork();
   setTimeout(() => {
     sighupPending = false;
     if (shuttingDown) return;
     releaseWriteLease();
     console.log('[WriteLease] released after drain');
-  }, SIGHUP_DRAIN_MS).unref?.();
+  }, SIGHUP_SETTLE_MS).unref?.();
 });
 
 // Repoint deploy-managed engines at the images this deployment ships before

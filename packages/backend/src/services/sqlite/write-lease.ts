@@ -514,6 +514,13 @@ export async function startWriteLease(
   }
 
   if (!holdsWriteLease()) {
+    // Not an error when shutdown asked for it: that path deliberately stops
+    // trying, and logging it at error level made every clean stop look like a
+    // failed acquisition.
+    if (state.stopped) {
+      console.log('[WriteLease] acquisition abandoned: stop requested');
+      return false;
+    }
     console.error(
       `[WriteLease] NOT acquired within the wait window (${state.lastDetail ?? 'unknown'}). ` +
         `Serving reads only; writes will be refused until the lease is free.`,
@@ -523,7 +530,10 @@ export async function startWriteLease(
     return false;
   }
 
-  scheduleWatcher(pollMs);
+  // Not scheduled after a stop: `stopWriteLease()` can run while this function
+  // is still in its wait loop, and a watcher installed afterwards would outlive
+  // the stop — polling, and re-acquiring, a lease the process is giving up.
+  if (!state.stopped) scheduleWatcher(pollMs);
   return true;
 }
 

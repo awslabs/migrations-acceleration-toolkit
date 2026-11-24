@@ -129,7 +129,8 @@ export class ResourceRegistryStore {
           err instanceof Error ? err.message : String(err)
         }`,
       );
-      // Retried when this instance becomes the writer. Without this the
+      // Retried once, the next time this instance becomes the writer: the
+      // registered callback is spliced off before it runs. Without this the
       // indexes stayed missing until the next restart — nothing else creates
       // them — and a partial set from a mid-way failure stayed partial.
       // One pending retry per engine, and it reads the *current* declaration
@@ -166,7 +167,10 @@ export class ResourceRegistryStore {
                 `will retry when the write lease is next acquired:`,
               retryErr,
             );
-            // Re-queued explicitly, but *bounded*: `whenWriteLeaseAcquired`
+            // Re-queued by registering a *new* callback, because registered
+            // ones are spliced off the list before they run — they fire once,
+            // not on every acquisition, so a failed attempt would otherwise
+            // never be retried. Bounded, though: `whenWriteLeaseAcquired`
             // runs its callback synchronously when the lease is already held,
             // so an unbounded re-queue recursed until the stack overflowed —
             // which crashes the process, a far worse outcome than a missing
