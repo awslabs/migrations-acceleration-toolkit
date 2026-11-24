@@ -554,7 +554,10 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
         deferredReopenLogged = true;
         console.warn(
           `${logPrefix} Write lease acquired during an open transaction; ` +
-            `deferring the reopen until it completes`,
+            `deferring the reopen until it completes. Reads continue; a ` +
+            `*write* inside this transaction still fails with ` +
+            `SQLITE_READONLY, because the handle it runs on was opened before ` +
+            `the lease arrived.`,
         );
       }
       return singleton;

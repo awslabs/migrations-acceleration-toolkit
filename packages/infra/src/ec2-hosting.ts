@@ -732,17 +732,26 @@ export function createEc2Hosting(
     // next, defeating the stable-identity matching the release instruction
     // depends on.
     `TOKEN=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
-    // `-f` and a retry, and a fallback: an empty value here is worse than it
-    // looks. The backend falls back to `os.hostname()`, which inside the
-    // container is the *container id* — it changes on every restart of the
-    // `while` loop below, and the write lease's release instruction is matched
-    // against this identity precisely so a restarted backend stays stood down.
-    // The host's own hostname is stable per instance, so it is the right
-    // fallback.
-    `INSTANCE_ID=$(curl -fsS --retry 3 --retry-delay 2 --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    // The same retry loop as the backend script, for the same reason: this
+    // script also passes MAT_INSTANCE_ID, so an identity that is `ip-...` on
+    // one start and `i-...` on the next breaks the release-instruction
+    // matching the write lease depends on. `--retry` alone does not cover a
+    // refused connection or an empty token, which is what a not-yet-ready IMDS
+    // looks like, so the token is re-requested each pass.
+    `INSTANCE_ID=""`,
+    `for attempt in $(seq 1 24); do`,
+    `  TOKEN=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600" || true)`,
+    `  if [ -n "$TOKEN" ]; then`,
+    `    INSTANCE_ID=$(curl -fsS --retry 2 --retry-delay 1 --retry-connrefused --max-time 5 -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id || true)`,
+    `  fi`,
+    `  case "$INSTANCE_ID" in i-*) break ;; esac`,
+    `  echo "Waiting for the instance id from IMDS ($attempt/24)"`,
+    `  INSTANCE_ID=""`,
+    `  sleep 5`,
+    `done`,
     `if [ -z "$INSTANCE_ID" ]; then`,
     `  INSTANCE_ID=$(hostname)`,
-    `  echo "Warning: could not read the instance id from IMDS; using hostname $INSTANCE_ID for the write lease identity"`,
+    `  echo "ERROR: could not read the instance id from IMDS after 24 attempts; falling back to hostname $INSTANCE_ID for the write lease identity. A later restart that DOES reach IMDS will use a different identity, which can break lease handoff."`,
     `fi`,
     `aws ecr get-login-password --region ${props.awsRegion} | docker login --username AWS --password-stdin ${kiroEcrRegistry}`,
     `docker pull ${kiroEcrRepositoryUri}:latest`,

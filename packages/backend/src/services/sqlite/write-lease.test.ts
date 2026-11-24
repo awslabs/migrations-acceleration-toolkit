@@ -328,9 +328,7 @@ describe('release instruction from the host', () => {
     expect(holdsWriteLease()).toBe(true);
 
     instructRelease('i-self');
-    for (let i = 0; i < 50 && holdsWriteLease(); i++) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
+    await waitFor(() => !holdsWriteLease());
 
     expect(holdsWriteLease()).toBe(false);
     stopWriteLease();
@@ -349,13 +347,11 @@ describe('release instruction from the host', () => {
     } = await loadModule();
     await startWriteLease({ waitMs: 50, pollMs: 10 });
     instructRelease('i-self');
-    for (let i = 0; i < 50 && holdsWriteLease(); i++) {
-      await new Promise((r) => setTimeout(r, 20));
-    }
+    await waitFor(() => !holdsWriteLease());
     expect(holdsWriteLease()).toBe(false);
 
     // Many further ticks; it must stay off the lease.
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => timers.push(setTimeout(r, 200)));
 
     expect(holdsWriteLease()).toBe(false);
     stopWriteLease();
@@ -573,18 +569,28 @@ describe('standing down is sticky', () => {
       WRITE_LEASE_PATHS,
     } = await loadModule();
 
+    // Created before the try, and tracked by `rivalHolder` itself, so
+    // `afterEach` closes it however this test exits.
+    const rival = rivalHolder();
     try {
-      const rival = rivalHolder();
       instructRelease(instanceIdentity());
       await startWriteLease({ waitMs: 30, pollMs: 10 });
       expect(holdsWriteLease()).toBe(false);
 
-      // Nobody holds it and the instruction has gone: standing down must not
-      // mean refusing a lease nobody else wants, or a rolled-back deploy would
-      // leave the deployment with no writer at all.
-      rival.close();
+      // Isolating *why*: with the instruction gone but the rival still holding
+      // it, the lease must still be refused — otherwise the next step would
+      // pass because the stand-down lapsed rather than because the lease became
+      // free, and the test would not distinguish the two.
       fs.rmSync(WRITE_LEASE_PATHS.releasePath(), { force: true });
-      await startWriteLease({ waitMs: 200, pollMs: 10 });
+      fs.rmSync(WRITE_LEASE_PATHS.releasedPath(), { force: true });
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+      expect(holdsWriteLease()).toBe(false);
+
+      // Now nobody holds it: standing down must not mean refusing a lease
+      // nobody else wants, or a rolled-back deploy would leave the deployment
+      // with no writer at all.
+      rival.close();
+      await startWriteLease({ waitMs: 500, pollMs: 10 });
       expect(holdsWriteLease()).toBe(true);
     } finally {
       stopWriteLease();

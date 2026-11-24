@@ -61,6 +61,15 @@ const MAX_SNAPSHOT_BYTES = 512 * 1024 * 1024;
  * preference to a genuine recent backup is the wrong trade.
  */
 const FUTURE_SKEW_MARGIN_MS = 5 * 60_000;
+
+/**
+ * Absolute paths of `.partial` files a copy is in progress on right now.
+ *
+ * Exact, unlike a name pattern: the identity is stable across restarts and pids
+ * are reused, so matching on the suffix also shielded files a killed run left
+ * behind.
+ */
+const inProgressPartials = new Set<string>();
 /**
  * How long a `.partial` must be untouched before it counts as abandoned. Longer
  * than any plausible VACUUM, so a run in progress on another instance is never
@@ -138,6 +147,13 @@ export function writeSnapshot(
   // it had not written. The identity also keeps the outer catch from deleting a
   // file another instance is still verifying or linking.
   const temp = `${target}.${fileSafeIdentity()}.${process.pid}.partial`;
+  // Registered for the duration of the copy so the sweep can skip exactly the
+  // files being written, rather than inferring it from the name. A container
+  // restart often reuses the pid and the identity is stable, so a suffix match
+  // also protected partials left behind by a *killed earlier run* — which then
+  // accumulated on EFS at up to a database each, the thing the sweep exists to
+  // prevent.
+  inProgressPartials.add(temp);
   try {
     rmSync(temp, { force: true });
     // Not bindable: VACUUM INTO takes a literal. The path is built from a
@@ -263,6 +279,10 @@ export function writeSnapshot(
       // Nothing more to do; the throw below is what matters.
     }
     throw err;
+  } finally {
+    // Deregistered on every path, success or failure, so a failed run cannot
+    // shield its leftover partial from the sweep forever.
+    inProgressPartials.delete(temp);
   }
   return target;
 }
@@ -359,14 +379,14 @@ export function pruneSnapshots(
     `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-\\d{4}-\\d{2}-\\d{2}T[\\d-]+Z\\.db(?:\\..+)?\\.partial$`,
   );
   const abandonedBefore = Date.now() - PARTIAL_ABANDONED_AFTER_MS;
-  // This process's own partials are never swept, whatever their mtime says.
-  // `VACUUM INTO` and `quick_check` do not necessarily touch the file as they
-  // work, so a run slow enough to exceed the abandonment window could have its
-  // own in-progress copy deleted underneath it. The name carries the writer, so
-  // this is exact rather than a guess.
-  const mineSuffix = `.${fileSafeIdentity()}.${process.pid}.partial`;
+  // A copy this process is *actively writing* is never swept, whatever its
+  // mtime says: `VACUUM INTO` and `quick_check` do not necessarily touch the
+  // file as they work, so a run slow enough to exceed the abandonment window
+  // could have its own in-progress copy deleted underneath it. Tracked by path
+  // rather than matched by name, so a partial from an earlier (killed) run is
+  // still swept even when the pid has been reused.
   for (const name of names.filter(
-    (n) => partialRe.test(n) && !n.endsWith(mineSuffix),
+    (n) => partialRe.test(n) && !inProgressPartials.has(join(dir, n)),
   )) {
     const partial = join(dir, name);
     try {

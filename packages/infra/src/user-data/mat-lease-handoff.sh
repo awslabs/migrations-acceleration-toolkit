@@ -188,8 +188,13 @@ post_release() {
   # Both steps checked: a full disk or a missing /data/mat used to fail silently
   # here while the loop went on waiting for a release that had never been asked
   # for, leaving a .tmp behind each time.
+  # Any previous acknowledgement is removed first, and the instant recorded, so
+  # `released` can require an ack that post-dates *this* instruction rather than
+  # accepting one from an earlier handoff.
+  rm -f "$RELEASED_ACK"
+  RELEASE_POSTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
   if ! printf '{\n  "instance": "%s",\n  "at": "%s"\n}\n' \
-    "$INSTANCE_ID" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$RELEASE.tmp"; then
+    "$INSTANCE_ID" "$RELEASE_POSTED_AT" > "$RELEASE.tmp"; then
     echo "Lease handoff: could not write the release instruction" >&2
     rm -f "$RELEASE.tmp"
     return 1
@@ -215,10 +220,23 @@ post_release() {
 #   * the backend's own acknowledgement file names this instance, or
 #   * the owner sentinel names somebody else, i.e. a replacement has it.
 released() {
-  local acked current
+  local acked acked_at current
   if [ -f "$RELEASED_ACK" ]; then
     acked=$(json_field "$RELEASED_ACK" instance)
-    [ "$acked" = "$INSTANCE_ID" ] && return 0
+    acked_at=$(json_field "$RELEASED_ACK" at)
+    # The acknowledgement must name this instance *and* post-date the
+    # instruction it is answering. Without the second test a file left over from
+    # an earlier handoff — this instance was re-registered after an abandoned
+    # attempt and later became the holder again — would read as an immediate
+    # acknowledgement, so phase 2's wait loop would pass without the backend
+    # releasing anything and the script would clear its records while still
+    # deregistered and still the writer. Both timestamps are UTC
+    # `%Y-%m-%dT%H:%M:%SZ`, so a string compare is a time compare.
+    if [ "$acked" = "$INSTANCE_ID" ] &&
+       [ -n "$acked_at" ] && [ -n "$RELEASE_POSTED_AT" ] &&
+       [ ! "$acked_at" \< "$RELEASE_POSTED_AT" ]; then
+      return 0
+    fi
   fi
   # A missing or unreadable sentinel is *not* evidence; only one naming another
   # instance is.
@@ -271,6 +289,9 @@ FAILURES=0
 # Target groups this instance is out of, with no durable record of it. Only set
 # when the repair marker could not be written; retried on every poll.
 PENDING_REREGISTER=""
+# When this instance last posted a release instruction. An acknowledgement only
+# counts if it post-dates this; see `released`.
+RELEASE_POSTED_AT=""
 if [ -f "$COMMIT_FLAG" ]; then
   COMMITTED=1
   NEEDS_CONFIRM=1

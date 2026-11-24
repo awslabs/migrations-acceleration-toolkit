@@ -216,10 +216,15 @@ function throttleKey(err: unknown): string {
   }
   const code = (err as { code?: unknown }).code;
   const reason = (err as { reason?: unknown }).reason;
+  // `code` and `reason` go through the same normalisation as the message. They
+  // are *usually* enum-like, but nothing enforces that — a `reason` carrying a
+  // row value or a path would get a new key per occurrence and defeat the
+  // throttle for exactly the errors it matters most for, which is the failure
+  // this function was written to fix one level up.
   const parts = [
     err.constructor?.name ?? 'Error',
-    typeof code === 'string' ? code : '',
-    typeof reason === 'string' ? reason : '',
+    typeof code === 'string' ? normaliseMessage(code) : '',
+    typeof reason === 'string' ? normaliseMessage(reason) : '',
   ].filter(Boolean);
   // A recognised storage failure is fully described by its code and reason, so
   // those alone are the key. Anything else would otherwise collapse into the
