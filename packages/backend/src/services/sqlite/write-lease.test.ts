@@ -417,3 +417,75 @@ describe('startWriteLease', () => {
     }
   });
 });
+
+// `whenWriteLeaseAcquired` is one-shot *and* immediate when the lease is already
+// held. Both halves matter to callers: the SIGHUP path re-registers
+// `seedAndSchedule` after the settling window and relies on it running straight
+// away when the lease turned out not to have moved, and the registry's index
+// retry relies on it *not* re-firing, which is why a failed retry has to
+// register a new callback.
+describe('whenWriteLeaseAcquired', () => {
+  it('runs immediately when the lease is already held', async () => {
+    const { whenWriteLeaseAcquired, tryAcquireWriteLease, stopWriteLease } =
+      await loadModule();
+    try {
+      expect(tryAcquireWriteLease()).toBe(true);
+      const ran: string[] = [];
+      whenWriteLeaseAcquired(() => ran.push('now'));
+      // Synchronously, not on a later tick or a later acquisition.
+      expect(ran).toEqual(['now']);
+    } finally {
+      stopWriteLease();
+    }
+  });
+
+  it('catches a throwing callback on the lease-held path', async () => {
+    const { whenWriteLeaseAcquired, tryAcquireWriteLease, stopWriteLease } =
+      await loadModule();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      expect(tryAcquireWriteLease()).toBe(true);
+      // Must not propagate: callers register this during boot, where a throw
+      // would abort startup.
+      expect(() =>
+        whenWriteLeaseAcquired(() => {
+          throw new Error('boom');
+        }),
+      ).not.toThrow();
+      expect(error).toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      stopWriteLease();
+    }
+  });
+
+  it('runs a deferred callback once, not on every acquisition', async () => {
+    const {
+      whenWriteLeaseAcquired,
+      tryAcquireWriteLease,
+      releaseWriteLease,
+      stopWriteLease,
+    } = await loadModule();
+    const rival = rivalHolder();
+    let runs = 0;
+    try {
+      // Not held, so the callback is queued rather than run.
+      expect(tryAcquireWriteLease()).toBe(false);
+      whenWriteLeaseAcquired(() => {
+        runs += 1;
+      });
+      expect(runs).toBe(0);
+
+      rival.close();
+      expect(tryAcquireWriteLease()).toBe(true);
+      expect(runs).toBe(1);
+
+      // A release and a second acquisition must not re-run it.
+      releaseWriteLease();
+      expect(tryAcquireWriteLease()).toBe(true);
+      expect(runs).toBe(1);
+    } finally {
+      stopWriteLease();
+    }
+  });
+});
