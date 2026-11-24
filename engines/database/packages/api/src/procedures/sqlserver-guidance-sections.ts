@@ -72,7 +72,7 @@ export function commandLines(
 ): string[] {
   return blocks.flatMap((block) => [
     ...(block.intro ? [block.intro, ''] : []),
-    ...(block.language ? [codeBlock(plan, block), ''] : []),
+    ...(block.build ? [codeBlock(plan, block), ''] : []),
   ]);
 }
 

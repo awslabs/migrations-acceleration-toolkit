@@ -148,12 +148,18 @@ export function peeringDeletion({ target }: ITargetSide): string {
   return `aws ec2 delete-vpc-peering-connection --region ${region(target.region)} --vpc-peering-connection-id ${PEERING_ID_PLACEHOLDER} --query Return --output text`;
 }
 
-/** The peerings of a VPC made by hand, each with the range at its other end, from either side. */
+/**
+ * The peerings of a VPC made by hand, each with the VPC at its other end and
+ * that VPC's range, from either side. A request still waiting has no range for
+ * the VPC it went to.
+ */
 export function vpcPeeringsLookup({ target }: ITargetSide): string[] {
   const targetRegion = region(target.region);
   const live = 'Name=status-code,Values=pending-acceptance,provisioning,active';
+  const lookup = (side: 'requester' | 'accepter', otherEnd: string) =>
+    `aws ec2 describe-vpc-peering-connections --region ${targetRegion} --filters Name=${side}-vpc-info.vpc-id,Values=${TARGET_VPC_ID_PLACEHOLDER} ${live} --query "VpcPeeringConnections[].[VpcPeeringConnectionId,${otherEnd}.VpcId,${otherEnd}.CidrBlock]" --output text`;
   return [
-    `aws ec2 describe-vpc-peering-connections --region ${targetRegion} --filters Name=requester-vpc-info.vpc-id,Values=${TARGET_VPC_ID_PLACEHOLDER} ${live} --query "VpcPeeringConnections[].[VpcPeeringConnectionId,AccepterVpcInfo.CidrBlock]" --output text`,
-    `aws ec2 describe-vpc-peering-connections --region ${targetRegion} --filters Name=accepter-vpc-info.vpc-id,Values=${TARGET_VPC_ID_PLACEHOLDER} ${live} --query "VpcPeeringConnections[].[VpcPeeringConnectionId,RequesterVpcInfo.CidrBlock]" --output text`,
+    lookup('requester', 'AccepterVpcInfo'),
+    lookup('accepter', 'RequesterVpcInfo'),
   ];
 }

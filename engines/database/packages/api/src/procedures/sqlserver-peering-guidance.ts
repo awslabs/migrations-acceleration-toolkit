@@ -80,6 +80,12 @@ function knownMatRangeOf(server: IWaveServer): string | undefined {
   return cidr === MAT_VPC_PLACEHOLDERS.cidr ? undefined : cidr;
 }
 
+/** MAT's VPC's ID, as the server's commands may use it, once MAT knows it. */
+function knownMatVpcIdOf(server: IWaveServer): string | undefined {
+  const mat = matVpcOf(server);
+  return checkMatVpcId(mat) === undefined ? mat.vpcId : undefined;
+}
+
 /** Why MAT can't put its VPC's ID in the commands, if it can't. */
 function checkMatVpcId({ vpcId }: IMatVpc): string | undefined {
   if (vpcId === undefined) {
@@ -324,14 +330,17 @@ function uncoveredPeeringNote(server: IWaveServer): ICommandBlock {
 function uncoveredPeeringRemovalStep(server: IWaveServer): ICommandBlock[] {
   const targetSide = targetSideOf(server);
   const serverName = escapeMarkdown(server.serverName);
-  const matRange = knownMatRangeOf(server);
+  const matVpc = [knownMatVpcIdOf(server), knownMatRangeOf(server)]
+    .filter(Boolean)
+    .map((value) => `\`${value}\``)
+    .join(' and ');
   return [
     commandBlock(
       `**Remove the peering between ${serverName}'s VPC and MAT's** that you made. ${capitalized(targetCredentials(targetSide))}, this prints the ID of ${serverName}'s VPC:`,
       [targetVpcIdLookup(targetSide)],
     ),
     commandBlock(
-      `With \`${TARGET_VPC_ID_PLACEHOLDER}\` replaced by that ID, these list its peerings, each with its ID and the range of the VPC at its other end${matRange ? `: MAT's is \`${matRange}\`` : ''}:`,
+      `With \`${TARGET_VPC_ID_PLACEHOLDER}\` replaced by that ID, these list its peerings, each with its ID, then the ID and range of the VPC at its other end${matVpc ? `, which are ${matVpc} for MAT's` : ''}. A request MAT's account hasn't accepted shows \`None\` for the range:`,
       vpcPeeringsLookup(targetSide),
     ),
     commandBlock(

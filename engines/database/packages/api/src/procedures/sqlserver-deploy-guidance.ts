@@ -62,6 +62,7 @@ function deployStacksBlock(server: IWaveServer): ICommandBlock {
 
 function deployedNetworkPaths(servers: IWaveServer[]): string {
   const peered = servers.filter(peersWithMat);
+  if (peered.length === 0) return '';
   return `### MAT's network paths
 
 For the servers migrated by native backup and restore:
@@ -119,9 +120,7 @@ MAT runs on this computer, so for the servers migrated by native backup and rest
 
 /** How MAT reaches the databases it restores, for a wave that has any. */
 export function matNetworkPathsSection({ servers = [] }: IWave): string {
-  if (isAwsDeployment()) {
-    return servers.some(peersWithMat) ? deployedNetworkPaths(servers) : '';
-  }
+  if (isAwsDeployment()) return deployedNetworkPaths(servers);
   return servers.some(connectsThroughClientVpn) ? LAPTOP_NETWORK_PATHS : '';
 }
 

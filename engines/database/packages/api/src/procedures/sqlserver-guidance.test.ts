@@ -680,6 +680,12 @@ describe('SQL Server pages', () => {
     expect(restricted).toBeLessThan(
       lines.findIndex((line) => line.includes('client.key')),
     );
+    const untilKey = lines.slice(
+      lines.indexOf('cd <path to>/mat-vpn-certs &&'),
+      lines.findIndex((line) => line.includes('client.key')),
+    );
+    expect(untilKey).toHaveLength(3);
+    expect(untilKey.every((line) => line.endsWith(' &&'))).toBe(true);
   });
 
   function stubMatInAws(region = 'us-west-2'): void {

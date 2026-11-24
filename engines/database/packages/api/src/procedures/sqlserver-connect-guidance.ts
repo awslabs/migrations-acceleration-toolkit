@@ -61,7 +61,7 @@ function clientVpnSteps(server: IWaveServer): ICommandBlock[][] {
             `aws ec2 export-client-vpn-client-configuration --region ${region} --client-vpn-endpoint-id "$(${endpointId})" --output text > ${projectName}.ovpn`,
             `chmod 600 ${projectName}.ovpn`,
             `printf '<cert>\\n%s\\n</cert>\\n<key>\\n%s\\n</key>\\n' "$(cat client.crt)" "$(cat client.key)" >> ${projectName}.ovpn`,
-          ].join('\n'),
+          ].join(' &&\n'),
       },
     ],
     [
