@@ -511,6 +511,8 @@ export function startSnapshotSchedule(
   // would install a fresh interval *after* `stop()` cleared the old one,
   // leaving an orphaned timer running against a closed database.
   let stopped = false;
+  /** Consecutive primer attempts, which widen its retry delay. */
+  let primerAttempts = 0;
 
   let primer = setTimeout(function attempt() {
     // Wrapped like `tick`: this also runs in a timer callback, so a throwing
@@ -536,7 +538,19 @@ export function startSnapshotSchedule(
       console.error('[Snapshot] Lease check failed; will retry:', err);
     }
     if (stopped) return;
-    primer = setTimeout(attempt, firstRunDelay);
+    // Backed off, and capped. Each attempt runs a synchronous `VACUUM INTO`
+    // plus a whole-file `quick_check` on the main thread, so repeating that
+    // every two minutes for a *persistent* failure — a snapshot that keeps
+    // failing its own integrity check, a full disk — would block the event loop
+    // indefinitely for work that is not going to succeed. Doubling up to the
+    // schedule's own interval means a stuck primer costs no more than the
+    // regular cadence, and the interval timer is still running either way.
+    primerAttempts += 1;
+    const delay = Math.min(
+      firstRunDelay * 2 ** Math.max(primerAttempts - 1, 0),
+      intervalMs,
+    );
+    primer = setTimeout(attempt, delay);
     primer.unref?.();
   }, firstRunDelay);
   primer.unref?.();

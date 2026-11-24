@@ -37,7 +37,13 @@ export interface ThrottledLogger {
  */
 const MAX_KEYS = 256;
 
-/** Human-readable elapsed time that does not round a sub-second gap to zero. */
+/**
+ * Human-readable elapsed time that does not round a sub-second gap to zero.
+ *
+ * Only called for a non-negative delta: a backwards clock is treated as
+ * "elapsed" by the suppression test above, which would otherwise make this
+ * print "-500ms ago".
+ */
 function formatElapsed(ms: number): string {
   if (ms < 1_000) return `${Math.round(ms)}ms`;
   if (ms < 60_000) return `${(ms / 1_000).toFixed(ms < 10_000 ? 1 : 0)}s`;
@@ -106,7 +112,7 @@ export function createThrottledLogger(
     // "0s" for a sub-500ms interval and "1s" for 1400ms.
     const line =
       n > 0
-        ? `${message} (${n} further occurrence${n === 1 ? '' : 's'} suppressed since the last report${Number.isFinite(elapsed) ? `, ${formatElapsed(elapsed)} ago` : ''})`
+        ? `${message} (${n} further occurrence${n === 1 ? '' : 's'} suppressed since the last report${Number.isFinite(elapsed) && elapsed >= 0 ? `, ${formatElapsed(elapsed)} ago` : ''})`
         : message;
 
     // Emitted before the state is committed, and the state is committed only if

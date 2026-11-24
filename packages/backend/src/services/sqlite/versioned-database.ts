@@ -491,6 +491,8 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
   const MAX_TRANSIENT_RETRY_MS = 30_000;
   /** After this many consecutive transient failures, say so loudly once. */
   const TRANSIENT_ESCALATE_AFTER = 12;
+  /** Whether the escalation above has already been emitted for this run. */
+  let escalated = false;
   /** Whether the deferred-reopen warning has been emitted for this deferral. */
   let deferredReopenLogged = false;
 
@@ -614,7 +616,17 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // the two reads.
       const opened = open(databasePath(), writable);
       openedWritable = writable;
+      // The whole retry state is cleared on success, not just the cached
+      // failure. Leaving the counter behind meant a *recovered* transient
+      // failure still charged the next, unrelated one an inflated backoff (up
+      // to the 30s ceiling immediately) and skipped the escalation, since that
+      // test is `=== TRANSIENT_ESCALATE_AFTER` and the counter could already be
+      // past it.
       transientFailure = undefined;
+      lastReadOnlyFailureAt = 0;
+      lastFailureWasDeterministic = false;
+      consecutiveTransientFailures = 0;
+      escalated = false;
       singleton = opened;
       return singleton;
     } catch (err) {
@@ -664,7 +676,15 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
       // genuinely retryable, so it is never cached — but an hour of it on the
       // lease holder is an operator's problem, and nothing else would ever say
       // so.
-      if (consecutiveTransientFailures === TRANSIENT_ESCALATE_AFTER) {
+      // `>=` with a one-shot latch rather than `===`: an exact comparison is
+      // one missed increment away from never firing, which for the one line
+      // that tells an operator this has stopped being transient is the wrong
+      // failure mode.
+      if (
+        consecutiveTransientFailures >= TRANSIENT_ESCALATE_AFTER &&
+        !escalated
+      ) {
+        escalated = true;
         console.error(
           `${logPrefix} ${consecutiveTransientFailures} consecutive failures ` +
             `opening ${databasePath()}${writable ? '' : ' (read-only)'} — ` +
@@ -738,6 +758,7 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
     lastFailureWasDeterministic = false;
     deferredReopenLogged = false;
     consecutiveTransientFailures = 0;
+    escalated = false;
   }
 
   return {

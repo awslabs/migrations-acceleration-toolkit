@@ -179,7 +179,11 @@ export function rememberUser(
       sub: principal.sub,
     });
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    // `safeString`, not `String`: a thrown value with a hostile `toString`
+    // (or `Object.create(null)`) makes `String()` throw a TypeError, and that
+    // would escape `rememberUser` — documented never to fail a request. Every
+    // other path here was already guarded; this was the one that was not.
+    const reason = err instanceof Error ? err.message : safeString(err);
     warnDirectoryWrite(
       throttleKey(err),
       `[Authz] Could not record a user in the directory ` +
