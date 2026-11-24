@@ -141,7 +141,6 @@ export function writeSnapshot(
     // forever: a weaker no-clobber guarantee is much better than no backups.
     try {
       linkSync(temp, target);
-      rmSync(temp, { force: true });
     } catch (err) {
       const code = (err as { code?: string } | undefined)?.code;
       if (code === 'EEXIST') throw err;
@@ -159,6 +158,22 @@ export function writeSnapshot(
           `with rename, which cannot detect a same-name collision`,
       );
       renameSync(temp, target);
+      return target;
+    }
+    // Outside the try above, and non-fatal: by this point the snapshot exists
+    // at `target`. A failing unlink used to be caught as a *link* failure —
+    // EPERM took the rename fallback and logged a misleading "hard links
+    // unavailable" warning (and POSIX rename between two links to the same
+    // inode is a no-op, so the .partial stayed), and any other code was
+    // rethrown, reporting a snapshot that had in fact succeeded as failed.
+    try {
+      rmSync(temp, { force: true });
+    } catch (err) {
+      console.warn(
+        `[Snapshot] Wrote ${label} but could not remove the temporary file ` +
+          `${temp}; it will be swept on a later run:`,
+        err,
+      );
     }
   } catch (err) {
     try {

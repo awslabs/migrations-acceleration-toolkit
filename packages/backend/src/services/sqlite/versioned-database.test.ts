@@ -217,6 +217,54 @@ describe('journal mode follows the storage', () => {
   });
 });
 
+// A store method that reaches `get()` again from inside a `db.transaction()`
+// callback — directly, or via a nested store call — would have had the
+// connection closed underneath it if the lease changed in between, failing the
+// rest of a multi-statement write with "database connection is not open".
+describe('handle swapping during an open transaction', () => {
+  it('defers the reopen until the transaction completes', async () => {
+    vi.stubEnv('MAT_DATA_SHARED', '1');
+    const { store, tryAcquireWriteLease, releaseWriteLease } =
+      await makeStore();
+    expect(tryAcquireWriteLease()).toBe(true);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      const db = store.get();
+      const inserted: unknown[] = [];
+      db.transaction(() => {
+        db.prepare('INSERT INTO widgets (id, payload) VALUES (?, ?)').run(
+          'a',
+          '1',
+        );
+        // The lease goes mid-transaction, exactly as a handoff would do it.
+        releaseWriteLease();
+        // The nested access must hand back the *same* live handle rather than
+        // closing it; the second statement would otherwise throw.
+        const again = store.get();
+        expect(again).toBe(db);
+        again
+          .prepare('INSERT INTO widgets (id, payload) VALUES (?, ?)')
+          .run('b', '2');
+        inserted.push(
+          ...again.prepare('SELECT id FROM widgets ORDER BY id').all(),
+        );
+      })();
+
+      expect(inserted).toEqual([{ id: 'a' }, { id: 'b' }]);
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('deferring the reopen'),
+      );
+
+      // Once the transaction is done, the next access does swap to read-only.
+      const after = store.get();
+      expect(after).not.toBe(db);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
 describe('integrity checking at open', () => {
   it('opens a healthy database', async () => {
     const { store } = await makeStore();

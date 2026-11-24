@@ -379,12 +379,34 @@ while true; do
         rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS" "$REPAIR_FLAG"
         DEREGISTERED_GROUPS=""
       else
-        # Recorded as a repair, not as a commit: the groups file is kept for the
-        # retry, but the commit flag goes, so a restart does not resume this as
-        # a handoff in progress.
-        write_state "$REPAIR_FLAG" "$TARGET_GROUPS" || true
-        rm -f "$COMMIT_FLAG"
-        echo "Lease handoff: re-registration failed; recorded for retry" >&2
+        # Recorded as a repair, not as a commit, so a restart does not resume
+        # this as a handoff in progress. The marker is what phase 1 reads, so if
+        # it cannot be written the record is lost entirely — a restart would
+        # leave this instance deregistered and still the writer with nothing to
+        # repair it. So the re-registration is retried here and now instead of
+        # being deferred to a marker that does not exist.
+        if write_state "$REPAIR_FLAG" "$TARGET_GROUPS"; then
+          rm -f "$COMMIT_FLAG"
+          echo "Lease handoff: re-registration failed; recorded for retry" >&2
+        else
+          echo "Lease handoff: could not record the repair; retrying re-registration inline" >&2
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            sleep 6
+            if reregister "$TARGET_GROUPS"; then
+              rm -f "$COMMIT_FLAG" "$COMMIT_GROUPS" "$REPAIR_FLAG"
+              DEREGISTERED_GROUPS=""
+              echo "Lease handoff: inline re-registration completed"
+              break
+            fi
+          done
+          if [ -n "$DEREGISTERED_GROUPS" ]; then
+            # Loud, because nothing else will pick this up: the instance is out
+            # of its target groups and still the writer, and the ASG's health
+            # check is what will ultimately replace it.
+            echo "Lease handoff: ERROR instance $INSTANCE_ID is deregistered from $TARGET_GROUPS and could not be re-registered; it still holds the write lease" >&2
+            rm -f "$COMMIT_FLAG"
+          fi
+        fi
       fi
       # Backed off on repeated failure, so a target group that never reports
       # draining cannot flap this instance in and out of the load balancer once

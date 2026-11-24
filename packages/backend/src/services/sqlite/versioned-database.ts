@@ -407,6 +407,27 @@ export function createVersionedDatabase<E extends VersionedDatabaseError>(
   // lease moves.
   function get(): Database.Database {
     const writable = openWritable(databasePath());
+    // A handle inside an open transaction is never swapped. The reasoning below
+    // — synchronous driver, no memoised handles, one tick per caller — holds
+    // for a *single* access, but a store method that runs inside a
+    // `db.transaction()` callback and reaches `get()` again (directly, or via a
+    // nested store call) would have the connection closed underneath it, and
+    // the rest of a multi-statement write would fail with "database connection
+    // is not open". Keeping the handle until the transaction finishes is right
+    // in both directions: if the lease went away the commit fails anyway, and
+    // if it was acquired, the next access after the transaction reopens
+    // read-write.
+    if (
+      openedWritable !== undefined &&
+      openedWritable !== writable &&
+      singleton?.inTransaction
+    ) {
+      console.warn(
+        `${logPrefix} Write lease changed during an open transaction; ` +
+          `deferring the reopen until it completes`,
+      );
+      return singleton;
+    }
     if (openedWritable !== undefined && openedWritable !== writable) {
       // Closed, and closed *first*: leaving the superseded connection open
       // blocks the journal-mode switch the reopen has to perform

@@ -41,6 +41,7 @@ import {
 } from './services/sqlite/snapshot.js';
 import { getPermissionDatabase } from './services/permissions/db.js';
 import { getRegistryDatabase } from './services/resource-registry/db.js';
+import { getResourceRegistryStore } from './services/resource-registry/index.js';
 import {
   holdsWriteLease,
   releaseWriteLease,
@@ -188,6 +189,14 @@ function stopLeaseBoundWork(): void {
   snapshotSchedule = undefined;
   if (roleRetryTimer) clearTimeout(roleRetryTimer);
   roleRetryTimer = undefined;
+  // The registry's deferred index retry is lease-bound too: fired after the
+  // lease has gone it would attempt a write, log a read-only failure and burn
+  // an attempt for nothing.
+  try {
+    getResourceRegistryStore().stopIndexRetries();
+  } catch (error) {
+    console.error('[Boot] Could not cancel pending index retries:', error);
+  }
 }
 /**
  * Set by the signal handlers below. Checked by `seedAndSchedule` because the

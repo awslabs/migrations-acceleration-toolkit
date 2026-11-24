@@ -64,6 +64,13 @@ const NO_VALUE_LABEL = '(no value)';
  */
 const MAX_INDEX_RETRIES = 3;
 
+/**
+ * Gap between failed index-retry attempts. Long enough that a lock held by the
+ * outgoing instance has cleared, short enough that the indexes exist well
+ * before anybody queries them.
+ */
+const INDEX_RETRY_DELAY_MS = 10_000;
+
 export class ResourceRegistryStore {
   /** Only set when a caller injects one (tests). Production resolves per access. */
   private readonly injectedDb: Database.Database | undefined;
@@ -72,6 +79,8 @@ export class ResourceRegistryStore {
   private readonly pendingIndexRetries = new Set<string>();
   /** Consecutive failed index retries per engine; see the cap in the catch. */
   private readonly indexRetryAttempts = new Map<string, number>();
+  /** Pending retry timers; see {@link stopIndexRetries}. */
+  private readonly indexRetryTimers = new Set<NodeJS.Timeout>();
 
   constructor(db?: Database.Database) {
     this.injectedDb = db;
@@ -191,13 +200,37 @@ export class ResourceRegistryStore {
         this.indexRetryAttempts.set(engineName, attempts);
         console.error(
           `[Registry] Could not create dimension indexes for ${engineName} ` +
-            `(attempt ${attempts}); will retry when the write lease is next ` +
-            `acquired:`,
+            `(attempt ${attempts} of ${MAX_INDEX_RETRIES}); retrying in ` +
+            `${INDEX_RETRY_DELAY_MS}ms:`,
           retryErr,
         );
-        this.queueIndexRetry(engineName);
+        // Deferred, not re-queued inline. `whenWriteLeaseAcquired` is
+        // synchronous when the lease is already held, so re-queueing from here
+        // ran every remaining attempt back-to-back inside this catch block:
+        // the whole budget was spent in one burst during boot rehydrate, which
+        // is blocking work and log noise at the worst moment, and nothing was
+        // left for the condition to clear. A timer gives a transient cause
+        // (`SQLITE_BUSY`, a lock held by the outgoing instance) time to pass.
+        const timer = setTimeout(() => {
+          this.indexRetryTimers.delete(timer);
+          this.queueIndexRetry(engineName);
+        }, INDEX_RETRY_DELAY_MS);
+        timer.unref?.();
+        this.indexRetryTimers.add(timer);
       }
     });
+  }
+
+  /**
+   * Cancel any pending index retry.
+   *
+   * Called when this process stops being the writer, because a retry that fires
+   * afterwards would try to write without the lease — logging a read-only
+   * failure and burning an attempt for nothing.
+   */
+  stopIndexRetries(): void {
+    for (const timer of this.indexRetryTimers) clearTimeout(timer);
+    this.indexRetryTimers.clear();
   }
 
   listDimensions(): MetricDimension[] {

@@ -520,15 +520,20 @@ export async function startWriteLease(
           console.log('[WriteLease] acquired after handoff');
           break;
         }
-        // Stopped on a failure that waiting cannot fix (CANTOPEN, EACCES, a
-        // read-only filesystem). The pre-loop branches already treat those as
-        // non-retryable, so polling for the full window here was inconsistent:
-        // it delayed startup by up to three minutes *and* left the handoff
-        // request posted the whole time, which can ask a healthy holder to
-        // drain for a requester that could never take over.
-        if (state.permanentFailure) {
+        // Stopped on a failure that waiting cannot fix. Keyed off
+        // `state.contended`, not `permanentFailure`: only the WAL-mode check
+        // sets the latter, while CANTOPEN, EACCES, a read-only filesystem and
+        // an NFS I/O error all land in the catch that clears `contended` — so
+        // the previous version of this guard never fired for exactly the cases
+        // its comment named. The pre-loop branches already treat those as
+        // non-retryable, so polling the full window here was inconsistent: it
+        // delayed startup by up to three minutes *and* left the handoff request
+        // posted throughout, which can ask a healthy holder to drain for a
+        // requester that could never take over.
+        if (!state.contended) {
           console.error(
-            `[WriteLease] cannot be acquired: ${state.permanentFailure}`,
+            `[WriteLease] cannot be acquired, and not because another ` +
+              `instance holds it: ${state.permanentFailure ?? state.lastDetail ?? 'unknown'}`,
           );
           break;
         }

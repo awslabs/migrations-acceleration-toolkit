@@ -161,6 +161,43 @@ describe('checkMountLocking', () => {
     expect(check.locksAreHostLocal).toBe(false);
   });
 
+  // `/proc/self/mountinfo` is ordered by mount *id*, not by mount order, and
+  // ids are reused — so after mount churn a hidden entry can appear after the
+  // visible one and there is no way to tell them apart here. The check must
+  // therefore take the worst verdict among entries sharing the mount point:
+  // ordering the dangerous one first would previously have let the guard pass.
+  it.each([
+    ['dangerous entry listed first', true],
+    ['dangerous entry listed last', false],
+  ])(
+    'detects host-local locking whatever the mountinfo order (%s)',
+    async (_label, dangerousFirst) => {
+      const { checkMountLocking } = await loadModule();
+      const safe = mountInfoLine(
+        tmpDir,
+        'nfs4',
+        'rw,vers=4.1,local_lock=none,addr=127.0.0.1',
+      );
+      const dangerous = mountInfoLine(
+        tmpDir,
+        'nfs4',
+        'rw,vers=4.1,local_lock=all,addr=127.0.0.1',
+      );
+      const file = writeMountInfo([
+        mountInfoLine('/', 'ext4', 'rw'),
+        ...(dangerousFirst ? [dangerous, safe] : [safe, dangerous]),
+      ]);
+
+      const check = checkMountLocking(tmpDir, file);
+
+      expect(check.locksAreHostLocal).toBe(true);
+      expect(check.localLock).toBe('all');
+      // And it says the mount point is ambiguous, so the operator is not left
+      // wondering why these options do not match `mount` output.
+      expect(check.detail).toMatch(/2 mount entries share this mount point/);
+    },
+  );
+
   // The configuration that would make the lease silently useless.
   it.each(['all', 'flock', 'posix'])(
     'flags local_lock=%s as host-local locking',

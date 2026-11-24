@@ -161,25 +161,34 @@ function parseMountInfo(contents: string): MountEntry[] {
   return entries;
 }
 
-/** The mount entry whose mount point is the longest prefix of `target`. */
-function mountFor(
-  entries: MountEntry[],
-  target: string,
-): MountEntry | undefined {
-  let best: MountEntry | undefined;
+/**
+ * Every mount entry whose mount point is the longest prefix of `target`.
+ *
+ * Returns all of them rather than picking one. `/proc/self/mountinfo` is
+ * ordered by mount **id**, not by mount order, and ids are reused — so after
+ * mount churn a hidden, overmounted entry can appear *after* the visible one
+ * and there is no reliable way to tell which of several same-mount-point
+ * entries is in force. Picking the last was a guess that could read
+ * `local_lock` off the wrong entry and let the guard pass silently. The caller
+ * therefore treats the directory as host-locked if *any* candidate says so,
+ * which is the conservative direction: the cost of a false positive is a
+ * diagnostic message, the cost of a false negative is two writers.
+ */
+function mountsFor(entries: MountEntry[], target: string): MountEntry[] {
+  let longest = -1;
+  const candidates: MountEntry[] = [];
   for (const entry of entries) {
     const mp = entry.mountPoint;
     const isPrefix =
       target === mp || target.startsWith(mp === '/' ? '/' : `${mp}/`);
     if (!isPrefix) continue;
-    // `>=` so that when two entries share a mount point — an overmount, or a
-    // stacked mount — the *last* one wins. The kernel lists mounts in mount
-    // order, so the later entry is the one actually visible; keeping the first
-    // would inspect the hidden mount and could miss local_lock=all on the
-    // active one.
-    if (!best || mp.length >= best.mountPoint.length) best = entry;
+    if (mp.length > longest) {
+      longest = mp.length;
+      candidates.length = 0;
+    }
+    if (mp.length === longest) candidates.push(entry);
   }
-  return best;
+  return candidates;
 }
 
 /**
@@ -224,8 +233,8 @@ export function checkMountLocking(
   } catch {
     target = resolve(dataDir);
   }
-  const entry = mountFor(entries, target);
-  if (!entry) {
+  const candidates = mountsFor(entries, target);
+  if (candidates.length === 0) {
     return {
       fsType: null,
       localLock: null,
@@ -234,34 +243,58 @@ export function checkMountLocking(
     };
   }
 
-  const localLock =
-    /(?:^|,)local_lock=([^,]*)/.exec(entry.superOptions)?.[1] ?? null;
-  const isNetwork = entry.fsType === 'nfs' || entry.fsType === 'nfs4';
-  // `nolock` makes every lock host-local regardless of `local_lock`, so it is a
-  // positive detection like `local_lock=all`.
-  //
-  // An NFS version below 4 is *not*: v3 with a running lockd locks through the
-  // server perfectly well, and whether lockd is running is not visible here.
-  // Refusing to boot on it would turn this diagnostic into an outage, which is
-  // what this function is explicitly not allowed to do — so it is reported in
-  // `detail` and left to the operator.
-  const noLock = /(?:^|,)nolock(?:,|$)/.test(entry.superOptions);
-  const version = /(?:^|,)vers=(\d+)/.exec(entry.superOptions)?.[1];
-  // Only `none` keeps both flock() and POSIX locks server-side.
-  const locksAreHostLocal =
-    isNetwork && (noLock || (localLock !== null && localLock !== 'none'));
+  // Each candidate is inspected and the *worst* verdict wins — see `mountsFor`
+  // for why one cannot be singled out. A false positive costs a diagnostic
+  // message; a false negative costs two writers.
+  const inspected = candidates.map((entry) => {
+    const localLock =
+      /(?:^|,)local_lock=([^,]*)/.exec(entry.superOptions)?.[1] ?? null;
+    const isNetwork = entry.fsType === 'nfs' || entry.fsType === 'nfs4';
+    // `nolock` makes every lock host-local regardless of `local_lock`, so it is
+    // a positive detection like `local_lock=all`.
+    //
+    // An NFS version below 4 is *not*: v3 with a running lockd locks through
+    // the server perfectly well, and whether lockd is running is not visible
+    // here. Refusing to boot on it would turn this diagnostic into an outage,
+    // which is what this function is explicitly not allowed to do — so it is
+    // reported in `detail` and left to the operator.
+    const noLock = /(?:^|,)nolock(?:,|$)/.test(entry.superOptions);
+    const version = /(?:^|,)vers=(\d+)/.exec(entry.superOptions)?.[1];
+    // Only `none` keeps both flock() and POSIX locks server-side.
+    const locksAreHostLocal =
+      isNetwork && (noLock || (localLock !== null && localLock !== 'none'));
+    return {
+      entry,
+      localLock,
+      noLock,
+      version,
+      locksAreHostLocal,
+      detail:
+        `on ${entry.fsType}` +
+        (localLock !== null
+          ? ` with local_lock=${localLock}`
+          : ' (local_lock not reported)') +
+        (noLock ? ', nolock' : '') +
+        (version !== undefined ? `, vers=${version}` : ''),
+    };
+  });
+
+  const offender = inspected.find((i) => i.locksAreHostLocal);
+  const chosen = offender ?? inspected[inspected.length - 1];
 
   return {
-    fsType: entry.fsType,
-    localLock,
-    locksAreHostLocal,
+    fsType: chosen.entry.fsType,
+    localLock: chosen.localLock,
+    locksAreHostLocal: offender !== undefined,
     detail:
-      `${dataDir} is on ${entry.fsType}` +
-      (localLock !== null
-        ? ` with local_lock=${localLock}`
-        : ' (local_lock not reported)') +
-      (noLock ? ', nolock' : '') +
-      (version !== undefined ? `, vers=${version}` : ''),
+      `${dataDir} is ${chosen.detail}` +
+      // Named explicitly when ambiguous, so the operator can see that more than
+      // one mount claims the same mount point rather than wondering why the
+      // reported options do not match `mount` output.
+      (inspected.length > 1
+        ? ` (${inspected.length} mount entries share this mount point: ` +
+          `${inspected.map((i) => i.detail).join('; ')})`
+        : ''),
   };
 }
 
