@@ -141,6 +141,22 @@ export function fileSafeIdentity(): string {
  * the right shape, because the stand-down should last until this instance is
  * legitimately the writer again or is terminated.
  */
+/**
+ * Whether the acknowledgement on disk is *ours*, whatever its age.
+ *
+ * The question for deletion is ownership, not liveness: an acknowledgement this
+ * instance wrote is this instance's to clean up even when it is undated or long
+ * expired. Gating the delete on {@link standDownRecorded} instead left an
+ * undated ack on the shared volume forever, because that function now — quite
+ * rightly — reads an undated one as expired.
+ */
+function ackNamesUs(): boolean {
+  return (
+    readJsonFile<{ instance?: string }>(releasedPath())?.instance ===
+    instanceIdentity()
+  );
+}
+
 function standDownRecorded(now = Date.now()): boolean {
   const ack = readJsonFile<{ instance?: string; at?: string }>(releasedPath());
   if (ack?.instance !== instanceIdentity()) return false;
@@ -151,8 +167,14 @@ function standDownRecorded(now = Date.now()): boolean {
   // writes are refused until the replacement dies. The window only has to
   // outlive the instruction's own TTL — long enough that a restart inside the
   // handoff cannot bid again — not the life of the process.
+  // An undated or unparseable acknowledgement reads as *expired*, exactly as
+  // `releaseInstructedForUs` treats an undated instruction. Returning true was
+  // a stand-down with no bound at all, which is precisely what this TTL was
+  // added to remove: a corrupt `lease.released` naming this instance would
+  // block its handoff requests for the life of the process, so after a
+  // rolled-back deploy its writes stay refused until the replacement dies.
   const at = ack.at ? Date.parse(ack.at) : NaN;
-  if (Number.isNaN(at)) return true;
+  if (Number.isNaN(at)) return false;
   return now - at <= STAND_DOWN_TTL_MS;
 }
 
@@ -467,7 +489,7 @@ export function tryAcquireWriteLease(): boolean {
   // and post a handoff request that drains this instance — the ping-pong the
   // stand-down exists to prevent. It also took away the handoff script's
   // positive evidence for a release that really happened.
-  if (standDownRecorded()) {
+  if (ackNamesUs()) {
     try {
       rmSync(releasedPath(), { force: true });
     } catch {

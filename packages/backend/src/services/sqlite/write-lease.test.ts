@@ -784,6 +784,35 @@ describe('release acknowledgement', () => {
     }
   });
 
+  // An undated or unparseable acknowledgement reads as *expired*, exactly as an
+  // undated release instruction does. The alternative is a stand-down with no
+  // bound at all, which is what the TTL exists to remove: a corrupt file naming
+  // this instance would block its handoff requests for the life of the process.
+  it('does not stand the instance down on an undated acknowledgement', async () => {
+    const {
+      startWriteLease,
+      stopWriteLease,
+      instanceIdentity,
+      WRITE_LEASE_PATHS,
+    } = await loadModule();
+    const rival = rivalHolder();
+
+    try {
+      fs.writeFileSync(
+        WRITE_LEASE_PATHS.releasedPath(),
+        JSON.stringify({ instance: instanceIdentity() }),
+      );
+
+      await startWriteLease({ waitMs: 30, pollMs: 10 });
+
+      // Bidding, because nothing bounded says otherwise.
+      expect(fs.existsSync(WRITE_LEASE_PATHS.requestPath())).toBe(true);
+    } finally {
+      rival.close();
+      stopWriteLease();
+    }
+  });
+
   it('is cleared again when this instance becomes the writer', async () => {
     const {
       tryAcquireWriteLease,

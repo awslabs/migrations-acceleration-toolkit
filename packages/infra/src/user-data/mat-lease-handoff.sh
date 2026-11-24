@@ -64,6 +64,10 @@ AWS_TIMEOUTS="--cli-connect-timeout 5 --cli-read-timeout 15"
 # the backend will not act on it. Must comfortably exceed the backend's own poll
 # interval, since deleting the file cannot unread it.
 RELEASE_SETTLE_SECONDS={{RELEASE_SETTLE_SECONDS}}
+# How old a release instruction may get before it is re-posted. Must stay
+# comfortably below the backend's own instruction TTL, or the backend stops
+# honouring the file while this script still believes it is live.
+RELEASE_REFRESH_SECONDS={{RELEASE_REFRESH_SECONDS}}
 
 # IMDS can be briefly unavailable at boot. `-f` so an error body is never
 # mistaken for a value, a timeout so a hang does not wedge the unit, and a few
@@ -202,7 +206,15 @@ post_release() {
   if [ -f "$RELEASE" ]; then
     existing=$(json_field "$RELEASE" instance)
     existing_at=$(json_field "$RELEASE" at)
-    if [ "$existing" = "$INSTANCE_ID" ] && [ -n "$existing_at" ]; then
+    existing_age=$(age_seconds "$existing_at" || echo "")
+    # Left alone only while the backend will still honour it. The backend
+    # ignores an instruction older than its own TTL, so a never-refreshed one
+    # silently stops working — and the loop would then wait forever with this
+    # instance deregistered and still the writer, which is the worst available
+    # outcome. Refreshed well before that point rather than at it.
+    if [ "$existing" = "$INSTANCE_ID" ] && [ -n "$existing_age" ] &&
+       [ "$existing_age" -ge 0 ] &&
+       [ "$existing_age" -lt "$RELEASE_REFRESH_SECONDS" ]; then
       return 0
     fi
   fi
@@ -650,10 +662,20 @@ while true; do
   # never ran, which left the instance out of the load balancer but still the
   # writer: the one ordering worse than not handing over at all. The backend
   # already polls this directory, so it picks the file up within one poll.
-  echo "Instructing the backend to release the write lease for ${REQUESTER:-the replacement}"
-  if ! post_release; then
-    echo "Lease handoff: will retry posting the release instruction" >&2
-    continue
+  # Checked *before* `post_release`, which is what keeps a late acknowledgement
+  # safe. A refresh rewrites the instruction's timestamp, and `released`
+  # requires an ack that post-dates the instruction — so an ack that arrived
+  # after the previous wait timed out has to be seen before any rewrite. Because
+  # this runs first, reaching `post_release` at all means no current ack exists,
+  # which is also why it is then safe for it to clear ours.
+  if released; then
+    echo "Lease handoff: the backend has released the write lease"
+  else
+    echo "Instructing the backend to release the write lease for ${REQUESTER:-the replacement}"
+    if ! post_release; then
+      echo "Lease handoff: will retry posting the release instruction" >&2
+      continue
+    fi
   fi
 
   RELEASED=0

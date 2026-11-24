@@ -99,6 +99,15 @@ const LEASE_RELEASE_SETTLE_SECONDS = 20;
  * the container start and its health check.
  */
 const IMDS_WAIT_SECONDS = 120;
+/**
+ * How old a release instruction may get before the handoff script re-posts it.
+ *
+ * Must stay comfortably below the backend's own `RELEASE_TTL_MS` (10 minutes),
+ * because the backend stops honouring an instruction past that — and a script
+ * that never refreshed would then wait forever for a release that could not
+ * happen, with the instance deregistered and still the writer.
+ */
+const LEASE_RELEASE_REFRESH_SECONDS = 4 * 60;
 
 // Listener rule priority for the maintenance page (EBS mode). Application
 // rules start at 10, so 1 always wins while a cutover is in progress.
@@ -536,6 +545,7 @@ export function createEc2Hosting(
             // would deregister the only writer with nobody waiting.
             REQUEST_TTL_SECONDS: String(LEASE_REQUEST_TTL_SECONDS),
             RELEASE_SETTLE_SECONDS: String(LEASE_RELEASE_SETTLE_SECONDS),
+            RELEASE_REFRESH_SECONDS: String(LEASE_RELEASE_REFRESH_SECONDS),
           },
         ),
         `chmod +x /usr/local/bin/mat-lease-handoff.sh`,

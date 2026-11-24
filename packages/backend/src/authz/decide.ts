@@ -156,6 +156,13 @@ export function resolvePrincipal(ctx: AuthzContext): Principal {
  * the log line is for context, not for detection.
  */
 const warnDirectoryWrite = createThrottledLogger(60_000);
+/**
+ * Last-resort logger for a failure that cannot even be described.
+ *
+ * Separate from `warnDirectoryWrite` so a sink failure in that one — one of the
+ * conditions that reaches this path — cannot also suppress or break this line.
+ */
+const warnDirectoryWriteFallback = createThrottledLogger(60_000);
 
 /**
  * Record a user in the directory so role assignment can offer people who have
@@ -206,11 +213,22 @@ export function rememberUser(
       );
     } catch {
       // Nothing more can be said about it safely. Reported without touching the
-      // value at all, so the fault is still visible.
-      console.warn(
-        '[Authz] Could not record a user in the directory, and the failure ' +
-          'could not be described (a property of the thrown value threw)',
-      );
+      // value at all, so the fault is still visible — but throttled on a fixed
+      // key and guarded, because the conditions that reach here (a getter that
+      // always throws, a sink that always fails) repeat on *every* request, and
+      // an unthrottled line here would be the same per-request flood the
+      // throttle exists to stop. A separate logger, so a broken sink in the
+      // main one cannot take this path down with it.
+      try {
+        warnDirectoryWriteFallback(
+          'undescribable',
+          '[Authz] Could not record a user in the directory, and the failure ' +
+            'could not be described (a property of the thrown value threw)',
+        );
+      } catch {
+        // Genuinely nothing left to do: console itself is failing, and
+        // `rememberUser` is documented never to fail a request.
+      }
     }
   }
 }
