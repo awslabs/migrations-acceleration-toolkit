@@ -93,7 +93,7 @@ export const METADATA_FIELDS: MetadataField[] = [
   { key: 'environment', type: 'string' },
   { key: 'targetAWSRegion', type: 'string' },
   { key: 'haSetup', type: 'string' },
-  { key: 'isRacCluster', type: 'string', bool: true },
+  { key: 'racRequired', type: 'string', bool: true },
   // Sizing
   { key: 'storageUsedGb', type: 'number', unit: 'GB' },
   { key: 'storageAllocatedGb', type: 'number', unit: 'GB' },

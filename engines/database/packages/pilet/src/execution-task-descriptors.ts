@@ -222,40 +222,46 @@ export const EXECUTION_TASK_DESCRIPTORS: readonly ExecutionTaskDescriptor[] = [
   },
   // SQL Server native backup and restore
   {
-    name: 'sqlServerSetUpServers',
+    name: 'sqlServerConnectToTarget',
     type: 'user',
     stage: 'sqlServerAutomated',
     stageStep: 1,
   },
   {
-    name: 'sqlServerCheckServers',
-    type: 'async',
+    name: 'sqlServerSetUpServers',
+    type: 'user',
     stage: 'sqlServerAutomated',
     stageStep: 2,
   },
   {
-    name: 'sqlServerFullBackup',
+    name: 'sqlServerCheckServers',
     type: 'async',
     stage: 'sqlServerAutomated',
     stageStep: 3,
   },
   {
-    name: 'sqlServerRestore',
+    name: 'sqlServerFullBackup',
     type: 'async',
     stage: 'sqlServerAutomated',
     stageStep: 4,
   },
   {
-    name: 'sqlServerRestoreLogs',
+    name: 'sqlServerRestore',
     type: 'async',
     stage: 'sqlServerAutomated',
     stageStep: 5,
   },
   {
+    name: 'sqlServerRestoreLogs',
+    type: 'async',
+    stage: 'sqlServerAutomated',
+    stageStep: 6,
+  },
+  {
     name: 'sqlServerReadyToCutOver',
     type: 'user',
     stage: 'sqlServerAutomated',
-    stageStep: 6,
+    stageStep: 7,
   },
   {
     name: 'sqlServerRetryStep',
@@ -276,22 +282,28 @@ export const EXECUTION_TASK_DESCRIPTORS: readonly ExecutionTaskDescriptor[] = [
     stageStep: 1,
   },
   {
-    name: 'sqlServerStopApplications',
+    name: 'sqlServerPrepareRds',
     type: 'user',
     stage: 'sqlServerWave',
     stageStep: 1,
   },
   {
+    name: 'sqlServerStopApplications',
+    type: 'user',
+    stage: 'sqlServerWave',
+    stageStep: 2,
+  },
+  {
     name: 'sqlServerFinalLogBackup',
     type: 'async',
     stage: 'sqlServerAutomated',
-    stageStep: 7,
+    stageStep: 8,
   },
   {
     name: 'sqlServerFinishRestore',
     type: 'async',
     stage: 'sqlServerAutomated',
-    stageStep: 8,
+    stageStep: 9,
   },
   {
     name: 'sqlServerManualFinalLogBackup',
@@ -309,13 +321,13 @@ export const EXECUTION_TASK_DESCRIPTORS: readonly ExecutionTaskDescriptor[] = [
     name: 'sqlServerSwitchApplications',
     type: 'user',
     stage: 'sqlServerWave',
-    stageStep: 2,
+    stageStep: 3,
   },
   {
     name: 'sqlServerCleanUp',
     type: 'user',
     stage: 'sqlServerWave',
-    stageStep: 3,
+    stageStep: 4,
   },
 ];
 

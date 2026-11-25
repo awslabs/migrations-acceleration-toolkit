@@ -59,6 +59,17 @@
             <bpmn:outgoing>Flow_Manual</bpmn:outgoing>
             <bpmn:outgoing>Flow_NoServers</bpmn:outgoing>
         </bpmn:inclusiveGateway>
+        <bpmn:userTask id="Activity_ConnectTarget" name="Connect MAT to&#10;the target VPC" mat:labelKey="engine-database:executionTask.tasks.sqlServerConnectToTarget.header" implementation="mat-database:sqlServerConnectToTarget">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || [])</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_NativeBackup</bpmn:incoming>
+            <bpmn:outgoing>Flow_ConnectTarget</bpmn:outgoing>
+        </bpmn:userTask>
         <bpmn:userTask id="Activity_SetUp" name="Set up the&#10;servers" mat:labelKey="engine-database:executionTask.tasks.sqlServerSetUpServers.header" implementation="mat-database:sqlServerSetUpServers">
             <bpmn:extensionElements>
                 <camunda:inputOutput>
@@ -70,7 +81,7 @@
                     </camunda:inputParameter>
                 </camunda:inputOutput>
             </bpmn:extensionElements>
-            <bpmn:incoming>Flow_NativeBackup</bpmn:incoming>
+            <bpmn:incoming>Flow_ConnectTarget</bpmn:incoming>
             <bpmn:incoming>Flow_Event_Retry_Check</bpmn:incoming>
             <bpmn:outgoing>Flow_SetUp</bpmn:outgoing>
         </bpmn:userTask>
@@ -175,7 +186,7 @@
         <bpmn:parallelGateway id="Gateway_ForkCutover">
             <bpmn:incoming>Flow_RestoreDone</bpmn:incoming>
             <bpmn:outgoing>Flow_ToRestoreLogs</bpmn:outgoing>
-            <bpmn:outgoing>Flow_ToReady</bpmn:outgoing>
+            <bpmn:outgoing>Flow_ToPrepareRdsNative</bpmn:outgoing>
         </bpmn:parallelGateway>
         <bpmn:sendTask id="Activity_RestoreLogs" mat:boardHidden="true" name="Restore the&#10;logs" mat:labelKey="engine-database:executionTask.tasks.sqlServerRestoreLogs.header" implementation="mat-database:sqlServerRestoreLogs" messageRef="Message_mat-database:sqlServerRestoreLogs_Activity_RestoreLogs">
             <bpmn:extensionElements>
@@ -208,6 +219,17 @@
             <bpmn:incoming>Flow_Event_Retry_RestoreLogs</bpmn:incoming>
             <bpmn:outgoing>Flow_RetryRestoreLogs</bpmn:outgoing>
         </bpmn:userTask>
+        <bpmn:userTask id="Activity_PrepareRdsNative" name="Prepare RDS for&#10;the applications" mat:labelKey="engine-database:executionTask.tasks.sqlServerPrepareRds.header" implementation="mat-database:sqlServerPrepareRds">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || [])</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_ToPrepareRdsNative</bpmn:incoming>
+            <bpmn:outgoing>Flow_PrepareRdsNative</bpmn:outgoing>
+        </bpmn:userTask>
         <bpmn:userTask id="Activity_ReadyToCutOver" name="Ready to&#10;cut over" mat:labelKey="engine-database:executionTask.tasks.sqlServerReadyToCutOver.header" implementation="mat-database:sqlServerReadyToCutOver">
             <bpmn:extensionElements>
                 <camunda:inputOutput>
@@ -216,7 +238,7 @@
                     </camunda:inputParameter>
                 </camunda:inputOutput>
             </bpmn:extensionElements>
-            <bpmn:incoming>Flow_ToReady</bpmn:incoming>
+            <bpmn:incoming>Flow_PrepareRdsNative</bpmn:incoming>
             <bpmn:outgoing>Flow_Ready</bpmn:outgoing>
         </bpmn:userTask>
         <bpmn:parallelGateway id="Gateway_JoinCutover">
@@ -235,10 +257,21 @@
             <bpmn:incoming>Flow_Manual</bpmn:incoming>
             <bpmn:outgoing>Flow_MigrateToCutover</bpmn:outgoing>
         </bpmn:userTask>
+        <bpmn:userTask id="Activity_PrepareRdsOther" name="Prepare RDS for&#10;the applications" mat:labelKey="engine-database:executionTask.tasks.sqlServerPrepareRds.header" implementation="mat-database:sqlServerPrepareRds">
+            <bpmn:extensionElements>
+                <camunda:inputOutput>
+                    <camunda:inputParameter name="entityIds">
+                        <camunda:script>(((data.Activity_ConfigureExecution || {}).output || {}).otherStrategyEntityIds || [])</camunda:script>
+                    </camunda:inputParameter>
+                </camunda:inputOutput>
+            </bpmn:extensionElements>
+            <bpmn:incoming>Flow_MigrateToCutover</bpmn:incoming>
+            <bpmn:outgoing>Flow_PrepareRdsOther</bpmn:outgoing>
+        </bpmn:userTask>
         <bpmn:inclusiveGateway id="Gateway_JoinReady">
             <bpmn:incoming>Flow_NoServers</bpmn:incoming>
             <bpmn:incoming>Flow_JoinCutover</bpmn:incoming>
-            <bpmn:incoming>Flow_MigrateToCutover</bpmn:incoming>
+            <bpmn:incoming>Flow_PrepareRdsOther</bpmn:incoming>
             <bpmn:outgoing>Flow_JoinReady</bpmn:outgoing>
         </bpmn:inclusiveGateway>
         <bpmn:userTask id="Activity_StopApplications" name="Stop the&#10;applications" mat:labelKey="engine-database:executionTask.tasks.sqlServerStopApplications.header" implementation="mat-database:sqlServerStopApplications">
@@ -413,7 +446,7 @@
         <bpmn:sequenceFlow id="Flow_3" sourceRef="Activity_CompleteIac" targetRef="Activity_ReviewIac" />
         <bpmn:sequenceFlow id="Flow_4" sourceRef="Activity_ReviewIac" targetRef="Activity_Deploy" />
         <bpmn:sequenceFlow id="Flow_5" sourceRef="Activity_Deploy" targetRef="Gateway_ForkPaths" />
-        <bpmn:sequenceFlow id="Flow_NativeBackup" name="Native backup and restore" sourceRef="Gateway_ForkPaths" targetRef="Activity_SetUp">
+        <bpmn:sequenceFlow id="Flow_NativeBackup" name="Native backup and restore" sourceRef="Gateway_ForkPaths" targetRef="Activity_ConnectTarget">
             <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || []).length &gt; 0</bpmn:conditionExpression>
         </bpmn:sequenceFlow>
         <bpmn:sequenceFlow id="Flow_Manual" name="You migrate another way" sourceRef="Gateway_ForkPaths" targetRef="Activity_MigrateToCutover">
@@ -422,6 +455,7 @@
         <bpmn:sequenceFlow id="Flow_NoServers" name="No servers" sourceRef="Gateway_ForkPaths" targetRef="Gateway_JoinReady">
             <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">(((data.Activity_ConfigureExecution || {}).output || {}).nativeBackupEntityIds || []).length === 0 &amp;&amp; (((data.Activity_ConfigureExecution || {}).output || {}).otherStrategyEntityIds || []).length === 0</bpmn:conditionExpression>
         </bpmn:sequenceFlow>
+        <bpmn:sequenceFlow id="Flow_ConnectTarget" sourceRef="Activity_ConnectTarget" targetRef="Activity_SetUp" />
         <bpmn:sequenceFlow id="Flow_SetUp" sourceRef="Activity_SetUp" targetRef="Activity_CheckServers" />
         <bpmn:sequenceFlow id="Flow_Activity_CheckServers" sourceRef="Activity_CheckServers" targetRef="Activity_CheckDone" />
         <bpmn:sequenceFlow id="Flow_CheckDone" sourceRef="Activity_CheckDone" targetRef="Gateway_ForkBackups" />
@@ -440,13 +474,15 @@
         <bpmn:sequenceFlow id="Flow_RestoreDone" sourceRef="Activity_RestoreDone" targetRef="Gateway_ForkCutover" />
         <bpmn:sequenceFlow id="Flow_RetryRestore" sourceRef="Activity_RetryRestore" targetRef="Activity_Restore" />
         <bpmn:sequenceFlow id="Flow_ToRestoreLogs" sourceRef="Gateway_ForkCutover" targetRef="Activity_RestoreLogs" />
-        <bpmn:sequenceFlow id="Flow_ToReady" sourceRef="Gateway_ForkCutover" targetRef="Activity_ReadyToCutOver" />
+        <bpmn:sequenceFlow id="Flow_ToPrepareRdsNative" sourceRef="Gateway_ForkCutover" targetRef="Activity_PrepareRdsNative" />
+        <bpmn:sequenceFlow id="Flow_PrepareRdsNative" sourceRef="Activity_PrepareRdsNative" targetRef="Activity_ReadyToCutOver" />
         <bpmn:sequenceFlow id="Flow_Activity_RestoreLogs" sourceRef="Activity_RestoreLogs" targetRef="Activity_RestoreLogsDone" />
         <bpmn:sequenceFlow id="Flow_RetryRestoreLogs" sourceRef="Activity_RetryRestoreLogs" targetRef="Activity_RestoreLogs" />
         <bpmn:sequenceFlow id="Flow_RestoreLogsDone" sourceRef="Activity_RestoreLogsDone" targetRef="Gateway_JoinCutover" />
         <bpmn:sequenceFlow id="Flow_Ready" sourceRef="Activity_ReadyToCutOver" targetRef="Gateway_JoinCutover" />
         <bpmn:sequenceFlow id="Flow_JoinCutover" sourceRef="Gateway_JoinCutover" targetRef="Gateway_JoinReady" />
-        <bpmn:sequenceFlow id="Flow_MigrateToCutover" sourceRef="Activity_MigrateToCutover" targetRef="Gateway_JoinReady" />
+        <bpmn:sequenceFlow id="Flow_MigrateToCutover" sourceRef="Activity_MigrateToCutover" targetRef="Activity_PrepareRdsOther" />
+        <bpmn:sequenceFlow id="Flow_PrepareRdsOther" sourceRef="Activity_PrepareRdsOther" targetRef="Gateway_JoinReady" />
         <bpmn:sequenceFlow id="Flow_JoinReady" sourceRef="Gateway_JoinReady" targetRef="Activity_StopApplications" />
         <bpmn:sequenceFlow id="Flow_StopApplications" sourceRef="Activity_StopApplications" targetRef="Gateway_ForkFinish" />
         <bpmn:sequenceFlow id="Flow_NativeFinish" name="Native backup and restore" sourceRef="Gateway_ForkFinish" targetRef="Gateway_ForkFinalLogs">
@@ -521,6 +557,9 @@
             <bpmndi:BPMNShape id="Gateway_ForkPaths_di" bpmnElement="Gateway_ForkPaths">
                 <dc:Bounds x="995" y="555" width="50" height="50" />
             </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_ConnectTarget_di" bpmnElement="Activity_ConnectTarget">
+                <dc:Bounds x="1100" y="220" width="100" height="80" />
+            </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Activity_SetUp_di" bpmnElement="Activity_SetUp">
                 <dc:Bounds x="1100" y="360" width="100" height="80" />
             </bpmndi:BPMNShape>
@@ -569,14 +608,20 @@
             <bpmndi:BPMNShape id="Activity_RetryRestoreLogs_di" bpmnElement="Activity_RetryRestoreLogs">
                 <dc:Bounds x="2600" y="40" width="100" height="80" />
             </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_PrepareRdsNative_di" bpmnElement="Activity_PrepareRdsNative">
+                <dc:Bounds x="2450" y="360" width="100" height="80" />
+            </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Activity_ReadyToCutOver_di" bpmnElement="Activity_ReadyToCutOver">
-                <dc:Bounds x="2525" y="360" width="100" height="80" />
+                <dc:Bounds x="2600" y="360" width="100" height="80" />
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Gateway_JoinCutover_di" bpmnElement="Gateway_JoinCutover">
                 <dc:Bounds x="2775" y="375" width="50" height="50" />
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Activity_MigrateToCutover_di" bpmnElement="Activity_MigrateToCutover">
                 <dc:Bounds x="1100" y="880" width="100" height="80" />
+            </bpmndi:BPMNShape>
+            <bpmndi:BPMNShape id="Activity_PrepareRdsOther_di" bpmnElement="Activity_PrepareRdsOther">
+                <dc:Bounds x="2450" y="880" width="100" height="80" />
             </bpmndi:BPMNShape>
             <bpmndi:BPMNShape id="Gateway_JoinReady_di" bpmnElement="Gateway_JoinReady">
                 <dc:Bounds x="2905" y="555" width="50" height="50" />
@@ -673,8 +718,12 @@
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_NativeBackup_di" bpmnElement="Flow_NativeBackup">
                 <di:waypoint x="1020" y="555" />
-                <di:waypoint x="1020" y="400" />
-                <di:waypoint x="1100" y="400" />
+                <di:waypoint x="1020" y="260" />
+                <di:waypoint x="1100" y="260" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_ConnectTarget_di" bpmnElement="Flow_ConnectTarget">
+                <di:waypoint x="1150" y="300" />
+                <di:waypoint x="1150" y="360" />
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_Manual_di" bpmnElement="Flow_Manual">
                 <di:waypoint x="1020" y="605" />
@@ -746,9 +795,13 @@
                 <di:waypoint x="2380" y="240" />
                 <di:waypoint x="2450" y="240" />
             </bpmndi:BPMNEdge>
-            <bpmndi:BPMNEdge id="Flow_ToReady_di" bpmnElement="Flow_ToReady">
+            <bpmndi:BPMNEdge id="Flow_ToPrepareRdsNative_di" bpmnElement="Flow_ToPrepareRdsNative">
                 <di:waypoint x="2405" y="400" />
-                <di:waypoint x="2525" y="400" />
+                <di:waypoint x="2450" y="400" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_PrepareRdsNative_di" bpmnElement="Flow_PrepareRdsNative">
+                <di:waypoint x="2550" y="400" />
+                <di:waypoint x="2600" y="400" />
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_Activity_RestoreLogs_di" bpmnElement="Flow_Activity_RestoreLogs">
                 <di:waypoint x="2550" y="240" />
@@ -765,7 +818,7 @@
                 <di:waypoint x="2800" y="375" />
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_Ready_di" bpmnElement="Flow_Ready">
-                <di:waypoint x="2625" y="400" />
+                <di:waypoint x="2700" y="400" />
                 <di:waypoint x="2775" y="400" />
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_JoinCutover_di" bpmnElement="Flow_JoinCutover">
@@ -775,6 +828,10 @@
             </bpmndi:BPMNEdge>
             <bpmndi:BPMNEdge id="Flow_MigrateToCutover_di" bpmnElement="Flow_MigrateToCutover">
                 <di:waypoint x="1200" y="920" />
+                <di:waypoint x="2450" y="920" />
+            </bpmndi:BPMNEdge>
+            <bpmndi:BPMNEdge id="Flow_PrepareRdsOther_di" bpmnElement="Flow_PrepareRdsOther">
+                <di:waypoint x="2550" y="920" />
                 <di:waypoint x="2930" y="920" />
                 <di:waypoint x="2930" y="605" />
             </bpmndi:BPMNEdge>

@@ -3,6 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import type Database from 'better-sqlite3';
+import {
+  holdsWriteLease,
+  whenWriteLeaseAcquired,
+} from '../sqlite/write-lease.js';
 import type {
   Dimension,
   EventContext,
@@ -57,33 +61,302 @@ const NO_VALUE_LABEL = '(no value)';
  * writers to the same resource apply one-at-a-time and the `(occurred_at, seq)`
  * staleness guard in the projection stays correct.
  */
+/**
+ * Bounds the deferred index-retry chain. `whenWriteLeaseAcquired` is
+ * synchronous when the lease is held, so re-queueing on failure must stop.
+ */
+const MAX_INDEX_RETRIES = 3;
+
+/**
+ * Gap between failed index-retry attempts. Long enough that a lock held by the
+ * outgoing instance has cleared, short enough that the indexes exist well
+ * before anybody queries them.
+ */
+const INDEX_RETRY_DELAY_MS = 10_000;
+
+/**
+ * Whether a failure means only "this instance is not the writer yet".
+ *
+ * Those are re-deferred rather than counted against the retry cap: the cap is
+ * there to stop retrying work that cannot succeed, and waiting for the lease is
+ * exactly what the retry is for.
+ */
+function isDeferrable(err: unknown): boolean {
+  if (err instanceof RegistryUnavailableError) return true;
+  if (err === null || typeof err !== 'object') return false;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === 'string' && code.startsWith('SQLITE_READONLY');
+}
+
 export class ResourceRegistryStore {
-  private resolvedDb: Database.Database | undefined;
+  /** Only set when a caller injects one (tests). Production resolves per access. */
+  private readonly injectedDb: Database.Database | undefined;
   private readonly dimensionsByEngine = new Map<string, Dimension[]>();
+  /** Engines with an index-creation retry already queued for the next lease. */
+  private readonly pendingIndexRetries = new Set<string>();
+  /** Consecutive failed index retries per engine; see the cap in the catch. */
+  private readonly indexRetryAttempts = new Map<string, number>();
+  /** Pending retry timers; see {@link stopIndexRetries}. */
+  private readonly indexRetryTimers = new Set<NodeJS.Timeout>();
+  /** Engines whose retry was cancelled by a stop; see {@link resumeIndexRetries}. */
+  private readonly strandedIndexEngines = new Set<string>();
+  /**
+   * Bumped by {@link stopIndexRetries}. A queued lease callback captures the
+   * value it was created with and does nothing if it no longer matches.
+   *
+   * Needed because a callback already sitting in `whenWriteLeaseAcquired`'s
+   * queue cannot be cancelled. Without this it still ran after the lease was
+   * lost — failing with a read-only error — and worse, on the way out it
+   * deleted the pending and attempt state belonging to a *newer* chain started
+   * after the stop, which let a third chain start and unbounded the budget
+   * again.
+   */
+  private indexRetryGeneration = 0;
 
   constructor(db?: Database.Database) {
-    this.resolvedDb = db;
+    this.injectedDb = db;
   }
 
-  // Resolved on first use, not in the constructor: the store is constructed at
-  // module load, so resolving here would make an unmigratable registry stop the
-  // backend booting. Throws RegistryUnavailableError instead, at the point of use.
+  // Resolved on use, not in the constructor: the store is constructed at module
+  // load, so resolving here would make an unmigratable registry stop the backend
+  // booting. Throws RegistryUnavailableError instead, at the point of use.
+  //
+  // Resolved on *every* use rather than memoised, which matters on shared
+  // storage: a store that first resolved while this instance was waiting for the
+  // write lease would capture a read-only connection and keep it for the life of
+  // the process, so every write would fail with `SQLITE_READONLY` long after the
+  // lease was acquired. That is not hypothetical — it happened on a deployed
+  // instance, where 36 inventory ingests failed this way after a deploy while
+  // the health check reported the instance as the writer. `getRegistryDatabase()`
+  // is a singleton lookup plus a writability comparison, so per-access is cheap.
   private get db(): Database.Database {
-    return (this.resolvedDb ??= getRegistryDatabase());
+    return this.injectedDb ?? getRegistryDatabase();
   }
 
   registerEngineDimensions(engineName: string, dimensions: Dimension[]): void {
     this.dimensionsByEngine.set(engineName, dimensions);
-    // The declaration itself is in-memory and always recorded. The expression
-    // indexes are only a query optimisation, so an unavailable registry must not
-    // fail engine discovery or the startup rehydrate. Anything else is a real bug.
+    // The declaration is already recorded, on the line above and in memory, so
+    // nothing below can lose it — that ordering is load-bearing, because the
+    // declaration is what `listDimensions` and the deferred retry both read.
+    //
+    // What the catch covers is the whole `ingestEngineDimensions` call, not
+    // only the index creation within it: a read-only, contended or unavailable
+    // registry must not fail engine discovery or the startup rehydrate, and
+    // everything that call does to the *database* is a query optimisation.
+    // Anything other than those reasons is a real bug and is rethrown.
     try {
-      ingestEngineDimensions(this.db, dimensions);
+      // Read once per operation, not per statement: the accessor can hand back
+      // a different connection after a lease change, and an operation that read
+      // it twice could straddle a closed handle. *Inside* the try, because the
+      // accessor itself is what throws RegistryUnavailableError — reading it
+      // outside put that throw beyond the handler that exists to tolerate it,
+      // which would have failed engine discovery and the startup rehydrate.
+      const db = this.db;
+      ingestEngineDimensions(db, dimensions);
     } catch (err) {
-      if (!(err instanceof RegistryUnavailableError)) throw err;
+      // Read-only counts the same as unavailable here: on shared storage an
+      // instance without the write lease cannot create indexes, and the
+      // declaration above — the part that matters for serving reads — is
+      // already recorded. Failing would take the startup rehydrate with it.
+      //
+      // Matched on the SQLite error *code*, not the message text, so an
+      // unrelated error that happens to mention "readonly" is still a failure.
+      // Guarded: a thrown `null` or `undefined` would make the property read
+      // itself throw, replacing the original error and escaping this handler.
+      const code =
+        err !== null && typeof err === 'object'
+          ? (err as { code?: unknown }).code
+          : undefined;
+      const readOnly =
+        typeof code === 'string' && code.startsWith('SQLITE_READONLY');
+      // Contention is deferrable too, and it is the case `queueIndexRetry`'s
+      // own documentation names as the reason the retry exists: a lock held by
+      // the outgoing instance during a deploy overlap. Rethrowing it here
+      // failed engine discovery or the boot rehydrate outright and queued no
+      // retry, so the first attempt was not covered by the retry logic at all.
+      const contended =
+        typeof code === 'string' &&
+        (code.startsWith('SQLITE_BUSY') || code.startsWith('SQLITE_LOCKED'));
+      if (!(err instanceof RegistryUnavailableError) && !readOnly && !contended)
+        throw err;
       console.warn(
-        `[Registry] Skipped dimension indexes for ${engineName}: ${err.message}`,
+        `[Registry] Deferred dimension indexes for ${engineName}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
       );
+      // Retried when this instance next becomes the writer. Without this the
+      // indexes stayed missing until the next restart — nothing else creates
+      // them — and a partial set from a mid-way failure stayed partial. One
+      // pending retry per engine, reading the *current* declaration when it
+      // fires: re-registering an engine (rehydrate, re-discovery) used to queue
+      // another callback holding its own captured array, so stale ones would
+      // run too and build indexes for dimensions since replaced.
+      this.queueIndexRetry(engineName);
+    }
+  }
+
+  /**
+   * Schedule one attempt to build an engine's dimension indexes as soon as this
+   * process is the writer.
+   *
+   * Registered rather than retried in place because `whenWriteLeaseAcquired`
+   * callbacks are one-shot — spliced off before they run — so a failed attempt
+   * has to register a new one. Bounded, because that helper runs its callback
+   * *synchronously* when the lease is already held: an unbounded re-queue
+   * recursed until the stack overflowed, crashing the process over a missing
+   * index.
+   *
+   * The re-queue goes through here and not through `registerEngineDimensions`,
+   * which only schedules a retry for `RegistryUnavailable` and read-only
+   * errors: a retry that failed with `SQLITE_BUSY` or `SQLITE_FULL` was
+   * rethrown and nothing was queued, so the log line promising a retry was
+   * wrong and the indexes stayed missing until a restart.
+   */
+  private queueIndexRetry(engineName: string): void {
+    if (this.pendingIndexRetries.has(engineName)) return;
+    // Held for the *whole* chain — callback, backoff timer, next callback — and
+    // cleared only when the chain ends. Clearing it when the callback started
+    // left a window in which a backoff timer was outstanding but the engine
+    // looked un-queued, so `registerEngineDimensions` could start a second
+    // chain: two chains then shared `indexRetryAttempts`, overwrote each
+    // other's counts and left extra timers running, so the retry budget was
+    // not bounded at all.
+    this.pendingIndexRetries.add(engineName);
+    const generation = this.indexRetryGeneration;
+    whenWriteLeaseAcquired(() => {
+      // Superseded by a stop: this callback belongs to a cancelled chain, so it
+      // must touch nothing — not the database (the lease may be gone) and not
+      // the bookkeeping (it may now describe a newer chain).
+      if (generation !== this.indexRetryGeneration) return;
+      const current = this.dimensionsByEngine.get(engineName);
+      if (!current) {
+        this.pendingIndexRetries.delete(engineName);
+        this.indexRetryAttempts.delete(engineName);
+        return;
+      }
+      try {
+        ingestEngineDimensions(this.db, current);
+        // All cleared on success, so a later failure cycle for this engine
+        // starts from a full attempt budget rather than inheriting a stale
+        // count and giving up early.
+        this.pendingIndexRetries.delete(engineName);
+        this.indexRetryAttempts.delete(engineName);
+        console.log(
+          `[Registry] Created deferred dimension indexes for ${engineName}`,
+        );
+      } catch (retryErr) {
+        // A failure that only means "not the writer right now" does not count
+        // against the budget. The cap exists to stop retrying something that
+        // cannot work — a bad DDL, a full disk — and a read-only or unavailable
+        // store is the opposite: it is precisely what the retry is waiting for.
+        // Counting those spent the whole budget in the gap between the lease
+        // moving and `stopIndexRetries` running, after which nothing re-queued
+        // the engine until it was registered again.
+        // `&& !holdsWriteLease()` matters: the re-queue runs the callback
+        // *synchronously* when the lease is held, so re-deferring in that state
+        // would recurse until the stack overflowed. The exemption is for "not
+        // the writer yet", and not holding the lease is what that means — a
+        // deferrable-looking error while this instance *is* the writer is a
+        // real failure and spends an attempt like any other.
+        if (isDeferrable(retryErr) && !holdsWriteLease()) {
+          console.warn(
+            `[Registry] Dimension indexes for ${engineName} still need the ` +
+              `write lease; re-deferring without spending a retry: ` +
+              `${retryErr instanceof Error ? retryErr.message : String(retryErr)}`,
+          );
+          this.pendingIndexRetries.delete(engineName);
+          this.queueIndexRetry(engineName);
+          return;
+        }
+        const attempts = (this.indexRetryAttempts.get(engineName) ?? 0) + 1;
+        if (attempts >= MAX_INDEX_RETRIES) {
+          this.pendingIndexRetries.delete(engineName);
+          this.indexRetryAttempts.delete(engineName);
+          console.error(
+            `[Registry] Giving up on dimension indexes for ${engineName} ` +
+              `after ${attempts} attempts; they will be retried when the ` +
+              `engine is next registered:`,
+            retryErr,
+          );
+          return;
+        }
+        this.indexRetryAttempts.set(engineName, attempts);
+        console.error(
+          `[Registry] Could not create dimension indexes for ${engineName} ` +
+            `(attempt ${attempts} of ${MAX_INDEX_RETRIES}); retrying in ` +
+            `${INDEX_RETRY_DELAY_MS}ms:`,
+          retryErr,
+        );
+        // Deferred, not re-queued inline. `whenWriteLeaseAcquired` is
+        // synchronous when the lease is already held, so re-queueing from here
+        // ran every remaining attempt back-to-back inside this catch block:
+        // the whole budget was spent in one burst during boot rehydrate, which
+        // is blocking work and log noise at the worst moment, and nothing was
+        // left for the condition to clear. A timer gives a transient cause
+        // (`SQLITE_BUSY`, a lock held by the outgoing instance) time to pass.
+        const timer = setTimeout(() => {
+          this.indexRetryTimers.delete(timer);
+          // Released immediately before re-queuing, so the chain continues as
+          // one chain rather than being rejected as a duplicate of itself.
+          this.pendingIndexRetries.delete(engineName);
+          this.queueIndexRetry(engineName);
+        }, INDEX_RETRY_DELAY_MS);
+        timer.unref?.();
+        this.indexRetryTimers.add(timer);
+      }
+    });
+  }
+
+  /**
+   * Cancel any pending index retry.
+   *
+   * Called when this process stops being the writer, because a retry that fires
+   * afterwards would try to write without the lease — logging a read-only
+   * failure and burning an attempt for nothing.
+   */
+  stopIndexRetries(): void {
+    for (const timer of this.indexRetryTimers) clearTimeout(timer);
+    this.indexRetryTimers.clear();
+    // Recorded, not re-queued here. `stopIndexRetries` is called from
+    // `stopLeaseBoundWork`, which runs *before* the lease is released — so the
+    // lease is still held, and `whenWriteLeaseAcquired` would run the callback
+    // synchronously, scheduling fresh timers moments after they were cleared.
+    // That defeats the whole point of being asked to stop.
+    //
+    // Keyed off `pendingIndexRetries`, not the attempt counts: an engine whose
+    // *first* deferred attempt is still queued has no attempt count yet, so
+    // counting from there silently dropped exactly the engines that had never
+    // managed a single try.
+    for (const engineName of this.pendingIndexRetries) {
+      if (this.dimensionsByEngine.has(engineName)) {
+        this.strandedIndexEngines.add(engineName);
+      }
+    }
+    // Invalidates every callback already sitting in the lease queue; see the
+    // field's comment. Must happen before the sets are cleared, so a stale
+    // callback cannot observe the cleared state as its own.
+    this.indexRetryGeneration += 1;
+    // The attempt counts go with it: resuming is a *new* situation (a
+    // reacquired lease), and inheriting a count from the previous one made it
+    // give up before its budget.
+    this.indexRetryAttempts.clear();
+    this.pendingIndexRetries.clear();
+  }
+
+  /**
+   * Re-queue the retries {@link stopIndexRetries} put aside.
+   *
+   * Called when this process becomes the writer again, which is the only point
+   * at which the work can actually be done — and the only point at which
+   * re-queuing cannot immediately undo a stop.
+   */
+  resumeIndexRetries(): void {
+    const stranded = [...this.strandedIndexEngines];
+    this.strandedIndexEngines.clear();
+    for (const engineName of stranded) {
+      if (this.dimensionsByEngine.has(engineName)) {
+        this.queueIndexRetry(engineName);
+      }
     }
   }
 

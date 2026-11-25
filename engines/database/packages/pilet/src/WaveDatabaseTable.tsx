@@ -45,7 +45,11 @@ import {
 
 type Item = WaveDatabaseRow & { id: string };
 
-const RowStatus: React.FC<{ row: WaveDatabaseRow }> = ({ row }) => {
+/** `readOnly`: the task is completed, so nothing is waiting on the user. */
+const RowStatus: React.FC<{ row: WaveDatabaseRow; readOnly: boolean }> = ({
+  row,
+  readOnly,
+}) => {
   const { t } = useTranslation('engine-database');
   const stepHeader = (prefix: string) =>
     t(`executionTask.tasks.${taskNameOfPrefix(prefix)}.header`);
@@ -82,8 +86,12 @@ const RowStatus: React.FC<{ row: WaveDatabaseRow }> = ({ row }) => {
     );
   }
   return (
-    <StatusIndicator type="pending">
-      {t('executionTask.databases.status.applies')}
+    <StatusIndicator type={readOnly ? 'success' : 'pending'}>
+      {t(
+        readOnly
+          ? 'executionTask.databases.status.applied'
+          : 'executionTask.databases.status.applies',
+      )}
     </StatusIndicator>
   );
 };
@@ -218,7 +226,7 @@ export const WaveDatabaseTable: React.FC<{
           {
             id: 'status',
             header: t('executionTask.databases.column.status'),
-            cell: (item) => <RowStatus row={item} />,
+            cell: (item) => <RowStatus row={item} readOnly={readOnly} />,
           },
           {
             id: 'previous',

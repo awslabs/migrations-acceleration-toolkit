@@ -168,16 +168,48 @@ A database migrated with DataPump + DMS connects two users to the Source, each r
 ## Steps
 
 \`\`\`sql
--- Enable ARCHIVELOG mode (if not already enabled)
--- Enable supplemental logging at database level
-ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
-ALTER DATABASE ADD SUPPLEMENTAL LOG DATA (ALL) COLUMNS;
-
--- Verify archive log mode
+-- Enable ARCHIVELOG mode (if not already enabled), then verify it
 SELECT log_mode FROM v$database;
 \`\`\`
 
+**Supplemental logging.** DMS needs minimal supplemental logging on the database, and the primary key of every table it replicates written to the redo. MAT syncs only databases whose tables in the migration schemas all have a primary key (a table without one keeps Hybrid data migration off), so primary-key logging is enough: logging all columns would only add redo.
+
+On a non-CDB:
+
+\`\`\`sql
+ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
+ALTER DATABASE ADD SUPPLEMENTAL LOG DATA (PRIMARY KEY) COLUMNS;
+\`\`\`
+
+**If the Source is a CDB** (the database being migrated is a PDB), the statements above do not do it. Inside the PDB they fail with \`ORA-31541: Supplemental logging is not enabled in CDB$ROOT\` until the root has minimal logging, and even after that DMS does not count logging set for the PDB as a whole: every table stops with \`Supplemental logging for table … is not enabled properly [1022310]\` while the task still reads as running. Add minimal logging in the root, and primary-key logging on each table of the migration schemas in the PDB:
+
+\`\`\`sql edit
+-- In CDB$ROOT
+ALTER DATABASE ADD SUPPLEMENTAL LOG DATA;
+
+-- In the PDB being migrated, naming its migration schemas
+BEGIN
+  FOR t IN (SELECT owner, table_name FROM dba_tables
+             WHERE owner IN ('<SCHEMA1>', '<SCHEMA2>')
+               AND temporary = 'N' AND nested = 'NO' AND dropped = 'NO'
+               AND (iot_type IS NULL OR iot_type = 'IOT')) LOOP
+    BEGIN
+      EXECUTE IMMEDIATE 'ALTER TABLE "' || t.owner || '"."' || t.table_name ||
+        '" ADD SUPPLEMENTAL LOG DATA (PRIMARY KEY) COLUMNS';
+    EXCEPTION WHEN OTHERS THEN
+      -- ORA-32588: the table has primary-key logging already.
+      IF SQLCODE != -32588 THEN RAISE; END IF;
+    END;
+  END LOOP;
+END;
+/
+\`\`\`
+
+A table created in those schemas later needs the same \`ALTER TABLE\` before syncing starts.
+
 Ensure **24–72 hours of archive logs** are retained on the source during migration.
+
+The grants are the ones the AWS DMS User Guide lists for a self-managed Oracle source, plus LogMiner's. Without the dictionary views below, the endpoint's connection test fails with \`The access to Oracle view sys.dba_registry is not permitted\`, or with \`ORA-00942\` on \`SYS.OBJ$\`, which does not say it is a permission.
 
 \`\`\`sql edit
 CREATE USER dms_user IDENTIFIED BY "<password>";
@@ -194,7 +226,30 @@ GRANT SELECT ON V_$LOGMNR_CONTENTS TO dms_user;
 GRANT SELECT ON V_$DATABASE TO dms_user;
 GRANT SELECT ON V_$DATABASE_INCARNATION TO dms_user;
 GRANT SELECT ON V_$TRANSACTION TO dms_user;
+GRANT SELECT ON V_$THREAD TO dms_user;
+GRANT SELECT ON V_$PARAMETER TO dms_user;
+GRANT SELECT ON V_$NLS_PARAMETERS TO dms_user;
+GRANT SELECT ON V_$TIMEZONE_NAMES TO dms_user;
+GRANT SELECT ON V_$CONTAINERS TO dms_user;   -- 12c and later
+GRANT SELECT ON ALL_INDEXES TO dms_user;
+GRANT SELECT ON ALL_OBJECTS TO dms_user;
+GRANT SELECT ON ALL_TABLES TO dms_user;
+GRANT SELECT ON ALL_USERS TO dms_user;
+GRANT SELECT ON ALL_CATALOG TO dms_user;
+GRANT SELECT ON ALL_CONSTRAINTS TO dms_user;
+GRANT SELECT ON ALL_CONS_COLUMNS TO dms_user;
+GRANT SELECT ON ALL_TAB_COLS TO dms_user;
+GRANT SELECT ON ALL_IND_COLUMNS TO dms_user;
+GRANT SELECT ON ALL_ENCRYPTED_COLUMNS TO dms_user;
+GRANT SELECT ON ALL_LOG_GROUPS TO dms_user;
+GRANT SELECT ON ALL_TAB_PARTITIONS TO dms_user;
+GRANT SELECT ON SYS.DBA_REGISTRY TO dms_user;
+GRANT SELECT ON SYS.OBJ$ TO dms_user;
+GRANT SELECT ON DBA_TABLESPACES TO dms_user;
+GRANT SELECT ON DBA_OBJECTS TO dms_user;
 \`\`\`
+
+Also grant \`SELECT ON GV_$TRANSACTION\` when the Source is RAC, and \`SELECT ON SYS.ENC$\` when it uses transparent data encryption (TDE).
 
 **If the Source is a CDB** (the database being migrated is a PDB), the generated DMS source endpoint reads the redo with Binary Reader instead of LogMiner: DMS does not support LogMiner in a PDB, and its connection test fails with \`Log Miner is not supported in Oracle PDB environment\`. Binary Reader reads the redo files through Oracle directories it creates itself, so also grant:
 
@@ -239,7 +294,7 @@ This secret holds no database name: the endpoint carries it, starting as the ser
 
 Confirm the source is actually ready for CDC. Each of these blocks CDC in a place far from its cause if it is wrong:
 
-\`\`\`sql
+\`\`\`sql edit
 -- ARCHIVELOG mode must be on. DMS cannot mine redo without it.
 SELECT log_mode FROM v$database;                     -- ARCHIVELOG
 
@@ -259,9 +314,19 @@ SELECT TRUNC(completion_time) AS day,
  WHERE completion_time > SYSDATE - 7 AND dest_id = 1
  GROUP BY TRUNC(completion_time) ORDER BY 1;
 
--- Supplemental logging, as set above.
+-- Supplemental logging, as set above. On a non-CDB:
 SELECT supplemental_log_data_min, supplemental_log_data_pk
   FROM v$database;                                   -- YES, YES
+
+-- On a CDB, inside the PDB (its v$database shows the root's values): every
+-- table of the migration schemas has primary-key logging.
+SELECT COUNT(*) FROM dba_tables t
+ WHERE t.owner IN ('<SCHEMA1>', '<SCHEMA2>')
+   AND t.temporary = 'N' AND t.nested = 'NO' AND t.dropped = 'NO'
+   AND (t.iot_type IS NULL OR t.iot_type = 'IOT')
+   AND NOT EXISTS (SELECT 1 FROM dba_log_groups g
+                    WHERE g.owner = t.owner AND g.table_name = t.table_name
+                      AND g.log_group_type IN ('PRIMARY KEY LOGGING', 'ALL COLUMN LOGGING'));   -- 0
 
 -- dms_user can reach LogMiner.
 SELECT COUNT(*) FROM dba_sys_privs
@@ -680,7 +745,10 @@ After this, CDC is over: the Source and Target no longer track each other, and a
 
 ## Watching it from outside MAT
 
-How far DMS has applied, on the Target (as the master user). The SCN is the first two dot-separated hex fields after the second \`#\` (wrap × 2^32 + base):
+How far DMS has applied, on the Target (as the master user). The SCN is in the \`checkpoint\` column, after its second \`#\`, in hex, written one of two ways depending on how DMS reads the Source's redo:
+
+- **LogMiner** (a non-CDB Source): no dots. The SCN is the first 16 hex digits after the second \`#\`. For example, \`…#7873#00000000011B39DA…\` is \`0x00000000011B39DA\` = 18561498.
+- **Binary Reader** (a PDB Source): the first two dot-separated hex fields after the second \`#\` are the SCN's wrap and base (wrap × 2^32 + base).
 
 \`\`\`sql edit
 SELECT state_time, checkpoint FROM "ADMIN"."awsdms_txn_state";
@@ -868,7 +936,7 @@ This is not part of this task, but it is easy to forget:
   \`\`\`bash edit
   ${migrationStacksDeletionCommands(PROJECT_PLACEHOLDER, REGION_PLACEHOLDER, { withSyncStack: true }).replaceAll('\n', '\n  ')}
   \`\`\`
-  The database stacks and the database's admin secret stay. To deploy the database again later, deploy only its stack, so the migration's stacks are not created again: \`npx cdk deploy --exclusively <project>-rds\` (or \`-rds-custom\` / \`-ec2\`), ${ADD_REQUIRED_CONTEXT}.
+  The database stacks and the database's admin secret stay. On an RDS target, the instance keeps listing its S3 integration role as active, but the role was in \`<project>-migration\` and is gone, so \`rdsadmin.rdsadmin_s3_tasks\` can no longer read from S3 on it. That is intended: the migration is over. Deploy \`<project>-migration\` again before you load anything into it from S3. To deploy the database again later, deploy only its stack, so the migration's stacks are not created again: \`npx cdk deploy --exclusively <project>-rds\` (or \`-rds-custom\` / \`-ec2\`), ${ADD_REQUIRED_CONTEXT}.
 ${END_OF_SECTIONS}
 Click **Proceed** to mark the migration as released.
 `,

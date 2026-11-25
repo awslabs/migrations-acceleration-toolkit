@@ -446,12 +446,6 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     type: 'string',
   },
   {
-    key: 'isRacCluster',
-    labelKey: 'fields.isRacCluster.label',
-    descriptionKey: 'fields.isRacCluster.description',
-    type: 'boolean',
-  },
-  {
     key: 'nodeCount',
     labelKey: 'fields.nodeCount.label',
     descriptionKey: 'fields.nodeCount.description',
@@ -526,6 +520,12 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     labelKey: 'fields.tablesWithoutPk.label',
     descriptionKey: 'fields.tablesWithoutPk.description',
     type: 'number',
+  },
+  {
+    key: 'tablesWithoutPkTables',
+    labelKey: 'fields.tablesWithoutPkTables.label',
+    descriptionKey: 'fields.tablesWithoutPkTables.description',
+    type: 'list',
   },
   {
     key: 'tablesWithoutKeyCount',
@@ -763,6 +763,12 @@ const ORACLE_ONLY_FIELDS: FieldDef[] = [
     descriptionKey: 'fields.preferGoldenGate.description',
     type: 'boolean',
   },
+  {
+    key: 'racRequired',
+    labelKey: 'fields.racRequired.label',
+    descriptionKey: 'fields.racRequired.description',
+    type: 'boolean',
+  },
 ];
 
 const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
@@ -780,13 +786,7 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
   {
     titleKey: 'fieldGroups.engineClusterConfig.title',
     descriptionKey: 'fieldGroups.engineClusterConfig.description',
-    fields: [
-      'dbEngineVersion',
-      'dbEngineEdition',
-      'isRacCluster',
-      'nodeCount',
-      'pdbCount',
-    ],
+    fields: ['dbEngineVersion', 'dbEngineEdition', 'nodeCount', 'pdbCount'],
     columns: 2,
   },
   {
@@ -806,6 +806,7 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'functionCount',
       'triggerCount',
       'tablesWithoutPk',
+      'tablesWithoutPkTables',
       'tablesWithoutKeyCount',
       'tablesWithoutKey',
       'dmsUnsupportedTypeTableCount',
@@ -901,6 +902,7 @@ const ORACLE_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'preferEnterpriseEdition',
       'minimalCutoverDowntimeRequired',
       'preferGoldenGate',
+      'racRequired',
       'requireMultiAZ',
       'targetAWSRegion',
       'targetVpcCidr',
@@ -1402,7 +1404,6 @@ export const INVENTORY_TAB_COLUMNS = {
     'migrationSchemas',
     'dbEngineVersion',
     'dbEngineEdition',
-    'isRacCluster',
     'nodeCount',
     'pdbCount',
     'sgaPgaTotalGb',
@@ -1415,6 +1416,7 @@ export const INVENTORY_TAB_COLUMNS = {
     'functionCount',
     'triggerCount',
     'tablesWithoutPk',
+    'tablesWithoutPkTables',
     'tablesWithoutKeyCount',
     'tablesWithoutKey',
     'dmsUnsupportedTypeTableCount',
@@ -1462,6 +1464,7 @@ export const INVENTORY_TAB_COLUMNS = {
     'preferEnterpriseEdition',
     'minimalCutoverDowntimeRequired',
     'preferGoldenGate',
+    'racRequired',
     'requireMultiAZ',
     'targetAWSRegion',
     'targetVpcCidr',
@@ -1692,9 +1695,12 @@ const NON_INVENTORY_COLUMNS: (keyof InventoryRecord)[] = [
  * the engine sets it to the list's length when the list is edited instead.
  * The DMS-unsupported-type count decides whether Hybrid is locked, and the
  * list is what it counted, so neither is edited here: collecting again is how
- * they change.
+ * they change. The list of tables without a primary key is not edited either:
+ * the Hybrid lock counts its tables in the migration schemas, which are how
+ * the operator narrows it.
  */
 export const COLLECTOR_ONLY_FIELDS: ReadonlySet<string> = new Set([
+  'tablesWithoutPkTables',
   'tablesWithoutKeyCount',
   'dmsUnsupportedTypeTableCount',
   'dmsUnsupportedTypeTables',

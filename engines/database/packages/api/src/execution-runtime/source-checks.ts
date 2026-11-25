@@ -15,6 +15,10 @@ import {
   type IVolumeSpace,
 } from './backup-preflight-tsql-templates.js';
 import { MSDB_HISTORY_TABLES } from './backup-setup-tsql-templates.js';
+import {
+  memoryOptimizedRefusal,
+  openWriteRefusal,
+} from './log-backup-tsql-templates.js';
 import { withCommands } from './failure-markdown.js';
 import { gib, problem, unless, warning, type IFinding } from './findings.js';
 import type { IBackupFile } from './full-backup-store.js';
@@ -405,19 +409,44 @@ export function writableFindings({
   state,
   readOnly,
   otherSessions,
+  openWriters,
+  memoryOptimizedData,
 }: IDatabasePreflight): IFinding[] {
   if (state !== 'ONLINE' || readOnly) return [];
-  if (otherSessions > 0) {
+  if (openWriters === 'unknown') {
     return [
       problem(
-        `It is not read-only, and ${otherSessions} other session(s) are still connected to it. Stop the applications, or make it read-only.`,
+        "MAT could not see whether a transaction that wrote to it is open: the pre-flight found no open-transaction row for it, as when MAT's login lacks VIEW SERVER STATE and sees no other session. Check that MAT's login has VIEW SERVER STATE, as the setup script grants, then retry this step. MAT keeps its log backup job until then.",
         databaseName,
       ),
     ];
   }
+  if (openWriters !== 'none') {
+    return [
+      problem(
+        openWriteRefusal(openWriters.sessions, 'it', { jobRemoved: false }),
+        databaseName,
+      ),
+    ];
+  }
+  if (memoryOptimizedData !== 'absent' && otherSessions > 0) {
+    return [
+      problem(
+        memoryOptimizedRefusal(String(otherSessions), 'it', {
+          jobRemoved: false,
+          filegroupsUnread: memoryOptimizedData === 'unknown',
+        }),
+        databaseName,
+      ),
+    ];
+  }
+  const connected =
+    otherSessions > 0
+      ? `, and ${otherSessions} other session(s) are still connected to it`
+      : '';
   return [
     warning(
-      'It is not read-only, so nothing stops a write during its final log backup. That backup refuses to start while a transaction that wrote to it is open, and once all the final log backups are taken, MAT checks for writes after it started.',
+      `It is not read-only${connected}, so nothing stops a write during its final log backup. That backup refuses to start while a transaction that wrote to it is open, and once all the final log backups are taken, MAT checks for writes after it started.`,
       databaseName,
     ),
   ];

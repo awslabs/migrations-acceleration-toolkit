@@ -286,9 +286,9 @@
       "wave": "データベースを、まだ始めていない別のウェーブか、最後に作る新しいウェーブに移します。移した先のウェーブは自動では始まりません。設定はそのまま移した先に引き継がれます。"
     },
     "recommendReason": {
-      "tablesWithoutPk": "主キーのないテーブルが {{count}} 件あり、DMS CDC では確実にレプリケーションできないため、MAT はこの移行を自動では実行しません。インフラストラクチャのデプロイの後、手動の手順に従ってください。",
+      "tablesWithoutPk": "主キーのないテーブルが {{count}} 件あり、DMS CDC では確実にレプリケーションできないため、MAT はこの移行を自動では実行しません。インフラストラクチャのデプロイの後、手動の手順に従ってください。インベントリにこれらのテーブルの一覧がある場合は移行対象スキーマの中だけを、ない場合はすべてのアプリケーションスキーマを数えています。",
       "sqlServerManual": "MAT が自動化する SQL Server の移行はネイティブのバックアップと復元のみのため、このサーバーはお客様が移行します。",
-      "dmsUnsupportedTypes": "DMS が複製しない型 (BFILE、ROWID、UROWID、ANYDATA、REF、ユーザー定義型) の列を持つテーブルが {{count}} 件あり、DMS CDC ではその列が NULL になるため、MAT はこの移行を自動では実行しません。インフラストラクチャのデプロイの後、手動の手順に従ってください。",
+      "dmsUnsupportedTypes": "DMS が複製しない型 (BFILE、ROWID、UROWID、ANYDATA、REF、ユーザー定義型) の列を持つテーブルが {{count}} 件あり、DMS CDC ではその列が NULL になるため、MAT はこの移行を自動では実行しません。インフラストラクチャのデプロイの後、手動の手順に従ってください。インベントリにこれらのテーブルの一覧がある場合は移行対象スキーマの中だけを、ない場合はすべてのアプリケーションスキーマを数えています。",
       "dmsUnsupportedTypesNotCollected": "DMS が複製しない型の列を持つテーブルがあるかを確かめていない (棚卸しがこの確認より前のもの、または数が空欄) ため、MAT はこの移行を自動では実行しません。データを収集し直して確かめるか、インフラストラクチャのデプロイの後、手動の手順に従ってください。"
     },
     "mixedExecutionModes": "1 つのウェーブの Oracle データベースで、ハイブリッドデータ移行の「はい」と「いいえ」を混在させることはできません。「ウェーブ」の列で、どちらかの Oracle データベースを別のウェーブに移してください。",
@@ -488,7 +488,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "このステップの対象",
+        "applies": "このステップの作業の完了待ち",
+        "applied": "このステップの対象",
         "retrying": "戻ってきました: {{step}} が失敗",
         "notOnPath": "このステップの Path ではない",
         "notDue": "このステップでは作業なし",
@@ -688,6 +689,9 @@
       "uf4Release": {
         "header": "アプリケーションの接続文字列を切り替える"
       },
+      "sqlServerConnectToTarget": {
+        "header": "MAT をターゲット VPC に接続"
+      },
       "sqlServerSetUpServers": {
         "header": "サーバーをセットアップ"
       },
@@ -721,6 +725,9 @@
       },
       "sqlServerMigrateToCutover": {
         "header": "切り替えまで移行"
+      },
+      "sqlServerPrepareRds": {
+        "header": "アプリケーション用に RDS を準備"
       },
       "sqlServerStopApplications": {
         "header": "アプリケーションを停止"
@@ -1017,10 +1024,6 @@
       "label": "データベースエンジンエディション",
       "description": "Enterprise Edition や Standard Edition 2 などのデータベースエンジンのエディションです。"
     },
-    "isRacCluster": {
-      "label": "RAC クラスター",
-      "description": "このデータベースが Oracle Real Application Clusters（RAC）環境の一部かどうかを示します。"
-    },
     "nodeCount": {
       "label": "ノード数",
       "description": "クラスター内のノードの合計数です。RAC 以外のデータベースでは通常 1 です。"
@@ -1068,6 +1071,10 @@
     "tablesWithoutPk": {
       "label": "主キーのないテーブル数",
       "description": "主キーが定義されていないテーブルの数です。"
+    },
+    "tablesWithoutPkTables": {
+      "label": "主キーのないテーブル (一覧)",
+      "description": "上で数えた表 (OWNER.TABLE)。すべてが載っている場合、ハイブリッドデータ移行の判定では移行対象スキーマの表だけを数えます。"
     },
     "tablesWithoutKeyCount": {
       "label": "PK / UK の無い表の数",
@@ -1240,6 +1247,10 @@
     "preferGoldenGate": {
       "label": "GoldenGate の優先",
       "description": "Oracle GoldenGate がマイグレーションの推奨レプリケーション方法ですか？"
+    },
+    "racRequired": {
+      "label": "RAC が必要",
+      "description": "ターゲットデータベースで Oracle Real Application Clusters (RAC) クラスターを実行する必要がありますか? これはソースではなくターゲットに関する設定です。ソースが現在 RAC を使用しているかどうかは機能使用状況から判断されます。RAC のソースを単一インスタンスに統合する場合は「いいえ」を選択してください。Amazon RDS は RAC を提供していないため、「はい」の場合はデータベースが AWS データベース スペシャリスト SA に引き継がれます。"
     },
     "requireMultiAZ": {
       "label": "マルチ AZ 必須",

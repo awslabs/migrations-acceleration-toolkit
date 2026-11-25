@@ -5,6 +5,7 @@
 
 /** The SQL Server execution workflow's task ids. */
 export const SQLSERVER_STEPS = {
+  connectToTarget: 'sql-server-connect-to-target',
   setUpServers: 'sql-server-set-up-servers',
   checkServers: 'sql-server-check-servers',
   fullBackup: 'sql-server-full-backup',
@@ -14,6 +15,7 @@ export const SQLSERVER_STEPS = {
   readyToCutOver: 'sql-server-ready-to-cut-over',
   retryStep: 'sql-server-retry-step',
   migrateToCutover: 'sql-server-migrate-to-cutover',
+  prepareRds: 'sql-server-prepare-rds',
   stopApplications: 'sql-server-stop-applications',
   finalLogBackup: 'sql-server-final-log-backup',
   manualFinalLogBackup: 'sql-server-manual-final-log-backup',

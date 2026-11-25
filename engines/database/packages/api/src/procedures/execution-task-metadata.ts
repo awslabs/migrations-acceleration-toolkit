@@ -111,6 +111,11 @@ export const EXECUTION_TASK_METADATA: ExecutionTaskMetadata[] = [
   },
   // SQL Server native backup and restore
   {
+    name: 'sqlServerConnectToTarget',
+    type: 'user',
+    description: "DBA lets MAT reach each server's target VPC: a peering with MAT's VPC where MAT runs in AWS, the Client VPN where it runs on a laptop.",
+  },
+  {
     name: 'sqlServerSetUpServers',
     type: 'user',
     description: "DBA sets up each source server MAT migrates: MAT's login, the backup destination and the upload.",
@@ -154,6 +159,11 @@ export const EXECUTION_TASK_METADATA: ExecutionTaskMetadata[] = [
     name: 'sqlServerMigrateToCutover',
     type: 'user',
     description: 'DBA brings the databases of the servers migrated by another strategy up to the cutover.',
+  },
+  {
+    name: 'sqlServerPrepareRds',
+    type: 'user',
+    description: "DBA recreates on each server's database in AWS the logins, jobs, linked servers and Database Mail the applications need, before the downtime.",
   },
   {
     name: 'sqlServerStopApplications',

@@ -13,6 +13,16 @@ const FEATURES_SUFFIX = '_oracle_database_features.csv';
 const MERGED_FILENAME = 'oracle_collection_merged.csv';
 
 /**
+ * Columns to drop from instance_level CSV. "RAC Cluster" duplicated the
+ * `Real Application Clusters (RAC)` entry the features CSV reports, which is now
+ * the only place the inventory records source RAC usage — the current collector
+ * no longer emits it, so it is listed here only to drop it from output produced
+ * by an earlier collector release rather than carry it through as an unknown
+ * annotation column.
+ */
+const INSTANCE_DROP_COLUMNS: ReadonlyArray<string> = ['RAC Cluster'];
+
+/**
  * Columns to drop from database_level CSV (duplicates of instance_level).
  * "Trustworthy property" is a SQL Server database property with no Oracle
  * equivalent — the current collector no longer emits it, so it is listed here
@@ -42,7 +52,6 @@ const INSTANCE_HEADER_MAP: ReadonlyMap<string, string> = new Map([
   ['CDB/Instance Name', 'cdbName'],
   ['Database Version', 'dbEngineVersion'],
   ['Database Edition', 'dbEngineEdition'],
-  ['RAC Cluster', 'isRacCluster'],
   ['Nodes', 'nodeCount'],
   ['Total PDB Count', 'pdbCount'],
   ['vCPU Count', 'clusterVcpuCount'],
@@ -98,6 +107,7 @@ const DATABASE_HEADER_MAP: ReadonlyMap<string, string> = new Map([
   ['Tables w/o PK or UK List', 'tablesWithoutKey'],
   ['Tables w/ DMS-Unsupported Types', 'dmsUnsupportedTypeTableCount'],
   ['Tables w/ DMS-Unsupported Types List', 'dmsUnsupportedTypeTables'],
+  ['Table w/o PK List', 'tablesWithoutPkTables'],
 ]);
 
 const FEATURES_HEADER_MAP: ReadonlyMap<string, string> = new Map([
@@ -292,7 +302,7 @@ export async function mergeCsvFiles(
     throw new Error('Instance level CSV is empty or has no data rows');
   }
 
-  const dbFilter = filterColumns(instance.headers, []);
+  const dbFilter = filterColumns(instance.headers, INSTANCE_DROP_COLUMNS);
   const mergedLines: string[] = [];
   let mergedHeaderWritten = false;
 

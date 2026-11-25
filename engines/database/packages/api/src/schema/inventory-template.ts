@@ -88,12 +88,6 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
       'Edition of the database engine, such as Enterprise Edition or Standard Edition 2.',
     example: 'Enterprise Edition',
   },
-  isRacCluster: {
-    scope: 'Cluster',
-    purpose:
-      'Whether this database is part of an Oracle Real Application Clusters (RAC) deployment.',
-    example: 'N',
-  },
   nodeCount: {
     scope: 'Cluster',
     purpose:
@@ -154,8 +148,16 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   },
   tablesWithoutPk: {
     scope: 'Database',
-    purpose: 'Number of tables that do not have a primary key defined.',
+    purpose:
+      'Number of tables that do not have a primary key defined, across every application schema.',
     example: '7',
+  },
+  tablesWithoutPkTables: {
+    scope: 'Database',
+    purpose:
+      'The tables counted in tablesWithoutPk, as OWNER.TABLE. With every one of them listed, Hybrid data migration counts only those in the migration schemas, as it does the DMS-unsupported-type tables; leave it blank and tablesWithoutPk is used as it is.',
+    example: 'HR.AUDIT_LOG,SH.SALES',
+    range: 'Comma-separated OWNER.TABLE names',
   },
   tablesWithoutKeyCount: {
     scope: 'Database',
@@ -174,7 +176,7 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   dmsUnsupportedTypeTableCount: {
     scope: 'Database',
     purpose:
-      'Number of tables with a column type AWS DMS does not replicate (BFILE, ROWID, UROWID, ANYDATA, REF, or a user-defined type such as an object type, VARRAY or nested table). DMS writes NULL to such a column during CDC, so Hybrid data migration stays off for a DataPump + DMS database unless this is 0. Leave blank if not measured: blank means "not collected", which also keeps Hybrid off.',
+      'Number of tables with a column type AWS DMS does not replicate (BFILE, ROWID, UROWID, ANYDATA, REF, or a user-defined type such as an object type, VARRAY or nested table). DMS writes NULL to such a column during CDC, so Hybrid data migration stays off for a DataPump + DMS database unless none of them is in the migration schemas (dmsUnsupportedTypeTables must list every one for that; otherwise this count is used as it is). Leave blank if not measured: blank means "not collected", which also keeps Hybrid off.',
     example: '0',
     range: 'Non-negative integer, or blank',
   },
@@ -414,6 +416,12 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
     scope: 'Questionnaire',
     purpose:
       'Is Oracle GoldenGate the preferred replication method for migration?',
+    example: 'N',
+  },
+  racRequired: {
+    scope: 'Questionnaire',
+    purpose:
+      'Does the target database have to run an Oracle Real Application Clusters (RAC) cluster? This is about the target, not the source: whether the source runs RAC today is read from Feature usage. Answer N to consolidate a RAC source onto a single instance, Y to keep (or introduce) RAC — Amazon RDS does not offer RAC, so Y routes the database to an AWS Database Specialist SA.',
     example: 'N',
   },
   requireMultiAZ: {

@@ -2,13 +2,16 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { describe, expect, it } from 'vitest';
-import { SQLSERVER_NATIVE_BACKUP_RESTORE } from '../assessment-workflows/types.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BACKUP_PLAN,
   S3_BACKUP_PLAN,
 } from '../execution-runtime/native-backup-plan.test-support.js';
 import { findEditPlaceholders } from '../schema/guidance-code-fence.js';
+import {
+  ACCOUNT_PLACEHOLDER,
+  REGION_PLACEHOLDER,
+} from '../schema/execution-settings.js';
 import {
   manualFinalLogBackupSection,
   manualFullBackupSection,
@@ -19,7 +22,11 @@ import {
   cleanUpSection,
 } from './sqlserver-clean-up-guidance.js';
 import {
-  readyToCutOverSection,
+  connectServerSection,
+  undoConnectionSection,
+} from './sqlserver-connect-guidance.js';
+import {
+  prepareRdsSection,
   stopApplicationsSection,
   switchApplicationsSection,
 } from './sqlserver-cutover-guidance.js';
@@ -28,6 +35,7 @@ import {
   clientVpnCertificateItem,
   clientVpnCertificateRemoval,
   deployServerSection,
+  matNetworkPathsSection,
   rollbackDeploymentSection,
 } from './sqlserver-deploy-guidance.js';
 import type { IWave, IWaveServer } from './sqlserver-guidance-wave.js';
@@ -37,10 +45,14 @@ import {
 } from './sqlserver-other-strategy-guidance.js';
 import { setUpServerSection } from './sqlserver-set-up-guidance.js';
 
+/** A code block, indented or not, with its indent, the words after its language and its code. */
+const FENCE = /^( *)```\w+(.*)\n([\s\S]*?)\n\1```/gm;
+
 const SERVER: IWaveServer = {
   serverName: 'SQL1',
   backedUpByMat: true,
   usesNativeBackup: true,
+  connection: 'client-vpn',
   targetPlatform: 'rds',
   targetMajorVersion: 16,
   accountId: '123456789012',
@@ -49,6 +61,14 @@ const SERVER: IWaveServer = {
 };
 
 describe('a server page', () => {
+  beforeEach(() => {
+    vi.stubEnv('AWS_DEPLOYMENT', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it('refuses a region or project name that would break its commands', () => {
     expect(() =>
       rollbackDeploymentSection({ ...SERVER, region: 'us-east-1; rm -rf ~' }),
@@ -80,6 +100,84 @@ describe('a server page', () => {
         plan: { ...S3_BACKUP_PLAN, bucketName: 'sql1 landing' },
       }),
     ).toThrow('"sql1 landing"');
+  });
+
+  it("never puts a server's name, which the inventory gives, in its peering commands", () => {
+    vi.stubEnv('AWS_DEPLOYMENT', '1');
+    vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
+    const server: IWaveServer = {
+      ...SERVER,
+      serverName: 'db"; touch /tmp/PWNED; echo "',
+      connection: 'peering',
+    };
+    const commands = [
+      connectServerSection(server),
+      undoConnectionSection({ servers: [server] }),
+      rollbackDeploymentSection(server),
+      cleanUpSection(server),
+    ]
+      .flatMap((markdown) => [...markdown.matchAll(FENCE)])
+      .map(([, , , code]) => code);
+
+    expect(commands.join('\n')).toContain('vpc-peering');
+    expect(commands.filter((code) => code.includes('PWNED'))).toEqual([]);
+  });
+
+  it('refuses a target VPC range that would break out of the note for a server peered by hand', () => {
+    vi.stubEnv('AWS_DEPLOYMENT', '1');
+    const targetVpcCidr = '10.3.0.0/16` [x](https://example.com)';
+
+    expect(() =>
+      connectServerSection({
+        ...SERVER,
+        connection: 'peering-by-hand',
+        targetPlatform: 'ec2',
+        targetVpcCidr,
+      }),
+    ).toThrow(`target VPC range "${targetVpcCidr}"`);
+  });
+
+  it("gives MAT on a laptop nothing to undo, as each server's VPN goes with its stacks", () => {
+    expect(
+      undoConnectionSection({
+        servers: [SERVER],
+      }),
+    ).toBe('');
+  });
+
+  describe('for MAT in AWS', () => {
+    const onRds: IWaveServer = { ...SERVER, connection: 'peering' };
+    const onEc2: IWaveServer = {
+      ...SERVER,
+      connection: 'peering-by-hand',
+      targetPlatform: 'ec2',
+    };
+
+    beforeEach(() => {
+      vi.stubEnv('AWS_DEPLOYMENT', '1');
+      vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
+    });
+
+    it("names in MAT's network paths only the steps and databases the wave's servers have", () => {
+      const paths = (...servers: IWaveServer[]) =>
+        matNetworkPathsSection({ servers });
+
+      expect(paths(onRds)).toContain('**Check the peering is active**');
+      expect(paths(onRds)).not.toContain('**Let MAT reach its database**');
+      expect(paths(onEc2)).toContain('**Let MAT reach its database**');
+      expect(paths(onEc2)).not.toContain('**Check the peering is active**');
+      expect(paths(onRds, onEc2)).toContain('**Check the peering is active**');
+      expect(paths(onRds, onEc2)).toContain('**Let MAT reach its database**');
+
+      vi.stubEnv('MAT_VPC_ID', '');
+      const withoutVpcId = paths(onRds, onEc2);
+
+      expect(withoutVpcId).not.toContain('**Check the peering is active**');
+      expect(withoutVpcId).toContain('**Let MAT reach its database**');
+      expect(withoutVpcId).toContain(
+        "For a server on RDS, MAT gives no peering steps until it is redeployed: see **MAT can't give the peering commands**",
+      );
+    });
   });
 
   it('refuses a VPN range that would break out of its text', () => {
@@ -118,7 +216,7 @@ describe('a server page', () => {
 
 describe("a page's code blocks", () => {
   const SERVERS: IWaveServer[] = [
-    { ...SERVER, migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE },
+    SERVER,
     {
       ...SERVER,
       backedUpByMat: false,
@@ -131,16 +229,18 @@ describe("a page's code blocks", () => {
       backedUpByMat: false,
       usesNativeBackup: false,
       migrationStrategy: 'native-backup-restore-dms',
+      connection: 'none',
     },
   ];
   const SERVER_SECTIONS = {
     setUpServerSection,
     deployServerSection,
+    connectServerSection,
     rollbackDeploymentSection,
     manualFullBackupSection,
     manualFinalLogBackupSection,
     stopApplicationsSection,
-    readyToCutOverSection,
+    prepareRdsSection,
     switchApplicationsSection,
     otherStrategyToCutoverSection,
     otherStrategyFinishSection,
@@ -150,9 +250,9 @@ describe("a page's code blocks", () => {
     clientVpnCertificateItem,
     clientVpnCertificateRemoval,
     finalLogUploadSection: (wave: IWave) => finalLogUploadSection(wave, 'now'),
+    undoConnectionSection,
     applicationsAccessItem,
   };
-  const FENCE = /^( *)```\w+(.*)\n([\s\S]*?)\n\1```/gm;
   const PLACEHOLDER = /<[A-Za-z][\w ]*>/g;
 
   /** A tag with its closing tag, such as the VPN file's `<cert>`, is not a placeholder. */
@@ -177,8 +277,8 @@ describe("a page's code blocks", () => {
       ];
     });
 
-  it('name every placeholder in them, and nothing else', () => {
-    const misnamed = SERVERS.flatMap((server) =>
+  const misnamedOnPages = (servers: IWaveServer[]) =>
+    servers.flatMap((server) =>
       [
         ...Object.entries(SERVER_SECTIONS).map(
           ([name, section]) => [name, section(server)] as const,
@@ -191,6 +291,46 @@ describe("a page's code blocks", () => {
       ),
     );
 
-    expect([...new Set(misnamed)]).toEqual([]);
+  beforeEach(() => {
+    vi.stubEnv('AWS_DEPLOYMENT', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('name every placeholder in them, and nothing else', () => {
+    expect([...new Set(misnamedOnPages(SERVERS))]).toEqual([]);
+  });
+
+  it('name every placeholder in them, and nothing else, with MAT in AWS peering with the VPCs', () => {
+    vi.stubEnv('AWS_DEPLOYMENT', '1');
+    vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
+    const peered = SERVERS.map(
+      (server): IWaveServer => ({
+        ...server,
+        ...(server.usesNativeBackup
+          ? {
+              connection:
+                server.targetPlatform === 'rds' ? 'peering' : 'peering-by-hand',
+            }
+          : {}),
+        targetVpcCidr: '10.1.0.0/16',
+        matVpc: {
+          accountId: '444455556666',
+          region: 'us-west-2',
+          cidr: '10.0.0.0/16',
+          vpcId: 'vpc-0123456789abcdef0',
+        },
+      }),
+    );
+    const unknown: IWaveServer = {
+      ...SERVER,
+      connection: 'peering',
+      accountId: ACCOUNT_PLACEHOLDER,
+      region: REGION_PLACEHOLDER,
+    };
+
+    expect([...new Set(misnamedOnPages([...peered, unknown]))]).toEqual([]);
   });
 });

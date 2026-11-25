@@ -471,6 +471,52 @@ describe('configureExecutionSettings task', () => {
       expect(rows[0].hybridLocked).toBe(false);
     });
 
+    // Every cause lies in a schema left out of the migration, which DMS CDC
+    // never replicates (Donghua's ORCLEE, 2026-11-17).
+    it('does not lock a Path B database whose tables without a PK or with a DMS-unsupported type are all outside the migration schemas', async () => {
+      const migrationId = randomUUID();
+      await writeInventoryRevision(migrationId, [
+        oracleDms('db-a', {
+          migrationSchemas: ['CO', 'HR'],
+          tablesWithoutPk: 2,
+          tablesWithoutPkTables: ['SH.COSTS', 'SH.SALES'],
+          dmsUnsupportedTypeTableCount: 2,
+          dmsUnsupportedTypeTables: [
+            'SH.DR$SUP_TEXT_IDX$K',
+            'SH.DR$SUP_TEXT_IDX$U',
+          ],
+        }),
+        oracleDms('db-b', {
+          migrationSchemas: ['CO', 'HR', 'SH'],
+          tablesWithoutPk: 2,
+          tablesWithoutPkTables: ['SH.COSTS', 'SH.SALES'],
+        }),
+        oracleDms('db-c', {
+          migrationSchemas: ['CO', 'HR'],
+          tablesWithoutPk: 2,
+        }),
+      ]);
+      const token = await startTask(caller, migrationId);
+
+      const { rows } = await caller.getDatabases({ token });
+      const byId = new Map(rows.map((row) => [row.dbIdentifier, row]));
+      expect(byId.get('db-a')).toMatchObject({
+        tablesWithoutPk: 0,
+        dmsUnsupportedTypeTableCount: 0,
+        hybridLocked: false,
+      });
+      // SH is migrated too, so DMS replicates its tables.
+      expect(byId.get('db-b')).toMatchObject({
+        tablesWithoutPk: 2,
+        hybridLocked: true,
+      });
+      // No list: the count cannot be narrowed.
+      expect(byId.get('db-c')).toMatchObject({
+        tablesWithoutPk: 2,
+        hybridLocked: true,
+      });
+    });
+
     it('refuses to save Hybrid = Yes for a locked database', async () => {
       const migrationId = randomUUID();
       await writeInventoryRevision(migrationId, [keyless('db-a')]);

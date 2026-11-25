@@ -51,12 +51,16 @@ import {
   engineSubmitOutput,
   everyEngineWithEntries,
   executionSettingsRulesOf,
-  reachedThroughClientVpn,
   strategySettingsOf,
+  targetConnectionOf,
   unusedStrategySettings,
   type IExecutionSettingsRules,
   type ISettingsCheck,
 } from './execution-settings-rules.js';
+import {
+  scopedDmsUnsupportedTypeTableCount,
+  scopedTablesWithoutPk,
+} from './oracle-dms-scope.js';
 import { createTaskStateStore } from './task-state-store.js';
 import {
   freeClientVpnCidr,
@@ -226,8 +230,10 @@ function toRow(
       : undefined,
     targetVpcCidr: values.targetVpcCidr,
     ...strategySettingsOf(record, values),
-    tablesWithoutPk: record.tablesWithoutPk,
-    dmsUnsupportedTypeTableCount: record.dmsUnsupportedTypeTableCount ?? null,
+    // The counts the Hybrid lock decides on: those in the migration schemas.
+    tablesWithoutPk: scopedTablesWithoutPk(record),
+    dmsUnsupportedTypeTableCount:
+      scopedDmsUnsupportedTypeTableCount(record) ?? null,
     canBackUpToS3: rules.canBackUpToS3?.(record) ?? false,
     hybridLocked,
     ...(previous ? { previous } : {}),
@@ -349,7 +355,9 @@ function clientVpnCidrsFor(
   saved: IDatabaseVpcCidr[],
   settings: IMigrationExecutionSettings,
 ): Map<string, string> {
-  const reached = rows.filter(reachedThroughClientVpn);
+  const reached = rows.filter(
+    (row) => targetConnectionOf(row) === 'client-vpn',
+  );
   const chosen = new Map<string, string>();
   for (const row of reached) {
     const kept =

@@ -284,9 +284,9 @@
       "logBackupInterval": "Solo para la copia de seguridad y restauración nativas de SQL Server. Con qué frecuencia el trabajo de copia del registro en el origen hace una copia del registro de transacciones de cada base de datos, y con qué frecuencia se suben las copias nuevas a S3. MAT restaura cada una en RDS. Un intervalo más corto deja menos por restaurar en la transición."
     },
     "recommendReason": {
-      "tablesWithoutPk": "{{count}} tabla(s) no tienen clave primaria, que DMS CDC necesita para replicar de forma fiable, por lo que MAT no ejecuta esta migración automáticamente. Siga los pasos manuales después de Desplegar infraestructura.",
+      "tablesWithoutPk": "{{count}} tabla(s) no tienen clave primaria, que DMS CDC necesita para replicar de forma fiable, por lo que MAT no ejecuta esta migración automáticamente. Siga los pasos manuales después de Desplegar infraestructura. Solo se cuentan los esquemas de migración cuando el inventario enumera estas tablas; si no, todos los esquemas de aplicación.",
       "sqlServerManual": "MAT solo automatiza las migraciones de SQL Server con copia de seguridad y restauración nativas, así que usted migra este servidor por su cuenta.",
-      "dmsUnsupportedTypes": "{{count}} tabla(s) tienen una columna de un tipo que DMS no replica (BFILE, ROWID, UROWID, ANYDATA, REF o un tipo definido por el usuario): DMS CDC escribiría NULL en ella, por lo que MAT no ejecuta esta migración automáticamente. Siga los pasos manuales después de Desplegar infraestructura.",
+      "dmsUnsupportedTypes": "{{count}} tabla(s) tienen una columna de un tipo que DMS no replica (BFILE, ROWID, UROWID, ANYDATA, REF o un tipo definido por el usuario): DMS CDC escribiría NULL en ella, por lo que MAT no ejecuta esta migración automáticamente. Siga los pasos manuales después de Desplegar infraestructura. Solo se cuentan los esquemas de migración cuando el inventario enumera estas tablas; si no, todos los esquemas de aplicación.",
       "dmsUnsupportedTypesNotCollected": "MAT no ha comprobado si alguna tabla tiene una columna de un tipo que DMS no replica (el inventario es anterior a esta comprobación o el recuento está en blanco), por lo que no ejecuta esta migración automáticamente. Vuelva a recopilar los datos o siga los pasos manuales después de Desplegar infraestructura."
     },
     "mixedExecutionModes": "Las bases de datos Oracle de una oleada no pueden mezclar Migración de datos híbrida Sí y No. Use la columna Oleada para mover las bases de datos Oracle de uno de los dos tipos a otra oleada.",
@@ -465,7 +465,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "Para este paso",
+        "applies": "Esperando a que complete este paso",
+        "applied": "Parte de este paso",
         "retrying": "De vuelta aquí: {{step}} falló",
         "notOnPath": "No está en la ruta de este paso",
         "notDue": "Nada que hacer en este paso",
@@ -665,6 +666,9 @@
       "uf4Release": {
         "header": "Cambiar la cadena de conexión de la aplicación"
       },
+      "sqlServerConnectToTarget": {
+        "header": "Conectar MAT a la VPC de destino"
+      },
       "sqlServerSetUpServers": {
         "header": "Configurar los servidores"
       },
@@ -698,6 +702,9 @@
       },
       "sqlServerMigrateToCutover": {
         "header": "Migrar hasta la transición"
+      },
+      "sqlServerPrepareRds": {
+        "header": "Preparar RDS para las aplicaciones"
       },
       "sqlServerStopApplications": {
         "header": "Detener las aplicaciones"
@@ -994,10 +1001,6 @@
       "label": "Edición del motor de base de datos",
       "description": "Edición del motor de base de datos, como Enterprise Edition o Standard Edition 2."
     },
-    "isRacCluster": {
-      "label": "Es clúster RAC",
-      "description": "Si esta base de datos es parte de un despliegue de Oracle Real Application Clusters (RAC)."
-    },
     "nodeCount": {
       "label": "Número de nodos",
       "description": "Número total de nodos en el clúster. Para bases de datos sin RAC, generalmente es 1."
@@ -1045,6 +1048,10 @@
     "tablesWithoutPk": {
       "label": "Tablas sin clave primaria",
       "description": "Número de tablas que no tienen una clave primaria definida."
+    },
+    "tablesWithoutPkTables": {
+      "label": "Tablas sin clave primaria (lista)",
+      "description": "Las tablas contadas arriba, como OWNER.TABLE. Si las enumera todas, la migración de datos híbrida cuenta solo las de los esquemas de migración."
     },
     "tablesWithoutKeyCount": {
       "label": "Tablas sin PK ni UK",
@@ -1217,6 +1224,10 @@
     "preferGoldenGate": {
       "label": "Preferir GoldenGate",
       "description": "¿Oracle GoldenGate es el método de replicación preferido para la migración?"
+    },
+    "racRequired": {
+      "label": "RAC requerido",
+      "description": "¿La base de datos de destino debe ejecutar un clúster de Oracle Real Application Clusters (RAC)? Esto se refiere al destino, no al origen: si el origen usa RAC actualmente se obtiene del uso de características. Responda No para consolidar un origen RAC en una sola instancia; Amazon RDS no ofrece RAC, por lo que Sí dirige la base de datos a un AWS Database Specialist SA."
     },
     "requireMultiAZ": {
       "label": "Requerir Multi-AZ",

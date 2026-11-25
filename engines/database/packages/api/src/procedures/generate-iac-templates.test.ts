@@ -57,7 +57,6 @@ function makeRecord(
     clusterName: 'cluster-1',
     dbEngineVersion: '19.0',
     dbEngineEdition: 'Enterprise',
-    isRacCluster: false,
     nodeCount: 1,
     pdbCount: 1,
     sgaPgaTotalGb: 8,
@@ -144,17 +143,18 @@ function makeContext(overrides: Record<string, unknown>) {
     dbPort: 1521,
     vpcCidr: '10.1.0.0/16',
     matVpcCidr: undefined,
+    targetConnection: 'client-vpn',
+    databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
     dmsEngineName: 'oracle',
     dmsExtraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
     isUpgradeRequired: false,
     instanceType: 'db.r5.large',
-    instanceClass: 'R5',
-    instanceSize: 'LARGE',
     ec2InstanceType: 'r5.large',
     storageType: 'gp3',
     totalStorageGiB: 100,
     primaryStorageGiB: 100,
+    maxAllocatedStorageGiB: undefined,
     primaryIops: undefined,
     primaryThroughputMBps: undefined,
     additionalVolumes: [],
@@ -509,6 +509,73 @@ describe('generateCdkProject template smoke test', () => {
     expect(main).toContain('databaseStack.addDependency(migrationStack)');
   });
 
+  // Building the class from CDK's InstanceClass/InstanceSize enums dropped
+  // `.tpc2.mem2x`: the stack created db.r5.xlarge, half the memory sized.
+  it('creates the recommended instance class whole, optimized CPU included', async () => {
+    const read = await renderProject(
+      makeContext({
+        instanceType: 'db.r5.xlarge.tpc2.mem2x',
+        ec2InstanceType: 'r5.xlarge.tpc2.mem2x',
+        readReplica: true,
+      }),
+    );
+    const rdsStack = await read('src/stacks/rds-stack.ts');
+    expect(rdsStack).not.toContain('InstanceType.of(');
+    expect(
+      rdsStack.match(/new ec2\.InstanceType\('r5\.xlarge\.tpc2\.mem2x'\)/g),
+    ).toHaveLength(2);
+    expect(await read('README.md')).toContain('`db.r5.xlarge.tpc2.mem2x`');
+  });
+
+  it('turns storage autoscaling on only when given a threshold', async () => {
+    const withThreshold = await renderProject(
+      makeContext({ maxAllocatedStorageGiB: 200 }),
+    );
+    expect(
+      propsOf(await withThreshold('src/stacks/rds-stack.ts'), 'db-1'),
+    ).toMatchObject({
+      allocatedStorage: 100,
+      maxAllocatedStorage: 200,
+    });
+    const readmeWith = await withThreshold('README.md');
+    expect(readmeWith).toContain('`up to 200 GiB`');
+    // The DataPump section counts on autoscaling only where it is on.
+    expect(readmeWith).toContain(
+      'Storage autoscaling (up to 200 GiB) can grow the instance',
+    );
+    expect(readmeWith).not.toContain('Storage autoscaling is not on');
+
+    const without = await renderProject(
+      makeContext({ storageType: 'io2', maxAllocatedStorageGiB: undefined }),
+    );
+    expect(await without('src/stacks/rds-stack.ts')).not.toContain(
+      'maxAllocatedStorage',
+    );
+    const readmeWithout = await without('README.md');
+    expect(readmeWithout).toMatch(/Storage autoscaling\*\* \| off/);
+    expect(readmeWithout).toContain(
+      'Storage autoscaling is not on for this instance',
+    );
+    expect(readmeWithout).not.toContain('can grow the instance');
+  });
+
+  // Oracle passwords are at most 30 characters; Secrets Manager generates 32.
+  it('generates Source passwords Oracle accepts', async () => {
+    const read = await renderProject(makeContext({}));
+    expect(
+      propsOf(
+        await read('src/stacks/migration-stack.ts'),
+        'SourceDbCredentials',
+      ),
+    ).toMatchObject({ generateSecretString: { passwordLength: 30 } });
+    expect(
+      propsOf(
+        await read('src/stacks/migration-sync-stack.ts'),
+        'DmsSourceCredentials',
+      ),
+    ).toMatchObject({ generateSecretString: { passwordLength: 30 } });
+  });
+
   // Measured on a DataPump + DMS deploy: with the migration stack ahead of the
   // RDS stack, its DMS Target endpoint was created before the
   // `<project>-target-db-credentials` secret it names, and the stack failed
@@ -667,7 +734,7 @@ describe('generateCdkProject template smoke test', () => {
     );
   });
 
-  it("admits MAT's VPC to the database's port only where MAT has one", async () => {
+  it("admits MAT's VPC to the database's port only where MAT has one, which a peering can't do without", async () => {
     const renderMigrationStack = async () =>
       (await renderProject(sqlServerContext()))(
         'src/stacks/migration-stack.ts',
@@ -688,6 +755,9 @@ describe('generateCdkProject template smoke test', () => {
         args.includes('MatIngress'),
       ),
     ).toEqual([]);
+
+    vi.stubEnv('AWS_DEPLOYMENT', '1');
+    expect(() => sqlServerContext()).toThrow('MAT_VPC_CIDR');
   });
 
   it('creates a SQL Server source login secret that verifies the certificate, which only the executor role can read', async () => {
@@ -1039,6 +1109,43 @@ describe('generateCdkProject template smoke test', () => {
       expect(readme).toContain('## Network path from MAT to the Target');
       expect(readme).toContain('**This IaC does not create that path.**');
     });
+
+    it.each([
+      ['MAT on a laptop', {}, false],
+      [
+        'peered with commands',
+        { targetConnection: 'peering', matVpcCidr: '10.0.0.0/16' },
+        true,
+      ],
+      [
+        'peered by hand on RDS Custom or EC2',
+        { targetConnection: 'peering-by-hand', matVpcCidr: '10.0.0.0/16' },
+        true,
+      ],
+      [
+        'MAT in AWS, on a path built by hand',
+        { targetConnection: 'none', matVpcCidr: '10.0.0.0/16' },
+        false,
+      ],
+    ])(
+      "sends clean-up to MAT's peering steps only for a VPC they peer: %s",
+      async (_case, overrides, peersWithMat) => {
+        const { readme } = await render(overrides);
+        const cleanUp = readme.slice(
+          readme.indexOf('## Clean up'),
+          readme.indexOf('## Deleting everything'),
+        );
+        const deletingEverything = readme.slice(
+          readme.indexOf('## Deleting everything'),
+        );
+
+        expect(cleanUp.includes('removed the peering')).toBe(peersWithMat);
+        expect(cleanUp.includes('nothing needs the Client VPN')).toBe(
+          !peersWithMat,
+        );
+        expect(deletingEverything.includes('**Undo the')).toBe(peersWithMat);
+      },
+    );
   });
 
   it('always generates the executor role, even when DMS and the Source DB secret are both unneeded', async () => {

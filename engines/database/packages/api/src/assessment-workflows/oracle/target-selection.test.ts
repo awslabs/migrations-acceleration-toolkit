@@ -38,11 +38,13 @@ function metricsWithVcpu(dbCpu: number): OracleUtilisationMetrics {
 const baseInput = {
   needsOsLevelOrSysAccess: false,
   version: '19',
-  useRACOrExadata: false,
+  racRequired: false,
   featureUsage: [] as string[],
   preferLicenseIncluded: false,
   utilisationMetrics: metricsWithVcpu(4),
 };
+
+const RAC = 'Real Application Clusters (RAC)';
 
 describe('decideOracleTarget', () => {
   it('recommends EC2 when OS-level or system access is required', () => {
@@ -58,13 +60,13 @@ describe('decideOracleTarget', () => {
   });
 
   describe('feature compatibility', () => {
-    it('recommends EC2 when an unsupported feature is used (no RAC/Exadata)', () => {
+    it('recommends EC2 when an unsupported feature is used and RAC is not required', () => {
       const trail: string[] = [];
       const result = decideOracleTarget(
         {
           ...baseInput,
           featureUsage: ['Flashback Database'],
-          useRACOrExadata: false,
+          racRequired: false,
         },
         trail,
       );
@@ -73,19 +75,85 @@ describe('decideOracleTarget', () => {
         trail.some((t) => t.includes('Unsupported features detected')),
       ).toBe(true);
     });
+  });
 
-    it('throws a specialist error when an unsupported feature is used with RAC/Exadata', () => {
+  /**
+   * Whether the target needs RAC is the "RAC required" questionnaire answer,
+   * which takes precedence over whether the source runs RAC today. RDS offers
+   * no RAC at all, so an answer of Yes always ends in a specialist referral,
+   * and an answer of No leaves the source's own RAC usage as nothing more than
+   * a feature it is not taking with it.
+   */
+  describe('target RAC requirement', () => {
+    it('refers to a specialist when a RAC source needs RAC on the target', () => {
       const trail: string[] = [];
       expect(() =>
         decideOracleTarget(
-          {
-            ...baseInput,
-            featureUsage: ['Real Application Clusters (RAC)'],
-            useRACOrExadata: true,
-          },
+          { ...baseInput, featureUsage: [RAC], racRequired: true },
           trail,
         ),
       ).toThrow(OracleAssessmentError);
+      expect(
+        trail.some((t) => t.includes('RAC is required on the target')),
+      ).toBe(true);
+    });
+
+    it('refers to a specialist when a single-instance source needs RAC on the target', () => {
+      const trail: string[] = [];
+      expect(() =>
+        decideOracleTarget(
+          { ...baseInput, featureUsage: [], racRequired: true },
+          trail,
+        ),
+      ).toThrow(OracleAssessmentError);
+    });
+
+    it('assesses a RAC source for RDS when the target does not need RAC', () => {
+      const trail: string[] = [];
+      const result = decideOracleTarget(
+        { ...baseInput, featureUsage: [RAC], racRequired: false },
+        trail,
+      );
+      // RAC is an RDS-unsupported feature, but the target is not keeping it, so
+      // it must not be what pushes this database off RDS.
+      expect(result.target).toBe('rds-byol');
+      expect(trail.some((t) => t.includes('Source uses RAC'))).toBe(true);
+      expect(
+        trail.some((t) => t.includes('Unsupported features detected')),
+      ).toBe(false);
+    });
+
+    it('still recommends EC2 for a RAC source that uses another unsupported feature', () => {
+      const trail: string[] = [];
+      const result = decideOracleTarget(
+        {
+          ...baseInput,
+          featureUsage: [RAC, 'Database Vault'],
+          racRequired: false,
+        },
+        trail,
+      );
+      expect(result.target).toBe('ec2');
+      expect(
+        trail.some(
+          (t) =>
+            t.includes('Unsupported features detected') &&
+            t.includes('Database Vault') &&
+            !t.includes(RAC),
+        ),
+      ).toBe(true);
+    });
+
+    it('assesses a single-instance source for RDS when the target does not need RAC', () => {
+      const trail: string[] = [];
+      const result = decideOracleTarget(
+        { ...baseInput, featureUsage: [], racRequired: false },
+        trail,
+      );
+      expect(result.target).toBe('rds-byol');
+      expect(trail.some((t) => t.includes('Source does not use RAC'))).toBe(
+        true,
+      );
     });
   });
 

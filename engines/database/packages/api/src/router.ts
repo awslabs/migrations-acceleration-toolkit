@@ -113,6 +113,7 @@ import {
   uf4Release,
 } from './procedures/oracle-execution-tasks.js';
 import {
+  sqlServerConnectToTarget,
   sqlServerSetUpServers,
   sqlServerCheckServers,
   sqlServerFullBackup,
@@ -122,6 +123,7 @@ import {
   sqlServerRetryStep,
   sqlServerManualFullBackup,
   sqlServerMigrateToCutover,
+  sqlServerPrepareRds,
   sqlServerStopApplications,
   sqlServerFinalLogBackup,
   sqlServerFinishRestore,
@@ -309,6 +311,7 @@ export const appRouter = router({
     ua3AppTesting: router(ua3AppTesting),
     f2BringOnline: router(f2BringOnline),
     uf4Release: router(uf4Release),
+    sqlServerConnectToTarget: router(sqlServerConnectToTarget),
     sqlServerSetUpServers: router(sqlServerSetUpServers),
     sqlServerCheckServers: router(sqlServerCheckServers),
     sqlServerFullBackup: router(sqlServerFullBackup),
@@ -318,6 +321,7 @@ export const appRouter = router({
     sqlServerRetryStep: router(sqlServerRetryStep),
     sqlServerManualFullBackup: router(sqlServerManualFullBackup),
     sqlServerMigrateToCutover: router(sqlServerMigrateToCutover),
+    sqlServerPrepareRds: router(sqlServerPrepareRds),
     sqlServerStopApplications: router(sqlServerStopApplications),
     sqlServerFinalLogBackup: router(sqlServerFinalLogBackup),
     sqlServerFinishRestore: router(sqlServerFinishRestore),

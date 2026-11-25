@@ -101,6 +101,11 @@ function anySucceeded(
   return steps.some((step) => entity.steps[step]?.status === 'succeeded');
 }
 
+/** MAT restores the server by native backup and restore, whoever backs it up. */
+export function onNativePath({ path }: Pick<IRosterEntity, 'path'>): boolean {
+  return (NATIVE_PATHS as readonly string[]).includes(path);
+}
+
 /** A retry page's place on the route: in front of the Async Task that failed. */
 export function retryStepFor(prefix: string): IUserStep {
   return { paths: NATIVE_PATHS, guards: [prefix], failedOnly: true };

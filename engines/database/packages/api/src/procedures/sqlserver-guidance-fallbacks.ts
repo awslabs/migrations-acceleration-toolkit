@@ -16,6 +16,7 @@ import {
   type IServerBackupPlan,
 } from '../execution-runtime/native-backup-plan.js';
 import type { IWaveServer } from './sqlserver-guidance-wave.js';
+import { targetConnectionOf } from './execution-settings-rules.js';
 import { setUpServerSection } from './sqlserver-set-up-guidance.js';
 import {
   deployServerSection,
@@ -30,11 +31,12 @@ import {
   otherStrategyToCutoverSection,
 } from './sqlserver-other-strategy-guidance.js';
 import {
-  readyToCutOverSection,
+  prepareRdsSection,
   stopApplicationsSection,
   switchApplicationsSection,
 } from './sqlserver-cutover-guidance.js';
 import { cleanUpSection } from './sqlserver-clean-up-guidance.js';
+import { connectServerSection } from './sqlserver-connect-guidance.js';
 
 const EXAMPLE_PLAN: IServerBackupPlan = {
   projectName: 'sql01',
@@ -55,6 +57,10 @@ const EXAMPLE_SERVER: IWaveServer = {
   backedUpByMat: true,
   usesNativeBackup: true,
   migrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+  connection: targetConnectionOf({
+    sourceEngine: 'sqlserver',
+    recMigrationStrategy: SQLSERVER_NATIVE_BACKUP_RESTORE,
+  }),
   targetPlatform: 'rds',
   targetMajorVersion: 16,
   accountId: ACCOUNT_PLACEHOLDER,
@@ -72,6 +78,7 @@ const EXAMPLE_OTHER_SERVER: IWaveServer = {
   backedUpByMat: false,
   usesNativeBackup: false,
   migrationStrategy: 'native-backup-restore-dms',
+  connection: 'none',
 };
 
 function exampleFallback(
@@ -84,10 +91,11 @@ ${section(server)}`;
 }
 
 export const DEPLOY_FALLBACK = exampleFallback(deployServerSection);
+export const CONNECT_FALLBACK = exampleFallback(connectServerSection);
 export const SET_UP_FALLBACK = exampleFallback(setUpServerSection);
 export const READY_FALLBACK =
   "MAT lists the servers and databases here once the task knows the wave's servers.";
-export const READY_SERVERS_FALLBACK = exampleFallback(readyToCutOverSection);
+export const PREPARE_RDS_FALLBACK = exampleFallback(prepareRdsSection);
 export const STOP_FALLBACK = exampleFallback(stopApplicationsSection);
 export const SWITCH_FALLBACK = exampleFallback(switchApplicationsSection);
 export const CLEAN_UP_FALLBACK = exampleFallback(cleanUpSection);

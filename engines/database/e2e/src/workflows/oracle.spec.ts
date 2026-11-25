@@ -109,11 +109,14 @@ test('Oracle assessment: specialist-issue routing then recovery to recommendatio
   await reviewIssues.expectExcludeIncompleteEnabled(true);
   await reviewIssues.expectReassessGuarded();
 
-  // Specialist fix: clear RAC + unsupported features and save with the mandatory
-  // comment — exercises the edit modal, the comment requirement and the revision
-  // write on a row the assessment rejected.
+  // Specialist fix: answer "RAC required = No" so the target no longer needs
+  // RAC, clear the remaining RDS-unsupported features, and save with the
+  // mandatory comment — exercises the edit modal, both its tabs, the comment
+  // requirement and the revision write on a row the assessment rejected.
   const modal = await reviewIssues.openEdit(RAC);
-  await modal.setField('isRacCluster', 'No', 'boolean');
+  await modal.goToQuestionnaireTab();
+  await modal.setField('racRequired', 'No', 'boolean');
+  await modal.goToGeneralInfoTab();
   await modal.setField('featureUsage', 'Partitioning', 'text');
   await modal.save('e2e: clear RAC + unsupported features');
 

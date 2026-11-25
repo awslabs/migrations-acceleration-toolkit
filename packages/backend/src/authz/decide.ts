@@ -21,6 +21,7 @@ import {
   isServiceId,
 } from './catalogue.js';
 import { matches } from './match.js';
+import { createThrottledLogger } from '../services/log-throttle.js';
 import { MigrationStore } from '../services/migration-store.js';
 import {
   PermissionStore,
@@ -148,10 +149,30 @@ export function resolvePrincipal(ctx: AuthzContext): Principal {
 }
 
 /**
+ * This write happens on every authenticated request, so a persistent failure
+ * here is a persistent failure *per request*. Throttled to one line a minute per
+ * distinct cause after a corrupt database turned it into 56,417 CloudWatch
+ * events carrying a full stack trace each. The cause is alarmed on separately —
+ * the log line is for context, not for detection.
+ */
+const warnDirectoryWrite = createThrottledLogger(60_000);
+/**
+ * Last-resort logger for a failure that cannot even be described.
+ *
+ * Separate from `warnDirectoryWrite` so a sink failure in that one — one of the
+ * conditions that reaches this path — cannot also suppress or break this line.
+ */
+const warnDirectoryWriteFallback = createThrottledLogger(60_000);
+
+/**
  * Record a user in the directory so role assignment can offer people who have
  * been seen, and so `last_seen_at` is current. Never fails a request: the
  * directory is a convenience, and an unavailable permission store is handled by
  * the authz plugin (fail closed), not by throwing from a bookkeeping write.
+ *
+ * On shared storage the instance without the write lease cannot do this at all,
+ * and that is fine — it is bookkeeping, the lease holder keeps it current, and
+ * `last_seen_at` being a few minutes stale during a deploy costs nothing.
  */
 export function rememberUser(
   principal: Principal,
@@ -165,10 +186,185 @@ export function rememberUser(
       sub: principal.sub,
     });
   } catch (err) {
-    console.warn(
-      `[Authz] Could not record user ${principal.userId} in the directory:`,
-      err,
-    );
+    // The whole reporting path is wrapped, not just its individual inputs.
+    // Four rounds of review found four separate properties of the caught value
+    // that can throw when read or interpolated — `message` on an `Error`,
+    // `message` on a non-`Error`, `stack`, and the value itself — and the
+    // general lesson is that inside a catch block the type system guarantees
+    // nothing about *any* property: `constructor.name`, `code` and `reason` can
+    // all be hostile getters, and the logger's own sink can throw too. Guarding
+    // them one at a time is a losing game, and `rememberUser` is documented
+    // never to fail a request, so the whole block is belt-and-braces.
+    try {
+      const reason =
+        err instanceof Error && typeof err.message === 'string'
+          ? err.message
+          : safeString(err instanceof Error ? err.message : err);
+      warnDirectoryWrite(
+        throttleKey(err),
+        `[Authz] Could not record a user in the directory ` +
+          `(most recently ${principal.userId}): ${reason}` +
+          // Kept for anything this code does not recognise as a storage
+          // failure: those are the ones whose origin is not obvious from the
+          // message, and dropping the stack lost it. A recognised storage
+          // failure is reported by its reason and does not need 30 frames of
+          // tRPC plumbing.
+          (isRecognisedStorageFailure(err) ? '' : `\n${stackOf(err)}`),
+      );
+    } catch {
+      // Nothing more can be said about it safely. Reported without touching the
+      // value at all, so the fault is still visible — but throttled on a fixed
+      // key and guarded, because the conditions that reach here (a getter that
+      // always throws, a sink that always fails) repeat on *every* request, and
+      // an unthrottled line here would be the same per-request flood the
+      // throttle exists to stop. A separate logger, so a broken sink in the
+      // main one cannot take this path down with it.
+      try {
+        warnDirectoryWriteFallback(
+          'undescribable',
+          '[Authz] Could not record a user in the directory, and the failure ' +
+            'could not be described (a property of the thrown value threw)',
+        );
+      } catch {
+        // Genuinely nothing left to do: console itself is failing, and
+        // `rememberUser` is documented never to fail a request.
+      }
+    }
+  }
+}
+
+/**
+ * A key that groups failures by *cause*, not by message text.
+ *
+ * Keying on the raw message defeated the throttle whenever the message carried
+ * variable text — a row value, a user id, a file offset — because every variant
+ * got its own key, and it grew the throttle's per-key state for no benefit. The
+ * class name plus the SQLite code is stable across those variants and still
+ * separates the cases worth separating (`SQLITE_READONLY` during a lease wait
+ * versus `SQLITE_CORRUPT`).
+ */
+function throttleKey(err: unknown): string {
+  // A non-`Error` throw (a string, a plain object, `undefined`) still gets a
+  // key of its own rather than all of them sharing one bucket — that collapse
+  // is the same bug this function exists to avoid for plain `Error`s.
+  if (!(err instanceof Error)) {
+    // The object's own shape is included, because `String(obj)` is
+    // "[object Object]" for nearly all of them — so keying on that alone put
+    // every object-shaped throw in one bucket and suppressed a new, unrelated
+    // one behind an earlier one, losing exactly the detail that distinguishes
+    // them.
+    return [
+      'non-error',
+      typeof err,
+      normaliseMessage(safeString(err)),
+      shapeOf(err),
+    ]
+      .filter(Boolean)
+      .join('/');
+  }
+  const code = (err as { code?: unknown }).code;
+  const reason = (err as { reason?: unknown }).reason;
+  // `code` and `reason` go through the same normalisation as the message. They
+  // are *usually* enum-like, but nothing enforces that — a `reason` carrying a
+  // row value or a path would get a new key per occurrence and defeat the
+  // throttle for exactly the errors it matters most for, which is the failure
+  // this function was written to fix one level up.
+  const parts = [
+    err.constructor?.name ?? 'Error',
+    typeof code === 'string' ? normaliseMessage(code) : '',
+    typeof reason === 'string' ? normaliseMessage(reason) : '',
+  ].filter(Boolean);
+  // A recognised storage failure is fully described by its code and reason, so
+  // those alone are the key. Anything else would otherwise collapse into the
+  // single bucket `Error` — a plain `Error` has no `code` — and a brand new,
+  // unrelated bug would be suppressed for a minute behind an earlier one, with
+  // its stack dropped. So an unrecognised error also carries where it came
+  // from and a normalised shape of its message.
+  if (!isRecognisedStorageFailure(err)) {
+    parts.push(originOf(err), normaliseMessage(err.message));
+  }
+  return parts.filter(Boolean).join('/');
+}
+
+/**
+ * The message with its variable parts removed, so one bug keys to one bucket
+ * however its text varies.
+ *
+ * Numbers, quoted strings and hex blobs are what differ between occurrences of
+ * the same fault — a row id, an offset, a user id — and keying on them is what
+ * defeated the throttle when the raw message was the key. Truncated as well, so
+ * a pathological message cannot make the key itself unbounded.
+ */
+function normaliseMessage(message: unknown): string {
+  // Guarded, not typed, because this runs *inside a catch block*: an
+  // `Error`-like object whose `message` is undefined or non-string would make
+  // the key computation throw, and that exception would escape `rememberUser` —
+  // which is documented never to fail a request.
+  if (typeof message !== 'string') return 'non-string-message';
+  return message
+    .replace(/'[^']*'|"[^"]*"/g, '?')
+    .replace(/\b(?:0x)?[0-9a-f]{6,}\b/gi, '?')
+    .replace(/\d+/g, '#')
+    .slice(0, 80);
+}
+
+/** The first stack frame, which distinguishes two faults with similar text. */
+function originOf(err: Error): string {
+  // Matched, not indexed. `err.stack` starts with "Name: message", so with a
+  // *multi-line* message line 1 is the rest of the message rather than a frame
+  // — and two unrelated errors with similar multi-line text would then share a
+  // key, which is the collision this function exists to break.
+  // Guarded like `normaliseMessage`: this runs inside a catch block, and an
+  // `Error`-like object whose `stack` is not a string would make the key
+  // computation throw — which would escape `rememberUser`, documented never to
+  // fail a request.
+  if (typeof err.stack !== 'string') return '';
+  const frame =
+    err.stack
+      .split('\n')
+      .find((line) => /^\s*at\s/.test(line))
+      ?.trim() ?? '';
+  return frame.slice(0, 120);
+}
+
+/** Whether this is a storage failure whose message already explains itself. */
+function isRecognisedStorageFailure(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as { code?: unknown }).code;
+  return (
+    typeof code === 'string' &&
+    (code.startsWith('SQLITE_') || code === 'STORE_UNAVAILABLE')
+  );
+}
+
+function stackOf(err: unknown): string {
+  // A non-`Error` throw has no stack, so the value itself is all the origin
+  // information there is — and it is exactly the case where the message alone
+  // explains least.
+  if (!(err instanceof Error)) return safeString(err);
+  return typeof err.stack === 'string' ? err.stack : safeString(err);
+}
+
+/**
+ * A bounded description of an object's own keys, for distinguishing two
+ * object-shaped throws that both stringify to `[object Object]`.
+ */
+function shapeOf(value: unknown): string {
+  if (value === null || typeof value !== 'object') return '';
+  try {
+    return Object.keys(value).sort().join(',').slice(0, 80);
+  } catch {
+    // A hostile proxy, or a revoked one.
+    return 'unknown-shape';
+  }
+}
+
+/** `String(x)` that cannot itself throw on a hostile `toString`. */
+function safeString(value: unknown): string {
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
   }
 }
 

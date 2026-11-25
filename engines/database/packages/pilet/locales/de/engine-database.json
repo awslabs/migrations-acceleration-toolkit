@@ -284,9 +284,9 @@
       "logBackupInterval": "Nur für native Sicherung und Wiederherstellung von SQL Server. Wie oft der Protokollsicherungsauftrag auf der Quelle das Transaktionsprotokoll jeder Datenbank sichert und wie oft die neuen Sicherungen nach S3 hochgeladen werden. MAT stellt jede davon in RDS wieder her. Ein kürzeres Intervall lässt bei der Umstellung weniger wiederherzustellen."
     },
     "recommendReason": {
-      "tablesWithoutPk": "{{count}} Tabelle(n) haben keinen Primärschlüssel, den DMS CDC für eine zuverlässige Replikation benötigt. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten.",
+      "tablesWithoutPk": "{{count}} Tabelle(n) haben keinen Primärschlüssel, den DMS CDC für eine zuverlässige Replikation benötigt. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten. Gezählt werden nur die Migrationsschemas, wenn das Inventar diese Tabellen auflistet, sonst alle Anwendungsschemas.",
       "sqlServerManual": "MAT automatisiert SQL Server-Migrationen nur per nativer Sicherung und Wiederherstellung. Diesen Server migrieren Sie daher selbst.",
-      "dmsUnsupportedTypes": "{{count}} Tabelle(n) haben eine Spalte eines Typs, den DMS nicht repliziert (BFILE, ROWID, UROWID, ANYDATA, REF oder ein benutzerdefinierter Typ): DMS CDC würde dort NULL schreiben. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten.",
+      "dmsUnsupportedTypes": "{{count}} Tabelle(n) haben eine Spalte eines Typs, den DMS nicht repliziert (BFILE, ROWID, UROWID, ANYDATA, REF oder ein benutzerdefinierter Typ): DMS CDC würde dort NULL schreiben. Daher führt MAT diese Migration nicht automatisch aus. Folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten. Gezählt werden nur die Migrationsschemas, wenn das Inventar diese Tabellen auflistet, sonst alle Anwendungsschemas.",
       "dmsUnsupportedTypesNotCollected": "MAT hat nicht geprüft, ob Tabellen eine Spalte eines Typs haben, den DMS nicht repliziert (das Inventar ist älter als diese Prüfung oder die Anzahl ist leer). Daher führt MAT diese Migration nicht automatisch aus. Erfassen Sie die Daten erneut oder folgen Sie nach „Infrastruktur bereitstellen“ den manuellen Schritten."
     },
     "mixedExecutionModes": "Die Oracle-Datenbanken einer Welle können „Hybride Datenmigration“ = Ja und Nein nicht mischen. Verschieben Sie über die Spalte „Welle“ die Oracle-Datenbanken einer der beiden Arten in eine andere Welle.",
@@ -465,7 +465,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "Für diesen Schritt",
+        "applies": "Wartet darauf, dass Sie diesen Schritt abschließen",
+        "applied": "Teil dieses Schritts",
         "retrying": "Zurück hier: {{step}} ist fehlgeschlagen",
         "notOnPath": "Nicht auf dem Pfad dieses Schritts",
         "notDue": "In diesem Schritt nichts zu tun",
@@ -665,6 +666,9 @@
       "uf4Release": {
         "header": "Verbindungszeichenfolge der Anwendung umstellen"
       },
+      "sqlServerConnectToTarget": {
+        "header": "MAT mit der Ziel-VPC verbinden"
+      },
       "sqlServerSetUpServers": {
         "header": "Server einrichten"
       },
@@ -698,6 +702,9 @@
       },
       "sqlServerMigrateToCutover": {
         "header": "Bis zur Umstellung migrieren"
+      },
+      "sqlServerPrepareRds": {
+        "header": "RDS für die Anwendungen vorbereiten"
       },
       "sqlServerStopApplications": {
         "header": "Anwendungen stoppen"
@@ -994,10 +1001,6 @@
       "label": "Datenbank-Engine-Edition",
       "description": "Edition der Datenbank-Engine, z. B. Enterprise Edition oder Standard Edition 2."
     },
-    "isRacCluster": {
-      "label": "Ist RAC-Cluster",
-      "description": "Ob diese Datenbank Teil einer Oracle Real Application Clusters (RAC)-Bereitstellung ist."
-    },
     "nodeCount": {
       "label": "Anzahl der Knoten",
       "description": "Gesamtanzahl der Knoten im Cluster. Bei Nicht-RAC-Datenbanken ist dies typischerweise 1."
@@ -1045,6 +1048,10 @@
     "tablesWithoutPk": {
       "label": "Tabellen ohne Primärschlüssel",
       "description": "Anzahl der Tabellen, für die kein Primärschlüssel definiert ist."
+    },
+    "tablesWithoutPkTables": {
+      "label": "Tabellen ohne Primärschlüssel (Liste)",
+      "description": "Die oben gezählten Tabellen als OWNER.TABLE. Sind alle aufgeführt, zählt die hybride Datenmigration nur die in den Migrationsschemas."
     },
     "tablesWithoutKeyCount": {
       "label": "Tabellen ohne PK oder UK",
@@ -1217,6 +1224,10 @@
     "preferGoldenGate": {
       "label": "GoldenGate bevorzugen",
       "description": "Ist Oracle GoldenGate die bevorzugte Replikationsmethode für die Migration?"
+    },
+    "racRequired": {
+      "label": "RAC erforderlich",
+      "description": "Muss die Zieldatenbank einen Oracle Real Application Clusters (RAC)-Cluster betreiben? Dies betrifft das Ziel, nicht die Quelle — ob die Quelle heute RAC verwendet, wird aus der Funktionsnutzung gelesen. Antworten Sie mit Nein, um eine RAC-Quelle auf einer einzelnen Instanz zu konsolidieren; Amazon RDS bietet kein RAC, daher wird die Datenbank bei Ja an einen AWS Database Specialist SA verwiesen."
     },
     "requireMultiAZ": {
       "label": "Multi-AZ erforderlich",

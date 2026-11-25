@@ -25,7 +25,6 @@ const BASE_RECORD: Record<string, unknown> = {
   clusterName: 'cluster-1',
   dbEngineVersion: '19.0',
   dbEngineEdition: 'Enterprise',
-  isRacCluster: false,
   nodeCount: 1,
   pdbCount: 1,
   sgaPgaTotalGb: 8,

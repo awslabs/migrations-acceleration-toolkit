@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import { iacContext } from './generate-iac.test-support.js';
+import { storageAutoscalingThreshold } from './generate-iac.js';
 
 function makeDmsRecord(
   overrides: Partial<IInventoryRecord> = {},
@@ -17,7 +18,6 @@ function makeDmsRecord(
     clusterName: 'cluster-1',
     dbEngineVersion: '19.0',
     dbEngineEdition: 'Enterprise',
-    isRacCluster: false,
     nodeCount: 1,
     pdbCount: 1,
     sgaPgaTotalGb: 8,
@@ -69,6 +69,23 @@ const sqlServer: Partial<IInventoryRecord> = {
   recTargetVersion: 15,
   recMigrationStrategy: 'native-backup-restore',
 };
+
+describe('storageAutoscalingThreshold', () => {
+  it('doubles gp3 storage up to what the engine allows', () => {
+    expect(storageAutoscalingThreshold('gp3', 20, 65536)).toBe(40);
+    expect(storageAutoscalingThreshold('gp3', 40000, 65536)).toBe(65536);
+  });
+
+  // RDS refuses a threshold under 10% above the allocated storage.
+  it('leaves autoscaling off when the engine limit leaves no room', () => {
+    expect(storageAutoscalingThreshold('gp3', 16000, 16384)).toBeUndefined();
+    expect(storageAutoscalingThreshold('gp3', 65536, 65536)).toBeUndefined();
+  });
+
+  it('leaves io2 off', () => {
+    expect(storageAutoscalingThreshold('io2', 100, 65536)).toBeUndefined();
+  });
+});
 
 describe('buildIacGenerationContext', () => {
   it("builds RDS Custom with the customer's own media as RDS Custom, and refuses a target it doesn't build", () => {
@@ -252,6 +269,64 @@ describe('buildIacGenerationContext', () => {
     );
     expect(context.primaryIops).toBe(1000);
     expect(context.primaryThroughputMBps).toBeUndefined();
+  });
+
+  it('keeps an optimized-CPU instance class whole', () => {
+    const context = iacContext(
+      makeDmsRecord({ recInstanceType: 'db.r5.xlarge.tpc2.mem2x' }),
+      { workerPlacement: 'option-a' },
+    );
+    expect(context.instanceType).toBe('db.r5.xlarge.tpc2.mem2x');
+    expect(context.ec2InstanceType).toBe('r5.xlarge.tpc2.mem2x');
+  });
+
+  // It is rendered into the stacks' source.
+  it('refuses an instance type that is not an RDS instance class', () => {
+    for (const bad of [
+      "db.r5.large'); evil('",
+      'r5.large',
+      'db.R5.LARGE',
+      'db.',
+    ]) {
+      expect(() =>
+        iacContext(makeDmsRecord({ recInstanceType: bad }), {
+          workerPlacement: 'option-a',
+        }),
+      ).toThrow(/is not an RDS instance class/);
+    }
+  });
+
+  it('lets gp3 storage autoscale to twice what is allocated, and leaves io2 alone', () => {
+    const gp3 = iacContext(
+      makeDmsRecord({
+        recStoragePerVolumeGiB: 300,
+      } as Partial<IInventoryRecord>),
+      { workerPlacement: 'option-a' },
+    );
+    expect(gp3.primaryStorageGiB).toBe(300);
+    expect(gp3.maxAllocatedStorageGiB).toBe(600);
+
+    const io2 = iacContext(
+      makeDmsRecord({
+        recStorageType: 'io2',
+        recStoragePerVolumeGiB: 300,
+      } as Partial<IInventoryRecord>),
+      { workerPlacement: 'option-a' },
+    );
+    expect(io2.maxAllocatedStorageGiB).toBeUndefined();
+  });
+
+  // RDS allocates whole GiB; the inventory's Storage Allocated is a decimal.
+  it('rounds a fractional storage size up to a whole GiB, and the threshold with it', () => {
+    const context = iacContext(
+      makeDmsRecord({
+        recStoragePerVolumeGiB: undefined,
+        storageAllocatedGb: 20.4,
+      } as Partial<IInventoryRecord>),
+      { workerPlacement: 'option-a' },
+    );
+    expect(context.primaryStorageGiB).toBe(21);
+    expect(context.maxAllocatedStorageGiB).toBe(42);
   });
 
   // Every execution task reads the Target's region from the record; the stacks

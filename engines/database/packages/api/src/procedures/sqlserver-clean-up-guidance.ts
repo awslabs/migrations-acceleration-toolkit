@@ -18,13 +18,12 @@ import {
 } from '../execution-runtime/native-backup-layout.js';
 import { landingBucketKeyAlias } from '../execution-runtime/landing-bucket.js';
 import { escapeMarkdown } from '../utils/markdown.js';
+import { isPeering } from './execution-settings-rules.js';
 import {
   assertSafeServer,
   backsUpStraightToS3,
   backsUpToS3,
-  connectsThroughClientVpn,
   onWindows,
-  peersWithMat,
   SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   uploadsFromItsDisk,
@@ -45,6 +44,7 @@ import {
   type ICommandBlock,
 } from './sqlserver-guidance-sections.js';
 import { uploadRemovalStep } from './sqlserver-upload-guidance.js';
+import { peeringRemovalSteps } from './sqlserver-peering-guidance.js';
 import {
   ADD_REQUIRED_CONTEXT,
   migrationStackNames,
@@ -99,14 +99,14 @@ export function cleanUpSection(server: IWaveServer): string {
           ? [
               [
                 {
-                  intro: `**${RDS_USER_REMOVAL_STEP}**, which the backups brought across. Run this on RDS, connected as on **Ready to cut over**:`,
+                  intro: `**${RDS_USER_REMOVAL_STEP}**, which the backups brought across. Run this on RDS:`,
                   language: 'sql',
                   build: buildDropBackupUserSql,
                 },
               ],
             ]
           : []),
-        ...(peersWithMat(server) ? [peeringRemovalStep(server)] : []),
+        ...peeringRemovalSteps(server),
         ...(hasDatabases ? [backupsToKeepStep(server)] : []),
         migrationStackRemovalStep(server),
       ]),
@@ -191,25 +191,11 @@ function localCopiesBlocks({ serverName, plan }: IWaveServer): ICommandBlock[] {
   ];
 }
 
-function peeringRemovalStep(server: IWaveServer): ICommandBlock[] {
-  assertSafeServer(server);
-  const { serverName, region } = server;
-  return [
-    {
-      intro: `**Remove MAT's peering with ${escapeMarkdown(serverName)}'s VPC**: delete the peering connection you made between the two VPCs, then the routes to it in both VPCs' route tables:`,
-      language: 'bash',
-      placeholders: ['<peering connection ID>'],
-      build: () =>
-        `aws ec2 delete-vpc-peering-connection --region ${region} --vpc-peering-connection-id <peering connection ID>`,
-    },
-  ];
-}
-
 /** Last: the steps before it may reach RDS through the VPN it deletes. */
 function migrationStackRemovalStep(server: IWaveServer): ICommandBlock[] {
   assertSafeServer(server);
   const { plan, region } = server;
-  const vpn = connectsThroughClientVpn(server);
+  const vpn = server.connection === 'client-vpn';
   const stacks = { withSyncStack: withSyncStack(server) };
   const stackNames = migrationStackNames(plan.projectName, stacks);
   const noun = migrationStacksNoun(server);
@@ -250,7 +236,7 @@ function removedWithMigrationStack(server: IWaveServer): string {
         ]
       : ['the landing bucket and its KMS key']),
     ...(backedUpByMat ? ["the secret for MAT's source login"] : []),
-    ...(connectsThroughClientVpn(server) ? ['the VPN into its VPC'] : []),
+    ...(server.connection === 'client-vpn' ? ['the VPN into its VPC'] : []),
     ...(withSyncStack(server) ? [SYNC_STACK_CONTENTS] : []),
   ];
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
@@ -262,8 +248,8 @@ export function leftUntilCleanUp(wave: IWave): string {
   const restored = has(({ usesNativeBackup }) => usesNativeBackup);
   const toDisk = has(uploadsFromItsDisk);
   const toS3 = has(backsUpStraightToS3);
-  const vpn = has(connectsThroughClientVpn);
-  const peering = has(peersWithMat);
+  const vpn = has(({ connection }) => connection === 'client-vpn');
+  const peering = has(({ connection }) => isPeering(connection));
   const networkPath = [
     ...(vpn ? ['VPN'] : []),
     ...(peering ? ['peering'] : []),

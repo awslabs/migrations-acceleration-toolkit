@@ -130,7 +130,6 @@ export const InventoryRecordSchema = z
     // ── Cluster scope ──────────────────────────────────────────────────────────
     dbEngineVersion: z.string().min(1).describe('Database Engine Version'),
     dbEngineEdition: z.string().min(1).describe('Database Engine Edition'),
-    isRacCluster: coercedBoolean.describe('Is RAC Cluster'),
     nodeCount: nonNegInt.describe('Number of Nodes'),
     pdbCount: nonNegInt.describe('Total PDB Count'),
 
@@ -145,6 +144,12 @@ export const InventoryRecordSchema = z
     functionCount: nonNegInt.describe('Function Count'),
     triggerCount: nonNegInt.describe('Triggers Count'),
     tablesWithoutPk: nonNegInt.describe('Table w/o PK'),
+    // The tables tablesWithoutPk counts, as OWNER.TABLE, so the count can be
+    // narrowed to the migration schemas (oracle-dms-scope.ts). Empty when the
+    // inventory predates it, in which case the count is used as it is.
+    tablesWithoutPkTables: csvListSchema
+      .default([])
+      .describe('Table w/o PK List (OWNER.TABLE)'),
     // Absent (not 0) when the inventory predates this column or was filled in
     // by hand: "not collected" must not read as "every table has a key".
     tablesWithoutKeyCount: nonNegInt.optional().describe('Tables w/o PK or UK'),
@@ -275,6 +280,10 @@ export const InventoryRecordSchema = z
       .optional()
       .describe('minimalCutoverDowntimeRequired'),
     preferGoldenGate: coercedBoolean.optional().describe('preferGoldenGate'),
+    /** Whether the TARGET has to run a RAC cluster. Not a source property —
+     * source RAC usage is read from `featureUsage` — and it takes precedence
+     * over it when the assessment decides the target. */
+    racRequired: coercedBoolean.optional().describe('racRequired'),
     requireMultiAZ: coercedBoolean.optional().describe('requireMultiAZ'),
     targetAWSRegion: z
       .string()
@@ -522,6 +531,10 @@ export const EditedInventoryRecordSchema = InventoryRecordSchema.overwrite(
  * `?? default` fallbacks in `assessment.ts` `assessOracleRecord` so display and
  * assessment always agree. `targetAWSRegion` is required (no default) and
  * `environment` intentionally has no default.
+ *
+ * `racRequired` is listed here as the final fallback only: it first falls back
+ * to the source's own RAC feature usage (see `discovery.ts`), so an inventory
+ * collected before the column existed keeps the outcome it had.
  */
 export const ORACLE_QUESTIONNAIRE_DEFAULTS: Partial<IInventoryRecord> = {
   isIsvCotsApplication: false,
@@ -536,8 +549,21 @@ export const ORACLE_QUESTIONNAIRE_DEFAULTS: Partial<IInventoryRecord> = {
   preferEnterpriseEdition: false,
   minimalCutoverDowntimeRequired: false,
   preferGoldenGate: false,
+  racRequired: false,
   requireMultiAZ: false,
 };
+
+/**
+ * CSV columns the engine used to accept and no longer does. They are ignored on
+ * upload rather than kept as free-text annotation columns, so an inventory file
+ * produced before they were retired does not grow a stray column in Review
+ * Inventory that nothing reads.
+ *
+ * `isRacCluster` duplicated the `Real Application Clusters (RAC)` entry of
+ * `featureUsage`, which is now the only place source RAC usage is read from.
+ * Whether the TARGET needs RAC is the separate `racRequired` questionnaire.
+ */
+export const RETIRED_CSV_HEADERS: ReadonlyArray<string> = ['isRacCluster'];
 
 // ─── Assessment status values ────────────────────────────────────────────────
 
@@ -816,7 +842,6 @@ export const CSV_FIELD_DEFS: Record<string, CsvFieldDef> = {
     type: 'string',
     optional: false,
   },
-  isRacCluster: { fieldName: 'isRacCluster', type: 'boolean', optional: false },
   nodeCount: { fieldName: 'nodeCount', type: 'integer', optional: false },
   pdbCount: { fieldName: 'pdbCount', type: 'integer', optional: false },
   sgaPgaTotalGb: { fieldName: 'sgaPgaTotalGb', type: 'float', optional: false },
@@ -844,6 +869,11 @@ export const CSV_FIELD_DEFS: Record<string, CsvFieldDef> = {
     fieldName: 'tablesWithoutPk',
     type: 'integer',
     optional: false,
+  },
+  tablesWithoutPkTables: {
+    fieldName: 'tablesWithoutPkTables',
+    type: 'list',
+    optional: true,
   },
   tablesWithoutKeyCount: {
     fieldName: 'tablesWithoutKeyCount',
@@ -1030,6 +1060,11 @@ export const CSV_FIELD_DEFS: Record<string, CsvFieldDef> = {
   },
   preferGoldenGate: {
     fieldName: 'preferGoldenGate',
+    type: 'boolean',
+    optional: true,
+  },
+  racRequired: {
+    fieldName: 'racRequired',
     type: 'boolean',
     optional: true,
   },

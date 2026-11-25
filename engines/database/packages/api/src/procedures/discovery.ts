@@ -26,6 +26,7 @@ import {
   REQUIRED_CSV_HEADERS,
   InventoryRecordSchema,
   ORACLE_QUESTIONNAIRE_DEFAULTS,
+  RETIRED_CSV_HEADERS,
   mergeRecordPreservingAssessment,
   saysNone,
   type IInventoryRecord,
@@ -52,10 +53,12 @@ import { loadStageEntities } from './inventory-entities.js';
 import { createTaskStateStore } from './task-state-store.js';
 import { applyTablesWithoutKeyEdit } from './tables-without-key.js';
 import { applyDmsUnsupportedTypeEdit } from './dms-unsupported-types.js';
+import { applyTablesWithoutPkListEdit } from './oracle-dms-scope.js';
 import {
   listRegionStatuses,
   validateRegions,
 } from '../assessment-workflows/region-validation.js';
+import { usesRacFeature } from '../assessment-workflows/oracle/config.js';
 import { TRPCError } from '@trpc/server';
 import {
   checkEditedDbIdentifier,
@@ -209,6 +212,16 @@ function applyOracleQuestionnaireDefaults(
   record: IInventoryRecord,
 ): IInventoryRecord {
   const filled: Record<string, unknown> = { ...record };
+
+  // "RAC required" asks about the target, but a file collected before the
+  // column existed has no answer at all — assume the target keeps what the
+  // source runs, so such an inventory assesses the way it used to. A column
+  // that IS present and blank is a deliberate "No", like every other
+  // questionnaire boolean.
+  if (filled.racRequired === undefined) {
+    filled.racRequired = usesRacFeature(record.featureUsage);
+  }
+
   for (const [key, value] of Object.entries(ORACLE_QUESTIONNAIRE_DEFAULTS)) {
     if (filled[key] === undefined) filled[key] = value;
   }
@@ -279,9 +292,13 @@ function parseCsv(csvContent: string): {
     return { records: [], errors };
   }
 
-  // Identify extra (arbitrary) headers not in CSV_FIELD_DEFS
+  // Identify extra (arbitrary) headers not in CSV_FIELD_DEFS. A retired column
+  // is not one of them — it is dropped rather than carried through as an
+  // annotation nothing reads.
   const annotationFields = new Set(
-    headers.filter((h) => h && !CSV_FIELD_DEFS[h]),
+    headers.filter(
+      (h) => h && !CSV_FIELD_DEFS[h] && !RETIRED_CSV_HEADERS.includes(h),
+    ),
   );
 
   if (lines.length < 2) {
@@ -506,7 +523,6 @@ function parseSqlServerOnlyCsv(csvContent: string): {
           // Oracle-only (DataPump SCHEMA_EXPR / AF3 comparison scope); a
           // SQL Server record never reaches the execution tasks' Oracle path.
           migrationSchemas: [],
-          isRacCluster: false,
           nodeCount: 1,
           pdbCount: 0,
           sgaPgaTotalGb: 0,
@@ -519,6 +535,7 @@ function parseSqlServerOnlyCsv(csvContent: string): {
           functionCount: 0,
           triggerCount: 0,
           tablesWithoutPk: 0,
+          tablesWithoutPkTables: [],
           tablesWithoutKey: [],
           dmsUnsupportedTypeTables: [],
           featureUsage: parsed.enterpriseLevelFeatureUsed,
@@ -885,9 +902,12 @@ export const updateInventoryRecord = publicProcedure
     const updatedRecords = [...currentData.records];
     updatedRecords[recordIndex] = mergeRecordPreservingAssessment(
       currentData.records[recordIndex],
-      applyDmsUnsupportedTypeEdit(
+      applyTablesWithoutPkListEdit(
         oldRecord,
-        applyTablesWithoutKeyEdit(oldRecord, record),
+        applyDmsUnsupportedTypeEdit(
+          oldRecord,
+          applyTablesWithoutKeyEdit(oldRecord, record),
+        ),
       ),
     );
 

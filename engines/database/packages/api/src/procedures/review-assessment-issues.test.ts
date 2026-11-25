@@ -156,7 +156,6 @@ function fullRecord(
     clusterName: 'cluster-1',
     dbEngineVersion: '19.0',
     dbEngineEdition: 'Enterprise',
-    isRacCluster: false,
     nodeCount: 1,
     pdbCount: 1,
     sgaPgaTotalGb: 8,
@@ -202,7 +201,7 @@ function failingRecord(
 ): IInventoryRecord {
   return fullRecord({
     dbIdentifier: 'RACEXA_PDB1',
-    isRacCluster: true,
+    racRequired: true,
     assessmentStatus: ASSESSMENT_STATUS_FAILURE,
     assessmentStatusReason: 'Contact AWS DB Specialist SA to discuss',
     assessmentErrorCode: 'TARGET_SELECTION_SPECIALIST_REQUIRED',
@@ -272,7 +271,7 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     await updateCaller.updateRecord({
       token: 'tok',
       recordIndex: 0,
-      record: failingRecord({ isRacCluster: false }),
+      record: failingRecord({ racRequired: false }),
       comment: 'clear RAC',
     } as never);
 
@@ -280,7 +279,7 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     expect(savedRecord().assessmentStatusReason).toBe('');
     expect(savedRecord().assessmentErrorCode).toBeUndefined();
     // The correction itself still lands.
-    expect(savedRecord().isRacCluster).toBe(false);
+    expect(savedRecord().racRequired).toBe(false);
   });
 
   it('records the status transition in the revision history', async () => {
@@ -292,14 +291,14 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     await updateCaller.updateRecord({
       token: 'tok',
       recordIndex: 0,
-      record: failingRecord({ isRacCluster: false }),
+      record: failingRecord({ racRequired: false }),
       comment: 'clear RAC',
     } as never);
 
     const [, metadata] = vi.mocked(appendScopedRevisionMetadata).mock.calls[0];
     const changed = metadata.recordChanges[0].changes.map((c) => c.fieldKey);
     expect(changed).toContain('assessmentStatus');
-    expect(changed).toContain('isRacCluster');
+    expect(changed).toContain('racRequired');
   });
 
   it('leaves the status alone when only `included` is toggled', async () => {
@@ -425,7 +424,7 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     await updateCaller.updateRecord({
       token: 'tok',
       recordIndex: 0,
-      record: failingRecord({ isRacCluster: false, included: false }),
+      record: failingRecord({ racRequired: false, included: false }),
       comment: 'fixed but excluded anyway',
     } as never);
 
@@ -445,7 +444,7 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     await updateCaller.updateRecord({
       token: 'tok',
       recordIndex: 0,
-      record: { ...succeeded, isRacCluster: false },
+      record: { ...succeeded, racRequired: false },
       comment: 'tweak',
     } as never);
 
@@ -466,7 +465,7 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     await updateCaller.updateRecord({
       token: 'tok',
       recordIndex: 0,
-      record: failingRecord({ isRacCluster: false }),
+      record: failingRecord({ racRequired: false }),
       comment: 'clear RAC',
     } as never);
 
@@ -494,11 +493,11 @@ describe('updateReviewAssessmentIssuesRecord', () => {
     await updateCaller.updateRecord({
       token: 'tok',
       recordIndex: 0,
-      record: { ...corrected, isRacCluster: false },
+      record: { ...corrected, racRequired: false },
       comment: 'second correction',
     } as never);
 
-    expect(savedRecord(1).isRacCluster).toBe(false);
+    expect(savedRecord(1).racRequired).toBe(false);
     expect(savedRecord(1).assessmentStatus).toBe(ASSESSMENT_STATUS_PENDING);
   });
 });

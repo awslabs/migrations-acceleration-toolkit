@@ -16,7 +16,7 @@ import type { IInventoryRecord } from '../schema/inventory.js';
 /** Plain Oracle identifier — the same rule the DataPump SCHEMA_EXPR filter
  * and the AF3 validation queries apply (datapump-plsql-templates.ts,
  * data-validation-plsql-templates.ts). */
-const ORACLE_IDENTIFIER_RE = /^[A-Za-z][A-Za-z0-9_$#]*$/;
+export const ORACLE_IDENTIFIER_RE = /^[A-Za-z][A-Za-z0-9_$#]*$/;
 
 interface ITableRef {
   schema: string;

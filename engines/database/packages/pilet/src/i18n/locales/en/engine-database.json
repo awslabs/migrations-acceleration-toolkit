@@ -331,9 +331,9 @@
       "wave": "Move a database to another wave that has not started, or to a new wave placed last. The wave it goes to does not start by itself, and the database keeps its settings there."
     },
     "recommendReason": {
-      "tablesWithoutPk": "{{count}} table(s) have no primary key, which DMS CDC cannot replicate reliably, so MAT does not run this migration automatically. Follow the manual steps after Deploy infrastructure.",
+      "tablesWithoutPk": "{{count}} table(s) have no primary key, which DMS CDC cannot replicate reliably, so MAT does not run this migration automatically. Follow the manual steps after Deploy infrastructure. The count covers only the migration schemas when the inventory lists these tables, and every application schema otherwise.",
       "sqlServerManual": "MAT automates SQL Server migrations by native backup and restore only, so you migrate this server yourself.",
-      "dmsUnsupportedTypes": "{{count}} table(s) have a column type DMS does not replicate (BFILE, ROWID, UROWID, ANYDATA, REF or a user-defined type): DMS CDC would write NULL to it, so MAT does not run this migration automatically. Follow the manual steps after Deploy infrastructure.",
+      "dmsUnsupportedTypes": "{{count}} table(s) have a column type DMS does not replicate (BFILE, ROWID, UROWID, ANYDATA, REF or a user-defined type): DMS CDC would write NULL to it, so MAT does not run this migration automatically. Follow the manual steps after Deploy infrastructure. The count covers only the migration schemas when the inventory lists these tables, and every application schema otherwise.",
       "dmsUnsupportedTypesNotCollected": "MAT has not checked whether any table has a column type DMS does not replicate (the inventory predates the check or the count is blank), so it does not run this migration automatically. Collect the data again to check, or follow the manual steps after Deploy infrastructure."
     },
     "mixedExecutionModes": "The Oracle databases of a wave cannot mix Hybrid data migration Yes and No. Use the Wave column to move the Oracle databases of one kind to another wave.",
@@ -545,7 +545,8 @@
         "dba": "DBA"
       },
       "status": {
-        "applies": "For this step",
+        "applies": "Waiting for you to complete this step",
+        "applied": "Part of this step",
         "retrying": "Back here: {{step}} failed",
         "notOnPath": "Not on this step's path",
         "notDue": "Nothing to do at this step",
@@ -745,6 +746,9 @@
       "uf4Release": {
         "header": "Switch the application connection string"
       },
+      "sqlServerConnectToTarget": {
+        "header": "Connect MAT to the target VPC"
+      },
       "sqlServerSetUpServers": {
         "header": "Set up the servers"
       },
@@ -778,6 +782,9 @@
       },
       "sqlServerMigrateToCutover": {
         "header": "Migrate up to the cutover"
+      },
+      "sqlServerPrepareRds": {
+        "header": "Prepare RDS for the applications"
       },
       "sqlServerStopApplications": {
         "header": "Stop the applications"
@@ -884,10 +891,6 @@
       "label": "Database engine edition",
       "description": "Edition of the database engine, such as Enterprise Edition or Standard Edition 2."
     },
-    "isRacCluster": {
-      "label": "Is RAC cluster",
-      "description": "Whether this database is part of an Oracle Real Application Clusters (RAC) deployment."
-    },
     "nodeCount": {
       "label": "Number of nodes",
       "description": "Total number of nodes in the cluster. For non-RAC databases this is typically 1."
@@ -935,6 +938,10 @@
     "tablesWithoutPk": {
       "label": "Tables without primary key",
       "description": "Number of tables that do not have a primary key defined."
+    },
+    "tablesWithoutPkTables": {
+      "label": "Tables without primary key (list)",
+      "description": "The tables counted above, as OWNER.TABLE. When it lists every one of them, Hybrid data migration counts only those in the migration schemas."
     },
     "tablesWithoutKeyCount": {
       "label": "Tables without PK or UK",
@@ -1107,6 +1114,10 @@
     "preferGoldenGate": {
       "label": "Prefer GoldenGate",
       "description": "Is Oracle GoldenGate the preferred replication method for migration?"
+    },
+    "racRequired": {
+      "label": "RAC required",
+      "description": "Does the target database have to run an Oracle Real Application Clusters (RAC) cluster? This is about the target, not the source — whether the source runs RAC today is read from Feature usage. Answer No to consolidate a RAC source onto a single instance; Amazon RDS does not offer RAC, so Yes routes the database to an AWS Database Specialist SA."
     },
     "requireMultiAZ": {
       "label": "Require Multi-AZ",

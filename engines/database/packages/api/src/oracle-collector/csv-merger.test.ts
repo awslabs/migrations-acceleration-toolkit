@@ -18,7 +18,7 @@ import {
 // ─── CSV Fixtures ───────────────────────────────────────────────────────────
 
 const INSTANCE_HEADERS =
-  'Server Name,CDB/Instance Name,Database Version,Database Edition,RAC Cluster,Nodes,' +
+  'Server Name,CDB/Instance Name,Database Version,Database Edition,Nodes,' +
   'Total PDB Count,vCPU Count,Total Memory (GB),Free Memory (GB),Total Storage (GB),' +
   'CPU Average 99th Percentile,CPU Maximum 90th Percentile,' +
   'IOPS Average 99th Percentile,IOPS Maximum 50th Percentile,' +
@@ -26,7 +26,7 @@ const INSTANCE_HEADERS =
   'Network Throughput Average (MB/s),Network Throughput Maximum (MB/s)';
 
 const INSTANCE_ROW =
-  'dbhost01,ORCL,19.3.0.0.0,Enterprise Edition,N,1,2,4,32,16,500,' +
+  'dbhost01,ORCL,19.3.0.0.0,Enterprise Edition,1,2,4,32,16,500,' +
   '0.15,0.30,120,80,4.5,3.2,0.5,0.3';
 
 const DB_HEADERS =
@@ -289,9 +289,9 @@ describe('mergeCsvFiles', () => {
     // 2 data rows (one per PDB)
     expect(merged.rows).toHaveLength(2);
 
-    // Headers: 19 instance + (35-2) database + (10-3) features
-    // + sourceServiceName = 60
-    expect(merged.headers).toHaveLength(60);
+    // Headers: 18 instance + (35-2) database + (10-3) features
+    // + sourceServiceName = 59
+    expect(merged.headers).toHaveLength(59);
 
     // No duplicate clusterName (renamed from Server Name) or CDB/DB Name
     const serverNameCount = merged.headers.filter(
@@ -349,7 +349,7 @@ describe('mergeCsvFiles', () => {
     const merged = parseCsv(content);
 
     expect(merged.rows).toHaveLength(1);
-    expect(merged.headers).toHaveLength(60);
+    expect(merged.headers).toHaveLength(59);
   });
 
   it('maps the tables-without-key columns onto the inventory fields', async () => {
@@ -435,6 +435,57 @@ describe('mergeCsvFiles', () => {
     expect(merged.rows[0][noPkIdx]).toBe('12');
   });
 
+  it('drops the RAC Cluster column an older collector emitted', async () => {
+    // "RAC Cluster" duplicated the features CSV's "Real Application Clusters
+    // (RAC)" entry, which is now the only place the inventory reads source RAC
+    // usage from. Output from a release that still emits it must not surface it
+    // as an unknown annotation column, and the columns after it must stay
+    // aligned with their values.
+    const legacyHeaderCells = INSTANCE_HEADERS.split(',');
+    const legacyRowCells = INSTANCE_ROW.split(',');
+    const nodesIdx = legacyHeaderCells.indexOf('Nodes');
+    legacyHeaderCells.splice(nodesIdx, 0, 'RAC Cluster');
+    legacyRowCells.splice(nodesIdx, 0, 'Y');
+
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_instance_level_data.csv',
+      `${legacyHeaderCells.join(',')}\n${legacyRowCells.join(',')}\n`,
+    );
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_database_level_data.csv',
+      `${DB_HEADERS}\n${makeDbRow('PDB1')}\n`,
+    );
+
+    const outputPath = await mergeCsvFiles(tmpDir);
+    const merged = parseCsv(await fs.readFile(outputPath, 'utf-8'));
+
+    expect(merged.headers).not.toContain('RAC Cluster');
+    expect(merged.headers).not.toContain('isRacCluster');
+    const nodeIdx = merged.headers.indexOf('nodeCount');
+    const pdbIdx = merged.headers.indexOf('pdbCount');
+    expect(merged.rows[0][nodeIdx]).toBe('1');
+    expect(merged.rows[0][pdbIdx]).toBe('2');
+  });
+
+  it('maps the Table w/o PK List column onto the inventory field', async () => {
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_instance_level_data.csv',
+      `${INSTANCE_HEADERS}\n${INSTANCE_ROW}\n`,
+    );
+    await writeFixture(
+      'dbhost01_orcl_pdb1_oracle_database_level_data.csv',
+      `${DB_HEADERS},Table w/o PK List\n` +
+        `${makeDbRow('PDB1')},"CO.WL_LOG, HR.WL_LOG"\n`,
+    );
+
+    const outputPath = await mergeCsvFiles(tmpDir);
+    const merged = parseCsv(await fs.readFile(outputPath, 'utf-8'));
+
+    const listIdx = merged.headers.indexOf('tablesWithoutPkTables');
+    expect(listIdx).toBeGreaterThan(-1);
+    expect(merged.rows[0][listIdx]).toBe('CO.WL_LOG, HR.WL_LOG');
+  });
+
   it('handles missing features file gracefully', async () => {
     await writeFixture(
       'dbhost01_orcl_oracle_instance_level_data.csv',
@@ -451,8 +502,8 @@ describe('mergeCsvFiles', () => {
     const merged = parseCsv(content);
 
     expect(merged.rows).toHaveLength(1);
-    // 19 instance + 33 database (no features columns) + sourceServiceName
-    expect(merged.headers).toHaveLength(53);
+    // 18 instance + 33 database (no features columns) + sourceServiceName
+    expect(merged.headers).toHaveLength(52);
   });
 
   it('skips database files with no data rows', async () => {

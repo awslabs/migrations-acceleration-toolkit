@@ -9,6 +9,10 @@ import * as s from '../helpers/selectors';
  * The Edit Inventory / Recommendation modal. Fields are addressed by
  * `field-<fieldKey>` testids; the control type inside determines how a value is
  * set. A comment is mandatory before saving.
+ *
+ * Only the open tab's fields are in the DOM, so a field that lives on another
+ * tab needs its `goTo*Tab()` first. Edits already made are kept — the modal
+ * holds them above the tabs — so tabs can be switched freely before saving.
  */
 export class EditModal {
   constructor(private readonly page: Page) {}
@@ -27,6 +31,16 @@ export class EditModal {
     await expect(
       this.page.getByTestId(s.EDIT_TAB_RECOMMENDATIONS),
     ).toBeVisible();
+  }
+
+  /** Switch to the "User questionnaire" tab (the questions the user answers). */
+  async goToQuestionnaireTab(): Promise<void> {
+    await this.page.getByRole('tab', { name: /questionnaire/i }).click();
+  }
+
+  /** Switch back to the "General info" tab (the collected source data). */
+  async goToGeneralInfoTab(): Promise<void> {
+    await this.page.getByRole('tab', { name: /general info/i }).click();
   }
 
   private field(fieldKey: string): Locator {

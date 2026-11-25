@@ -114,14 +114,18 @@ function isUniqueViolation(err: unknown, constraint: string): boolean {
 }
 
 export class RoleTemplateStore {
-  private resolvedDb: Database.Database | undefined;
+  /** Only set when a caller injects one (tests). Production resolves per access. */
+  private readonly injectedDb: Database.Database | undefined;
 
   constructor(db?: Database.Database) {
-    this.resolvedDb = db;
+    this.injectedDb = db;
   }
 
+  // Not memoised: see the note in resource-registry-store.ts. A handle captured
+  // while this instance was waiting for the write lease is read-only, and would
+  // stay read-only for the life of the process.
   private get db(): Database.Database {
-    return (this.resolvedDb ??= getPermissionDatabase());
+    return this.injectedDb ?? getPermissionDatabase();
   }
 
   // ------------------------------------------------------------- templates

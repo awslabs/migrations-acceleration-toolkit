@@ -28,6 +28,10 @@ import {
 } from '../execution-runtime/server-result.js';
 import { escapeMarkdown, oneLine } from '../utils/markdown.js';
 import { utcTime } from '../utils/time.js';
+import {
+  FINISH_RESTORE_STEP,
+  RETRY_LOG_RESTORES_STEP,
+} from './sqlserver-step-titles.js';
 
 type WaveState = Pick<
   IExecutionUserTaskState,
@@ -214,7 +218,7 @@ export async function logRestoresStoppedNote(
   if (failed.length === 0) return '';
   return `## MAT has stopped restoring the logs
 
-Restoring the logs of ${failed.map(escapeMarkdown).join(', ')} failed, so MAT stopped every server's log restores. Fix it on **Fix and retry the log restores**: until then, each new log backup lengthens **Finish the restore**, which runs while the applications are down.
+Restoring the logs of ${failed.map(escapeMarkdown).join(', ')} failed, so MAT stopped every server's log restores. Fix it on **${RETRY_LOG_RESTORES_STEP}**: until then, each new log backup lengthens **${FINISH_RESTORE_STEP}**, which runs while the applications are down.
 
 `;
 }
@@ -313,7 +317,7 @@ function onWave(roster: IWaveRoster | null, dbIdentifier: string): boolean {
 }
 
 /** Nothing when it cannot be read: the page shows what it can without it. */
-function readRosterOf({ migrationId, waveId }: WaveState) {
+export function readRosterOf({ migrationId, waveId }: WaveState) {
   return readWaveRoster(migrationId, waveId).catch(() => null);
 }
 

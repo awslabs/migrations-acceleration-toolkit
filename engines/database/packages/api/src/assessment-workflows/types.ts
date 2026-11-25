@@ -330,8 +330,12 @@ export interface FilterCriteria {
 export interface OracleAssessmentInput {
   databaseVersion: string;
   databaseEdition: string;
+  /**
+   * Oracle features the source database uses. Also the single source of truth
+   * for whether the source runs RAC — `Real Application Clusters (RAC)` is one
+   * of its entries (see `usesRacFeature`).
+   */
   featureUsage: string[];
-  isRACCluster: boolean;
   sourcePlatform: string;
   utilisationMetrics: OracleUtilisationMetrics;
 }
@@ -356,6 +360,13 @@ export interface OracleAssessmentQuestionnaires {
   tablesWithoutPK: number;
   minimalCutoverDowntimeRequired: boolean;
   preferGoldenGate: boolean;
+  /**
+   * Whether the TARGET database has to run a RAC cluster. Decided by the user,
+   * so it takes precedence over whether the source runs RAC today: a RAC source
+   * answering No is sized as a single instance, and a single-instance source
+   * answering Yes still needs a RAC-capable target.
+   */
+  racRequired: boolean;
   requireMultiAZ: boolean;
   targetAWSRegion: string;
   environment?: DeploymentEnvironment;

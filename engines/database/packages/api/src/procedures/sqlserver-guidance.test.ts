@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { randomUUID } from 'crypto';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import type { IExecutionAsyncTaskState } from '../schema/execution-tasks.js';
-import { OTHER_LOG_BACKUPS_STEP } from '../execution-runtime/backup-history-tsql-templates.js';
+import { OTHER_LOG_BACKUPS_STEP } from './sqlserver-step-titles.js';
 import { restoreLogsUntilStopped } from '../execution-runtime/log-restore-loop.js';
 import {
   rosterEntity,
@@ -28,10 +28,17 @@ import {
   getDeployInfrastructureGuidance,
 } from './deploy-infrastructure.js';
 import {
+  sqlServerCheckServers,
   sqlServerCleanUp,
+  sqlServerConnectToTarget,
   sqlServerFinalLogBackup,
+  sqlServerFinishRestore,
+  sqlServerFullBackup,
   sqlServerMigrateToCutover,
+  sqlServerPrepareRds,
   sqlServerReadyToCutOver,
+  sqlServerRestore,
+  sqlServerRestoreLogs,
   sqlServerRetryStep,
   sqlServerSetUpServers,
   sqlServerStopApplications,
@@ -41,6 +48,8 @@ import {
 const caller = taskCaller({
   initDeploy: deployInfrastructure,
   deployGuidance: getDeployInfrastructureGuidance,
+  initConnect: sqlServerConnectToTarget.init,
+  guidanceConnect: sqlServerConnectToTarget.getGuidance,
   initSetUp: sqlServerSetUpServers.init,
   guidanceSetUp: sqlServerSetUpServers.getGuidance,
   initReady: sqlServerReadyToCutOver.init,
@@ -48,6 +57,8 @@ const caller = taskCaller({
   guidanceReady: sqlServerReadyToCutOver.getGuidance,
   initMigrate: sqlServerMigrateToCutover.init,
   guidanceMigrate: sqlServerMigrateToCutover.getGuidance,
+  initPrepare: sqlServerPrepareRds.init,
+  guidancePrepare: sqlServerPrepareRds.getGuidance,
   initRetry: sqlServerRetryStep.init,
   stateRetry: sqlServerRetryStep.getState,
   guidanceRetry: sqlServerRetryStep.getGuidance,
@@ -85,11 +96,14 @@ async function seedWave(): Promise<void> {
       recMigrationStrategy: 'native-backup-restore-dms',
       recTargetPlatform: 'rds-custom',
     }),
+    record('sql6', ['Crm'], { recTargetPlatform: 'ec2' }),
+    record('sql7', ['Stock'], { recTargetPlatform: 'rds-custom' }),
   ] as IInventoryRecord[]);
   const targetAwsAccountId = '123456789012';
   await saveDatabaseSettings(migrationId, {
     sql1: {
       targetAwsAccountId,
+      targetVpcCidr: '10.1.0.0/16',
       nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
     },
     sql_2: { targetAwsAccountId, nativeBackup: { backupTo: 's3' } },
@@ -106,6 +120,8 @@ async function seedWave(): Promise<void> {
       nativeBackup: { sourceBackupFolder: '/var/opt/mssql/mat backups' },
     },
     sql5: { executionMode: 'dba' },
+    sql6: { targetAwsAccountId },
+    sql7: { targetAwsAccountId, targetVpcCidr: '10.7.0.0/16' },
   });
 }
 
@@ -136,10 +152,20 @@ describe('SQL Server pages', () => {
     return (await caller.deployGuidance({ token })).markdown;
   }
 
-  async function guidance(
-    page: 'SetUp' | 'Ready' | 'Migrate' | 'Stop' | 'Switch' | 'CleanUp',
+  type Page =
+    | 'Connect'
+    | 'SetUp'
+    | 'Ready'
+    | 'Migrate'
+    | 'Prepare'
+    | 'Stop'
+    | 'Switch'
+    | 'CleanUp';
+
+  async function pageMarkdown(
+    page: Page,
     entityIds: string[],
-  ): Promise<Record<string, string>> {
+  ): Promise<string> {
     const token = await startTask(
       { init: caller[`init${page}`] },
       migrationId,
@@ -147,7 +173,14 @@ describe('SQL Server pages', () => {
         entityIds,
       },
     );
-    return sections((await caller[`guidance${page}`]({ token })).markdown);
+    return (await caller[`guidance${page}`]({ token })).markdown;
+  }
+
+  async function guidance(
+    page: Page,
+    entityIds: string[],
+  ): Promise<Record<string, string>> {
+    return sections(await pageMarkdown(page, entityIds));
   }
 
   it('sets up each server MAT backs up with its login, and an upload from its disk or a certificate for S3', async () => {
@@ -190,7 +223,7 @@ describe('SQL Server pages', () => {
     );
   });
 
-  it('has the servers MAT restores checked for connections before their final log backups, and the others only stopped', async () => {
+  it('has the servers MAT restores checked for connections before their final log backups, and every server its jobs disabled', async () => {
     const { sql1, sql4, sql5 } = await guidance('Stop', [
       'sql1',
       'sql4',
@@ -199,11 +232,27 @@ describe('SQL Server pages', () => {
 
     expect(sql1).toContain('Sales, Odd\\*Name');
     const connectionCheck = expect.stringMatching(
-      /^Check that nothing else is connected/,
+      /^Close what could still write/,
     );
     expect(steps(sql1)).toContainEqual(connectionCheck);
     expect(steps(sql4)).toContainEqual(connectionCheck);
     expect(sql5).not.toContain('```');
+    for (const server of [sql1, sql4, sql5]) {
+      expect(steps(server)).toContainEqual(
+        expect.stringMatching(/^Disable .*SQL Server Agent jobs/),
+      );
+    }
+  });
+
+  // Nothing refuses a write once MAT's check after the final log backups has
+  // run, so the page must not promise that MAT catches it.
+  it('has every write closed before the final log backups, as a write after MAT checks for them is not caught', async () => {
+    const markdown = await pageMarkdown('Stop', ['sql1']);
+
+    expect(markdown).toContain('Close everything that can write');
+    expect(markdown.split('Click **Proceed**')[1]).toMatch(
+      /write after that check is not caught/,
+    );
   });
 
   it('switches every server MAT restores with its rows checked, and the others without', async () => {
@@ -214,22 +263,177 @@ describe('SQL Server pages', () => {
     } = await guidance('Switch', ['sql_2', 'sql4', 'sql5']);
 
     const rowCheck = expect.stringMatching(/^Check that every row arrived/);
+    const enableJobs = expect.stringMatching(
+      /^Enable the SQL Server Agent jobs/,
+    );
     expect(steps(restored)).toContainEqual(rowCheck);
     expect(steps(sql4)).toContainEqual(rowCheck);
     expect(steps(sql5)).not.toContainEqual(rowCheck);
+    for (const server of [restored, sql4, sql5]) {
+      expect(steps(server)).toContainEqual(enableJobs);
+    }
   });
 
-  it("has each server's target found and its logins created before the downtime, through its own stacks", async () => {
-    const { 'sql\\_2': restored } = await guidance('Ready', ['sql_2']);
-    const { sql5 } = await guidance('Migrate', ['sql5']);
+  it("points the applications at each server's database in AWS by its address, on the step itself", async () => {
+    const { 'sql\\_2': onRds, sql6: onEc2 } = await guidance('Switch', [
+      'sql_2',
+      'sql6',
+    ]);
+    const pointStep = (section: string) =>
+      /^\d+\. \*\*Point the applications at[\s\S]*?```\n\n/m.exec(
+        section,
+      )?.[0] ?? '';
 
-    const logins = expect.stringMatching(/^Create the logins/);
-    expect(restored).toContain('sql-2-target-db-credentials');
-    expect(steps(restored)).toContainEqual(logins);
-    expect(steps(sql5)).toContainEqual(logins);
-    expect(sql5).toContain('sql5-rds-custom');
-    expect(sql5).not.toContain('target-db-credentials');
-    expect(sql5).toContain('<region>');
+    expect(pointStep(onRds)).toContain(
+      "OutputKey=='EndpointAddress' || OutputKey=='EndpointPort'",
+    );
+    expect(pointStep(onEc2)).toContain("OutputKey=='PrivateIp'");
+    for (const step of [pointStep(onRds), pointStep(onEc2)]) {
+      expect(step).not.toContain('secretsmanager');
+      expect(step).not.toContain(`**Prepare RDS for the applications**`);
+    }
+  });
+
+  it('on a rollback, turns the jobs in AWS off again and those disabled on the source back on, on every path', async () => {
+    for (const entityIds of [['sql_2'], ['sql4'], ['sql5']]) {
+      const rollback = (await pageMarkdown('Switch', entityIds)).split(
+        '## To roll back',
+      )[1];
+      expect(rollback, entityIds[0]).toMatch(/^\d+\. Disable the jobs/m);
+      expect(rollback, entityIds[0]).toMatch(
+        /^\d+\. Enable again, on each source server, only the .*jobs you disabled on \*\*Stop the applications\*\*/m,
+      );
+    }
+  });
+
+  it('gives each server on Prepare RDS for the applications its steps in full, one action each, in its own section, and leaves them off Ready to cut over and Migrate up to the cutover', async () => {
+    const markdown = await pageMarkdown('Prepare', ['sql_2', 'sql5', 'sql6']);
+    const ready = await pageMarkdown('Ready', ['sql_2']);
+    const migrate = await pageMarkdown('Migrate', ['sql5']);
+
+    expect(markdown.split('\n### ', 1)[0]).not.toContain('\n## ');
+    const servers = Object.values(sections(markdown));
+    expect(servers).toHaveLength(3);
+    for (const server of servers) {
+      expect(steps(server)).toEqual([
+        expect.stringMatching(/^Find the database's address/),
+        expect.stringMatching(/^Create `sp_help_revlogin`/),
+        expect.stringMatching(/^Export .*'s logins/),
+        expect.stringMatching(/^Keep the statements/),
+        expect.stringMatching(/^Run those statements/),
+        expect.stringMatching(/^List .*SQL Server Agent jobs/),
+        expect.stringMatching(/^Recreate the jobs/),
+        expect.stringMatching(/^Recreate the linked servers/),
+        expect.stringMatching(/^Recreate the Database Mail profiles/),
+      ]);
+      expect(server).toContain('sp_help_revlogin');
+      expect(server).toContain('@enabled=0');
+      expect(server).toContain('msdb.dbo.sysjobs');
+    }
+    for (const page of [ready, migrate]) {
+      expect(page).not.toMatch(/sp_help_revlogin|sysjobs/);
+    }
+  });
+
+  it('names other steps and sections by their titles alone, on every page', async () => {
+    const servers = ['sql1', 'sql_2', 'sql4', 'sql5'];
+    const pages: string[] = [await deployGuidance(servers)];
+    for (const page of [
+      'SetUp',
+      'Prepare',
+      'Ready',
+      'Migrate',
+      'Stop',
+      'Switch',
+      'CleanUp',
+    ] as const) {
+      pages.push(await pageMarkdown(page, servers));
+    }
+
+    for (const markdown of pages) {
+      expect(markdown).not.toMatch(/\*\* above\b|above says/);
+    }
+  });
+
+  it("finds each server's database in AWS, and its admin login, from its own platform's stack", async () => {
+    const {
+      'sql\\_2': onRds,
+      sql5: onRdsCustom,
+      sql6: onEc2,
+    } = await guidance('Prepare', ['sql_2', 'sql5', 'sql6']);
+    const findStep = (section: string) => section.split(/\n2\. /, 1)[0];
+
+    expect(findStep(onRds)).toContain('--stack-name sql-2-rds ');
+    expect(findStep(onRds)).toContain(
+      '--secret-id sql-2-target-db-credentials',
+    );
+    expect(findStep(onRdsCustom)).toContain('--stack-name sql5-rds-custom ');
+    expect(findStep(onRdsCustom)).toContain('masterUsername');
+    expect(findStep(onRdsCustom)).not.toContain('target-db-credentials');
+    expect(findStep(onEc2)).toContain("OutputKey=='PrivateIp'");
+    expect(findStep(onEc2)).not.toContain('target-db-credentials');
+  });
+
+  it('says what differs on RDS only in the sections of the servers on RDS', async () => {
+    const { 'sql\\_2': onRds, sql5: onRdsCustom } = await guidance('Prepare', [
+      'sql_2',
+      'sql5',
+    ]);
+
+    for (const onlyOnRds of [
+      'sysadmin',
+      'AWS Managed Microsoft AD',
+      '@owner_login_name',
+      'Appendix.SQLServer.CommonDBATasks.Agent.html',
+      'SQLServer.DBMail.html',
+    ]) {
+      expect(onRds).toContain(onlyOnRds);
+      expect(onRdsCustom).not.toContain(onlyOnRds);
+    }
+  });
+
+  // A server joins the roster as its first page opens, as on the waves the
+  // workflow runs.
+  it('sends the native servers on from Prepare RDS for the applications to Ready to cut over, and the others to Stop the applications once the native servers are ready', async () => {
+    const proceedOf = async (entityIds: string[]) =>
+      (await pageMarkdown('Prepare', entityIds)).split('Click **Proceed**')[1];
+
+    const otherAlone = await proceedOf(['sql5']);
+    const native = await proceedOf(['sql_2']);
+    const otherBesideNative = await proceedOf(['sql5']);
+
+    expect(native).toContain('**Ready to cut over**');
+    expect(native).not.toContain('**Stop the applications**');
+    expect(otherAlone).toContain('**Stop the applications**');
+    expect(otherAlone).not.toContain('**Ready to cut over**');
+    expect(otherBesideNative).toMatch(
+      /\*\*Stop the applications\*\*.*\*\*Ready to cut over\*\*/,
+    );
+
+    await saveWaveRoster(migrationId, undefined, [
+      rosterEntity('sql_2', { path: 'mat-backs-up', state: 'excluded' }),
+      rosterEntity('sql5', { path: 'other' }),
+    ]);
+    expect(await proceedOf(['sql5'])).not.toContain('**Ready to cut over**');
+  });
+
+  it('holds Ready to cut over back while the servers migrated another way are still to proceed on Prepare RDS for the applications', async () => {
+    const readyProceed = async (otherServerSteps: string[]) => {
+      await saveWaveRoster(migrationId, undefined, [
+        rosterEntity('sql_2', { path: 'mat-backs-up' }),
+        rosterEntity('sql5', { path: 'other', succeeded: otherServerSteps }),
+      ]);
+      return (await pageMarkdown('Ready', ['sql_2'])).split(
+        'Click **Proceed**',
+      )[1];
+    };
+
+    expect(await readyProceed([])).toContain(
+      '**Prepare RDS for the applications**',
+    );
+    expect(await readyProceed(['sql-server-prepare-rds'])).not.toContain(
+      '**Prepare RDS for the applications**',
+    );
   });
 
   it('lets the applications in on Deploy infrastructure, for a wave of servers migrated another way too', async () => {
@@ -401,6 +605,39 @@ describe('SQL Server pages', () => {
     expect(markdown).not.toContain('Nothing to do');
   });
 
+  // The one MAT step that runs beside steps of yours.
+  it('sends you to the task board from Restore the log backups, and from no other MAT step', async () => {
+    const matSteps = {
+      'sql-server-check-servers': sqlServerCheckServers,
+      'sql-server-full-backup': sqlServerFullBackup,
+      'sql-server-restore': sqlServerRestore,
+      'sql-server-restore-logs': sqlServerRestoreLogs,
+      'sql-server-final-log-backup': sqlServerFinalLogBackup,
+      'sql-server-finish-restore': sqlServerFinishRestore,
+    };
+    const pointingToTheBoard: string[] = [];
+    for (const [prefix, task] of Object.entries(matSteps)) {
+      const token = randomUUID();
+      const store = createTaskStateStore<IExecutionAsyncTaskState>(prefix);
+      await store.ensureTasksDir();
+      await store.writeTaskState(token, {
+        migrationId,
+        entityIds: ['sql1'],
+        callback: TASK_CALLBACK,
+        createdAt: new Date().toISOString(),
+        status: 'completed',
+      });
+      const { markdown } = await taskCaller({
+        guidance: task.getGuidance,
+      }).guidance({ token });
+      if (markdown.includes('**Requires action**')) {
+        pointingToTheBoard.push(prefix);
+      }
+    }
+
+    expect(pointingToTheBoard).toEqual(['sql-server-restore-logs']);
+  });
+
   it("stops its wave's log restores when you proceed to cut over", async () => {
     const token = await startTask({ init: caller.initReady }, migrationId, {
       waveId: 'wave-1',
@@ -421,27 +658,214 @@ describe('SQL Server pages', () => {
     ).resolves.toHaveProperty('stoppedAt');
   });
 
-  it("deploys each server's stacks, and connects MAT on a laptop through a VPN to each database it restores", async () => {
+  it("deploys each server's stacks with its VPN, and connects MAT on a laptop through it on its own step", async () => {
     const markdown = await deployGuidance(['sql1', 'sql5']);
+    const { sql1 } = await guidance('Connect', ['sql1']);
 
     expect(markdown).toContain('aws acm import-certificate --region eu-west-1');
     expect(markdown).toContain('-c clientVpnCertificateArn=<certificate ARN>');
-    expect(markdown).toContain('export-client-vpn-client-configuration');
     expect(markdown).toContain('`<project>-rds-custom`');
+    expect(markdown).not.toContain('export-client-vpn-client-configuration');
+    expect(
+      markdown.split('\n').find((line) => line.startsWith('Click **Proceed**')),
+    ).toContain('**Connect MAT to the target VPC**');
+    expect(await deployGuidance(['sql5'])).not.toContain(
+      'Connect MAT to the target VPC',
+    );
+    expect(sql1).toContain('export-client-vpn-client-configuration');
+    expect(sql1).not.toContain('vpc-peering');
+    const lines = sql1.split('\n');
+    const restricted = lines.findIndex((line) => line.startsWith('chmod 600 '));
+    expect(restricted).toBeGreaterThan(-1);
+    expect(restricted).toBeLessThan(
+      lines.findIndex((line) => line.includes('client.key')),
+    );
+    const untilKey = lines.slice(
+      lines.indexOf('cd <path to>/mat-vpn-certs &&'),
+      lines.findIndex((line) => line.includes('client.key')),
+    );
+    expect(untilKey).toHaveLength(3);
+    expect(untilKey.every((line) => line.endsWith(' &&'))).toBe(true);
   });
 
-  it("peers MAT running in AWS with each server's VPC, with no VPN to set up or remove", async () => {
+  function stubMatInAws(region = 'us-west-2'): void {
     vi.stubEnv('AWS_DEPLOYMENT', '1');
+    vi.stubEnv('AWS_REGION', region);
+    vi.stubEnv('MAT_AWS_ACCOUNT_ID', '444455556666');
+    vi.stubEnv('MAT_VPC_CIDR', '10.0.0.0/16');
+    vi.stubEnv('MAT_VPC_ID', 'vpc-0123456789abcdef0');
+  }
 
-    const deploy = await deployGuidance(['sql1', 'sql5']);
-    const { sql1, sql5 } = await guidance('CleanUp', ['sql1', 'sql5']);
+  async function awsPages(entityIds: string[]) {
+    const deployPage = await deployGuidance(entityIds);
+    const [deploying, rollingBack] = deployPage.split(
+      '\n## Roll back the deployment\n',
+    );
+    const token = await startTask({ init: caller.initCleanUp }, migrationId, {
+      entityIds,
+    });
+    const { markdown: cleanUp } = await caller.guidanceCleanUp({ token });
+    const connectToken = await startTask(
+      { init: caller.initConnect },
+      migrationId,
+      { entityIds },
+    );
+    const { markdown: connecting } = await caller.guidanceConnect({
+      token: connectToken,
+    });
+    const [connectingSteps, undoing = ''] = connecting.split(
+      '\n## Undo the connection\n',
+    );
+    return {
+      deployPage,
+      deploying,
+      connecting,
+      connected: sections(connectingSteps),
+      undone: sections(undoing),
+      rolledBack: sections(rollingBack),
+      cleanedUp: sections(cleanUp),
+      cleanUpLead: cleanUp.split('\n### ', 1)[0],
+    };
+  }
 
-    expect(
-      deploy.match(/^2\. \*\*Let MAT reach its database\*\*/gm),
-    ).toHaveLength(1);
-    expect(deploy).not.toContain('clientVpnCertificateArn');
-    expect(deploy).not.toContain('openssl');
-    expect(sql1).toContain('delete-vpc-peering-connection');
-    expect(sql5).not.toContain('delete-vpc-peering-connection');
+  /** The EC2 and CloudFormation commands of a section's code blocks, by the account the text before each says to use. */
+  const awsCommandsByAccount = (section: string) => {
+    const commands = { mat: [] as string[], target: [] as string[] };
+    let last: keyof typeof commands | undefined;
+    for (const [, intro, code] of section.matchAll(
+      /([^\n]*)\n\n```bash[^\n]*\n([\s\S]*?)\n```/g,
+    )) {
+      const account = /credentials for MAT's account/i.test(intro)
+        ? 'mat'
+        : /credentials for the target account/i.test(intro)
+          ? 'target'
+          : /the same credentials/i.test(intro)
+            ? last
+            : undefined;
+      last = account;
+      if (account) {
+        commands[account].push(
+          ...code
+            .split('\n')
+            .filter((line) => /aws (ec2|cloudformation) /.test(line)),
+        );
+      }
+    }
+    return commands;
+  };
+
+  it("peers MAT running in AWS with each server's VPC it restores, and undoes it by removing the routes, then the peering, on the same page", async () => {
+    stubMatInAws();
+
+    const {
+      deployPage,
+      deploying,
+      connecting,
+      connected,
+      undone,
+      rolledBack,
+      cleanedUp,
+    } = await awsPages(['sql1', 'sql5']);
+
+    const inOrder = (section: string, commands: string[]) =>
+      commands.map((command) => section.indexOf(command));
+    const deploySteps = inOrder(connected.sql1, [
+      'describe-stacks --region eu-west-1 --stack-name sql1-network',
+      'create-vpc-peering-connection',
+      'accept-vpc-peering-connection',
+      'describe-route-tables --region us-west-2',
+      'create-route --region us-west-2',
+      'describe-route-tables --region eu-west-1',
+      'create-route --region eu-west-1',
+      'describe-vpc-peering-connections --region eu-west-1 --vpc-peering-connection-ids',
+    ]);
+
+    expect(deploySteps).not.toContain(-1);
+    expect(deploySteps).toEqual([...deploySteps].sort((a, b) => a - b));
+    expect(steps(connected.sql5)).toEqual([]);
+    expect(deploying).not.toContain('vpc-peering');
+    expect(deployPage).toContain('**Connect MAT to the target VPC**');
+    for (const removal of [undone.sql1, cleanedUp.sql1]) {
+      expect(removal.lastIndexOf('delete-route')).toBeLessThan(
+        removal.indexOf('delete-vpc-peering-connection'),
+      );
+    }
+    expect(undone.sql5).toBeUndefined();
+    expect(rolledBack.sql1).not.toContain('vpc-peering');
+    expect(deploying).not.toContain('clientVpnCertificateArn');
+    expect(deploying).not.toContain('openssl');
+    expect(cleanedUp.sql5).not.toContain('vpc-peering');
+  });
+
+  it("runs each account's commands in its own Region, routing each side to the other's range", async () => {
+    stubMatInAws();
+
+    const { connected, undone, cleanedUp } = await awsPages(['sql1']);
+    const { mat, target } = awsCommandsByAccount(
+      [connected.sql1, undone.sql1, cleanedUp.sql1].join('\n'),
+    );
+    const notIn = (commands: string[], text: string) =>
+      commands.filter((command) => !command.includes(text));
+
+    expect(mat.length).toBeGreaterThan(0);
+    expect(target.length).toBeGreaterThan(0);
+    expect(notIn(mat, '--region us-west-2 ')).toEqual([]);
+    expect(notIn(target, '--region eu-west-1 ')).toEqual([]);
+  });
+
+  it.each([
+    ['unset', ''],
+    ['not a VPC ID', 'vpc-12345678; touch x'],
+  ])(
+    "names the problem instead of giving peering commands when MAT's VPC ID is %s",
+    async (_, matVpcId) => {
+      stubMatInAws();
+      vi.stubEnv('MAT_VPC_ID', matVpcId);
+
+      const { connected, rolledBack, cleanedUp, cleanUpLead } = await awsPages([
+        'sql1',
+      ]);
+      const pages = [connected.sql1, rolledBack.sql1, cleanedUp.sql1].join(
+        '\n',
+      );
+
+      expect(pages).not.toContain('vpc-peering');
+      expect(connected.sql1).toContain('`MAT_VPC_ID`');
+      expect(cleanUpLead).toContain('`MAT_VPC_ID`');
+    },
+  );
+
+  it.each([
+    ['RDS Custom', 'sql7'],
+    ['EC2', 'sql6'],
+  ])(
+    'leaves the peering to you for a server on %s, and gives its removal with the peering to fill in, not on the rollback',
+    async (_, server) => {
+      stubMatInAws();
+
+      const { connected, undone, rolledBack, cleanedUp } = await awsPages([
+        server,
+      ]);
+
+      expect(connected[server]).toContain('**Let MAT reach its database**');
+      expect(connected[server]).not.toContain('vpc-peering');
+      expect(rolledBack[server]).not.toContain('peering');
+      for (const removal of [undone[server], cleanedUp[server]]) {
+        expect(removal).toContain(
+          '--vpc-peering-connection-id <peering connection ID>',
+        );
+      }
+    },
+  );
+
+  it("still gives the peering commands when MAT can't look up its own account, with the account to fill in", async () => {
+    stubMatInAws();
+    vi.stubEnv('MAT_AWS_ACCOUNT_ID', 'not-an-account');
+
+    const { connected } = await awsPages(['sql1']);
+
+    expect(connected.sql1).toContain('accept-vpc-peering-connection');
+    expect(connected.sql1).toContain('MAT\\_AWS\\_ACCOUNT\\_ID');
+    expect(connected.sql1).toContain('--peer-owner-id <MAT account>');
   });
 });

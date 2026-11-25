@@ -31,6 +31,7 @@ import { toInventoryEntities } from './inventory-entities.js';
 import { createTaskStateStore } from './task-state-store.js';
 import { applyTablesWithoutKeyEdit } from './tables-without-key.js';
 import { applyDmsUnsupportedTypeEdit } from './dms-unsupported-types.js';
+import { applyTablesWithoutPkListEdit } from './oracle-dms-scope.js';
 import { TRPCError } from '@trpc/server';
 import { checkEditedDbIdentifier } from '../schema/db-identifier.js';
 import { TaskTokenInputSchema } from '../schema/task.js';
@@ -305,9 +306,12 @@ export const updateReviewAssessmentIssuesRecord = publicProcedure
     // out-of-bound override that caused a sizing failure (the deadlock fix).
     const merged = mergeRecordPreservingStatusAndDerivedRecommendations(
       oldRecord,
-      applyDmsUnsupportedTypeEdit(
+      applyTablesWithoutPkListEdit(
         oldRecord,
-        applyTablesWithoutKeyEdit(oldRecord, record),
+        applyDmsUnsupportedTypeEdit(
+          oldRecord,
+          applyTablesWithoutKeyEdit(oldRecord, record),
+        ),
       ),
     );
 
