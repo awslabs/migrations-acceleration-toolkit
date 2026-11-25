@@ -17,6 +17,17 @@ export interface McpServerConfig {
 }
 
 /**
+ * A chat session addressed by its owner and id. Both are path segments on
+ * disk: `chat/sessions/<userKey>/<sessionId>` for the message history and
+ * `chat/strands/<userKey>/<sessionId>` for the model's conversation snapshot.
+ * The user key comes from `chatUserKey`.
+ */
+export interface SessionRef {
+  userKey: string;
+  sessionId: string;
+}
+
+/**
  * The harness-facing contract of a MAT chat agent.
  *
  * The shared tRPC router ({@link createAppRouter}) only depends on this
@@ -26,18 +37,18 @@ export interface McpServerConfig {
  */
 export interface ChatAgentBackend {
   /**
-   * Send a prompt to the conversation `sessionId` and stream structured
+   * Send a prompt to the conversation `session` and stream structured
    * {@link InvokeOutput} chunks. The returned iterable completes when the turn
    * ends and rejects if the harness fails.
    */
   invokeStream(
     message: string,
-    sessionId: string,
+    session: SessionRef,
   ): Promise<AsyncIterable<InvokeOutput>>;
 
   /**
    * Send a prompt and collect the full assistant text. Used for one-shot
    * internal tasks such as session naming (`internal-*` session ids).
    */
-  invoke(message: string, sessionId: string): Promise<string>;
+  invoke(message: string, session: SessionRef): Promise<string>;
 }
