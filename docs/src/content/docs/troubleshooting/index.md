@@ -5,51 +5,51 @@ description: Common issues and solutions for MAT migrations, with detailed troub
 
 Find solutions to common migration issues and learn how to diagnose and resolve problems during your migration journey.
 
-## Common Issues
+## Common issues
 
-### Migration Failures
+### Migration failures
 - **Connection Issues**: Network connectivity problems
 - **Authentication Errors**: AWS credentials and permissions
 - **Resource Limits**: Hitting AWS service limits
 - **Data Validation Failures**: Data integrity issues
 
-### Performance Problems
+### Performance problems
 - **Slow Replication**: DMS replication lag
 - **High CPU Usage**: Resource optimization needed
 - **Memory Issues**: Insufficient memory allocation
 - **Network Bottlenecks**: Bandwidth limitations
 
-### Configuration Errors
+### Configuration errors
 - **Invalid Parameters**: Incorrect configuration values
 - **Missing Dependencies**: Required services not configured
 - **Version Compatibility**: Incompatible software versions
 - **Security Group Issues**: Network access restrictions
 
-## Troubleshooting by Category
+## Troubleshooting by category
 
-### Database Issues
+### Database issues
 Common database migration problems and solutions.
 
 [View Database Troubleshooting →](/troubleshooting/database/)
 
-### Application Issues
+### Application issues
 Application-specific migration challenges and fixes.
 
 [View Application Troubleshooting →](/troubleshooting/application/)
 
-### Infrastructure Issues
+### Infrastructure issues
 Infrastructure migration problems and resolutions.
 
 [View Infrastructure Troubleshooting →](/troubleshooting/infrastructure/)
 
-### Performance Issues
+### Performance issues
 Performance optimization and tuning guidance.
 
 [View Performance Troubleshooting →](/troubleshooting/performance/)
 
-## Diagnostic Tools
+## Diagnostic tools
 
-### Log Analysis
+### Log analysis
 ```bash
 # View MAT logs
 mat logs --level error --last 24h
@@ -61,7 +61,7 @@ mat logs --export logs.json --format json
 mat logs --component dms --level warning
 ```
 
-### Health Checks
+### Health checks
 ```bash
 # Check system health
 mat health check --all
@@ -73,7 +73,7 @@ mat validate config --file mat.config.json
 mat test connection --target rds-endpoint
 ```
 
-### Monitoring Commands
+### Monitoring commands
 ```bash
 # Monitor migration progress
 mat monitor --migration-id abc123 --real-time
@@ -85,26 +85,26 @@ mat status --resources --detailed
 mat metrics --component replication --period 1h
 ```
 
-## Getting Help
+## Getting help
 
-### Self-Service Resources
+### Self-service resources
 1. **Check Logs**: Review MAT and AWS service logs
 2. **Validate Configuration**: Ensure all settings are correct
 3. **Test Connectivity**: Verify network and security settings
 4. **Review Documentation**: Check relevant guides and examples
 
-### Community Support
+### Community support
 - **GitHub Issues**: Search existing issues or create new ones
 - **Discussions**: Ask questions in GitHub Discussions
 - **Discord**: Join our community Discord server
 - **Stack Overflow**: Tag questions with `aws-mat`
 
-### Professional Support
+### Professional support
 - **AWS Support**: Enterprise support for AWS services
 - **Professional Services**: Migration consulting and assistance
 - **Partner Network**: Certified AWS migration partners
 
-## Best Practices
+## Best practices
 
 ### Prevention
 - ✅ Test migrations in non-production environments first
@@ -127,9 +127,9 @@ mat metrics --component replication --period 1h
 - ✅ Document successful solutions
 - ✅ Share learnings with the community
 
-## Emergency Procedures
+## Emergency procedures
 
-### Migration Rollback
+### Migration rollback
 ```bash
 # Stop current migration
 mat migration stop --id abc123 --force
@@ -141,7 +141,7 @@ mat rollback --migration-id abc123 --checkpoint last-good
 mat validate --source original --target current
 ```
 
-### Data Recovery
+### Data recovery
 ```bash
 # Check data integrity
 mat validate data --source source-db --target target-db
@@ -153,7 +153,7 @@ mat restore --backup-id backup-123 --target restored-db
 mat compare --source backup --target restored
 ```
 
-### Service Recovery
+### Service recovery
 ```bash
 # Restart failed services
 mat service restart --component replication

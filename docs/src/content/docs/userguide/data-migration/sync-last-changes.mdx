@@ -1,0 +1,12 @@
+---
+title: Task - Sync the last changes, then stop syncing (Data Pump + DMS)
+description: MAT freezes the source SCN, waits for DMS to apply everything up to it, then stops replication; the cutover gate
+---
+
+**Migration path: DataPump + DMS**
+
+MAT performs this step automatically, and no action is needed from you.
+
+This is the cutover gate: the point at which the target is confirmed to hold everything the source ever accepted.
+
+When the gate clears and the task stops, MAT continues to [Compare source and target data](/userguide/data-migration/compare-source-target/).

@@ -7,7 +7,7 @@ description: How to contribute to the MAT project and help improve AWS migration
 
 We welcome contributions from the community! Whether you're fixing bugs, adding features, improving documentation, or sharing examples, your contributions help make MAT better for everyone.
 
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
@@ -20,7 +20,7 @@ Before contributing, make sure you have:
   - Docker (for containerization features)
   - Git
 
-### Setting Up Development Environment
+### Setting up development environment
 
 ```bash
 # Clone the repository
@@ -37,9 +37,9 @@ npm run setup:dev
 npm test
 ```
 
-## Ways to Contribute
+## Ways to contribute
 
-### 1. Bug Reports
+### 1. Bug reports
 
 Help us improve MAT by reporting bugs:
 
@@ -75,7 +75,7 @@ What actually happens
 Any other relevant information
 ```
 
-### 2. Feature Requests
+### 2. Feature requests
 
 Suggest new features or improvements:
 
@@ -97,9 +97,9 @@ Other approaches you've considered
 Screenshots, mockups, or examples
 ```
 
-### 3. Code Contributions
+### 3. Code contributions
 
-#### Development Workflow
+#### Development workflow
 
 1. **Fork the Repository**
    ```bash
@@ -146,7 +146,7 @@ Screenshots, mockups, or examples
    # Create pull request on GitHub
    ```
 
-#### Coding Standards
+#### Coding standards
 
 **TypeScript/JavaScript:**
 ```typescript
@@ -200,7 +200,7 @@ class DatabaseMigration:
             raise
 ```
 
-#### Testing Guidelines
+#### Testing guidelines
 
 **Unit Tests:**
 ```typescript
@@ -252,7 +252,7 @@ describe('End-to-End Migration', () => {
 });
 ```
 
-### 4. Documentation Contributions
+### 4. Documentation contributions
 
 Help improve MAT documentation:
 
@@ -270,7 +270,7 @@ Help improve MAT documentation:
 - Test all examples
 - Follow existing structure
 
-### 5. Example Contributions
+### 5. Example contributions
 
 Share real-world migration examples:
 
@@ -287,9 +287,9 @@ examples/
 └── vmware-to-ec2/
 ```
 
-## Pull Request Process
+## Pull request process
 
-### PR Requirements
+### PR requirements
 
 1. **Clear Description**: Explain what changes you made and why
 2. **Tests**: Include tests for new functionality
@@ -297,7 +297,7 @@ examples/
 4. **Changelog**: Add entry to CHANGELOG.md
 5. **Backwards Compatibility**: Ensure changes don't break existing functionality
 
-### PR Template
+### PR template
 
 ```markdown
 ## Description
@@ -321,7 +321,7 @@ Brief description of changes
 - [ ] Changelog updated
 ```
 
-### Review Process
+### Review process
 
 1. **Automated Checks**: CI/CD pipeline runs tests and checks
 2. **Code Review**: Maintainers review code quality and design
@@ -329,9 +329,9 @@ Brief description of changes
 4. **Approval**: At least one maintainer approval required
 5. **Merge**: Maintainer merges after approval
 
-## Community Guidelines
+## Community guidelines
 
-### Code of Conduct
+### Code of conduct
 
 We follow the [AWS Open Source Code of Conduct](https://aws.github.io/code-of-conduct.html):
 
@@ -340,16 +340,16 @@ We follow the [AWS Open Source Code of Conduct](https://aws.github.io/code-of-co
 - **Be collaborative**: Work together constructively
 - **Be professional**: Maintain professional standards
 
-### Communication Channels
+### Communication channels
 
 - **GitHub Issues**: Bug reports and feature requests
 - **GitHub Discussions**: General questions and community discussions
 - **Discord**: Real-time chat and community support
 - **Email**: mat-team@amazon.com for private matters
 
-## Development Setup
+## Development setup
 
-### Local Development
+### Local development
 
 ```bash
 # Install development dependencies
@@ -365,7 +365,7 @@ npm run dev
 npm run test:watch
 ```
 
-### Environment Configuration
+### Environment configuration
 
 ```bash
 # Copy example environment file
@@ -380,7 +380,7 @@ export TEST_MYSQL_URL=mysql://user:pass@localhost:3306/test
 export TEST_POSTGRES_URL=postgresql://user:pass@localhost:5432/test
 ```
 
-### Docker Development
+### Docker development
 
 ```bash
 # Build development image
@@ -398,7 +398,7 @@ docker run --rm \
   mat-dev npm test
 ```
 
-## Release Process
+## Release process
 
 ### Versioning
 
@@ -408,7 +408,7 @@ MAT follows [Semantic Versioning](https://semver.org/):
 - **MINOR**: New features (backwards compatible)
 - **PATCH**: Bug fixes (backwards compatible)
 
-### Release Checklist
+### Release checklist
 
 1. **Update Version**: Bump version in package.json
 2. **Update Changelog**: Document all changes
@@ -427,7 +427,7 @@ All contributors are recognized in:
 - Release notes
 - Annual contributor highlights
 
-### Maintainer Path
+### Maintainer path
 
 Active contributors may be invited to become maintainers:
 
@@ -443,32 +443,32 @@ Active contributors may be invited to become maintainers:
 - Positive community interactions
 - Commitment to project goals
 
-## Getting Help
+## Getting help
 
-### For Contributors
+### For contributors
 
 - **Documentation**: Check existing docs first
 - **GitHub Discussions**: Ask questions in discussions
 - **Discord**: Join our Discord server for real-time help
 - **Mentorship**: Request mentorship from maintainers
 
-### For Users
+### For users
 
-- **User Guide**: Comprehensive user documentation
+- **User Guide**: User documentation
 - **Examples**: Real-world migration examples
 - **Support**: Community support through GitHub issues
 - **Professional Support**: AWS Support for enterprise users
 
 ## Resources
 
-### Useful Links
+### Useful links
 
 - [MAT GitHub Repository](https://github.com/aws/mat)
 - [AWS Migration Hub](https://aws.amazon.com/migration-hub/)
 - [AWS Database Migration Service](https://aws.amazon.com/dms/)
 - [AWS Application Migration Service](https://aws.amazon.com/application-migration-service/)
 
-### Learning Resources
+### Learning resources
 
 - [AWS Migration Best Practices](https://aws.amazon.com/cloud-migration/)
 - [Database Migration Patterns](https://aws.amazon.com/blogs/database/)

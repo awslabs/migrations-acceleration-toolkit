@@ -1,0 +1,44 @@
+---
+title: Task - Deploy infrastructure
+description: Deploy the generated AWS CDK stacks to provision the target Oracle environment and the supporting migration resources
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+In this task, you deploy the AWS CDK infrastructure generated. 
+This provisions the target Oracle database environment (Amazon RDS for Oracle, RDS Custom for Oracle, or Oracle on EC2) along with the supporting network, security, and migration tooling resources.
+
+## Before you begin
+
+Make sure you have the following:
+
+- **AWS CLI** configured with credentials for the target AWS account and Region.
+- **Node.js 18 or later** and **npm** installed (required for CDK).
+- **AWS CDK CLI** installed: `npm install -g aws-cdk`.
+- Sufficient **IAM permissions** to create VPCs, EC2 instances, RDS instances, IAM roles, KMS keys, and S3 buckets.
+- **Write access to the Data Pump S3 bucket** from the host you will upload the dump from. This is a different principal from the credentials above, and this deployment does not grant it by default (refer to [Upload the data file to S3](/userguide/data-migration/upload-data-s3/)).
+- Your **Oracle license** available (bring your own license) if deploying to RDS BYOL, RDS Custom, or EC2 targets.
+- **AWS Direct Connect** or VPN connectivity to your on-premises environment (required for the data migration step).
+
+Follow the instructions provided in the **Deploy infrastructure** report, including 
+- Reviewing the generated IaC
+- Bootstrapping the CDK (first time only)
+- Reviewing the deployment plan
+- Deploying the stacks
+- Verifying post-deployment
+- Configuring the target database
+
+## Rolling back changes
+
+:::caution
+RDS instances are deployed with `deletionProtection: true` and `removalPolicy: SNAPSHOT`. 
+
+- You must manually disable deletion protection in the RDS console before `cdk destroy` can remove the database instance. 
+- Destroying the stacks also deletes the Data Pump bucket with every file in it.
+:::
+
+## Next steps
+
+When the target infrastructure is deployed and verified, continue to the data migration steps. 
+- For a database migrated with Data Pump only, continue to [Task - Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/). 
+- For a database migrated with Data Pump + DMS, continue to [Task - Keep the app up and log source changes](/userguide/data-migration/keep-app-log-changes/).

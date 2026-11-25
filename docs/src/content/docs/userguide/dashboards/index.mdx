@@ -3,7 +3,7 @@ title: Using the Dashboards page
 description: View predefined dashboards in MAT, and understand how dashboards relate to metrics.
 ---
 
-The **Dashboards** page lets you view a named collection of widgets grouped onto a single screen, so you can check several related metrics at a glance instead of building each one individually. For the conceptual difference between metrics and dashboards, see [Metrics vs. dashboards](./metrics-vs-dashboards.md).
+The **Dashboards** page shows a named collection of widgets grouped onto a single screen, so you can check several related metrics at a glance instead of building each one individually. For the conceptual difference between metrics and dashboards, see [Metrics vs. dashboards](./metrics-vs-dashboards.md).
 
 ## Opening the Dashboards page
 
@@ -13,42 +13,42 @@ In the MAT navigation pane, choose **Dashboards**.
 
 Use the **Select a dashboard** dropdown to choose which dashboard to view. Dashboards fall into two categories today:
 
-- **Platform overview** — the predefined dashboard shipped by MAT itself. It shows overall resource metrics across your environment, including:
+- **Platform overview**: the predefined dashboard shipped by MAT itself. It shows overall resource metrics across your environment, including:
   - Resources by status
   - Resources by engine
   - Resources by type
   - Resource type over time
-- **Engine dashboards** — predefined dashboards shipped by an individual engine, shown in the dropdown as `<Dashboard name> (<engine-id>)`. For example, **Database migration overview (mat-database)** shows widgets such as:
+- **Engine dashboards**: predefined dashboards shipped by an individual engine, shown in the dropdown as `<Dashboard name> (<engine-id>)`. For example, **Database migration overview (mat-database)** shows widgets such as:
   - Databases by status
   - Assessment outcome
 
-  Engine developers decide whether to ship a dashboard and what it contains, so not every engine will appear here.
+  Engine developers decide whether to ship a dashboard and what it contains, so not every engine appears here.
 
 ## Reading a dashboard
 
-Once you select a dashboard, its widgets render in a grid below. Each widget has:
+After you select a dashboard, its widgets render in a grid below. Each widget has:
 
 - A drag handle and title.
 - Its own chart (bar, pie, time series, and so on) built from an underlying metric, the same way a widget on the [Metrics page](./metrics.md) is built.
 
-At the top of the dashboard, a **Timescale** control lets you apply one time range across every widget (**Use each widget's own range** is the default, which lets each widget use whatever range it was defined with).
+At the top of the dashboard, a **Timescale** control applies one time range across every widget (**Use each widget's own range** is the default, which lets each widget use whatever range it was defined with).
 
 ## Customizing dashboards
 
-Dashboards you build yourself are intended to be fully customizable — you'll be able to drag widgets to reposition them, resize them, and save your layout.
+Dashboards you build yourself are intended to be fully customizable: you'll be able to drag widgets to reposition them, resize them, and save your layout.
 
-> **Note:** Predefined dashboards (platform and engine) currently also let you drag and resize widgets in the UI, but **these changes are not saved** — they're lost as soon as you reload the page. This is a known inconsistency, since predefined dashboards aren't meant to be edited. Expect this to change so that rearranging is only available on dashboards you create yourself.
+> **Note:** You can currently also drag and resize widgets on predefined dashboards (platform and engine) in the UI, but **these changes are not saved**: they're lost as soon as you reload the page. This is a known inconsistency, since predefined dashboards aren't meant to be edited. Expect this to change so that rearranging is only available on dashboards you create yourself.
 
 ## JSON dashboard definitions
 
-Like metrics, a dashboard's underlying definition can be expressed as JSON, using syntax modeled on [CloudWatch's dashboard body structure and syntax](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Dashboard-Body-Structure.html). Treat this as an advanced/implementation detail rather than the primary way to work with dashboards — a JSON view may not be present in every release.
+Like metrics, a dashboard's underlying definition can be expressed as JSON, using syntax modeled on [CloudWatch's dashboard body structure and syntax](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Dashboard-Body-Structure.html). Treat this as an advanced/implementation detail rather than the primary way to work with dashboards. A JSON view may not be present in every release.
 
 ## Planned capabilities
 
 The Dashboards page is still evolving. Planned additions include:
 
-- **Migration-scoped dashboards** — in addition to the platform-level and engine-level dashboards described above, each engine that contributes to a specific migration will be able to provide a dashboard scoped to just that migration. These are intended to appear as a tab (or list of tabs) inside that migration's own screen, so you can see how one specific migration is progressing rather than only the platform- or engine-wide view.
-- **A tiled dashboard picker** — replacing today's dropdown list with a card/tile-based picker for choosing a dashboard.
-- **User-created, saved dashboards** — build your own dashboard from scratch, arrange and resize its widgets, and save that layout for later.
+- **Migration-scoped dashboards**: in addition to the platform-level and engine-level dashboards described above, each engine that contributes to a specific migration will be able to provide a dashboard scoped to just that migration. These are intended to appear as a tab (or list of tabs) inside that migration's own screen, so you can see how one specific migration is progressing rather than only the platform- or engine-wide view.
+- **A tiled dashboard picker**: replacing today's dropdown list with a card/tile-based picker for choosing a dashboard.
+- **User-created, saved dashboards**: build your own dashboard from scratch, arrange and resize its widgets, and save that layout for later.
 
 See [Roadmap and known limitations](./metrics-vs-dashboards.md#roadmap-and-known-limitations) for the full list of items still in progress across both the Metrics and Dashboards pages.

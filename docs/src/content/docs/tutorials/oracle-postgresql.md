@@ -1,11 +1,11 @@
 ---
-title: Oracle to PostgreSQL Migration
+title: Oracle to PostgreSQL migration
 description: Complete walkthrough of migrating from Oracle Database to Amazon Aurora PostgreSQL using MAT.
 ---
 
-# Oracle to PostgreSQL Migration
+# Oracle to PostgreSQL migration
 
-This comprehensive guide walks through migrating an Oracle database to Amazon Aurora PostgreSQL using MAT's automated tools and best practices.
+This guide walks through migrating an Oracle database to Amazon Aurora PostgreSQL using MAT's automated tools and best practices.
 
 ## Overview
 
@@ -18,7 +18,7 @@ This comprehensive guide walks through migrating an Oracle database to Amazon Au
 
 ## Prerequisites
 
-### Environment Setup
+### Environment setup
 ```bash
 # Install MAT CLI
 npm install -g @aws/mat-cli
@@ -32,7 +32,7 @@ aws configure set region us-west-2
 mat --version
 ```
 
-### Network Configuration
+### Network configuration
 ```bash
 # Create VPC for Aurora cluster
 mat network create-vpc \
@@ -48,9 +48,9 @@ mat security create-sg \
   --ingress-rules '[{"port": 5432, "protocol": "tcp", "source": "10.0.0.0/16"}]'
 ```
 
-## Phase 1: Assessment and Planning
+## Step 1: Assessment and planning
 
-### Database Discovery
+### Database discovery
 ```bash
 # Connect to Oracle database and run assessment
 mat assess database \
@@ -70,7 +70,7 @@ mat assess database \
 - **Complex Objects**: 12 packages, 25 triggers requiring manual conversion
 - **Estimated Migration Time**: 72 hours for full data migration
 
-### Schema Analysis
+### Schema analysis
 ```bash
 # Generate detailed schema analysis
 mat analyze schema \
@@ -91,7 +91,7 @@ mat report schema-complexity \
 - **Stored Procedures**: 60 procedures can be auto-converted, 15 need manual work
 - **Data Types**: Most compatible, 5 custom types need mapping
 
-### Cost Analysis
+### Cost analysis
 ```bash
 # Generate cost comparison
 mat cost compare \
@@ -108,9 +108,9 @@ mat cost compare \
 - **Aurora PostgreSQL**: $65,000 (compute + storage)
 - **Estimated Savings**: $115,000 (64% reduction)
 
-## Phase 2: Target Environment Setup
+## Step 2: Target environment setup
 
-### Aurora PostgreSQL Cluster
+### Aurora PostgreSQL cluster
 ```bash
 # Create Aurora PostgreSQL cluster
 mat aurora create \
@@ -135,7 +135,7 @@ mat aurora add-replica \
   --publicly-accessible false
 ```
 
-### Parameter Group Configuration
+### Parameter group configuration
 ```bash
 # Create custom parameter group
 mat aurora create-parameter-group \
@@ -155,9 +155,9 @@ mat aurora modify-parameters \
   ]'
 ```
 
-## Phase 3: Schema Conversion
+## Step 3: Schema conversion
 
-### Automated Schema Conversion
+### Automated schema conversion
 ```bash
 # Convert Oracle schema to PostgreSQL
 mat convert schema \
@@ -174,7 +174,7 @@ mat convert schema \
   --output-path schema-conversion/
 ```
 
-### Review Conversion Report
+### Review conversion report
 ```bash
 # Generate conversion report
 mat convert report \
@@ -191,7 +191,7 @@ mat convert report \
 - **Functions**: 45/50 converted automatically (90%)
 - **Manual Actions Required**: 25 items
 
-### Manual Schema Adjustments
+### Manual schema adjustments
 ```sql
 -- Example: Convert Oracle ROWNUM to PostgreSQL
 -- Original Oracle query
@@ -215,9 +215,9 @@ mat convert apply-fixes \
   --target-host prod-aurora-postgresql.cluster-xyz.us-west-2.rds.amazonaws.com
 ```
 
-## Phase 4: Data Migration Setup
+## Step 4: Data migration setup
 
-### DMS Replication Instance
+### DMS replication instance
 ```bash
 # Create DMS replication instance
 mat dms create-instance \
@@ -229,7 +229,7 @@ mat dms create-instance \
   --publicly-accessible false
 ```
 
-### Source and Target Endpoints
+### Source and target endpoints
 ```bash
 # Create Oracle source endpoint
 mat dms create-endpoint \
@@ -255,7 +255,7 @@ mat dms create-endpoint \
   --password-file aurora-dms-password.txt
 ```
 
-### Test Connections
+### Test connections
 ```bash
 # Test source endpoint connection
 mat dms test-connection \
@@ -268,9 +268,9 @@ mat dms test-connection \
   --endpoint postgresql-target
 ```
 
-## Phase 5: Data Migration Execution
+## Step 5: Data migration execution
 
-### Table Mappings Configuration
+### Table mappings configuration
 ```json
 {
   "rules": [
@@ -299,7 +299,7 @@ mat dms test-connection \
 }
 ```
 
-### Full Load Migration Task
+### Full load migration task
 ```bash
 # Create full load migration task
 mat dms create-task \
@@ -316,7 +316,7 @@ mat dms start-task \
   --task-arn arn:aws:dms:us-west-2:123456789012:task:oracle-postgresql-full-load
 ```
 
-### Monitor Migration Progress
+### Monitor migration progress
 ```bash
 # Monitor task progress
 mat dms monitor-task \
@@ -335,7 +335,7 @@ mat dms table-statistics \
 - **Estimated Completion**: 6 hours remaining
 - **Error Count**: 2 tables (data type issues)
 
-### CDC (Change Data Capture) Setup
+### CDC (Change Data Capture) setup
 ```bash
 # Create CDC task for ongoing replication
 mat dms create-task \
@@ -352,9 +352,9 @@ mat dms start-task \
   --task-arn arn:aws:dms:us-west-2:123456789012:task:oracle-postgresql-cdc
 ```
 
-## Phase 6: Data Validation
+## Step 6: Data validation
 
-### Automated Data Validation
+### Automated data validation
 ```bash
 # Run comprehensive data validation
 mat validate data \
@@ -383,7 +383,7 @@ mat validate checksums \
 - **Data Integrity**: 99.8% match
 - **Issues Found**: 2 tables with timestamp precision differences
 
-### Performance Validation
+### Performance validation
 ```bash
 # Run performance comparison
 mat validate performance \
@@ -399,9 +399,9 @@ mat validate performance \
 - **Throughput**: 20% increase
 - **Resource Utilization**: 30% reduction in CPU usage
 
-## Phase 7: Application Migration
+## Step 7: Application migration
 
-### Connection String Updates
+### Connection string updates
 ```bash
 # Generate new connection strings
 mat app update-connections \
@@ -411,7 +411,7 @@ mat app update-connections \
   --output updated-configs/
 ```
 
-### Application Code Changes
+### Application code changes
 ```java
 // Before: Oracle-specific code
 String sql = "SELECT * FROM (SELECT *, ROWNUM rn FROM employees ORDER BY hire_date) WHERE rn <= ?";
@@ -420,7 +420,7 @@ String sql = "SELECT * FROM (SELECT *, ROWNUM rn FROM employees ORDER BY hire_da
 String sql = "SELECT * FROM employees ORDER BY hire_date LIMIT ?";
 ```
 
-### Testing Application Changes
+### Testing application changes
 ```bash
 # Run application tests against PostgreSQL
 mat test application \
@@ -430,9 +430,9 @@ mat test application \
   --output app-test-results.json
 ```
 
-## Phase 8: Cutover Planning
+## Step 8: Cutover planning
 
-### Cutover Checklist
+### Cutover checklist
 ```bash
 # Generate cutover checklist
 mat cutover generate-checklist \
@@ -445,7 +445,7 @@ mat cutover validate-readiness \
   --output readiness-report.json
 ```
 
-### Cutover Execution
+### Cutover execution
 ```bash
 # Stop application traffic
 mat cutover stop-traffic \
@@ -468,9 +468,9 @@ mat cutover resume-traffic \
   --target-group postgresql-app-tg
 ```
 
-## Phase 9: Post-Migration Optimization
+## Step 9: Post-migration optimization
 
-### Performance Tuning
+### Performance tuning
 ```bash
 # Analyze query performance
 mat optimize analyze-queries \
@@ -489,7 +489,7 @@ mat optimize apply-indexes \
   --database postgresql://prod-aurora-postgresql.cluster-xyz.us-west-2.rds.amazonaws.com:5432/proddb
 ```
 
-### Monitoring Setup
+### Monitoring setup
 ```bash
 # Set up CloudWatch monitoring
 mat monitoring setup-cloudwatch \
@@ -503,36 +503,36 @@ mat monitoring enable-performance-insights \
   --retention-period 7
 ```
 
-## Results and Benefits
+## Results and benefits
 
-### Migration Metrics
+### Migration metrics
 - **Total Migration Time**: 3 weeks (1 week ahead of schedule)
 - **Downtime**: 2 hours (during cutover)
 - **Data Accuracy**: 99.9%
 - **Performance Improvement**: 20% faster queries
 - **Cost Savings**: 64% reduction in database costs
 
-### Key Success Factors
-1. **Comprehensive Assessment**: Detailed analysis identified all potential issues upfront
+### Key success factors
+1. **Assessment**: Detailed analysis identified all potential issues upfront
 2. **Automated Tools**: MAT automation reduced manual effort by 80%
 3. **Thorough Testing**: Extensive validation ensured data integrity
 4. **Phased Approach**: Incremental migration reduced risk
 5. **Team Training**: PostgreSQL training for operations team
 
-## Lessons Learned
+## Lessons learned
 
-### What Worked Well
+### What worked well
 - **MAT Automation**: Significantly reduced migration complexity
 - **CDC Replication**: Minimized downtime during cutover
 - **Performance Testing**: Identified optimization opportunities early
-- **Comprehensive Validation**: Ensured data integrity throughout
+- **Validation**: Ensured data integrity throughout
 
-### Areas for Improvement
+### Areas for improvement
 - **Custom Function Migration**: Required more manual effort than expected
-- **Application Testing**: Needed more comprehensive test coverage
+- **Application Testing**: Needed more test coverage
 - **Team Coordination**: Better communication protocols for cutover
 
-## Next Steps
+## Next steps
 
 - **Decommission Oracle**: Plan Oracle database decommissioning
 - **Cost Optimization**: Implement Reserved Instances for Aurora

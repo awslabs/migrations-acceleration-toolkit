@@ -1,28 +1,28 @@
 ---
-title: Developer Guide
+title: Developer guide
 description: Developer documentation for extending MAT, building custom integrations, and contributing to the project.
 ---
 
 Learn how to extend MAT functionality, build custom integrations, and contribute to the project development.
 
-## Getting Started
+## Getting started
 
-### Development Environment Setup
+### Development environment setup
 Set up your local development environment for MAT development.
 
 [View Developer Setup →](/developer/setup/)
 
-### SDK Usage
+### SDK usage
 Learn how to use the MAT SDK in your applications and scripts.
 
 [View SDK Documentation →](/developer/sdk/)
 
-### Custom Scripts
+### Custom scripts
 Build custom migration scripts and automation tools.
 
 [View Custom Scripts Guide →](/developer/scripts/)
 
-### API Integration
+### API integration
 Integrate MAT functionality into your existing systems and workflows.
 
 [View API Integration →](/developer/api/)
@@ -32,29 +32,29 @@ Test your MAT extensions and custom implementations.
 
 [View Testing Guide →](/developer/testing/)
 
-## Development Areas
+## Development areas
 
-### Core Development
+### Core development
 - **CLI Extensions**: Add new commands and features
 - **SDK Enhancements**: Extend SDK functionality
 - **Plugin Development**: Create custom plugins
 - **Integration Modules**: Build service integrations
 
-### Custom Solutions
+### Custom solutions
 - **Migration Scripts**: Automated migration workflows
 - **Validation Tools**: Custom data validation logic
 - **Monitoring Dashboards**: Custom monitoring solutions
 - **Reporting Tools**: Custom report generators
 
-### Third-Party Integrations
+### Third-party integrations
 - **CI/CD Pipelines**: Integration with build systems
 - **Monitoring Systems**: Custom monitoring integrations
 - **Ticketing Systems**: Issue tracking integrations
 - **Notification Services**: Custom alert mechanisms
 
-## Architecture Overview
+## Architecture overview
 
-### MAT Components
+### MAT components
 
 <div class="developer-architecture">
   <div class="architecture-container">
@@ -228,16 +228,16 @@ Test your MAT extensions and custom implementations.
 }
 </style>
 
-### Extension Points
+### Extension points
 - **Plugin Interface**: Custom migration logic
 - **Event Hooks**: Pre/post migration events
 - **Custom Validators**: Data validation rules
 - **Report Generators**: Custom report formats
 - **Notification Handlers**: Custom alert mechanisms
 
-## Development Workflow
+## Development workflow
 
-### Setting Up Development Environment
+### Setting up development environment
 ```bash
 # Clone the repository
 git clone https://github.com/aws/mat.git
@@ -256,7 +256,7 @@ npm test
 npm run dev
 ```
 
-### Building Extensions
+### Building extensions
 ```typescript
 // Example plugin structure
 import { MATPlugin, MigrationContext } from '@aws/mat-sdk';
@@ -282,7 +282,7 @@ export class CustomMigrationPlugin implements MATPlugin {
 }
 ```
 
-### SDK Integration
+### SDK integration
 ```javascript
 // Using MAT SDK in your application
 const { MAT } = require('@aws/mat-sdk');
@@ -326,7 +326,7 @@ const migration = await mat.executeMigration({
 });
 ```
 
-## API Reference
+## API reference
 
 ### Core APIs
 - **Assessment API**: Analyze source systems
@@ -342,7 +342,7 @@ const migration = await mat.executeMigration({
 - **Logging API**: Custom logging
 - **Metrics API**: Custom metrics
 
-### Webhook Integration
+### Webhook integration
 ```javascript
 // Register webhook for migration events
 await mat.webhooks.register({
@@ -373,7 +373,7 @@ app.post('/webhooks/mat', (req, res) => {
 
 ## Testing
 
-### Unit Testing
+### Unit testing
 ```typescript
 import { DatabaseAssessment } from '@aws/mat-sdk';
 import { mockDatabaseConnection } from './mocks';
@@ -397,7 +397,7 @@ describe('DatabaseAssessment', () => {
 });
 ```
 
-### Integration Testing
+### Integration testing
 ```typescript
 describe('End-to-End Migration', () => {
   it('should complete MySQL to RDS migration', async () => {
@@ -425,19 +425,19 @@ describe('End-to-End Migration', () => {
 
 ## Contributing
 
-### Code Contributions
+### Code contributions
 - Follow TypeScript/JavaScript coding standards
-- Write comprehensive tests
+- Write thorough tests
 - Update documentation
 - Follow Git workflow guidelines
 
-### Documentation Contributions
+### Documentation contributions
 - Improve existing documentation
 - Add new examples and tutorials
 - Translate documentation
 - Create video tutorials
 
-### Community Contributions
+### Community contributions
 - Answer questions in discussions
 - Review pull requests
 - Report bugs and issues
@@ -445,13 +445,13 @@ describe('End-to-End Migration', () => {
 
 ## Resources
 
-### Development Tools
+### Development tools
 - **VS Code Extension**: MAT development tools
 - **CLI Debugger**: Debug MAT commands
 - **SDK Documentation**: Complete API reference
 - **Example Projects**: Sample implementations
 
-### Learning Resources
+### Learning resources
 - **Architecture Deep Dive**: Understanding MAT internals
 - **Plugin Development Tutorial**: Building custom plugins
 - **API Integration Examples**: Real-world integrations

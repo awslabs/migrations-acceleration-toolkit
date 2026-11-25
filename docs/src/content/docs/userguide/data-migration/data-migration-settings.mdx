@@ -1,0 +1,42 @@
+---
+title: Task - Data migration settings
+description: Confirm the per-database settings MAT uses for the wave, including migration path, CDC lag thresholds, and target placement
+---
+
+In this task, confirm the settings MAT uses for every database in the wave before submitting them for actioning.
+
+When the settings are submitted MAT shows **Data migration settings submitted** and starts generating the infrastructure-as-code (IaC).
+
+## Configuring data migration settings
+
+1. Using the **Data Migration** table, configure settings (one row per database).
+
+    | Column | Description |
+    |--------|-------------|
+    | **Database** | The source database name (for example, `ORCLEE`, `ORCLSE2`, `PDB1`). |
+    | **Hybrid data migration** | Whether the database uses the hybrid (DataPump + DMS) flow. |
+    | **Migration path** | **DataPump only** or **DataPump + DMS**. |
+    | **Wave** | Whether the database stays in this wave. |
+    | **Recommend reason** | Why MAT recommended this configuration. |
+    | **Target region** | The AWS Region the target is deployed in (for example, `ap-southeast-2`). |
+    | **Target AWS account ID** | The account the target is deployed in. |
+    | **Target VPC range** | The target VPC CIDR (for example, `10.23.0.0/16`). |
+
+    :::note
+    If the wave has run, each database with a record from that run shows where it stopped. 
+    For each one, you can choose if it continues from there, starts over from the beginning, or is left out of the run. 
+    You can also configure the Max CDC lag and CDC lag sustained window settings.
+
+    | Column | Description |
+    |--------|-------------|
+    | **Last run** | The last step this database reached on a previous run, with its result. |
+    | **This run** | What to do this run: **Continue where it stopped**, start over, or leave the database out. |
+    | **Max CDC lag (seconds)** | The largest replication lag you will accept during cutover readiness. Shown as **Not used without CDC** for a DataPump only database. |
+    | **CDC lag sustained window (minutes)** | How long the lag must stay at or below the maximum for the target to count as caught up. Shown as **Not used without CDC** for a DataPump only database. |
+    :::
+
+    :::tip
+    **Max CDC lag** and **CDC lag sustained window** drive the `lagStable` readiness signal that [Check how far the target is behind](/userguide/data-migration/check-target-lag/) reports, and that you approve the cutover on. They apply only to a database migrated with DataPump + DMS.
+    :::
+
+2. After configuring the settings, choose **Submit** to [generate the IaC](/userguide/data-migration/generate-iac/).

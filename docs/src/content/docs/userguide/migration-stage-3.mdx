@@ -1,52 +1,43 @@
 ---
-title: "Stage 3: Assessment"
+title: "Task - Assessment"
 description: Automated database assessment and resolving issues in MAT
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-MAT automatically runs the assessment after inventory approval. The **Start Assessment** task evaluates each database against its target platform options and generates architecture recommendations. No manual action is required during this stage — MAT processes the assessment autonomously.
+MAT automatically runs the assessment after you approve the inventory. 
 
-_TODO: Insert image_
+The **Start Assessment** task evaluates each database against its target platform options and generates architecture recommendations. No manual action is required during this stage as MAT processes the assessment autonomously.
 
-When the assessment finishes, the page displays:
+When the assessment is completed, the page displays:
 
-- A summary banner — for example, "Assessment complete — 1 passed, 0 failed"
-- An **Assessment results** table (read-only) showing all databases:
+- A database migration assessment report, and
+- An **Assessment Results** table (read-only) showing all database details.
 
-| Field | Description |
-|-------|-------------|
-| View | Icon to view detailed assessment information |
-| Database | Database identifier (for example, TESTCDB/PDB1, ORCLCDB/PDB1) |
-| Assessment status | **Completed** (green check) — successfully assessed with recommendations, or **Incomplete** (red X) — requires manual intervention |
-| Assessment status reason | Empty for successful assessments; contains guidance for incomplete ones (for example, "Contact AWS DB Specialist SA to discuss (Phase: target-selection)") |
-| Assessment event trail | Link to the full event history showing each assessment decision point |
-| Recommended target platform | The AWS service recommended (for example, `rds-byol` for RDS Bring Your Own License) |
-| Recommended target version | Target database version number (for example, 19) |
-| Upgrade required | Whether a database version upgrade is needed (`true` or `-`) |
+## Resolving assessment issues
 
-## Resolve assessment issues
+If any databases have an **Incomplete** status, the **Review Assessment Issues** task appears in *Requires action*. 
 
-If any databases have an **Incomplete** status, the **Review Assessment Issues** task appears in ACTION REQUIRED. This is a critical checkpoint — you must resolve all blocking issues before the migration can proceed.
-
-_TODO: Insert image_
+:::caution
+This is a critical checkpoint, and you must resolve all blocking issues before the migration can proceed.
+:::
 
 The page has two sections:
 
-**Items to resolve** — Databases that failed assessment and must be remediated. This section displays prominently with a yellow background. For each item:
+**Items to resolve**: Databases that failed assessment and must be remediated.
 
-- **Included** toggle — Switch off to exclude this database from the current migration entirely. The database will not appear in wave planning or subsequent stages. Use this when a database needs separate handling outside this migration.
-- **Edit** button (pencil icon) — Modify the database record. For example, you might correct a configuration that caused the assessment failure.
-- **Database** — The identifier of the failed database
-- **Assessment status** — Shows "Incomplete" in red
-- **Assessment status reason** — Actionable guidance, such as:
-  - "Contact AWS DB Specialist SA to discuss (Phase: target-selection)" — The database has characteristics (like RAC or Exadata) requiring specialist architecture consultation
+- **Included** toggle: Switch off to exclude this database from the current migration entirely. The database does not appear in wave planning or subsequent stages. Use this when a database needs separate handling outside this migration.
+- **Edit** button (pencil icon): Modify the database record. For example, you might correct a configuration that caused the assessment failure.
+- **Database**: The identifier of the failed database
+- **Assessment status**: Shows "Incomplete" in red
+- **Assessment status reason**: Actionable guidance, such as:
+  - "Contact AWS DB Specialist SA to discuss (Phase: target-selection)": The database has characteristics (like RAC or Exadata) requiring specialist architecture consultation
   - Other reasons may relate to unsupported features, missing data, or version incompatibilities
-- **Assessment event trail** — Link to view the full decision trace
+- **Assessment event trail**: Link to view the full decision trace
 
-**Re-assess** button — After making changes (editing records or excluding databases), choose **Re-assess** to run the assessment again with the updated data.
+After making changes (editing records or excluding databases), choose **Re-assess** to run the assessment again with the updated data.
 
-**Other assessment results** — A read-only section showing databases that passed assessment successfully. This section provides context so you can see the complete picture:
+**Other assessment results**: A read-only section showing databases that passed assessment successfully.
 
 | Field | Description |
 |-------|-------------|
@@ -59,10 +50,10 @@ The page has two sections:
 | Recommended target version | Version number |
 | Upgrade required | Whether upgrade is needed |
 
-## Common resolution patterns
+### Common resolution patterns
 
-- **RAC/Exadata databases** — These typically require specialist consultation. You can either exclude them for now or wait for specialist input before re-assessing.
-- **Version incompatibilities** — Edit the database record to confirm version details or update the user questionnaire compatibility responses.
-- **Missing data** — Return to [Discover Inventory](/userguide/migration-stage-1) (if allowed) or edit the record inline to provide missing information.
+- **RAC/Exadata databases**: These typically require specialist consultation. You can either exclude them for now or wait for specialist input before re-assessing.
+- **Version incompatibilities**: Edit the database record to confirm version details or update the user questionnaire compatibility responses.
+- **Missing data**: Return to [Discover Inventory](/userguide/migration-stage-1) (if allowed) or edit the record inline to provide missing information.
 
-Once all assessments are resolved (all databases either Completed or excluded), proceed to [Review Recommended Migration](/userguide/migration-stage-4).
+After all assessments are resolved (all databases either Completed or excluded), proceed to [Review recommended migration](/userguide/migration-stage-4).

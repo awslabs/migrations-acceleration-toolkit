@@ -6,7 +6,7 @@ description: Understand the difference between the Metrics and Dashboards pages 
 The Migrations Acceleration Toolkit (MAT) gives you two related but distinct ways to visualize your migration data: the **Metrics** page and the **Dashboards** page. 
 
 :::note
-Metrics and Dashboards are modeled closely on [Amazon CloudWatch metrics and dashboards](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Dashboards.html), so if you're already familiar with CloudWatch, these concepts will feel familiar.
+Metrics and Dashboards are modeled closely on [Amazon CloudWatch metrics and dashboards](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Dashboards.html), so if you're already familiar with CloudWatch, these concepts feel familiar.
 :::
 
 This page explains the difference at a conceptual level. 
@@ -21,7 +21,7 @@ For step-by-step instructions, refer to:
 |---|---|
 | **Metric** | A single graph (widget) built from one measurement. For example, the count of Resources, grouped by one or more **dimensions**. A metric answers one specific question, such as "how many resources are in each status?" |
 | **Dimension** | An attribute you can group or filter your data by, such as `status`, `wave_id`, or an engine-specific field like `metadata.targetAWSRegion`. Dimensions are organized into two groups: **Resources/Platform** (built-in fields available for every resource) and **Resources/Engine** (fields that a specific engine, such as `mat-database`, chooses to expose). |
-| **Breakdown** | An additional dimension added to a metric to sub-group its results. For example, breaking resource `status` down further by `targetAWSRegion`. This will display in a stacked bar chart. If you add multiple dimensions to a chart, the widget automatically displays a table view. |
+| **Breakdown** | An additional dimension added to a metric to sub-group its results. For example, breaking resource `status` down further by `targetAWSRegion`. This displays in a stacked bar chart. If you add multiple dimensions to a chart, the widget automatically displays a table view. |
 | **Widget** | The rendered chart (bar, pie, table, time series) produced from a metric definition. A widget is the unit of content placed on a dashboard. |
 | **Dashboard** | A named collection of widgets grouped onto a single screen, to see several related metrics at a glance without building each one individually. |
 
@@ -32,11 +32,11 @@ For step-by-step instructions, refer to:
 | **Purpose** | A playground for building and experimenting with a single widget at a time. | A curated, single-screen view of multiple widgets grouped together. |
 | **Scope of what you see** | One metric/widget per view. | Many widgets (metrics) arranged in a grid, on one screen. |
 | **Where it comes from** | You build it yourself, dimension by dimension. | Predefined by MAT (platform-level) or by an engine, or (in the future) built and saved by you. |
-| **Persistence** | Not saved — it's described in the UI as a "temporary metric playground." Rebuilding is needed each time you return. | Predefined dashboards persist automatically. User-built, savable dashboards are planned (see [Roadmap](#roadmap-and-known-limitations)). |
+| **Persistence** | Not saved: it's described in the UI as a "temporary metric playground." Rebuilding is needed each time you return. | Predefined dashboards persist automatically. User-built, savable dashboards are planned (see [Roadmap](#roadmap-and-known-limitations)). |
 | **Definition format** | Can be built through the UI, or viewed/edited as JSON, using CloudWatch-inspired metric JSON syntax. | Can be built through the UI, or (at the time of writing) viewed as JSON, using CloudWatch-inspired dashboard JSON syntax. |
-| **When to use it** | When you want to explore your data, answer a one-off question, or figure out which dimensions and breakdowns you need before committing to a dashboard widget. | When you want a repeatable, at-a-glance view — for example, checking overall migration health every day. |
+| **When to use it** | When you want to explore your data, answer a one-off question, or figure out which dimensions and breakdowns you need before committing to a dashboard widget. | When you want a repeatable, at-a-glance view, for example, checking overall migration health every day. |
 
-## How MAT borrows from CloudWatch — and where it differs
+## How MAT borrows from CloudWatch, and where it differs
 
 MAT's engineering team deliberately modeled the Metrics and Dashboards pages on CloudWatch:
 
@@ -46,25 +46,25 @@ MAT's engineering team deliberately modeled the Metrics and Dashboards pages on 
 
 There are, however, a few deliberate differences, because MAT's data isn't purely time-series data the way CloudWatch's is:
 
-- **Point-in-time vs. time series.** CloudWatch metrics are always time series. MAT metrics support an additional "current state" view — a snapshot with no time window — in addition to time-series views, because a lot of migration data (for example, "how many resources are currently in each status") is more naturally a current snapshot than a trend over time.
+- **Point-in-time vs. time series.** CloudWatch metrics are always time series. MAT metrics support an additional "current state" view (a snapshot with no time window) in addition to time-series views, because a lot of migration data (for example, "how many resources are currently in each status") is more naturally a current snapshot than a trend over time.
 - **Multi-dimension breakdown.** CloudWatch does not support adding an arbitrary second grouping dimension to a single metric widget. MAT does, through the **breakdown by** control on the Metrics page (see [Using the Metrics page](./metrics.md)).
 
 ## Types of dashboards
 
 MAT dashboards fall into a few categories:
 
-1. **Platform overview** — a predefined dashboard shipped by MAT itself, showing overall resource metrics (status, engine, type, and resource type over time) across your whole environment.
-2. **Engine dashboards** — predefined dashboards that an individual engine chooses to ship, shown in the dashboard picker as `<Dashboard name> (<engine-id>)`, for example **Database migration overview (mat-database)**. Not every engine is required to provide one.
-3. **Migration-scoped dashboards** *(planned)* — a dashboard scoped to one specific migration, contributed by each engine that makes up that migration's workflow. These are intended to appear as a tab (or list of tabs) inside that migration's own screen, alongside the higher-level platform and engine dashboards, so you can answer "how is *this* migration doing?" rather than only "how is everything doing?"
-4. **User-created dashboards** *(planned)* — dashboards you build, arrange, and save yourself, with full drag-and-drop and resize support.
+1. **Platform overview**: a predefined dashboard shipped by MAT itself, showing overall resource metrics (status, engine, type, and resource type over time) across your whole environment.
+2. **Engine dashboards**: predefined dashboards that an individual engine chooses to ship, shown in the dashboard picker as `<Dashboard name> (<engine-id>)`, for example **Database migration overview (mat-database)**. Not every engine is required to provide one.
+3. **Migration-scoped dashboards** *(planned)*: a dashboard scoped to one specific migration, contributed by each engine that makes up that migration's workflow. These are intended to appear as a tab (or list of tabs) inside that migration's own screen, alongside the higher-level platform and engine dashboards, so you can answer "how is *this* migration doing?" rather than only "how is everything doing?"
+4. **User-created dashboards** *(planned)*: dashboards you build, arrange, and save yourself, with full drag-and-drop and resize support.
 
 ## Roadmap and known limitations
 
 MAT's metrics and dashboards features are still evolving. At the time of writing:
 
-- Predefined dashboards (platform and engine) currently allow you to drag and resize widgets in the UI, but changes are **not saved** and are lost on reload. This is a known inconsistency; the plan is to disable rearranging for predefined dashboards and reserve drag/resize for dashboards you create yourself.
+- On predefined dashboards (platform and engine), you can currently drag and resize widgets in the UI, but changes are **not saved** and are lost on reload. This is a known inconsistency; the plan is to disable rearranging for predefined dashboards and reserve drag/resize for dashboards you create yourself.
 - The dashboard picker is currently a dropdown list. A tiled, card-based picker is planned to replace it.
-- A JSON view also exists for dashboards, but it may be removed since it isn't expected to be broadly useful to end users — treat it as an implementation detail rather than a primary way to define dashboards.
+- A JSON view also exists for dashboards, but it may be removed since it isn't expected to be broadly useful to end users. Treat it as an implementation detail rather than a primary way to define dashboards.
 - The Metrics page's "Available metrics" list is currently a single flat list of dimensions (grouped only by the Resources/Platform vs. Resources/Engine toggle). Clearer separation (headings per platform/engine, search) is planned.
 - Promoting a widget you built on the Metrics page directly into a dashboard is a planned capability, not yet fully available.
 

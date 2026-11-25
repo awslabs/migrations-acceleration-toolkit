@@ -23,7 +23,7 @@ The high-level process flow for MAT components deployed with AWS CDK is as follo
    - The **React Web UI (Frontend)** hosting MAT web UI.
    - The **Backend** service that provides a **REST API** to fetch and mutate the inventory, migration, and wave data, and a **WebSocket API** for real-time communication and to launch the migration workflow.
    - An **AI agent** that orchestrates the migration workflow.
-5. A private [Amazon Elastic Container Registry (Amazon ECR)](https://aws.amazon.com/ecr/) allows you to store, manage, and deploy Docker container images securely and reliably. A developer or build machine builds and pushes the container images to the private ECR repository, and the EC2 instance pulls the container images from it.
+5. Use a private [Amazon Elastic Container Registry (Amazon ECR)](https://aws.amazon.com/ecr/) to store, manage, and deploy Docker container images securely and reliably. A developer or build machine builds and pushes the container images to the private ECR repository, and the EC2 instance pulls the container images from it.
 6. The AI agent reasons over the migration workflow by invoking a **Large Language Model (LLM)** and extends its capabilities through MCP (Model Context Protocol):
    - The on-instance **MCP server** exposes toolkit tools to the AI agent.
    - **External MCP servers** (for example, AWS Pricing and AWS products) provide additional context from outside the instance.

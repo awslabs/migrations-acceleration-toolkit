@@ -1,13 +1,13 @@
 ---
-title: VMware to EC2 Migration
+title: VMware to EC2 migration
 description: Complete guide for migrating VMware virtual machines to Amazon EC2 with Application Migration Service.
 ---
 
-# VMware to EC2 Migration
+# VMware to EC2 migration
 
-This comprehensive guide walks through migrating VMware virtual machines to Amazon EC2 using AWS Application Migration Service (MGN) and MAT automation tools.
+This guide walks through migrating VMware virtual machines to Amazon EC2 using AWS Application Migration Service (MGN) and MAT automation tools.
 
-## Migration Overview
+## Migration overview
 
 **Source Environment:**
 - VMware vSphere 7.0
@@ -23,7 +23,7 @@ This comprehensive guide walks through migrating VMware virtual machines to Amaz
 
 ## Prerequisites
 
-### Environment Setup
+### Environment setup
 ```bash
 # Install MAT CLI
 npm install -g @aws/mat-cli
@@ -38,7 +38,7 @@ mat vmware test-connection \
   --password-file vcenter-password.txt
 ```
 
-### Network Preparation
+### Network preparation
 ```bash
 # Create VPC for migrated instances
 mat network create-vpc \
@@ -58,9 +58,9 @@ mat network create-subnets \
   ]'
 ```
 
-## Phase 1: Discovery and Assessment
+## Step 1: Discovery and assessment
 
-### VMware Environment Discovery
+### VMware environment discovery
 ```bash
 # Discover VMware infrastructure
 mat vmware discover \
@@ -86,7 +86,7 @@ mat assess vmware \
 - **Total Memory**: 800GB RAM
 - **Total Storage**: 2TB
 
-### Right-Sizing Analysis
+### Right-sizing analysis
 ```bash
 # Analyze resource utilization
 mat analyze utilization \
@@ -107,9 +107,9 @@ mat recommend instances \
 - **Recommended Downsizing**: Average 40% CPU, 25% memory reduction
 - **Estimated Cost Savings**: 45% reduction in compute costs
 
-## Phase 2: Migration Planning
+## Step 2: Migration planning
 
-### Wave Planning
+### Wave planning
 ```bash
 # Create migration waves
 mat plan waves \
@@ -130,7 +130,7 @@ mat validate waves \
 - **Wave 3**: Business applications (15 VMs)
 - **Wave 4**: Critical production systems (10 VMs)
 
-### Security Group Configuration
+### Security group configuration
 ```bash
 # Create security groups based on VM roles
 mat security create-groups \
@@ -161,9 +161,9 @@ mat security create-groups \
   ]'
 ```
 
-## Phase 3: Application Migration Service Setup
+## Step 3: Application Migration Service setup
 
-### MGN Service Initialization
+### MGN service initialization
 ```bash
 # Initialize Application Migration Service
 mat mgn initialize \
@@ -179,7 +179,7 @@ mat mgn create-template \
   --ebs-encryption true
 ```
 
-### Install Replication Agents
+### Install replication agents
 ```bash
 # Generate agent installation commands for Linux VMs
 mat mgn generate-agent-commands \
@@ -209,9 +209,9 @@ Invoke-WebRequest -Uri "https://aws-application-migration-service-us-west-2.s3.u
 .\AwsReplicationWindowsInstaller.exe --region us-west-2 --aws-access-key-id <YOUR_ACCESS_KEY_ID> --aws-secret-access-key <YOUR_SECRET_ACCESS_KEY>
 ```
 
-## Phase 4: Replication and Testing
+## Step 4: Replication and testing
 
-### Monitor Replication Progress
+### Monitor replication progress
 ```bash
 # Check replication status for all source servers
 mat mgn status \
@@ -223,7 +223,7 @@ mat mgn monitor \
   --refresh-interval 30
 ```
 
-### Launch Test Instances
+### Launch test instances
 ```bash
 # Launch test instances for Wave 1
 mat mgn launch-test \
@@ -243,9 +243,9 @@ mat test validate-instances \
 - **Application Functionality**: 95% success (2 applications need minor config changes)
 - **Performance**: Within 5% of source performance
 
-## Phase 5: Cutover Execution
+## Step 5: Cutover execution
 
-### Wave 1 Cutover (Development/Test)
+### Wave 1 cutover (development/test)
 ```bash
 # Stop applications on source VMs
 mat vmware stop-applications \
@@ -265,7 +265,7 @@ mat dns update-records \
   --ttl 300
 ```
 
-### Application Configuration Updates
+### Application configuration updates
 ```bash
 # Update load balancer targets
 mat elb update-targets \
@@ -280,9 +280,9 @@ mat monitoring update-targets \
   --monitoring-system cloudwatch
 ```
 
-## Phase 6: Post-Migration Optimization
+## Step 6: Post-migration optimization
 
-### Instance Right-Sizing
+### Instance right-sizing
 ```bash
 # Analyze post-migration performance
 mat analyze post-migration \
@@ -297,7 +297,7 @@ mat optimize instances \
   --schedule-maintenance true
 ```
 
-### Storage Optimization
+### Storage optimization
 ```bash
 # Optimize EBS volumes
 mat optimize ebs \
@@ -313,7 +313,7 @@ mat backup setup \
   --retention 30-days
 ```
 
-### Auto Scaling Configuration
+### Auto Scaling configuration
 ```bash
 # Set up Auto Scaling for web tier
 mat autoscaling setup \
@@ -331,9 +331,9 @@ mat autoscaling create-policies \
   --cooldown 300
 ```
 
-## Phase 7: Monitoring and Alerting
+## Step 7: Monitoring and alerting
 
-### CloudWatch Setup
+### CloudWatch setup
 ```bash
 # Install CloudWatch agent on all instances
 mat monitoring install-agent \
@@ -353,7 +353,7 @@ mat monitoring create-alarms \
   --sns-topic arn:aws:sns:us-west-2:123456789012:migration-alerts
 ```
 
-### Application Performance Monitoring
+### Application performance monitoring
 ```bash
 # Set up X-Ray tracing for applications
 mat monitoring setup-xray \
@@ -367,29 +367,29 @@ mat logging setup \
   --retention 30-days
 ```
 
-## Migration Results
+## Migration results
 
-### Performance Metrics
+### Performance metrics
 - **CPU Performance**: 15% improvement due to newer hardware
 - **Network Latency**: 20% reduction with optimized networking
 - **Storage IOPS**: 3x improvement with gp3 volumes
 - **Application Response Time**: 25% improvement
 
-### Cost Analysis
+### Cost analysis
 - **Compute Costs**: 45% reduction through right-sizing
 - **Storage Costs**: 30% reduction with optimized EBS volumes
 - **Operational Costs**: 60% reduction in infrastructure management
 - **Total Savings**: $180,000 annually
 
-### Availability Improvements
+### Availability improvements
 - **Uptime**: Improved from 99.5% to 99.9%
 - **Recovery Time**: Reduced from 4 hours to 30 minutes
 - **Backup Frequency**: Increased from weekly to daily
 - **Disaster Recovery**: Cross-region backup capability added
 
-## Best Practices Applied
+## Best practices applied
 
-### Security Enhancements
+### Security enhancements
 ```bash
 # Enable encryption at rest
 --ebs-encryption true
@@ -406,7 +406,7 @@ mat network enable-flow-logs \
   --traffic-type ALL
 ```
 
-### Operational Excellence
+### Operational excellence
 ```bash
 # Implement Systems Manager for patch management
 mat ssm setup-patch-management \
@@ -422,9 +422,9 @@ mat backup create-plan \
   --retention 30-days
 ```
 
-## Troubleshooting Common Issues
+## Troubleshooting common issues
 
-### Replication Issues
+### Replication issues
 ```bash
 # Check replication agent status
 mat mgn check-agent \
@@ -441,7 +441,7 @@ mat network test-connectivity \
   --port 1500
 ```
 
-### Application Issues
+### Application issues
 ```bash
 # Check application logs
 mat logs tail \
@@ -455,9 +455,9 @@ mat test application \
   --expected-status 200
 ```
 
-## Decommissioning VMware Environment
+## Decommissioning VMware environment
 
-### Validation Before Decommission
+### Validation before decommission
 ```bash
 # Validate all applications are running on AWS
 mat validate migration-complete \
@@ -471,7 +471,7 @@ mat analyze dependencies \
   --output dependency-check.json
 ```
 
-### Gradual Decommission
+### Gradual decommission
 ```bash
 # Power off non-critical VMs first
 mat vmware power-off \
@@ -485,21 +485,21 @@ mat vmware cleanup \
   --remove-backups true
 ```
 
-## Lessons Learned
+## Lessons learned
 
-### Success Factors
+### Success factors
 1. **Thorough Assessment**: Detailed discovery prevented migration surprises
 2. **Wave Approach**: Phased migration reduced risk and allowed learning
 3. **Automated Tools**: MAT automation reduced manual effort by 70%
-4. **Testing Strategy**: Comprehensive testing ensured application functionality
+4. **Testing Strategy**: Testing ensured application functionality
 5. **Team Training**: AWS training prepared team for new environment
 
-### Areas for Improvement
+### Areas for improvement
 1. **Application Dependencies**: Better dependency mapping needed upfront
 2. **Network Planning**: More detailed network design would have prevented connectivity issues
 3. **Change Management**: Better communication with application teams needed
 
-## Next Steps
+## Next steps
 
 1. **Cost Optimization**: Implement Reserved Instances and Savings Plans
 2. **Modernization**: Evaluate containerization opportunities

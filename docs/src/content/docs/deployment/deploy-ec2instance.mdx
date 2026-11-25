@@ -14,7 +14,7 @@ This EC2 instance is bootstrapped to provide all the required software dependenc
 To set up the deployment EC2 instance:
 
 1. Sign in to the [AWS Management Console](https://aws.amazon.com/console/) and navigate to EC2.
-2. Create an EC2 instance in the Region where you will deploy MAT. For more information on how to create and launch an EC2 instance, refer to the [Get started with Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/EC2_GetStarted.html) page.
+2. Create an EC2 instance in the Region where you deploy MAT. For more information on how to create and launch an EC2 instance, refer to the [Get started with Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/EC2_GetStarted.html) page.
 :::tip[Recommended EC2 instance configuration]
 We recommend creating an EC2 instance with the following configuration:
 - **t4g.large** (minimum, and must be an **ARM64 Graviton** instance type),
@@ -44,7 +44,7 @@ We recommend creating an EC2 instance with the following configuration:
 ```
 
 4. Copy or clone the MAT source code to the EC2 instance.
-5. Connect to your EC2 instance, and using the remote connection, run the `deployment-ec2-setup.sh` script. This will install all the pre-requisite dependencies on this EC2 instance to build and deploy the Version Upgrade toolkit, including:
+5. Connect to your EC2 instance, and using the remote connection, run the `deployment-ec2-setup.sh` script. This installs all the pre-requisite dependencies on this EC2 instance to build and deploy the Version Upgrade toolkit, including:
     - Docker
     - Git
     - Node Version Manager (nvm)
@@ -52,16 +52,16 @@ We recommend creating an EC2 instance with the following configuration:
     - AWS CDK
     - AWS CLI v2
 
-6. From the remote connection, run `./deploy.sh` to build and deploy MAT.   This will start the deployment process, and you will be asked to provide the following information:
+6. From the remote connection, run `./deploy.sh` to build and deploy MAT.   This starts the deployment process, and you are asked to provide the following information:
     - **Hosted Zone ID**: Enter your hosted zone ID if you have set this up, else leave it blank.
     - **Hosted Zone Name**: Enter your hosted zone name if you have set this up, else leave it blank.
     - **Domain Name**: Enter your server name if you have set this up, else leave it blank.
     - **Cognito User Pool ID**: Enter your existing Amazon Cognito User Pool ID if you have an existing Amazon Cognito User Pool, else leave it blank.
     - **Cognito User Pool Domain**: Enter your existing Amazon Cognito User Pool Domain if you have an existing Amazon Cognito User Pool, else leave it blank.
-    - **Admin User Email**: Type in an email address. You will receive login details for the web UI via email.
+    - **Admin User Email**: Type in an email address. You receive login details for the web UI via email.
 
 :::note[Self-signed certificates]
-If you haven't provided a public Amazon Route 53 Hosted Zone in this step, the deployment process will automatically create a self-signed certificate:
+If you haven't provided a public Amazon Route 53 Hosted Zone in this step, the deployment process automatically creates a self-signed certificate:
  
 - Generate a new certificate,
 - Import the certificate within your [AWS Certificate Manager (ACM)](https://aws.amazon.com/certificate-manager)
@@ -73,4 +73,4 @@ If you haven't provided a public Amazon Route 53 Hosted Zone in this step, the d
      
     If successful:
     - MAT is deployed to your AWS account from this EC2 instance, and the web UI URL displays after the deployment is completed.
-    - You will receive the password through email. The password is temporary, and you will need to change it after the first sign in.  
+    - You receive the password through email. The password is temporary, and you must change it after the first sign in.  

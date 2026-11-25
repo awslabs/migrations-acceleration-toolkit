@@ -88,10 +88,6 @@ export default defineConfig({
               collapsed: true,
               items: [
                 {
-                  label: 'Overview',
-                  link: 'userguide/migration/'
-                },
-                {
                   label: 'Starting a new migration',
                   link: 'userguide/start-new-migration/'
                 },
@@ -122,6 +118,92 @@ export default defineConfig({
                 {
                   label: 'Task: Start wave execution',
                   link: 'userguide/migration-stage-6/'
+                },
+                {
+                  label: 'Data migration (Oracle)',
+                  collapsed: true,
+                  items: [
+                    {
+                      label: 'Data migration for Oracle databases',
+                      link: 'userguide/data-migration/'
+                    },
+                    {
+                      label: 'Task: Data migration settings',
+                      link: 'userguide/data-migration/data-migration-settings/'
+                    },
+                    {
+                      label: 'Task: Generate the IaC',
+                      link: 'userguide/data-migration/generate-iac/'
+                    },
+                    {
+                      label: 'Task: Review and refine the IaC',
+                      link: 'userguide/data-migration/review-refine-iac/'
+                    },
+                    {
+                      label: 'Task: Deploy infrastructure',
+                      link: 'userguide/data-migration/deploy-infrastructure/'
+                    },
+                    {
+                      label: 'Task: Stop the app and prepare the source DB (Data Pump)',
+                      link: 'userguide/data-migration/stop-app-prepare-source/'
+                    },
+                    {
+                      label: 'Task: Keep the app up and log source changes (Data Pump + DMS)',
+                      link: 'userguide/data-migration/keep-app-log-changes/'
+                    },
+                    {
+                      label: 'Task: Copy the source data to a file',
+                      link: 'userguide/data-migration/copy-source-data/'
+                    },
+                    {
+                      label: 'Task: Upload the data file to S3',
+                      link: 'userguide/data-migration/upload-data-s3/'
+                    },
+                    {
+                      label: 'Task: Load the data into the target RDS',
+                      link: 'userguide/data-migration/load-data-target-rds/'
+                    },
+                    {
+                      label: 'Task: Pause triggers and jobs on the target (Data Pump + DMS)',
+                      link: 'userguide/data-migration/pause-triggers-jobs/'
+                    },
+                    {
+                      label: 'Task: Start syncing changes to the target (Data Pump + DMS)',
+                      link: 'userguide/data-migration/start-syncing/'
+                    },
+                    {
+                      label: 'Task: Check how far the target is behind (Data Pump + DMS)',
+                      link: 'userguide/data-migration/check-target-lag/'
+                    },
+                    {
+                      label: 'Task: Approve starting the cutover (Data Pump + DMS)',
+                      link: 'userguide/data-migration/approve-cutover/'
+                    },
+                    {
+                      label: 'Task: Stop the application (downtime starts) (Data Pump + DMS)',
+                      link: 'userguide/data-migration/stop-application/'
+                    },
+                    {
+                      label: 'Task: Sync the last changes, then stop syncing (Data Pump + DMS)',
+                      link: 'userguide/data-migration/sync-last-changes/'
+                    },
+                    {
+                      label: 'Task: Compare source and target data',
+                      link: 'userguide/data-migration/compare-source-target/'
+                    },
+                    {
+                      label: 'Task: Review the results and decide on cutover',
+                      link: 'userguide/data-migration/review-decide-cutover/'
+                    },
+                    {
+                      label: 'Task: Bring the target database online',
+                      link: 'userguide/data-migration/bring-target-online/'
+                    },
+                    {
+                      label: 'Task: Switch the application connection string',
+                      link: 'userguide/data-migration/switch-connection-string/'
+                    }
+                  ]
                 }
               ]
             },

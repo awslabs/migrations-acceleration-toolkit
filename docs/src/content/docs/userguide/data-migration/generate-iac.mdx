@@ -1,0 +1,43 @@
+---
+title: Task - Generate the IaC
+description: MAT generates the AWS CDK infrastructure as code for each target database
+---
+
+After you configure your data migration settings, the **Start IaC generation** and **Complete IaC generation** tasks run autonomously with no manual action required. 
+
+- **Start IaC generation** generates the CDK project for each database from the assessment recommendations. The page displays how many files were generated and the project tree for each database (for example, `orclee`, `orclse2`).
+- **Complete IaC generation** finalizes and packages the templates for review.
+
+Each generated project includes a `README.md` describing the target, the stacks, and how to deploy. The target configuration in the README summarizes the chosen assessment.
+For example, 
+
+| Property | Example value |
+|----------|---------------|
+| Target | `rds-li` |
+| Oracle Version | `19` |
+| Instance Type | `db.r5.xlarge.tpc2.mem2x` |
+| Storage | `20 GiB (gp3)` |
+| Edition | `standard-edition` |
+| License Model | `LICENSE_INCLUDED` |
+| Multi-AZ | `false` |
+| Read Replica | `false` |
+| Migration Strategy | `oracle-data-pump` |
+| Region | `ap-southeast-2` |
+| VPC CIDR | `10.23.0.0/16` |
+
+## Viewing the CDK stacks
+
+The CDK project contains these stacks (names use the project prefix, for example `orclee`):
+
+| Stack | Description |
+|-------|-------------|
+| `<project>-network` | The VPC, its subnets, and the database's security group, with a NAT gateway where the migration tooling or an EC2 target needs one. |
+| `<project>-migration` | What only the migration needs: MAT's execution role, the S3 landing bucket for the Data Pump dump and the role the RDS instance reads it with, the source DB secret, and MAT's network path to the target. Deployed after the database stack and deleted after release. |
+| `<project>-rds`, `<project>-rds-custom`, or `<project>-ec2` | The target Oracle database instance and its initial secret. |
+| `<project>-migration-sync` | Migration tooling the target needs when the migration has one, such as the DMS replication instance. Deployed after the database stack and deleted after release, before `<project>-migration`. |
+
+:::tip
+To export the generated project as a `.zip`, choose **Download .zip**.
+:::
+
+When the **Complete IaC generation** task is finished , MAT moves to [Review and refine the IaC](review-refine-iac.mdx) step.

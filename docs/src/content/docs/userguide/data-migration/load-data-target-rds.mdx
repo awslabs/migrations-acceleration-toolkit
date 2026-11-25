@@ -1,0 +1,18 @@
+---
+title: Task - Load the data into the target RDS
+description: MAT downloads the dump from S3 into the target RDS and runs the Data Pump import
+---
+
+MAT loads the data file it exported into the target RDS, for every database. It performs this step automatically, and no action is needed from you.
+
+## Troubleshooting
+
+Before you re-run this task, verify why this data load task stopped or failed:
+
+- **Failed before the import job started** (a credential error, a missing `.sha256` file, the occupied-schema refusal): nothing was written to the target. Fix the cause and re-run.
+- **Failed with the import job still running:** wait. MAT gave up polling; Data Pump did not stop working. Check `dba_datapump_jobs` and the job's log on the target before proceeding.
+- **Failed with data partially loaded:** the target must be put back to a known state first. Drop the imported schemas (`DROP USER <schema> CASCADE`, which destroys target data) and re-run from here, or for a deliberate re-run over a known-partial load, re-run with `TABLE_EXISTS_ACTION = TRUNCATE`. MAT does not choose between those on your behalf as both destroy target data.
+
+When the import is completed, MAT proceeds to the next step automatically. 
+- A database migrated with Data Pump + DMS proceeds to the [Pause triggers and jobs on the target](/userguide/data-migration/pause-triggers-jobs/) task.
+- A database migrated with Data Pump only proceeds to the [Compare source and target data](/userguide/data-migration/compare-source-target/) task.
