@@ -163,40 +163,34 @@ export const getDeployInfrastructureGuidance = publicProcedure
     return { markdown: await deployInfrastructureGuidance(state) };
   });
 
-/** Exported for tests: the guidance a given source engine is handed. */
-export function deployInfrastructureGuidance(engine: SourceEngine): string {
-  switch (engine) {
-    case 'sqlserver':
-      // Still the Oracle runbook for the shared CDK steps (they are the same
-      // stacks and the same commands), but prefixed with the SQL Server
-      // differences. Handing it over unannotated told a SQL Server reviewer to
-      // have "Oracle licenses available (BYOL) if deploying to RDS BYOL" — a
-      // licence model RDS for SQL Server does not offer, in a step whose whole
-      // purpose is deploying what was recommended. SQL Server guidance of its
-      // own is still owed; until then this says plainly which parts below do
-      // not apply.
-      return (
-        SQLSERVER_DEPLOY_INFRASTRUCTURE_DIFFERENCES +
-        ORACLE_DEPLOY_INFRASTRUCTURE_GUIDANCE
-      );
-    case 'oracle':
-    default:
-      return ORACLE_DEPLOY_INFRASTRUCTURE_GUIDANCE;
-  }
+async function deployInfrastructureGuidance(
+  state: IDeployInfrastructureTaskState,
+): Promise<string> {
+  return state.engine === 'sqlserver'
+    ? SQLSERVER_DEPLOY_LICENSING +
+        (await sqlServerDeployInfrastructureGuidance(state))
+    : ORACLE_DEPLOY_INFRASTRUCTURE_GUIDANCE;
 }
 
-const SQLSERVER_DEPLOY_INFRASTRUCTURE_DIFFERENCES = `# Deploy Infrastructure — SQL Server
-
-> **Read this first.** The runbook below is written for Oracle. The CDK stacks,
-> commands and deployment order are the same for SQL Server, but the
-> engine-specific parts are not. Where the two disagree, this section wins.
+/**
+ * Exported for tests: the licensing facts a SQL Server deploy is handed, ahead
+ * of the runbook itself.
+ *
+ * The runbook explains *how* to deploy; this explains *what licence* is being
+ * deployed, which the recommendation has already chosen and which the SQL
+ * Server runbook does not cover. BYOM is the whole reason it has to be said: it
+ * is the one model where "the licence is yours" and "the instance is free of
+ * licence cost" are different claims, and the one with a prerequisite that can
+ * make a recommended target non-creatable in the account doing the deploying.
+ */
+export const SQLSERVER_DEPLOY_LICENSING = `# Deploy Infrastructure — SQL Server
 
 ## Licensing
 
 - **Amazon RDS for SQL Server has no BYOL.** The two models are **License
   Included** and **Bring Your Own Media (BYOM)** — License Mobility under
   Software Assurance, where you supply the media and your own SQL Server
-  licences. Ignore every "RDS BYOL" instruction below.
+  licences.
 - **BYOM has an account prerequisite, and your account may not have it yet.**
   AWS publishes BYOM prices for Enterprise and Standard, which is what the
   assessment reads to decide eligibility — but
@@ -210,40 +204,13 @@ const SQLSERVER_DEPLOY_INFRASTRUCTURE_DIFFERENCES = `# Deploy Infrastructure —
   instance price still carries a per-vCPU **Windows** licence fee. That fee is
   why "optimise for licence cost" still changes the recommendation under BYOM,
   just by much less than under License Included.
-- **None of the Oracle licensing arithmetic applies** — no Processor licences,
-  no 2-vCPU-per-licence conversion, no Core Factor Table. SQL Server is licensed
-  per core with a four-core minimum per instance, and Software Assurance is the
-  precondition for BYOM rather than a cost optimisation.
 - **Developer Edition** carries no SQL Server licence cost and the full
   Enterprise feature set, but it is **not licensed for production use** — expect
   it only on non-production records.
-
-## Connectivity and endpoints
-
-- The listener port is **1433**, not 1521. Every security-group and connectivity
-  check below that names 1521 means 1433 here.
-- Connect with **sqlcmd** or **SQL Server Management Studio**, not SQL*Plus or
-  SQL Developer.
-
-## Target preparation
-
-- There are no tablespaces to pre-create and no \`rdsadmin\` package. Prepare the
-  target with SQL Server equivalents: confirm the **server collation** (fixed at
-  instance creation — it cannot be changed afterwards), create logins and
-  database users, and grant the migration user the roles the chosen migration
-  strategy needs.
-- A native backup/restore migration uses the RDS stored procedures in \`msdb\`
-  (\`rds_restore_database\`, \`rds_task_status\`) against the S3 bucket the
-  migration stack creates — not Data Pump.
-
-## Target-specific notes
-
 - **RDS Custom for SQL Server** uses the \`custom-sqlserver-*\` engines. Unlike
   RDS Custom for Oracle (BYOL-only, your own media), RDS Custom for SQL Server
   also offers **License Included** from AWS-provided media, so a CEV built from
   your own installation media is required only for a BYOM or Developer target.
-- **SQL Server on EC2** runs a **Windows Server** AMI with SQL Server installed
-  by you — the Oracle Linux 8 AMI note below does not apply.
 
 ---
 

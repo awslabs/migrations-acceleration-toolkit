@@ -116,7 +116,8 @@ describe('decideOracleTarget', () => {
       );
       // RAC is an RDS-unsupported feature, but the target is not keeping it, so
       // it must not be what pushes this database off RDS.
-      expect(result.target).toBe('rds-byol');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('byol');
       expect(trail.some((t) => t.includes('Source uses RAC'))).toBe(true);
       expect(
         trail.some((t) => t.includes('Unsupported features detected')),
@@ -150,7 +151,8 @@ describe('decideOracleTarget', () => {
         { ...baseInput, featureUsage: [], racRequired: false },
         trail,
       );
-      expect(result.target).toBe('rds-byol');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('byol');
       expect(trail.some((t) => t.includes('Source does not use RAC'))).toBe(
         true,
       );

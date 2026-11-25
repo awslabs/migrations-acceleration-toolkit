@@ -1299,6 +1299,10 @@
       "label": "推奨ターゲットプラットフォーム",
       "description": "推奨される AWS ターゲットプラットフォームです（rds、rds-custom、ec2）。ライセンスモデルは別途報告されます。"
     },
+    "recLicenseModel": {
+      "label": "推奨ライセンスモデル",
+      "description": "推奨されるライセンスモデルです: li（License Included — AWS がライセンスを提供）、byom（Bring Your Own Media — Software Assurance / License Mobility に基づきお客様が用意した SQL Server メディア）、byol（Bring Your Own License）。"
+    },
     "recTargetVersion": {
       "label": "推奨ターゲットバージョン",
       "description": "ターゲットに推奨される Oracle データベースバージョンです。"
@@ -1627,6 +1631,14 @@
       "softwareAssuranceAvailable": {
         "label": "ソフトウェアアシュアランスの利用可否",
         "description": "このライセンスに対して Microsoft ソフトウェアアシュアランスが利用可能ですか？"
+      },
+      "requiresSSRS": {
+        "label": "SSRS が必要",
+        "description": "ワークロードに SQL Server Reporting Services が必要かどうかです。RDS は BYOM では SSRS を提供しないため、推奨は License Included のままになります。"
+      },
+      "requiresSSAS": {
+        "label": "SSAS が必要",
+        "description": "ワークロードに SQL Server Analysis Services が必要かどうかです。RDS は BYOM では SSAS を提供しないため、推奨は License Included のままになります。"
       },
       "isReadReplicaRequired": {
         "label": "リードレプリカの要否",

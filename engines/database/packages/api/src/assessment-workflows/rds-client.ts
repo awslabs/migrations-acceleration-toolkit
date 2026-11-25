@@ -1462,11 +1462,33 @@ export async function getInstancePricing(
     // Single-AZ — 114 such groups in us-east-1, 90 in ap-southeast-2), and
     // dropping those would leave them with no price at all instead of today's
     // compute-only estimate.
+    //
+    // A second duplicate shape is broken on the same principle: AWS publishes
+    // two rows per (class, edition, licenseModel, deployment) at the same
+    // price, one carrying `unbundledLicensing` + `vcpu` and one carrying
+    // neither (an older SKU shape). The separately-billed Windows / SQL Server
+    // license is only derivable from the former, so picking the bare row would
+    // silently drop it from the estimate.
+    //
+    // Both ties are therefore broken on how much the row still tells us, with
+    // the running/unused distinction taking precedence: an `UnusedBox` row
+    // omits `unbundledLicensing` anyway, so preferring a row that carries it
+    // only ever chooses between rows of equal standing.
+    const carriesLicensing = (item: RdsInstancePrice): boolean =>
+      item.unbundledLicensing !== undefined && Boolean(item.vcpu);
+
     const preferRunning = (
       matches: (item: RdsInstancePrice) => boolean,
-    ): RdsInstancePrice | undefined =>
-      items.find((item) => matches(item) && !isUnusedCapacityPrice(item)) ??
-      items.find(matches);
+    ): RdsInstancePrice | undefined => {
+      const level = items.filter(matches);
+      const running = level.filter((item) => !isUnusedCapacityPrice(item));
+      return (
+        running.find(carriesLicensing) ??
+        running[0] ??
+        level.find(carriesLicensing) ??
+        level[0]
+      );
+    };
 
     const matchesEdition = (item: RdsInstancePrice): boolean =>
       !sqlEdition || item.databaseEdition === sqlEdition;
@@ -1476,7 +1498,8 @@ export async function getInstancePricing(
         (item) => item.deploymentOption === 'Single-AZ' && matchesEdition(item),
       ) ??
       preferRunning(matchesEdition) ??
-      items.find((item) => !isUnusedCapacityPrice(item)) ??
+      preferRunning(() => true) ??
+      // `items` is non-empty by here, so this only satisfies the compiler.
       items[0];
 
     // Look up dynamic storage pricing based on region, storage type, and engine

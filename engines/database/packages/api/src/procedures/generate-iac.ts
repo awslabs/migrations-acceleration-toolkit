@@ -28,7 +28,6 @@ import {
 import type {
   MigrationDecisionOutput,
   RdsLicenseModel,
-  StorageRoute,
 } from '../assessment-workflows/types.js';
 import {
   isRdsLicenseModel,
@@ -307,6 +306,46 @@ export function cdkLicenseModelExpression(
   }
 }
 
+/** The database stack's name. `target` is platform-only since the
+ * platform/license split, so it is the suffix as-is: the licence no longer
+ * forms part of the stack name (`rds-li` / `rds-byol` both used to collapse
+ * to `rds` here). */
+function databaseStackName(
+  projectName: string,
+  target: IacGenerationContext['target'],
+): string {
+  assertProjectName(projectName, 'the database stack name');
+  return `${projectName}-${target}`;
+}
+
+/** The project's stacks, and what deletes its migration stacks at Clean up. */
+export function stackLayout(
+  projectName: string,
+  region: string,
+  target: IacGenerationContext['target'],
+  capabilities: SyncStackCapabilities,
+): Pick<
+  IacGenerationContext,
+  | 'migrationStackName'
+  | 'migrationSyncStackName'
+  | 'databaseStackName'
+  | 'needsEgressSubnets'
+  | 'needsSyncStack'
+  | 'cleanUpCommands'
+> {
+  const withSyncStack = needsSyncStack(capabilities);
+  return {
+    migrationStackName: migrationStackName(projectName),
+    migrationSyncStackName: migrationSyncStackName(projectName),
+    databaseStackName: databaseStackName(projectName, target),
+    needsEgressSubnets: withSyncStack || target === 'ec2',
+    needsSyncStack: withSyncStack,
+    cleanUpCommands: migrationStacksDeletionCommands(projectName, region, {
+      withSyncStack,
+    }),
+  };
+}
+
 interface IacGenerationContext {
   projectName: string;
   dbIdentifier: string;
@@ -320,6 +359,9 @@ interface IacGenerationContext {
   sourceEngine: SourceEngine;
   engineLabel: string;
   target: 'ec2' | 'rds-custom' | 'rds';
+  migrationStackName: string;
+  migrationSyncStackName: string;
+  databaseStackName: string;
   targetVersion: number;
   customEngine: string;
   dbPort: number;

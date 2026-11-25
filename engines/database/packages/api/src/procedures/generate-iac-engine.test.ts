@@ -48,16 +48,13 @@ describe('buildIacGenerationContext engine awareness', () => {
   it('maps a Web-edition recommendation to the Web engine', () => {
     // `standard-edition ? se : ee` sent Web to Enterprise, so a Web
     // recommendation deployed — and was billed as — an Enterprise instance.
-    const ctx = buildIacGenerationContext(
+    const ctx = iacContext(
       record({
         sourceEngine: 'sqlserver',
         recTargetPlatform: 'rds',
         recEdition: 'web-edition',
         recTargetVersion: 15,
       }),
-      MIGRATION_ID,
-      settings(),
-      'ext-id-1',
     );
     expect(ctx.cdkEngine).toBe(
       'rds.DatabaseInstanceEngine.sqlServerWeb({ version: rds.SqlServerEngineVersion.VER_15 })',
@@ -73,16 +70,13 @@ describe('buildIacGenerationContext engine awareness', () => {
     // sizing proxy, which is fine for choosing an instance class and not fine
     // for naming the engine a stack deploys.
     expect(() =>
-      buildIacGenerationContext(
+      iacContext(
         record({
           sourceEngine: 'sqlserver',
           recTargetPlatform: 'rds-custom',
           recEdition: 'developer-edition',
           recTargetVersion: 15,
         }),
-        MIGRATION_ID,
-        settings(),
-        'ext-id-1',
       ),
     ).toThrowError(/Developer Edition has no deployable RDS Custom engine/);
   });
@@ -91,16 +85,13 @@ describe('buildIacGenerationContext engine awareness', () => {
     // EC2 is the one managed-nothing target: the customer installs the
     // database, the stack names no engine, so Developer is ordinary there and
     // must not be caught by the refusal above.
-    const ctx = buildIacGenerationContext(
+    const ctx = iacContext(
       record({
         sourceEngine: 'sqlserver',
         recTargetPlatform: 'ec2',
         recEdition: 'developer-edition',
         recTargetVersion: 15,
       }),
-      MIGRATION_ID,
-      settings(),
-      'ext-id-1',
     );
     expect(ctx.target).toBe('ec2');
   });
@@ -155,16 +146,11 @@ describe('buildIacGenerationContext license model', () => {
   };
 
   function build(overrides: Partial<IInventoryRecord>) {
-    return buildIacGenerationContext(
-      record({ ...base, ...overrides }),
-      MIGRATION_ID,
-      settings(),
-      'ext-id-1',
-    );
+    return iacContext(record({ ...base, ...overrides }));
   }
 
   function buildOracle(overrides: Partial<IInventoryRecord>) {
-    return buildIacGenerationContext(
+    return iacContext(
       record({
         sourceEngine: 'oracle',
         recEdition: 'enterprise-edition',
@@ -172,9 +158,6 @@ describe('buildIacGenerationContext license model', () => {
         recMigrationStrategy: 'oracle-data-pump',
         ...overrides,
       }),
-      MIGRATION_ID,
-      settings(),
-      'ext-id-1',
     );
   }
 
