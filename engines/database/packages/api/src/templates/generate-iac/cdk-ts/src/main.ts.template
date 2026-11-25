@@ -2,10 +2,7 @@
 import 'source-map-support/register';
 import * as cdk from 'aws-cdk-lib';
 import { NetworkStack } from './stacks/network-stack';
-import { IamStack } from './stacks/iam-stack';
-<% if (needsEfs) { %>
-import { EfsStack } from './stacks/efs-stack';
-<% } %>
+import { MigrationStack } from './stacks/migration-stack';
 <% if (target === 'rds') { %>
 import { RdsStack } from './stacks/rds-stack';
 <% } %>
@@ -35,16 +32,7 @@ const migrationStack = new MigrationStack(app, '<%= migrationStackName %>', {
 });
 
 <% if (target === 'rds') { %>
-const rdsStack = new RdsStack(app, '<%= projectName %>-rds', {
-  env,
-  vpc: networkStack.vpc,
-  securityGroup: networkStack.dbSecurityGroup,
-  phase8RoleArn: iamStack.phase8Role.roleArn,
-<% if (needsEfs) { %>
-  efsFileSystemId: efsStack.fileSystem.fileSystemId,
-  rdsEfsRoleArn: efsStack.rdsEfsRole.roleArn,
-<% } else { %>
-  rdsS3IntegrationRoleArn: migrationStack.rdsS3IntegrationRole.roleArn,
+const databaseStack = new RdsStack(app, '<%= databaseStackName %>', {
 <% } %>
 <% if (target === 'rds-custom') { %>
 const databaseStack = new RdsCustomStack(app, '<%= databaseStackName %>', {

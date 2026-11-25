@@ -141,7 +141,8 @@ describe('getOracleAssessment — the target RAC requirement', () => {
     );
 
     expect(result.error).toBeUndefined();
-    expect(result.target?.target).toBe('rds-byol');
+    expect(result.target?.target).toBe('rds');
+    expect(result.target?.licenseModel).toBe('byol');
   });
 
   it('sizes a single-instance source for RDS when the target does not need RAC', async () => {
@@ -151,6 +152,7 @@ describe('getOracleAssessment — the target RAC requirement', () => {
     );
 
     expect(result.error).toBeUndefined();
-    expect(result.target?.target).toBe('rds-byol');
+    expect(result.target?.target).toBe('rds');
+    expect(result.target?.licenseModel).toBe('byol');
   });
 });

@@ -285,11 +285,11 @@ describe('recommendation lever vs derived field partition', () => {
     // hardcoding it, so the two don't have to be kept in sync by hand.
     const expected = Object.keys(RECOMMENDATION_OVERRIDE_KEYS).sort();
     expect([...RECOMMENDATION_OVERRIDE_FIELDS].sort()).toEqual(expected);
-    // Tripwire: the lever set is expected to be these 13 fields (the original
-    // 9, plus the read-replica instance type + count levers, plus the .dmp
-    // storage route lever, plus the license-model lever); if it changes, that
-    // should be a deliberate, reviewed decision.
-    expect(RECOMMENDATION_OVERRIDE_FIELDS).toHaveLength(13);
+    // Tripwire: the lever set is expected to be these 12 fields (the original
+    // 9, plus the read-replica instance type + count levers, plus the
+    // license-model lever; the .dmp storage route lever went with Route A); if
+    // it changes, that should be a deliberate, reviewed decision.
+    expect(RECOMMENDATION_OVERRIDE_FIELDS).toHaveLength(12);
   });
 
   it('exposes the read-replica fields as overridable levers', () => {

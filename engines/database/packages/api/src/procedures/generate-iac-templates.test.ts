@@ -539,9 +539,7 @@ describe('generateCdkProject template smoke test', () => {
     await generateCdkProject(projectDir, context as never);
 
     const readme = await fs.readFile(join(projectDir, 'README.md'), 'utf-8');
-    // The generated README is prettier-formatted, so the table cells are
-    // column-padded — match the row rather than an exact substring.
-    expect(readme).toMatch(/`test-project-rds`\s*\|\s*RDS Oracle instance/);
+    expect(readme).toMatch(/`test-project-rds`: RDS Oracle instance/);
     expect(readme).toContain('Bring Your Own Media');
     // No TypeScript, and no HTML entities, in the prose.
     expect(readme).not.toContain('as rds.LicenseModel');
@@ -1250,7 +1248,10 @@ describe('generateCdkProject template smoke test', () => {
         makeContext({ projectName }) as never,
       );
       rendered.push(
-        await fs.readFile(join(projectDir, 'src/stacks/iam-stack.ts'), 'utf-8'),
+        await fs.readFile(
+          join(projectDir, 'src/stacks/migration-stack.ts'),
+          'utf-8',
+        ),
       );
     }
     const roleNames = rendered.map(
