@@ -29,7 +29,7 @@ The page has two tabs:
    Change the CIDR before the first deploy. Changing the CIDR of a deployed network stack replaces the VPC and everything in it, including the target database.
    :::
 
-3. **Review the source DB credentials.** The migration stack creates the `<project>-source-db-credentials` secret with placeholder values only. Provide real vallue with `aws secretsmanager put-secret-value`, supplying the password on stdin rather than as a command-line argument. Automatic rotation is commented out by default; enable it once connectivity to the source database is confirmed.
+3. **Review the source DB credentials.** The migration stack creates the `<project>-source-db-credentials` secret with placeholder values only. Enter real values with `aws secretsmanager put-secret-value`, supplying the password on stdin rather than as a command-line argument. Automatic rotation is commented out by default; enable it once connectivity to the source database is confirmed.
 
 4. **Review the network path.** MAT connects to the target Oracle listener (port 1521) from wherever MAT runs. 
    - The generated IaC does not create that path: the target sits in isolated subnets, and its security group admits only the VPC's own CIDR and MAT's. 

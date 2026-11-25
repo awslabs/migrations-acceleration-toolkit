@@ -28,14 +28,7 @@ Follow the instructions provided in the **Deploy infrastructure** report, includ
 - Verifying post-deployment
 - Configuring the target database
 
-
 ## Rolling back changes
-
-If the deployment fails, or you need to tear down the infrastructure:
-
-```bash
-cdk destroy --all
-```
 
 :::caution
 RDS instances are deployed with `deletionProtection: true` and `removalPolicy: SNAPSHOT`. 
