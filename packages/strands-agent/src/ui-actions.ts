@@ -5,8 +5,8 @@
 /**
  * File-based UI actions queue shared between the MCP server process
  * and the tRPC server process. Each session has its own queue directory at
- * `matDataPath('chat', 'ui-actions', '<sessionId>')` holding one file per
- * queued action.
+ * `matDataPath('chat', 'ui-actions', '<userKey>', '<sessionId>')` holding one
+ * file per queued action.
  *
  * The MCP tool appends actions (keyed by sessionId); the tRPC invoke
  * subscription drains them while the agent response streams. One file per
@@ -18,6 +18,7 @@ import fs from 'fs';
 import path from 'path';
 import { matDataPath, atomicWriteFileSync } from ':mat/common';
 import { assertSafeSessionId } from './session-id.js';
+import type { SessionRef } from './types.js';
 
 const UI_ACTIONS_DIR = matDataPath('chat', 'ui-actions');
 
@@ -32,17 +33,18 @@ export type UiAction = LinkButtonAction;
 
 let sequence = 0;
 
-function queueDir(sessionId: string): string {
-  assertSafeSessionId(sessionId);
-  return path.join(UI_ACTIONS_DIR, sessionId);
+function queueDir(session: SessionRef): string {
+  assertSafeSessionId(session.userKey);
+  assertSafeSessionId(session.sessionId);
+  return path.join(UI_ACTIONS_DIR, session.userKey, session.sessionId);
 }
 
 /**
  * Append a UI action to the queue for a given session.
  * Called by the MCP server process.
  */
-export function enqueueUiAction(sessionId: string, action: UiAction): void {
-  const dir = queueDir(sessionId);
+export function enqueueUiAction(session: SessionRef, action: UiAction): void {
+  const dir = queueDir(session);
   fs.mkdirSync(dir, { recursive: true });
   // Timestamp + per-process counter keeps drain order stable and names unique
   // even when two actions are queued within the same millisecond.
@@ -57,8 +59,8 @@ export function enqueueUiAction(sessionId: string, action: UiAction): void {
  * Called by the tRPC server process while the agent stream is running.
  * Returns an empty array if no actions are pending.
  */
-export function drainUiActions(sessionId: string): UiAction[] {
-  const dir = queueDir(sessionId);
+export function drainUiActions(session: SessionRef): UiAction[] {
+  const dir = queueDir(session);
   let names: string[];
   try {
     names = fs.readdirSync(dir).filter((n) => n.endsWith('.json'));

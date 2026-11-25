@@ -6,6 +6,7 @@ import { createMcpServer } from './mcp-server.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import express, { type Express, Request, Response } from 'express';
 import { KIRO_MCP_PORT } from ':mat/common';
+import { CHAT_USER_HEADER } from './chat-user.js';
 
 /**
  * Build the Express app serving the chat agent's UI-action MCP server at
@@ -25,8 +26,17 @@ export const createMcpHttpApp = (): Express => {
   });
 
   app.post('/mcp', async (req: Request, res: Response) => {
+    const userKey = req.header(CHAT_USER_HEADER);
+    if (!userKey) {
+      res.status(400).json({
+        jsonrpc: '2.0',
+        error: { code: -32600, message: `Missing ${CHAT_USER_HEADER} header` },
+        id: null,
+      });
+      return;
+    }
     try {
-      const server = createMcpServer();
+      const server = createMcpServer(userKey);
       const transport: StreamableHTTPServerTransport =
         new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,

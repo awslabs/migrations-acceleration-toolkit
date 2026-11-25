@@ -21,7 +21,8 @@ import {
   listSessionDirs,
 } from './sessions.js';
 import { drainUiActions, UiAction } from './ui-actions.js';
-import type { ChatAgentBackend } from './types.js';
+import { chatUserKey } from './chat-user.js';
+import type { ChatAgentBackend, SessionRef } from './types.js';
 
 export const router = t.router;
 
@@ -29,7 +30,7 @@ export const router = t.router;
  * Convert a UI action to an InvokeOutput chunk and persist it in message history.
  */
 function* yieldUiActions(
-  sessionId: string,
+  session: SessionRef,
   actions: UiAction[],
 ): Generator<InvokeOutput> {
   for (const action of actions) {
@@ -42,7 +43,7 @@ function* yieldUiActions(
 
       yield { linkButton };
 
-      appendMessages(sessionId, {
+      appendMessages(session, {
         role: 'assistant',
         content: [{ linkButton }],
       });
@@ -103,8 +104,12 @@ export const createAppRouter = (backend: ChatAgentBackend) =>
           tracked: false,
         }),
       )
-      .subscription(async function* ({ input }) {
+      .subscription(async function* ({ input, ctx }) {
         const { message, sessionId, metadata } = input;
+        const session: SessionRef = {
+          userKey: chatUserKey(ctx.authenticatedUser),
+          sessionId,
+        };
 
         console.log('Received streaming invocation request:', {
           message,
@@ -123,22 +128,19 @@ export const createAppRouter = (backend: ChatAgentBackend) =>
         const prompt = `Please assist the user with their query below. Always use tools to gather context for informed responses. Delegate to other agents via tools if relevant to the context and user request. Format your response using GitHub-flavored Markdown.`;
         const messageWithMetadata = `<metadata>${metadataParts.join('\n')}</metadata>\n<instructions>${prompt}</instructions>\n<user-query>${message}</user-query>`;
 
-        const isFirstMessage = readMessages(sessionId).length === 0;
+        const isFirstMessage = readMessages(session).length === 0;
 
-        appendMessages(sessionId, {
+        appendMessages(session, {
           role: 'user',
           content: [{ text: message }],
         });
 
-        if (isFirstMessage && !hasTitle(sessionId)) {
-          nameSession(backend, sessionId, message);
+        if (isFirstMessage && !hasTitle(session)) {
+          nameSession(backend, session, message);
         }
 
         // The backend yields structured InvokeOutput chunks directly.
-        const stream = await backend.invokeStream(
-          messageWithMetadata,
-          sessionId,
-        );
+        const stream = await backend.invokeStream(messageWithMetadata, session);
 
         /**
          * Content blocks accumulated for the current assistant message.
@@ -154,7 +156,7 @@ export const createAppRouter = (backend: ChatAgentBackend) =>
          */
         const persistBlocks = () => {
           if (contentBlocks.length > 0) {
-            appendMessages(sessionId, {
+            appendMessages(session, {
               role: 'assistant',
               content: [...contentBlocks],
             });
@@ -181,10 +183,10 @@ export const createAppRouter = (backend: ChatAgentBackend) =>
           // Check for queued UI actions after each chunk. If any are found,
           // persist current blocks, yield the UI actions (which persist
           // themselves), then continue.
-          const uiActions = drainUiActions(sessionId);
+          const uiActions = drainUiActions(session);
           if (uiActions.length > 0) {
             persistBlocks();
-            yield* yieldUiActions(sessionId, uiActions);
+            yield* yieldUiActions(session, uiActions);
           }
         }
 
@@ -192,7 +194,7 @@ export const createAppRouter = (backend: ChatAgentBackend) =>
         persistBlocks();
 
         // Final drain for any UI actions queued during the last chunk
-        yield* yieldUiActions(sessionId, drainUiActions(sessionId));
+        yield* yieldUiActions(session, drainUiActions(session));
       }),
 
     chat: router({
@@ -204,15 +206,20 @@ export const createAppRouter = (backend: ChatAgentBackend) =>
             cursor: z.string().optional(),
           }),
         )
-        .query(async () => {
-          return { sessions: listSessionDirs() };
+        .query(async ({ ctx }) => {
+          const userKey = chatUserKey(ctx.authenticatedUser);
+          return { sessions: listSessionDirs(userKey) };
         }),
 
       listMessages: publicProcedure
         .input(z.object({ sessionId: z.string() }))
         .output(ListMessagesOutputSchema)
-        .query(async ({ input }) => {
-          return { messages: readMessages(input.sessionId) };
+        .query(async ({ input, ctx }) => {
+          const session: SessionRef = {
+            userKey: chatUserKey(ctx.authenticatedUser),
+            sessionId: input.sessionId,
+          };
+          return { messages: readMessages(session) };
         }),
     }),
   });

@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { enqueueUiAction } from './ui-actions.js';
 import { SAFE_SESSION_ID } from './session-id.js';
 
-export const createMcpServer = () => {
+/** `userKey` is the chat user the agent is serving; see `CHAT_USER_HEADER`. */
+export const createMcpServer = (userKey: string) => {
   const server = new McpServer({
     name: 'chat-agent-mcp-local',
     description:
@@ -45,12 +46,15 @@ export const createMcpServer = () => {
         ),
     },
     async ({ sessionId, href, type, text }) => {
-      enqueueUiAction(sessionId, {
-        type: 'link_button',
-        href,
-        linkType: type,
-        text,
-      });
+      enqueueUiAction(
+        { userKey, sessionId },
+        {
+          type: 'link_button',
+          href,
+          linkType: type,
+          text,
+        },
+      );
 
       return {
         content: [

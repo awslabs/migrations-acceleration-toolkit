@@ -7,8 +7,9 @@
  *
  * Each MAT chat session maps onto one Strands session. A prompt turn builds a
  * fresh `Agent`: its conversation is restored from the session snapshot under
- * {@link STRANDS_SESSION_DIR} before the turn and saved back after it, so the
- * history survives agent restarts. Building the agent per turn also means the
+ * `{@link STRANDS_SESSION_DIR}/<userKey>` before the turn and saved back after
+ * it, so the history survives agent restarts and a user can only ever resume
+ * their own conversations. Building the agent per turn also means the
  * MCP tool set is rediscovered on every prompt, so an engine started after the
  * conversation began is available on the next message.
  *
@@ -25,14 +26,16 @@ import {
   type AgentResult,
   type AgentStreamEvent,
 } from '@strands-agents/sdk';
+import path from 'path';
 import { AsyncQueue } from './async-queue.js';
 import { CHAT_MODEL, MAX_TURNS, STRANDS_SESSION_DIR } from './config.js';
 import { mapAgentEvent } from './event-mapper.js';
-import { collectMcpServers } from './mcp-registry.js';
+import { CHAT_USER_HEADER } from './chat-user.js';
+import { LOCAL_MCP_SERVER_NAME, collectMcpServers } from './mcp-registry.js';
 import type { InvokeOutput } from './schema.js';
 import { assertSafeSessionId } from './session-id.js';
 import { CHAT_AGENT_SYSTEM_PROMPT } from './system-prompt.js';
-import type { ChatAgentBackend, McpServerConfig } from './types.js';
+import type { ChatAgentBackend, McpServerConfig, SessionRef } from './types.js';
 
 /** A callback invoked for each {@link InvokeOutput} produced during a turn. */
 export type UpdateSink = (output: InvokeOutput) => void;
@@ -116,7 +119,8 @@ export class StrandsSessionManager implements ChatAgentBackend {
    * Resolve the MCP clients for a turn. Internal (naming) sessions get none;
    * a registry failure degrades to "no tools" rather than failing the turn.
    */
-  private async mcpClientsFor(sessionId: string): Promise<NamedMcpClient[]> {
+  private async mcpClientsFor(session: SessionRef): Promise<NamedMcpClient[]> {
+    const { sessionId } = session;
     if (sessionId.startsWith('internal-')) {
       return [];
     }
@@ -126,6 +130,14 @@ export class StrandsSessionManager implements ChatAgentBackend {
         console.log(
           `Registered ${engineNames.length} engine MCP server(s) for session ${sessionId}: ${engineNames.join(', ')}`,
         );
+      }
+      // Only our own UI-action server learns who the user is; engines never do.
+      const localServer = servers[LOCAL_MCP_SERVER_NAME];
+      if (localServer) {
+        localServer.headers = {
+          ...localServer.headers,
+          [CHAT_USER_HEADER]: session.userKey,
+        };
       }
       return toMcpClients(servers);
     } catch (error) {
@@ -137,10 +149,12 @@ export class StrandsSessionManager implements ChatAgentBackend {
     }
   }
 
-  private buildAgent(sessionId: string, mcpClients: NamedMcpClient[]): Agent {
-    // Validate every id used as a path segment, including derived ones such as
+  private buildAgent(session: SessionRef, mcpClients: NamedMcpClient[]): Agent {
+    // Validate everything used as a path segment, including derived ids such as
     // `internal-naming-<id>` handed in by the router.
-    assertSafeSessionId(sessionId);
+    assertSafeSessionId(session.userKey);
+    assertSafeSessionId(session.sessionId);
+    const snapshotDir = path.join(this.sessionDir, session.userKey);
     const region = process.env.AWS_REGION;
     return new Agent({
       id: CHAT_AGENT_ID,
@@ -151,8 +165,8 @@ export class StrandsSessionManager implements ChatAgentBackend {
       systemPrompt: CHAT_AGENT_SYSTEM_PROMPT,
       tools: mcpClients.map((entry) => entry.client),
       sessionManager: new SessionManager({
-        sessionId,
-        storage: { snapshot: new FileStorage(this.sessionDir) },
+        sessionId: session.sessionId,
+        storage: { snapshot: new FileStorage(snapshotDir) },
       }),
       // Headless service: never echo the conversation to stdout.
       printer: false,
@@ -178,12 +192,13 @@ export class StrandsSessionManager implements ChatAgentBackend {
    */
   private async runTurn(
     message: string,
-    sessionId: string,
+    session: SessionRef,
     sink: UpdateSink,
   ): Promise<void> {
-    const mcpClients = await this.mcpClientsFor(sessionId);
+    const { sessionId } = session;
+    const mcpClients = await this.mcpClientsFor(session);
     const serverNames = mcpClients.map((entry) => entry.name);
-    const agent = this.buildAgent(sessionId, mcpClients);
+    const agent = this.buildAgent(session, mcpClients);
 
     console.log(
       `Starting Strands turn for session ${sessionId} (mcp: ${serverNames.join(', ') || 'none'})`,
@@ -219,17 +234,18 @@ export class StrandsSessionManager implements ChatAgentBackend {
   }
 
   private async withTurnLock<T>(
-    sessionId: string,
+    session: SessionRef,
     fn: () => Promise<T>,
   ): Promise<T> {
-    if (this.inFlight.has(sessionId)) {
+    const lockKey = `${session.userKey}/${session.sessionId}`;
+    if (this.inFlight.has(lockKey)) {
       throw new Error('A prompt turn is already in progress for this session');
     }
-    this.inFlight.add(sessionId);
+    this.inFlight.add(lockKey);
     try {
       return await fn();
     } finally {
-      this.inFlight.delete(sessionId);
+      this.inFlight.delete(lockKey);
     }
   }
 
@@ -238,11 +254,11 @@ export class StrandsSessionManager implements ChatAgentBackend {
    */
   public async invokeStream(
     message: string,
-    sessionId: string,
+    session: SessionRef,
   ): Promise<AsyncIterable<InvokeOutput>> {
     const queue = new AsyncQueue<InvokeOutput>();
-    this.withTurnLock(sessionId, () =>
-      this.runTurn(message, sessionId, (output) => queue.push(output)),
+    this.withTurnLock(session, () =>
+      this.runTurn(message, session, (output) => queue.push(output)),
     )
       .then(() => queue.finish())
       .catch((error: unknown) => {
@@ -255,10 +271,10 @@ export class StrandsSessionManager implements ChatAgentBackend {
    * Send a prompt and collect the full assistant text response. Used for
    * one-shot internal tasks such as session naming.
    */
-  public async invoke(message: string, sessionId: string): Promise<string> {
+  public async invoke(message: string, session: SessionRef): Promise<string> {
     let text = '';
-    await this.withTurnLock(sessionId, () =>
-      this.runTurn(message, sessionId, (output) => {
+    await this.withTurnLock(session, () =>
+      this.runTurn(message, session, (output) => {
         if (output.message) {
           text += output.message;
         }
