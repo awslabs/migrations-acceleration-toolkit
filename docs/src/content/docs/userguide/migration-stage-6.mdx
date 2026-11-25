@@ -1,78 +1,59 @@
 ---
-title: "Stage 6: Start the Wave"
+title: "Task - Start the wave"
 description: Execute migration waves and monitor progress in MAT
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-Return to the Task Board and choose **Start Wave** on a planned wave to begin execution. Each wave runs independently — you can start waves sequentially or in parallel depending on your capacity and risk tolerance.
+To start executing a planned wave, choose **Start Wave**. Each wave runs independently, and you can start waves sequentially or in parallel depending on your capacity and risk tolerance.
 
-_TODO: Insert image_
+![Start Wave](../assets/mat-db-startwave.png)
 
-## Wave execution tasks
+## Understanding the wave execution tasks
 
-Once started, the wave progresses through six tasks:
+After the wave starts, it progresses through six tasks:
 
 | Task | Type | Description |
 |------|------|-------------|
-| **Start IaC Generation** | Automated | MAT generates infrastructure as code (AWS CDK) for the target resources based on assessment recommendations. Typically completes in seconds. |
-| **Complete IaC Generation** | Automated | Finalizes and packages the IaC templates for review. |
-| **Review & Refine IaC** | Action Required | You review the generated CDK code, make refinements, and approve the infrastructure definition before deployment. |
-| **Deploy Infrastructure** | Automated | Deploys the approved IaC to your target AWS environment, provisioning RDS instances, networking, security groups, and other resources. |
-| **Data Migration** | Automated | Migrates data from the source database to the target AWS environment using the recommended tooling (for example, Oracle Data Pump, AWS DMS). |
-| **Test & Validate** | Action Required | Verify that migrated resources have operational parity with the source — schema integrity, data completeness, application connectivity, and performance. |
+| **Data Migration settings** | Action required | Provide data migration settings that helps migrates data from the source database to the target AWS environment using the recommended tooling (for example, Oracle Data Pump, AWS DMS). |
+| **Start IaC generation** | Automated | MAT generates infrastructure as code (AWS CDK) for the target resources based on assessment recommendations. |
+| **Complete IaC generation** | Automated | Finalizes and packages the IaC templates for review. |
+| **Review & refine IaC** | Action Required | You review the generated CDK code, make refinements, and approve the infrastructure definition before deployment. |
+| **Deploy infrastructure** | Automated | Deploys the approved IaC to your target AWS environment, provisioning RDS instances, networking, security groups, and other resources. |
 
-## Notifications
+### Notifications
 
-As the wave executes, MAT provides real-time feedback:
+As the wave executes, MAT provides real-time feedback using these interface elements:
 
-- **Banner notifications** — A blue info banner appears at the top of the page when tasks transition (for example, "Task 'Review & Refine IaC' moved from Coming up to Requires action").
-- **Notifications bar** — A persistent bar shows categorized counts:
+- **Banner notifications**: A blue info banner appears at the top of the page when tasks transition (for example, "Task 'Review & Refine IaC' moved from *Coming up* to *Requires action*.").
+- **Notifications bar**: A persistent bar shows categorized counts:
   - Error count (red)
   - Warning count (yellow)
   - Success count (green)
   - Info count (blue)
-  - Pending count (grey)
+  - Pending count (gray)
 
-## Task progression
+### Task progression
 
-As tasks complete, they appear in the COMPLETED column with:
+As tasks complete, they appear in the *Completed* column with:
 - Green background
 - Duration indicator (for example, "less than 2 seconds")
 - Completion timestamp (for example, "Finished 27/07/2026, 09:16:04")
 
-Tasks needing your input appear in the REQUIRES ACTION column with an orange border and a clock showing elapsed time since they became actionable.
+Tasks needing your input appear in the *Requires action* column with an orange border and a clock showing elapsed time since they became actionable.
 
-## Monitoring progress
-
+## Managing the migration
 Throughout the migration, use the Task Board to track status across all stages and waves.
 
-### Filtering and search
-
-- **Waves dropdown** — Filter the board to show specific waves only
-- **Wave tag chips** — Quick-filter badges (for example, "Assessment ×", "Wave 1 ×") that you can dismiss to show all stages
-- **Search bar** — Find specific tasks by name
-- **All Types dropdown** — Filter tasks by their type
-
-### Execution details
-
-Choose **View execution** on any stage to see:
-- **Migration Summary** — Workflow name, migration ID, version, start time, and count of tasks executed
-- **Workflow Diagram** — A BPMN diagram showing the full execution flow with status indicators on each element. Choose any element to view its execution details.
-- **Task Timeline** — A chronological log of all tasks executed during this migration
-
-### Managing the migration
-
-- **Cancel Migration** — Stops the entire migration. All in-progress tasks are terminated. Use this as a last resort.
-- **Plan Waves** — Available at any time to modify wave assignments for databases not yet in an active wave.
+- **Cancel Migration**: Stops the entire migration. All in-progress tasks are terminated.
+- **Plan Waves**: Available at any time to modify wave assignments for databases not yet in an active wave.
 
 ### Tracking multiple waves
-
 When multiple waves are active or planned, the Task Board stacks them vertically. Each wave shows its own:
 - Status (Running, Planned, Completed)
 - Entity count (number of databases in the wave)
 - Task count
 - Duration
-- Independent View execution button and Start Wave button (for planned waves)
+- Independent Start Wave button (for planned waves)
 
-This allows you to run waves in sequence — completing validation of one wave before starting the next — or in parallel if your team has capacity to manage multiple concurrent migrations.
+You can run waves in sequence (completing validation of one wave before starting the next), or in parallel if your team has capacity to manage multiple concurrent migrations.

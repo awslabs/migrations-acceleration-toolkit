@@ -7,15 +7,14 @@ import { Steps } from '@astrojs/starlight/components';
 
 This page describes a complete migration workflow in MAT, from creating a migration to progressing your migration tasks.
 
-## New migration
+## Creating a new migration
 This section describes how to enter new migration details, and select the workflow associated with the migration.
 
 ### Before you start
-
 Before you create a new migration, make sure you have:
 
 - Access to MAT with all the [prerequisite dependencies](../deployment/prerequisites.mdx),
-- A CSV or XLSX spreadsheet containing your database inventory, or connection details for the Oracle/SQL database you are collecting metadata from, and
+- A CSV or XLSX spreadsheet containing your database inventory, and
 - Appropriate permissions to create and manage migrations.
 
 ### Enter migration details
@@ -28,28 +27,28 @@ Before you create a new migration, make sure you have:
       - Other custom workflows configured by your administrator.
     - **Version**: Select the workflow version (for example, `v1.0.0 (latest)`). 
         :::tip
-        We recommend using the latest version, unless you need to specifically use assessment and execution phases from an earlier version.
+        We recommend using the latest version, unless you need to specifically use assessment and execution stages from an earlier version.
         :::
     - **Description**: Displays the description for the selected workflow automatically. For example: `Migrate Oracle databases to AWS with assessment and wave-based execution`.
 3. Under Migration details, provide the following information:
     - **Migration Name**: Enter a descriptive name for this migration. If you leave this blank, MAT generates a default name combining the workflow type and a timestamp. For example: `Oracle DB Migration - 2026-07-24 13:26`. A meaningful name helps identify migrations when you manage several concurrently.
     - **Description**: Enter a description to describe the scope or purpose of this migration.
+    - **Role template**: From the dropdown, select the role template this migration starts with. You can update these roles from the Migration's Access tab.
     - **Tags** (Optional): Add key-value pair tags to categorize this migration. You can use tags to organize migrations based on parameters such as user, business unit, or organisation.
 4. Choose **Create migration**. MAT creates the migration and opens the **Task Board** page. The Task Board is a kanban-style interface for tracking your migration progress. It is the main workspace for the entire migration.
 
 ## Migration tasks
-
-A database migration progresses through these pre-defined tasks:
+A database migration progresses through these predefined tasks:
 
 <Steps>
 
-1. **[Discover inventory](/userguide/migration-stage-1)**: Populate your database inventory by uploading a spreadsheet, or connecting directly to your database.
+1. **[Discover inventory](/userguide/migration-stage-1)**: Populate your database inventory by uploading a spreadsheet.
 
 2. **[Review inventory](/userguide/migration-stage-2)**: A governance checkpoint where a reviewer approves or rejects the submitted inventory.
 
 3. **[Assessment](/userguide/migration-stage-3)**: MAT automatically evaluates each database, and generates target platform recommendations. Use this task to resolve any incomplete assessments.
 
-4. **[Review recommended migration](/userguide/migration-stage-4)**: Review the comprehensive migration assessment report including cost estimates, risk mitigation, and architecture recommendations.
+4. **[Review recommended migration](/userguide/migration-stage-4)**: Review the migration assessment report including cost estimates, risk mitigation, and architecture recommendations.
 
 5. **[Plan waves](/userguide/migration-stage-5)**: Organize assessed databases into execution waves based on environment, complexity, size, or other factors.
 

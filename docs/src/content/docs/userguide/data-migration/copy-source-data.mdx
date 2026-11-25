@@ -1,0 +1,12 @@
+---
+title: Task - Copy the source data to a file
+description: MAT runs a Data Pump export of the migrated schemas on the source and writes the dump, with a checksum, to the Data Pump directory
+---
+
+MAT performs this step automatically, and no action is needed from you.
+
+MAT exports the source data to a file, for every database. 
+- For a database migrated with DataPump + DMS, the export is pinned to a `FLASHBACK_SCN` so DMS CDC can start replaying from exactly where the dump ends. 
+- For a database migrated with DataPump only, the application was stopped in [Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/).
+
+When the export completes, MAT moves to [Task - Upload the data file to S3](/userguide/data-migration/upload-data-s3/).

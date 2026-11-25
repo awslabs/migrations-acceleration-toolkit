@@ -1,0 +1,11 @@
+---
+title: Task - Bring the target database online
+description: Switch traffic to the target database, re-enable the triggers and jobs the source has on, and end the migration downtime
+---
+
+In this task, you switch traffic to the target database. This ends the downtime that started at 
+- [Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/) (Data Pump only) or 
+- [Stop the application (downtime starts)](/userguide/data-migration/stop-application/) (DataPump + DMS).
+
+Once the target database is reachable, and ready to accept application traffic, choose **Proceed**. 
+MAT proceeds to the [Switch the application connection string](/userguide/data-migration/switch-connection-string/) task.

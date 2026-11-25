@@ -1,0 +1,47 @@
+---
+title: Task - Review and refine the IaC
+description: Review the generated CDK project, edit any files that need your own values, and submit it before MAT deploys the infrastructure
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+In this task, you review the generated CDK code, edit any files that need your own values, and submit when ready. 
+
+The page has two tabs:
+
+- **Code** shows the generated project tree and the contents of each file.
+- **Architecture** shows the target architecture the project builds.
+
+## Reviewing the generated CDK code
+
+1. **Confirm the account and Region.** Review `src/main.ts` to confirm the target AWS account and Region are correct for your deployment.
+
+2. **Choose the VPC CIDR.** The generated VPC CIDR is the database's target VPC range from [Data migration settings](/userguide/data-migration/data-migration-settings/), for example `10.23.0.0/16`. 
+
+   Routing only works between ranges that do not overlap, so the range must overlap none of the networks it connects to: 
+   - MAT's own network, 
+   - The on-premises network if the VPC is reached over AWS Direct Connect or VPN, and 
+   - Any other target VPC connected to the same networks. 
+
+   To use another range, change the target VPC range in Data migration settings and generate the IaC again.
+
+   :::caution
+   Change the CIDR before the first deploy. Changing the CIDR of a deployed network stack replaces the VPC and everything in it, including the target database.
+   :::
+
+3. **Review the source DB credentials.** The migration stack creates the `<project>-source-db-credentials` secret with placeholder values only. Provide real vallue with `aws secretsmanager put-secret-value`, supplying the password on stdin rather than as a command-line argument. Automatic rotation is commented out by default; enable it once connectivity to the source database is confirmed.
+
+4. **Review the network path.** MAT connects to the target Oracle listener (port 1521) from wherever MAT runs. 
+   - The generated IaC does not create that path: the target sits in isolated subnets, and its security group admits only the VPC's own CIDR and MAT's. 
+   - Before MAT's first target-side step, build the path manually, for example a VPC peering or Transit Gateway attachment between MAT's network and this VPC, with routes in both directions. 
+   - MAT running on a laptop connects through the Client VPN endpoint.
+
+   :::note[The source DB secret]
+   A redeploy never changes this secret's contents. The stack supplies values through CloudFormation only when the secret is first created, and everything after that is yours to maintain. 
+   
+   A change to the generated stack does not reach an existing secret, so update the secret with `aws secretsmanager put-secret-value` (password on stdin). 
+   
+   To repopulate from scratch, delete the secret with `--force-delete-without-recovery` and redeploy, and do that only while no migration step is running.
+   :::
+
+5. After you review, choose **Submit** to continue to [Deploy infrastructure](/userguide/data-migration/deploy-infrastructure/).

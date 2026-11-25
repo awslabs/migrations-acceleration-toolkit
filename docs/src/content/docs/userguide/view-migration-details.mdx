@@ -9,7 +9,7 @@ This page describes the various tabs you can access for every migration, for per
 
 - **[Task board](#task-board)**: The Task Board is a kanban-style interface for tracking your migration progress. It serves as the primary workspace throughout the migration lifecycle.
 - **[Phases](#phases)**: Migration phase details across Assessment and Execution (Waves), including the workflow diagram and task timeline.
-- **[Resources](#resources)**: List of resources this migration discovered, including databases, servers, or applications.
+- **[Resources](#resources)**: List of resources this migration discovered (once you upload inventory), including databases, servers, or applications.
 - **[Access](#access)**: Roles applicable to this migration and associated permissions. Access granted only applies to this migration.
 - **[Dashboards](#dashboards)**: Charts and metrics applicable to this migration, drawn from the engine-reported data.
 
@@ -26,7 +26,7 @@ The board is organized into four columns that represent task states:
 | **Coming up** | Tasks queued for future execution. These cards show a refresh icon indicating they haven't started yet. |
 | **Completed** | Finished tasks. These tasks show a green background with the completion timestamp. |
 
-:::note
+:::caution[Tasks progress automatically]
 You cannot drag task cards between columns manually. Tasks will progress automatically based on the migration workflow logic and interaction with the Task board.
 :::
 
@@ -60,7 +60,11 @@ For example, the pre-defined (by the `workflow`) **Assessment** phase contains t
 
 ## Phases
 
-The **Phases** tab shows each phase of your migration: the phase details, a workflow diagram with the status each step has reached, and the tasks the phase ran. The assessment and every started wave run as separate instances. Select the instance you want to inspect, then choose a step to see its inputs and outputs.
+The **Phases** tab shows each phase of your migration: the phase details, a workflow diagram with the status each step has reached, and the tasks the phase ran. The assessment and waves run as separate instances. 
+
+:::tip
+Select the instance you want to inspect, then choose a step to see its inputs and outputs.
+:::
 
 Use the instance dropdown at the top right (for example, **Assessment**) to switch between the assessment and each wave.
 

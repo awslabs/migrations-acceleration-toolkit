@@ -3,13 +3,13 @@ title: Support
 description: Get help with MAT - community support, documentation, and professional services.
 ---
 
-# Getting Support
+# Getting support
 
 MAT provides multiple support channels to help you succeed with your AWS migration projects. Choose the option that best fits your needs and timeline.
 
-## Community Support
+## Community support
 
-### GitHub Issues
+### GitHub issues
 **Best for**: Bug reports, feature requests, and technical questions
 
 - **Repository**: [github.com/aws/mat](https://github.com/aws/mat)
@@ -28,7 +28,7 @@ MAT provides multiple support channels to help you succeed with your AWS migrati
 - 📚 **Documentation**: Improve or request documentation
 - ❓ **Question**: General usage questions
 
-### GitHub Discussions
+### GitHub discussions
 **Best for**: General questions, best practices, and community interaction
 
 - **Location**: [github.com/aws/mat/discussions](https://github.com/aws/mat/discussions)
@@ -42,7 +42,7 @@ MAT provides multiple support channels to help you succeed with your AWS migrati
 - **Q&A**: Ask and answer questions
 - **Announcements**: Stay updated on MAT news
 
-### Discord Community
+### Discord community
 **Best for**: Real-time chat, quick questions, and community networking
 
 - **Server**: [discord.gg/mat-community](https://discord.gg/mat-community)
@@ -70,17 +70,17 @@ MAT provides multiple support channels to help you succeed with your AWS migrati
 - Follow Stack Overflow guidelines
 - Search existing questions first
 
-## Documentation and Self-Help
+## Documentation and self-help
 
-### Official Documentation
-Comprehensive guides and references:
+### Official documentation
+Guides and references:
 
 - **Getting Started**: [Installation](/getting-started/installation/) and [Quick Start](/getting-started/quick-start/)
 - **Migration Guides**: [Database](/migration/database/), [Application](/migration/application/), [Infrastructure](/migration/infrastructure/)
 - **Examples**: Real-world migration scenarios
 - **API Reference**: [CLI](/api/cli/), [SDK](/api/sdk/), [Configuration](/api/config/)
 
-### Video Tutorials
+### Video tutorials
 Step-by-step video guides:
 
 - **MAT Basics**: Introduction and setup
@@ -88,7 +88,7 @@ Step-by-step video guides:
 - **Application Containerization**: Modernizing applications
 - **VMware Migration**: Moving from VMware to AWS
 
-### Webinars and Workshops
+### Webinars and workshops
 Regular educational sessions:
 
 - **Monthly Webinars**: Latest features and best practices
@@ -96,9 +96,9 @@ Regular educational sessions:
 - **Customer Stories**: Real migration experiences
 - **Expert Sessions**: Deep dives with AWS specialists
 
-## Professional Support
+## Professional support
 
-### AWS Support Plans
+### AWS Support plans
 **Best for**: Production workloads and enterprise migrations
 
 #### Developer Support
@@ -157,43 +157,43 @@ Regular educational sessions:
 
 **Find Partners**: [aws.amazon.com/partners](https://aws.amazon.com/partners/)
 
-## Migration-Specific Support
+## Migration-specific support
 
-### Database Migration Support
+### Database migration support
 
-#### AWS Database Migration Service (DMS) Support
+#### AWS Database Migration Service (DMS) support
 - **Documentation**: [DMS User Guide](https://docs.aws.amazon.com/dms/)
 - **Best Practices**: [Database Migration Best Practices](https://aws.amazon.com/blogs/database/)
 - **Troubleshooting**: [DMS Troubleshooting Guide](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Troubleshooting.html)
 
-#### Database-Specific Resources
+#### Database-specific resources
 - **Oracle**: [Oracle to AWS Migration](https://aws.amazon.com/oracle/)
 - **SQL Server**: [SQL Server on AWS](https://aws.amazon.com/sql-server/)
 - **MySQL**: [MySQL on AWS](https://aws.amazon.com/mysql/)
 - **PostgreSQL**: [PostgreSQL on AWS](https://aws.amazon.com/postgresql/)
 
-### Application Migration Support
+### Application migration support
 
-#### AWS Application Migration Service (MGN) Support
+#### AWS Application Migration Service (MGN) support
 - **Documentation**: [MGN User Guide](https://docs.aws.amazon.com/mgn/)
 - **Best Practices**: [Application Migration Best Practices](https://aws.amazon.com/blogs/enterprise-strategy/)
 
-#### Containerization Support
+#### Containerization support
 - **Amazon ECS**: [ECS Documentation](https://docs.aws.amazon.com/ecs/)
 - **Amazon EKS**: [EKS Documentation](https://docs.aws.amazon.com/eks/)
 - **AWS App2Container**: [App2Container User Guide](https://docs.aws.amazon.com/app2container/)
 
-### Infrastructure Migration Support
+### Infrastructure migration support
 
-#### VMware Migration Support
+#### VMware migration support
 - **VMware Cloud on AWS**: [VMC Documentation](https://docs.vmware.com/en/VMware-Cloud-on-AWS/)
 - **Migration Best Practices**: [VMware Migration Guide](https://aws.amazon.com/vmware/)
 
-## Training and Certification
+## Training and certification
 
 ### AWS Training
 **Free Training:**
-- **AWS Migration Learning Path**: Comprehensive migration training
+- **AWS Migration Learning Path**: Migration training
 - **Database Migration Training**: Specialized database migration courses
 - **Application Modernization**: Container and serverless training
 
@@ -209,21 +209,21 @@ Validate your migration expertise:
 - **AWS Certified Database Specialty**: Database migration expertise
 - **AWS Certified Advanced Networking**: Network migration and design
 
-### MAT-Specific Training
+### MAT-specific training
 - **MAT Fundamentals**: Getting started with MAT
 - **Advanced MAT**: Complex migration scenarios
 - **MAT for Enterprises**: Large-scale migration management
 
-## Emergency Support
+## Emergency support
 
-### Critical Issues
+### Critical issues
 For production-critical issues:
 
 1. **AWS Support Case**: Create high-priority support case
 2. **Phone Support**: Call AWS Support directly (Business/Enterprise plans)
 3. **TAM Escalation**: Contact your Technical Account Manager (Enterprise plan)
 
-### Escalation Process
+### Escalation process
 If you're not getting the help you need:
 
 1. **Community**: Ask for escalation in GitHub issues or Discord
@@ -231,9 +231,9 @@ If you're not getting the help you need:
 3. **AWS Account Team**: Contact your AWS account representative
 4. **Executive Escalation**: Use AWS executive escalation process
 
-## Frequently Asked Questions
+## Frequently asked questions
 
-### General Questions
+### General questions
 
 **Q: Is MAT free to use?**
 A: Yes, MAT CLI and SDK are open source and free. You only pay for AWS services used during migration.
@@ -244,7 +244,7 @@ A: MAT integrates with DMS, MGN, RDS, Aurora, ECS, EKS, and other AWS migration 
 **Q: Can I use MAT for on-premises to on-premises migrations?**
 A: MAT is designed for migrations to AWS. For other scenarios, consider AWS migration services directly.
 
-### Technical Questions
+### Technical questions
 
 **Q: How do I troubleshoot connection issues?**
 A: Check network connectivity, security groups, and credentials. See [troubleshooting guide](/getting-started/troubleshooting/).
@@ -255,7 +255,7 @@ A: Yes, MAT supports large database migrations using DMS with optimized settings
 **Q: Does MAT support custom database schemas?**
 A: Yes, MAT includes schema conversion tools for most database engines.
 
-### Support Questions
+### Support questions
 
 **Q: How quickly will I get help?**
 A: Community support typically responds within 1-3 business days. AWS Support response times depend on your support plan and issue severity.
@@ -266,9 +266,9 @@ A: Yes, through AWS Professional Services, partners, or community discussions.
 **Q: Is there phone support available?**
 A: Phone support is available through AWS Support (Business and Enterprise plans).
 
-## Contact Information
+## Contact information
 
-### Community Channels
+### Community channels
 - **GitHub**: [github.com/aws/mat](https://github.com/aws/mat)
 - **Discord**: [discord.gg/mat-community](https://discord.gg/mat-community)
 - **Email**: mat-community@amazon.com
@@ -282,32 +282,32 @@ A: Phone support is available through AWS Support (Business and Enterprise plans
 - **AWS ProServe**: [aws.amazon.com/professional-services](https://aws.amazon.com/professional-services/)
 - **Partner Network**: [aws.amazon.com/partners](https://aws.amazon.com/partners/)
 
-## Success Stories
+## Success stories
 
-### Customer Testimonials
+### Customer testimonials
 
 > "MAT helped us migrate our Oracle database to Aurora PostgreSQL in just 3 weeks, saving us 60% on database costs while improving performance by 25%."
 > 
-> — **Sarah Johnson, CTO, TechCorp**
+> **Sarah Johnson, CTO, TechCorp**
 
 > "The MAT community was incredibly helpful during our VMware to EC2 migration. We got answers to our questions within hours and completed our migration ahead of schedule."
 > 
-> — **Mike Chen, Infrastructure Manager, StartupXYZ**
+> **Mike Chen, Infrastructure Manager, StartupXYZ**
 
-### Case Studies
+### Case studies
 - **Enterprise Database Migration**: 500GB Oracle to Aurora PostgreSQL
 - **Application Modernization**: Monolith to microservices with containers
 - **Infrastructure Migration**: 200 VMs from VMware to EC2
 
 ## Resources
 
-### Useful Links
+### Useful links
 - [AWS Migration Hub](https://aws.amazon.com/migration-hub/)
 - [AWS Migration Blog](https://aws.amazon.com/blogs/enterprise-strategy/)
 - [Migration Evaluator](https://aws.amazon.com/migration-evaluator/)
 - [AWS Well-Architected Framework](https://aws.amazon.com/architecture/well-architected/)
 
-### Tools and Calculators
+### Tools and calculators
 - [AWS Pricing Calculator](https://calculator.aws/)
 - [TCO Calculator](https://aws.amazon.com/tco-calculator/)
 - [Migration Portfolio Assessment](https://aws.amazon.com/migration-portfolio-assessment/)

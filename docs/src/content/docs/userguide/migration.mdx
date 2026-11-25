@@ -14,7 +14,7 @@ To access this, from the left navigation panel, choose **Migrations**.
 The page has two tabs: **Overview** and **Platform dashboard**.
 
 ### Overview
-The Overview tab provides a high-level summary of your migration portfolio:
+The Overview tab provides a high-level summary of your migration portfolio.
 
 - **Total migrations**: The total number of migrations created across all statuses.
 - **Completed**: Migrations that have finished all stages successfully.
@@ -23,7 +23,7 @@ The Overview tab provides a high-level summary of your migration portfolio:
 - **Cancelled**: Migrations that have been cancelled.
 
 :::tip
-Choose the filter icon next to a status to only show migrations in that status (**Completed**, **Running**, **Failed**, or **Cancelled**), to allow you to focus on migrations that need attention or review completed work.
+Choose the filter icon next to a status to only show migrations in that status (**Completed**, **Running**, **Failed**, or **Cancelled**), so you can focus on migrations that need attention or to review completed work.
 :::
 
 The paginated **Migrations** table lists all migrations with the following columns:
@@ -57,47 +57,12 @@ A user who holds no role can sign in and see the MAT UI, but cannot administer t
 
 MAT check user permissions on every request. The MAT UI does not display actions and tasks that your role does not have access to.
 
-### Permissions
-
 There are two kinds of permissions in MAT.
 
 | Permission | Applies to | Example |
 | --- | --- | --- |
 | **Global** | The whole platform, and only ever granted through a *system role* | Register a migration engine; edit a workflow; change system settings |
 | **Migration-scoped** | Per migration, and only granted through a role *inside* that migration | View a migration; write its notes; run a particular engine task |
-
-### System roles
-
-MAT automatically creates these system roles on every deployment.
-They are defined in code, so you cannot edit their permissions from the UI (except for the **Users** role), but you can edit what roles hold what permissions.
-
-| System role | Purpose |
-| --- | --- |
-| **System Admin** | Super user: every platform action, and full control of every migration |
-| **Workflow Manager** | Create, edit, delete and run workflows |
-| **Users** | Create a migration, and read the workflows to create one from. **Every signed-in user holds this role**. |
-| **Migration Manager** | Create, start, cancel and delete migrations, view all migrations, and curate the migration role templates |
-| **Report Manager** | Create, edit and delete platform dashboards, and query aggregate metrics |
-
-To grant a role, go to **Admin → System → Roles**, choose a role and a user, then choose **Grant role**.
-
-#### Users role
-
-Every person who can signs into MAT is granted the **Users** role automatically, with these permissions:
-
-- **Create a migration.** Anyone who creates a migration becomes a Migration owner, and holds every permission inside their own migration. Any user with no other role can run a migration from start
-  to finish, but not have access to any other migration.
-- **View the workflows a migration is created from.**
-
-Unlike other predefined roles, you can edit **User permissions**. Navigate to **Admin → System → Roles**, and choose *Edit permissions*. 
-
-:::caution
-Any permissions you grant to the Users role applies to every signed-in user instantly, so verify these permissions before saving your changes.
-:::
-
-:::note
-You cannot remove existing permissions assigned to Users role.
-:::
 
 ### Migration owner
 
@@ -106,7 +71,7 @@ The person who creates a migration is its **owner**. The owner holds every permi
 From the migration's **Access** tab you can:
 
 - **See the roles** in this migration and exactly what permissions each one grants.
-- **Create a custom role** — provide a name, pick its permissions from the migration's own permissions and from the engine tasks the registered engines expose.
+- **Create a custom role**: provide a name, pick its permissions from the migration's own permissions and from the engine tasks the registered engines expose.
 - **Add or remove members**, choosing which role each person holds.
 
 You cannot edit or delete the predefined **Migration Admin** role, and similar to the system roles, it is reconciled from code on every deployment.

@@ -1,61 +1,61 @@
 ---
-title: Database Migrations
-description: Comprehensive guide to migrating databases to AWS managed database services with MAT.
+title: Database migrations
+description: Guide to migrating databases to AWS managed database services with MAT.
 ---
 
 MAT provides AI-powered tools and automation to accelerate database migrations to Amazon RDS, Aurora, and other AWS database services.
 
 ## Overview
 
-Database migration with MAT reduces assessment time from 3-4.5 months to just 2 weeks, and accelerates complete migration timelines by 2-3x through comprehensive automation and AI-powered recommendations.
+Database migration with MAT reduces assessment time from 3-4.5 months to just 2 weeks, and accelerates complete migration timelines by 2-3x through automation and AI-powered recommendations.
 
-## Supported Migration Paths
+## Supported migration paths
 
-### Oracle Migrations
+### Oracle migrations
 - **Oracle to RDS for Oracle** - Like-for-like migration with minimal changes
 - **Oracle to Aurora PostgreSQL** - Modernize to open-source with cost savings
 
-### SQL Server Migrations
+### SQL Server migrations
 - **SQL Server to RDS for SQL Server** - Managed SQL Server on AWS
 - **SQL Server to Aurora PostgreSQL** - Cross-engine migration for cost optimization
 
-### MySQL Migrations
+### MySQL migrations
 - **MySQL to Aurora MySQL** - Enhanced performance and availability
 - **MySQL to RDS for MySQL** - Managed MySQL with automated backups
 
-### PostgreSQL Migrations
+### PostgreSQL migrations
 - **PostgreSQL to Aurora PostgreSQL** - Serverless scaling and high availability
 - **PostgreSQL to RDS for PostgreSQL** - Managed PostgreSQL service
 
-## Key Features
+## Key features
 
-### AI-Powered Assessment
+### AI-powered assessment
 - **Automated Discovery**: Scan and catalog database objects
 - **Compatibility Analysis**: Identify conversion requirements
 - **Intelligent Sizing**: Right-size target instances based on workload
 - **Cost Estimation**: Accurate pricing with savings recommendations
 
-### Schema Conversion
+### Schema conversion
 - **Automated Conversion**: Convert schemas using AWS SCT
 - **Code Translation**: Transform stored procedures and functions
 - **Dependency Mapping**: Identify and resolve dependencies
 - **Validation Testing**: Verify converted schemas
 
-### Data Migration
+### Data migration
 - **Full Load**: Initial data transfer with parallel processing
 - **CDC Replication**: Continuous data replication for minimal downtime
 - **Data Validation**: Automated row count and integrity checks
 - **Performance Optimization**: Tuned for large-scale migrations
 
-### Testing & Validation
+### Testing and validation
 - **Automated Testing**: Generate test plans based on workload patterns
 - **Performance Comparison**: Benchmark source vs. target
-- **Data Integrity**: Comprehensive validation checks
+- **Data Integrity**: Validation checks
 - **Application Testing**: Verify application compatibility
 
-## Migration Workflow
+## Migration workflow
 
-### 1. Assessment Phase
+### 1. Assessment stage
 ```bash
 # Discover and assess database
 mat assess database \
@@ -68,7 +68,7 @@ mat assess database \
 mat report generate --type compatibility
 ```
 
-### 2. Planning Phase
+### 2. Planning stage
 ```bash
 # Create migration plan
 mat plan create \
@@ -80,7 +80,7 @@ mat plan create \
 mat plan generate-iac --format cloudformation
 ```
 
-### 3. Schema Conversion
+### 3. Schema conversion
 ```bash
 # Convert database schema
 mat schema convert \
@@ -92,7 +92,7 @@ mat schema convert \
 mat schema report --project my-migration
 ```
 
-### 4. Data Migration
+### 4. Data migration
 ```bash
 # Set up DMS replication
 mat dms create-task \
@@ -104,7 +104,7 @@ mat dms create-task \
 mat dms monitor --task-id migration-task-1
 ```
 
-### 5. Validation & Cutover
+### 5. Validation and cutover
 ```bash
 # Validate migrated data
 mat validate data \
@@ -117,32 +117,32 @@ mat cutover execute \
   --downtime-window 30m
 ```
 
-## Best Practices
+## Best practices
 
-### Pre-Migration
+### Pre-migration
 - ✅ Perform thorough assessment and compatibility analysis
 - ✅ Test schema conversion in non-production environment
 - ✅ Establish baseline performance metrics
 - ✅ Plan for rollback scenarios
 - ✅ Communicate with stakeholders
 
-### During Migration
+### During migration
 - ✅ Monitor replication lag continuously
-- ✅ Validate data integrity at each phase
+- ✅ Validate data integrity at each stage
 - ✅ Keep source database as fallback
 - ✅ Test application connectivity early
 - ✅ Document any issues and resolutions
 
-### Post-Migration
+### Post-migration
 - ✅ Optimize database parameters for AWS
 - ✅ Implement monitoring and alerting
 - ✅ Right-size instances based on actual usage
 - ✅ Enable automated backups and snapshots
 - ✅ Review and optimize costs
 
-## Common Challenges
+## Common challenges
 
-### High Replication Lag
+### High replication lag
 **Symptoms**: CDC replication falling behind source changes
 
 **Solutions**:
@@ -151,7 +151,7 @@ mat cutover execute \
 - Reduce transformation complexity
 - Use parallel load for large tables
 
-### Schema Conversion Issues
+### Schema conversion issues
 **Symptoms**: Incompatible database features or syntax
 
 **Solutions**:
@@ -160,7 +160,7 @@ mat cutover execute \
 - Use equivalent PostgreSQL features
 - Refactor application code if needed
 
-### Performance Differences
+### Performance differences
 **Symptoms**: Queries slower on target database
 
 **Solutions**:
@@ -170,7 +170,7 @@ mat cutover execute \
 - Tune database parameters
 - Consider read replicas for read-heavy workloads
 
-## Migration Patterns
+## Migration patterns
 
 <div class="pattern-grid">
   <div class="pattern-card">
@@ -191,20 +191,20 @@ mat cutover execute \
   </div>
 </div>
 
-## Cost Optimization
+## Cost optimization
 
-### Licensing Savings
+### Licensing savings
 - **Oracle to Aurora PostgreSQL**: Save 70-90% on licensing costs
 - **SQL Server to Aurora**: Eliminate SQL Server licensing fees
 - **Commercial to Open Source**: Reduce total cost of ownership
 
-### Infrastructure Savings
+### Infrastructure savings
 - **Right-sizing**: Pay only for resources you need
 - **Reserved Instances**: Save up to 72% with 3-year commitment
 - **Serverless**: Aurora Serverless v2 for variable workloads
 - **Storage Optimization**: Automated storage scaling
 
-## Next Steps
+## Next steps
 
 <div class="next-steps">
   <a href="/database/oracle-postgresql/" class="next-step-card">

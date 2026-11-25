@@ -120,7 +120,7 @@ _TODO: Revisit these after UX review changes_
 | **Start** | Starts a stopped engine. The engine container is launched and begins accepting requests. |
 | **Stop** | Stops a running engine. The engine stops accepting new tasks but in-progress tasks may continue to completion. |
 | **Reload** | Restarts the engine by stopping and starting it. Use this to pick up configuration changes or recover from an unhealthy state without re-registering. |
-| **Delete** | Permanently removes the engine registration from MAT. This does not delete the Docker image from the registry, but the engine will no longer appear in MAT and its workflows will become unavailable. |
+| **Delete** | Permanently removes the engine registration from MAT. This does not delete the Docker image from the registry, but the engine no longer appears in MAT and its workflows become unavailable. |
 
 ## Registering a new engine
 
@@ -141,7 +141,7 @@ _TODO: Insert clean screenshot_
 
 After registration, MAT pulls the specified Docker image, starts the engine container, and the engine registers its workflows and tasks with the platform. 
 
-Once the engine status shows **Ready** and both the API and MCP ports show **Available**, the engine is fully operational and its workflows can be used to start migrations.
+After the engine status shows **Ready** and both the API and MCP ports show **Available**, the engine is fully operational and its workflows can be used to start migrations.
 
 ## Engine status reference
 

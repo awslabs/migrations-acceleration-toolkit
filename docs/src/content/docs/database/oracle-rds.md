@@ -1,5 +1,5 @@
 ---
-title: Oracle to RDS Migration
+title: Oracle to RDS migration
 description: Migrate Oracle databases to Amazon RDS for Oracle with minimal changes and enhanced management.
 ---
 
@@ -9,7 +9,7 @@ Migrate Oracle databases to Amazon RDS for Oracle to benefit from managed databa
 
 Oracle to RDS migration provides a like-for-like migration path that preserves Oracle-specific features while gaining the benefits of AWS managed database services.
 
-## Migration Benefits
+## Migration benefits
 
 - **Reduced Management**: Automated backups, patching, and monitoring
 - **High Availability**: Multi-AZ deployments with automatic failover
@@ -24,9 +24,9 @@ Oracle to RDS migration provides a like-for-like migration path that preserves O
 - Sufficient privileges for schema export/import
 - AWS RDS subnet group configured
 
-## Migration Steps
+## Migration steps
 
-### 1. Assessment and Planning
+### 1. Assessment and planning
 ```bash
 # Assess Oracle database
 mat assess oracle \
@@ -42,7 +42,7 @@ mat plan rds-sizing \
   --performance-insights enabled
 ```
 
-### 2. Create Target RDS Instance
+### 2. Create target RDS instance
 ```bash
 # Create RDS Oracle instance
 aws rds create-db-instance \
@@ -59,7 +59,7 @@ aws rds create-db-instance \
   --storage-encrypted
 ```
 
-### 3. Schema Migration
+### 3. Schema migration
 ```bash
 # Export schema using Data Pump
 expdp system/password@source \
@@ -77,7 +77,7 @@ impdp admin/password@rds-oracle \
   remap_schema=MYAPP:MYAPP_RDS
 ```
 
-### 4. Data Migration with DMS
+### 4. Data migration with DMS
 ```bash
 # Create DMS replication instance
 mat dms create-instance \
@@ -98,7 +98,7 @@ mat dms create-task \
   --migration-type full-load-and-cdc
 ```
 
-## Best Practices
+## Best practices
 
 - Use Oracle Data Pump for schema migration
 - Enable Multi-AZ for production workloads
@@ -106,18 +106,18 @@ mat dms create-task \
 - Use Parameter Groups for Oracle-specific settings
 - Monitor performance with Performance Insights
 
-## Common Issues
+## Common issues
 
-### Character Set Compatibility
+### Character set compatibility
 Ensure source and target use compatible character sets (AL32UTF8 recommended).
 
-### Tablespace Management
+### Tablespace management
 RDS manages tablespaces automatically - adjust application scripts accordingly.
 
-### Oracle Features
+### Oracle features
 Some Oracle Enterprise features may not be available in RDS Standard Edition.
 
-## Next Steps
+## Next steps
 
 - [Data Validation](/database/validation/) - Verify migrated data integrity
 - [Performance Tuning](/database/performance/) - Optimize RDS Oracle performance

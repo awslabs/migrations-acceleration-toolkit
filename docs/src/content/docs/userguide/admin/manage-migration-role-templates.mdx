@@ -3,14 +3,14 @@ title: Manage migration role templates
 description: How MAT decides what each user may see and do, and how to grant access.
 ---
 :::tip
-If you do not want to create individual roles for every migration, you can use a **migration role template** to automatically assign pre-defined roles for managing a migration.
+If you do not want to create individual roles for every migration, you can use a **migration role template** to automatically assign predefined roles for managing a migration.
 :::
 
 A migration role template is a set of roles that all new migrations start with. 
 - When you start a new migration, choose a template. 
 - The migration is assigned that template's roles, granting permissions to users who can manage the migration.
 
-## Pre-defined template and roles
+## Predefined template and roles
 
 Every template contains the roles to divide the migration work. Each role has a name, a purpose, and a list of associated permissions.
 
@@ -27,7 +27,7 @@ The **Standard** template is the default migration role template, and is copied 
 This template is selected every time you create a new migration, unless you assign a different template as the default.
 
 :::note
-As Standard is the default template, you cannot delete this. To remove it from this list, you will need to nominate another template as the default.
+As Standard is the default template, you cannot delete this. To remove it from this list, you must nominate another template as the default.
 :::
 
 #### Roles assigned to the standard template
@@ -87,10 +87,10 @@ You need the `platform:roleTemplate.*` permission to manage role templates. Thes
 
 | Action | Description |
 |--------|--------------|
-| **Create template** | Allows you to add a new template. |
+| **Create template** | Adds a new template. |
 | **Rename** | Can change existing template name. |
 | **Duplicate** | Can copy a template and its roles, and customize this for your use case. |
-| **Make default** | Allows you to set the selected template as `default`. This template is automatically selected when you create a new migration. |
+| **Make default** | Sets the selected template as `default`. This template is automatically selected when you create a new migration. |
 | **Delete** | Can removes an existing template. **Note**: You cannot delete the `default` template. |
 
 ## Managing the roles in a template

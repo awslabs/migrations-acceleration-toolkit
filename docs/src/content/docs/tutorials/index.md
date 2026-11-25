@@ -5,16 +5,16 @@ description: Step-by-step tutorials for common migration scenarios using MAT.
 
 Learn how to execute specific migration scenarios with detailed, step-by-step tutorials that guide you through the entire process.
 
-## Available Tutorials
+## Available tutorials
 
-### Database Migration Tutorials
+### Database migration tutorials
 
-#### Oracle to PostgreSQL Migration
+#### Oracle to PostgreSQL migration
 Complete tutorial covering the migration of Oracle databases to Aurora PostgreSQL, including schema conversion, data migration, and application updates.
 
 [Start Oracle to PostgreSQL Tutorial →](/tutorials/oracle-postgresql/)
 
-## Tutorial Structure
+## Tutorial structure
 
 Each tutorial includes:
 
@@ -24,7 +24,7 @@ Each tutorial includes:
 - Network connectivity setup
 - Tool installation and configuration
 
-### Step-by-Step Instructions
+### Step-by-step instructions
 - Detailed commands with explanations
 - Configuration examples
 - Screenshots and diagrams
@@ -36,13 +36,13 @@ Each tutorial includes:
 - Performance optimization tips
 - Rollback procedures
 
-### Best Practices
+### Best practices
 - Security considerations
 - Performance optimization
 - Cost management
 - Operational excellence
 
-## Tutorial Difficulty Levels
+## Tutorial difficulty levels
 
 ### Beginner 🟢
 - Basic migration scenarios
@@ -62,15 +62,15 @@ Each tutorial includes:
 - Complex troubleshooting
 - Enterprise integrations
 
-## Getting Started
+## Getting started
 
-### Before You Begin
+### Before you begin
 1. **Set up AWS Account**: Ensure you have appropriate permissions
 2. **Install MAT CLI**: Follow the installation guide
 3. **Configure Credentials**: Set up AWS credentials and profiles
 4. **Review Prerequisites**: Check specific tutorial requirements
 
-### Tutorial Format
+### Tutorial format
 - **Estimated Time**: How long the tutorial takes to complete
 - **Prerequisites**: What you need before starting
 - **Learning Objectives**: What you'll accomplish
@@ -78,11 +78,11 @@ Each tutorial includes:
 - **Validation**: How to verify success
 - **Next Steps**: What to do after completion
 
-## Contributing Tutorials
+## Contributing tutorials
 
 Have a successful migration story to share? We welcome tutorial contributions that help others learn from your experience.
 
-### Tutorial Guidelines
+### Tutorial guidelines
 - Use real-world scenarios (with anonymized data)
 - Include complete, tested commands
 - Provide troubleshooting guidance

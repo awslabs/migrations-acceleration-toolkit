@@ -10,8 +10,8 @@ Workflows are registered by migration engines, and can be cloned and customized 
 **What do the terms mean?**
 - **Workflow**: A reusable migration template that defines the steps and logic for a specific migration type (for example, Oracle database migration to AWS).
 - **Engine**: The migration engine that registers and powers the workflow. The engine badge (for example, `mat-database`) identifies which engine owns the workflow.
-- **Assessment workflow**: The initial phase that discovers inventory, evaluates readiness, and identifies issues before migration begins.
-- **Execution workflow**: The phase that performs the actual migration, including infrastructure provisioning, data migration, and validation.
+- **Assessment workflow**: The initial stage that discovers inventory, evaluates readiness, and identifies issues before migration begins.
+- **Execution workflow**: The stage that performs the actual migration, including infrastructure provisioning, data migration, and validation.
 - **Version**: A point-in-time snapshot of a workflow definition. Workflows are versioned so you can track changes over time.
 - **Clone**: A copy of an existing workflow that you can edit independently. Cloned workflows have their own version history.
 
@@ -21,7 +21,7 @@ To view available workflows, from the left navigation panel, under **Admin**, ch
 To view a specific workflow, select it from the list. The workflow detail page contains three tabs:
 
 - **Details**: Workflow metadata and change notes.
-- **Workflow**: Visual preview of the assessment and execution phases.
+- **Workflow**: Visual preview of the assessment and execution stages.
 - **Versions**: Version history for the workflow.
 
 ## Workflow details
@@ -48,7 +48,7 @@ The **Change Notes** section shows a description of what changed in the current 
 ## Workflows
 
 The **Workflow** tab provides a visual representation of the migration process. 
-If you are using separate assessment and execution phases, an information message displays at the top of the page.
+If you are using separate assessment and execution stages, an information message displays at the top of the page.
 
 ### Assessment workflow
 
@@ -86,10 +86,10 @@ A typical execution workflow includes the following steps:
 
 ### Input and output schemas
 
-Each workflow phase defines schemas that describe the data passed between phases:
+Each workflow stage defines schemas that describe the data passed between stages:
 
-- **Output schema** (assessment workflow): Defines the structure of the data produced by the assessment phase and consumed by the execution phase.
-- **Input schema** (execution workflow): Defines the structure of the data required to start the execution phase.
+- **Output schema** (assessment workflow): Defines the structure of the data produced by the assessment stage and consumed by the execution stage.
+- **Input schema** (execution workflow): Defines the structure of the data required to start the execution stage.
 
 Schemas are displayed in JSON Schema format below the workflow diagram. For example, an execution workflow input schema might require an `entities` array containing objects with an `id` property.
 
@@ -139,12 +139,12 @@ In addition to using engine-registered workflows, you can create a custom workfl
    - **Description**: A brief description of what this workflow does.
    - **Tags** (optional): Enter a tag name and choose **Add** to categorize the workflow. You can add multiple tags.
 
-4. Under **BPMN definition**, design the workflow phases using the [visual editor](#using-the-visual-editor) or the [XML editor](#using-the-xml-editor). The BPMN definition section has two tabs:
+4. Under **BPMN definition**, design the workflow stages using the [visual editor](#using-the-visual-editor) or the [XML editor](#using-the-xml-editor). The BPMN definition section has two tabs:
 
-- **Assessment workflow**: Define the steps for the assessment phase. This tab is active by default.
-- **Execution workflow (Optional)**: Define the steps for the execution phase. This phase is optional; some workflows only require an assessment phase.
+- **Assessment workflow**: Define the steps for the assessment stage. This tab is active by default.
+- **Execution workflow (Optional)**: Define the steps for the execution stage. This stage is optional; some workflows only require an assessment stage.
     :::note
-    Design each phase independently. The assessment workflow output feeds into the execution workflow input when both phases are defined.
+    Design each stage independently. The assessment workflow output feeds into the execution workflow input when both stages are defined.
     :::
 5. Choose **Create** to save the workflow.
    - To start over, choose **Clear** to reset the form. 
@@ -162,7 +162,7 @@ The component palette includes the following elements:
 | Element | Description |
 |---------|-------------|
 | Start Event | The entry point of the workflow. Every workflow begins with a start event. |
-| End Event | The terminal point of the workflow. Marks the completion of a phase. |
+| End Event | The terminal point of the workflow. Marks the completion of a stage. |
 | Error Boundary | An error handler attached to a task. Triggers an alternate path when a task fails. |
 
 **Tasks**
@@ -196,7 +196,7 @@ Use this option if you have an existing BPMN XML definition to paste in, or if y
 - **Keep step names concise**: Step names appear in the visual diagram and in task lists during migration. Use short, action-oriented names (for example, "Review Inventory" rather than "Manual review of discovered inventory items").
 - **Mark manual vs. automated steps clearly**: Use User Tasks for steps requiring operator action and Service Tasks for automated steps so operators know when their input is required.
 - **Design for failure paths**: Use Exclusive Gateways with Error Boundary events to handle partial failures (for example, "Some databases failed assessment") so operators can address specific issues without restarting the entire workflow.
-- **Define schemas carefully**: The output schema of the assessment phase must align with the input schema of the execution phase. Mismatches cause errors when transitioning between phases.
+- **Define schemas carefully**: The output schema of the assessment stage must align with the input schema of the execution stage. Mismatches cause errors when transitioning between stages.
 - **Version early**: After creating a workflow, test it with a small migration before making it available broadly. Use versioning to iterate on the design.
 
 ## Cloning a workflow
@@ -208,8 +208,8 @@ Cloning creates an independent copy of a workflow that you can edit and customiz
 
 Cloned workflows have their own version history and support additional actions that are not available on engine-registered workflows:
 
-- **Edit** — Modify the workflow definition and create a new version.
-- **Delete** — Permanently remove the cloned workflow.
+- **Edit**: Modify the workflow definition and create a new version.
+- **Delete**: Permanently remove the cloned workflow.
 
 Cloned workflows display both the **Edit** and **Delete** buttons, alongside **Start Migration** and **Clone**.
 

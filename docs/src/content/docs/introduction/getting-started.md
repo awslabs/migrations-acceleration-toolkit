@@ -3,7 +3,7 @@ title: Getting started
 description: Learn the basics of MAT and complete your first migration assessment in 15 minutes.
 ---
 
-This guide will help you understand MAT fundamentals and complete your first migration assessment.
+This guide helps you understand MAT fundamentals and complete your first migration assessment.
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ Before starting, ensure you have:
 
 Choose your preferred installation method:
 
-### npm (Recommended)
+### npm (recommended)
 ```bash
 npm install -g @aws/mat-cli
 mat --version
@@ -35,7 +35,7 @@ pip install aws-mat-cli
 mat --version
 ```
 
-## Step 2: Configure AWS Credentials
+## Step 2: Configure AWS credentials
 
 MAT uses your AWS credentials to access services:
 
@@ -47,7 +47,7 @@ aws configure
 mat aws test-connection
 ```
 
-## Step 3: Initialize Your First Project
+## Step 3: Initialize your first project
 
 Create a new migration project:
 
@@ -70,7 +70,7 @@ Follow the interactive prompts:
 ✓ Project initialized!
 ```
 
-## Step 4: Run Your First Assessment
+## Step 4: Run your first assessment
 
 Assess your source environment:
 
@@ -93,7 +93,7 @@ mat assess infrastructure \
   --username readonly_user
 ```
 
-## Step 5: Review Results
+## Step 5: Review results
 
 Open the generated assessment report:
 
@@ -112,29 +112,29 @@ The assessment provides:
 - **Migration strategy** recommendations
 - **Timeline estimates** for completion
 
-## Understanding the Results
+## Understanding the results
 
-### Compatibility Score
+### Compatibility score
 - **Green (90-100%)**: Ready to migrate with minimal changes
 - **Yellow (70-89%)**: Some modifications needed
 - **Red (<70%)**: Significant refactoring required
 
-### Migration Strategies
+### Migration strategies
 - **Rehost**: Fastest path, minimal changes
 - **Replatform**: Moderate optimization during migration
 - **Refactor**: Full modernization for cloud-native benefits
 
-### Cost Analysis
+### Cost analysis
 - **Current state costs** (on-premises)
 - **Target state costs** (AWS)
 - **Migration costs** (one-time)
 - **Potential savings** (annual)
 
-## Common First Steps
+## Common first steps
 
 Based on your assessment results:
 
-### High Compatibility (>90%)
+### High compatibility (>90%)
 ```bash
 # Generate migration plan
 mat plan create --strategy rehost
@@ -143,7 +143,7 @@ mat plan create --strategy rehost
 mat deploy test-environment
 ```
 
-### Medium Compatibility (70-89%)
+### Medium compatibility (70-89%)
 ```bash
 # Review conversion requirements
 mat report conversion-details
@@ -152,7 +152,7 @@ mat report conversion-details
 mat plan create --strategy replatform
 ```
 
-### Low Compatibility (<70%)
+### Low compatibility (<70%)
 ```bash
 # Get detailed recommendations
 mat recommend modernization
@@ -161,7 +161,7 @@ mat recommend modernization
 mat plan create --strategy refactor
 ```
 
-## Next Steps
+## Next steps
 
 Now that you've completed your first assessment:
 
@@ -180,7 +180,7 @@ Now that you've completed your first assessment:
   </a>
 </div>
 
-## Getting Help
+## Getting help
 
 If you encounter issues:
 

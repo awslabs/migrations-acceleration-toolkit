@@ -1,83 +1,212 @@
 ---
-title: "Stage 4: Review Recommended Migration"
+title: "Task - Review recommended migration"
 description: Review the comprehensive migration assessment report in MAT
 ---
 
 import { Steps } from '@astrojs/starlight/components';
 
-Once all assessments are resolved (all databases either Completed or excluded), MAT generates a comprehensive **Database Migration Assessment Report**. This is the most detailed deliverable of the assessment phase.
+After all assessments are resolved (all databases either Completed or excluded), MAT generates a **Database migration assessment report**.
 
-_TODO: Insert image_
+## Reviewing the database migration assessment report
+The report is a single scrollable page that consolidates everything the assessment found: the readiness of each database, the recommended AWS targets, the projected cost, and the findings that need a decision before migration.
 
-The report is a single scrollable page containing the following sections:
+:::note[Example values]
+The tables and figures on this page come from one example assessment of two Oracle databases. Your report will display your own portfolio, so treat the numbers here as examples, not expected values.
+:::
 
-## Report header
-- **Migration ID** and generation timestamp
-- **Owner** information
+### Executive summary
 
-## Executive Summary
-A high-level overview describing the assessment scope — for example, the number of Oracle database instances, clusters, data centers, environments (production and non-production), and business units analyzed.
+A high-level overview of the assessment scope and the headline result: how many databases were assessed, the total data volume, how many are ready for Amazon RDS versus how many need a specialist assessment or EC2 deployment, and the projected annual AWS cost at on-demand pricing.
+For example: an assessment covering 2 Oracle databases managing 0.2 TB of data, where 1 database is ready for Amazon RDS and 1 requires a specialist assessment or EC2 deployment, with a projected annual on-demand cost of $2,092.
+The summary also notes that right-sizing recommendations and commitment-based pricing (Reserved Instances or Savings Plans) can reduce the on-demand figure. The later [Financial analysis and optimization](#financial-analysis-and-optimization) section quantifies both.
 
-## Key Statistics
+### Notable findings and migration concerns
 
-**Database Inventory Overview:**
-| Metric | Example value |
-|--------|--------------|
-| Total Databases | 2 |
-| Container Databases (CDBs) | 2 |
-| Pluggable Databases (PDBs) | 2 |
-| RAC Clusters | 1 |
-| Standalone Instances | 1 |
+The items that need your attention before migration, grouped by kind. Each finding names the database and the reason, so you can route it to the right owner.
 
-**Database Objects** — Counts of schema objects across all databases (tables, views, indexes, stored procedures, functions, triggers, database links, jobs).
+#### Excluded instances and critical issues
 
-**Capacity Overview** — Aggregate resource totals (total managed storage, used storage, storage utilization %, total cluster vCPUs, total cluster memory).
+Databases whose assessment could not produce a managed-service recommendation, with the reason and the recommended next step. 
+The usual case is a database that needs an AWS specialist to discuss an alternative migration path.
 
-**Environment Distribution** — Breakdown showing production vs. non-production instances with database names.
+| Database | Current version | Reason | Recommendation |
+|----------|-----------------|--------|-----------------|
+| TESTCDB/PDB1 | Oracle 19 | Contact AWS DB Specialist SA to discuss (Phase: target-selection) | Requires consultation with an AWS specialist for alternative migration paths |
 
-## Assessment Results
-Per-database recommendations split into categories:
-- **Ready for Migration** — Databases with clear target architecture, recommended instance sizes, storage, annual cost estimates, and upgrade requirements
-- **Requires Specialist Review** — Databases needing architecture decisions (for example, RAC clusters with multiple migration options)
+#### Version upgrades required
 
-## Notable Findings
-- **Critical Concerns** — Issues requiring immediate attention (for example, Oracle RAC clusters not supported on managed services, tables without primary keys)
-- **Important Observations** — Items to consider (for example, Enterprise Edition features in use, version upgrade requirements, database link dependencies, storage utilization)
+Databases whose engine version changes as part of the migration. 
+An engine upgrade carries application-compatibility testing and validation effort, so this flags work to plan for even when the database is otherwise ready.
 
-## Migration Recommendations
-- **Immediate Actions** — Steps to take before migration (schedule specialist consultation, add primary keys, review database links)
-- **Migration Approach** — Per-database migration strategy organized by phase:
-  - Pre-Migration Phase (testing, validation, configuration)
-  - Migration Strategy (tooling such as Oracle Data Pump, target configuration)
-  - Post-Migration Phase (database link updates, performance tuning)
+For example: 1 of 1 assessed instances requires an upgrade from Oracle 18c to Oracle 19.
 
-## Cost Optimization Opportunities
-- Right-sizing recommendations with current vs. recommended instance sizes
-- Reserved Instance savings estimates (1-year and 3-year options with percentage savings)
-- License optimization suggestions
+### Migration readiness summary
 
-## Risk Mitigation
-- Test environment recommendations
-- Backup and rollback plans
-- Performance baseline guidance
+A breakdown of how many databases fall into each migration path, with counts and percentages. MAT renders this as a pie chart.
 
-## Timeline Considerations
-Estimated duration per database including pre-migration preparation and specialist review time.
+| Category | Count | Percentage |
+|----------|-------|------------|
+| Needs specialist / EC2 | 1 | 50% |
+| Ready for RDS | 1 | 50% |
 
-## Cost Summary
-Detailed pricing table per database with On Demand, 1-year full upfront, 1-year partial upfront, 3-year full upfront, and 3-year partial upfront pricing. Includes storage costs.
+### Databases needing further specialist investigation
 
-## Next Steps
-Numbered, prioritized action items to proceed with migration planning.
+A table of every database that needs specialist review before it can be migrated, with the server, the database, and the feature or reason. This is the actionable list behind the readiness summary: each row is a database to raise with an AWS specialist.
 
-## Appendix: Database Details
-Full technical specifications for each database including location, business unit, configuration, database size, objects, CPU utilization, and migration status.
+| Server | Database | Feature(s) / reason |
+|--------|----------|---------------------|
+| test-cluster-06 | TESTCDB/PDB1 | Contact AWS DB Specialist SA to discuss (Phase: target-selection) |
 
-## Taking action on the report
+### Portfolio discovery
 
-At the bottom of the report, review the **Assessment Results** table which shows all databases with their current status. You have two options:
+A factual inventory of what the assessment discovered, independent of any recommendation. Use it to confirm the assessment saw the estate you expected.
 
-- **Re-assess** — Re-run the assessment if you've made changes or want to update recommendations
-- **Accept assessment** — Confirm you've reviewed the report and are ready to proceed to wave planning
+#### Database objects
 
-Choosing **Accept assessment** completes the Assessment stage and transitions the migration to [Plan Waves](/userguide/migration-stage-5).
+Counts of schema objects across all databases.
+
+| Object type | Total count |
+|-------------|-------------|
+| Databases | 2 |
+| Tables | 27 |
+| Stored procedures | 23 |
+| Views | 6 |
+| Indexes | 20 |
+
+#### By database type and version
+
+The engine and version distribution, which is also shown as a bar chart. This is where you see the spread of versions you are migrating from.
+
+| Engine | Version | Count |
+|--------|---------|-------|
+| oracle | 19 | 1 |
+| oracle | 18c | 1 |
+| **Total** | | **2** |
+
+#### By size category
+
+Databases bucketed by data volume, with counts and total size per bucket, shown as a pie chart.
+
+| Size category | Count | Total size (TB) | Percentage |
+|---------------|-------|-----------------|------------|
+| Small (< 50 GB) | 1 | 0 TB | 50% |
+| Medium (50-500 GB) | 1 | 0.2 TB | 50% |
+
+#### Infrastructure summary
+
+Aggregate source-side resource totals:
+
+- **Source clusters:** 2
+- **RAC vs single-instance:** 1 RAC, 1 single-instance
+- **Total source vCPU:** 36
+- **Total source memory:** 544 GB
+
+### Compatibility and readiness
+
+The overall readiness status, with the effort level MAT assigns to each migration path. 
+A path marked **High** effort (needs specialist or EC2) signals work beyond a routine managed-service move; **Low** effort (ready for RDS) is a straightforward path.
+
+| Migration path | Count | Percentage | Effort level |
+|----------------|-------|------------|--------------|
+| Needs specialist / EC2 | 1 | 50% | High |
+| Ready for RDS | 1 | 50% | Low |
+
+### Target architecture
+
+The AWS targets MAT recommends for the databases that are ready for a managed service, with their projected annual cost.
+
+#### RDS instance distribution
+
+The recommended instance types and how many of each, with annual cost.
+
+| Instance type | Count | Annual cost |
+|---------------|-------|-------------|
+| db.m5.large | 1 | $2,092 |
+| **Total** | | **$2,092** |
+
+### Engine and edition summary
+
+The same recommendation broken out by engine and edition, so you can confirm the edition (for example, enterprise-edition) carried over as intended.
+
+| Engine | Edition | Instance type | Count | Annual cost |
+|--------|---------|---------------|-------|-------------|
+| oracle | enterprise-edition | db.m5.large | 1 | $2,092 |
+
+#### Storage summary
+
+The recommended storage type and volume, with its annual cost.
+
+| Engine | Storage type | Size (TB) | Annual cost |
+|--------|--------------|-----------|-------------|
+| oracle | gp3 | 0 TB | $33 |
+| **Total** | | **0 TB** | **$33** |
+
+### Financial analysis and optimization
+
+The cost detail behind the headline figure, and the levers that reduce it.
+
+#### Annual cost breakdown
+
+Projected annual cost split into compute and storage, shown as a pie chart.
+
+| Cost category | Annual cost | Percentage |
+|---------------|-------------|------------|
+| Compute | $2,059 | 98.4% |
+| Storage | $33 | 1.6% |
+| **Total** | **$2,092** | **100%** |
+
+#### Licensing
+
+How many databases use Bring Your Own License (BYOL) versus License Included, reflecting your existing entitlements and chosen deployment strategy. For example: 1 database on BYOL and 0 on License Included.
+
+The report links to AWS licensing guidance:
+
+- [Amazon RDS for Oracle licensing options (BYOL vs License Included)](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Oracle.Concepts.Licensing.html)
+- [Amazon RDS pricing and licensing overview](https://aws.amazon.com/rds/pricing/)
+- [Bring Your Own License (BYOL) guidance for AWS databases](https://aws.amazon.com/rds/oracle/faqs/#Licensing)
+
+#### Right-sizing
+
+Where the recommended AWS configuration is smaller than the current source provisioning, which is an immediate cost-reduction opportunity. For example: a source provisioned with 4 vCPUs and 32 GB of memory where the recommended AWS configuration needs only 2 vCPUs and 8 GiB, flagged as 1 over-provisioned database.
+
+### Reserved Instance and Savings Plan
+
+The annual cost under each commitment option, with the savings against on-demand, shown as a bar chart. Use it to weigh a commitment against the flexibility of on-demand.
+
+| Commitment | Annual cost | Annual savings vs On-Demand |
+|------------|-------------|-----------------------------|
+| On-Demand | $2,092 | - |
+| RI 1yr Full Upfront | $1,251 | $841 |
+| RI 3yr Full Upfront | $878 | $1,214 |
+| RI 3yr Partial Upfront | $895 | $1,197 |
+
+### Labor cost
+
+Estimated yearly database-operations labor, priced by the DBC calculator, comparing the current source estate against the recommended AWS targets. This captures the operational savings a managed service brings, separate from infrastructure cost.
+
+| Estate | Annual labor cost |
+|--------|-------------------|
+| Source (current) | $3,703 |
+| AWS target (recommended) | $845 |
+| **Annual labor savings** | **$2,858** |
+
+### Migration strategy
+
+The migration tooling MAT recommends across the portfolio, with counts and percentages. For an Oracle estate this is typically Oracle Data Pump.
+
+| Migration tool | Count | Percentage |
+|----------------|-------|------------|
+| oracle-data-pump | 1 | 100% |
+
+## Conclusion
+
+A short narrative that restates the readiness split, the projected on-demand cost, and the single biggest savings opportunity. For example: a balanced portfolio with 1 database ready for RDS and 1 needing specialist evaluation, a projected annual on-demand cost of $2,092, and a largest-saving option of RI 3yr Full Upfront that would reduce the annual cost to $878 for $1,214 in annual savings.
+
+## Actioning report items
+
+At the bottom of the report, review the **Assessment Results** table which shows all databases with their current status. You can:
+
+- **Re-assess**: Re-run the assessment if you've made changes or want to update recommendations, or
+- **Finalize assessment**: Confirm you've reviewed the report and are ready to proceed to wave planning.
+
+After you choose **Finalize assessment**, MAT completes the Assessment stage and transitions the migration to [Plan Waves](/userguide/migration-stage-5).

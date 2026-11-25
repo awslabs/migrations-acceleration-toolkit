@@ -1,0 +1,14 @@
+---
+title: Approve starting the cutover (Data Pump + DMS)
+description: Review the readiness report and approve starting the cutover, the last step before downtime begins
+---
+
+**Migration path: DataPump + DMS**
+
+Review the readiness report and approve starting the cutover.
+
+:::caution
+This is the last step before downtime. Choosing **Proceed** will lead to stopping the application, syncing the last changes, comparing the source and target data, and your decision to switch, then bringing the target database online.
+:::
+
+Choose **Proceed** to approve the cutover and move to quiescing the source application in [Stop the application (downtime starts)](/userguide/data-migration/stop-application/).

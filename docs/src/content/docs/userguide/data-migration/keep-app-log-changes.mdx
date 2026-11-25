@@ -1,0 +1,27 @@
+---
+title: Task - Keep the app up and log source changes
+description: DataPump + DMS. Enable the redo logging DMS needs and create the DMS and Data Pump users while the application keeps running
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+**Migration path: DataPump + DMS**
+
+In this task, you will keep your applications running during the data migration process. During this task:
+- MAT exports the data once, 
+- DMS reads the source's ongoing changes from the redo log, and 
+- Replays them onto the target.
+
+A database migrated with DataPump + DMS connects two users to the source, each read from its own secret: 
+- `dms_user`, which DMS reads the changes once syncing starts, and 
+- `mat_export`, which MAT exports the data right after this step. 
+
+Follow the instructions provided in the report, including:
+- Enabling archive logging and supplemental logging at the database level, then verify the archive log mode.
+- Creating the DMS source user with the redo-reading grants.
+- Registering `dms_user` with DMS. 
+- Creating the Data Pump export user MAT will connect as, similar to the DataPump only path. Refer to [Task - Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/) for more information.
+- Registering `mat_export` in the source DB secret.
+
+Once the DDL has been actioned, choose **Proceed**. 
+MAT automatically copies the source data to a file in [Copy the source data to a file](/userguide/data-migration/copy-source-data/).

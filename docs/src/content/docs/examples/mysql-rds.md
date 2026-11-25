@@ -1,13 +1,13 @@
 ---
-title: MySQL to Amazon RDS Migration
+title: MySQL to Amazon RDS migration
 description: Step-by-step guide for migrating MySQL databases to Amazon RDS with minimal downtime.
 ---
 
-# MySQL to Amazon RDS Migration
+# MySQL to Amazon RDS migration
 
 This guide demonstrates migrating a MySQL database to Amazon RDS MySQL with high availability, automated backups, and improved performance.
 
-## Migration Overview
+## Migration overview
 
 **Source Environment:**
 - MySQL 8.0 Community Edition on EC2
@@ -36,9 +36,9 @@ mat test connection \
   --username mat_user
 ```
 
-## Phase 1: Assessment
+## Step 1: Assessment
 
-### Database Assessment
+### Database assessment
 ```bash
 # Run comprehensive MySQL assessment
 mat assess database \
@@ -63,9 +63,9 @@ mat assess performance \
 - **Peak IOPS**: 2,500 read, 800 write
 - **Recommended Instance**: db.r5.xlarge
 
-## Phase 2: RDS Setup
+## Step 2: RDS setup
 
-### Create RDS Instance
+### Create RDS instance
 ```bash
 # Create MySQL RDS instance
 mat rds create \
@@ -88,7 +88,7 @@ mat rds create \
   --deletion-protection true
 ```
 
-### Configure Parameter Group
+### Configure parameter group
 ```bash
 # Create custom parameter group
 mat rds create-parameter-group \
@@ -108,9 +108,9 @@ mat rds modify-parameters \
   ]'
 ```
 
-## Phase 3: Migration Setup
+## Step 3: Migration setup
 
-### DMS Configuration
+### DMS configuration
 ```bash
 # Create DMS replication instance
 mat dms create-instance \
@@ -143,9 +143,9 @@ mat dms create-endpoint \
   --password-file rds-password.txt
 ```
 
-## Phase 4: Data Migration
+## Step 4: Data migration
 
-### Full Load Migration
+### Full load migration
 ```bash
 # Create migration task
 mat dms create-task \
@@ -165,7 +165,7 @@ mat dms monitor-task \
   --task-arn arn:aws:dms:us-west-2:123456789012:task:mysql-full-load
 ```
 
-### CDC Setup for Minimal Downtime
+### CDC setup for minimal downtime
 ```bash
 # Enable binary logging on source (if not already enabled)
 mat mysql configure-binlog \
@@ -185,9 +185,9 @@ mat dms create-task \
   --cdc-start-time "2024-01-15T10:00:00Z"
 ```
 
-## Phase 5: Validation
+## Step 5: Validation
 
-### Data Validation
+### Data validation
 ```bash
 # Validate row counts
 mat validate row-counts \
@@ -202,7 +202,7 @@ mat validate checksums \
   --sample-size 1000
 ```
 
-### Performance Testing
+### Performance testing
 ```bash
 # Run performance comparison
 mat test performance \
@@ -212,9 +212,9 @@ mat test performance \
   --duration 1800
 ```
 
-## Phase 6: Application Migration
+## Step 6: Application migration
 
-### Connection Pool Configuration
+### Connection pool configuration
 ```java
 // Update application configuration
 // Before
@@ -230,7 +230,7 @@ spring.datasource.hikari.maximum-pool-size=20
 spring.datasource.hikari.connection-timeout=30000
 ```
 
-### Blue-Green Deployment
+### Blue-green deployment
 ```bash
 # Deploy application with new database configuration
 mat app deploy \
@@ -245,9 +245,9 @@ mat test integration \
   --output integration-test-results.json
 ```
 
-## Phase 7: Cutover
+## Step 7: Cutover
 
-### Cutover Execution
+### Cutover execution
 ```bash
 # Stop application writes
 mat app maintenance-mode \
@@ -274,9 +274,9 @@ mat app maintenance-mode \
 - **Data Loss**: 0 transactions
 - **Application Startup**: 30 seconds
 
-## Phase 8: Post-Migration Optimization
+## Step 8: Post-migration optimization
 
-### Performance Tuning
+### Performance tuning
 ```bash
 # Enable Performance Insights
 mat rds enable-performance-insights \
@@ -296,7 +296,7 @@ mat mysql optimize-indexes \
   --analysis slow-query-analysis.json
 ```
 
-### Monitoring Setup
+### Monitoring setup
 ```bash
 # Set up CloudWatch alarms
 mat monitoring create-alarms \
@@ -307,25 +307,25 @@ mat monitoring create-alarms \
   --sns-topic arn:aws:sns:us-west-2:123456789012:rds-alerts
 ```
 
-## Benefits Achieved
+## Benefits achieved
 
-### Performance Improvements
+### Performance improvements
 - **Query Performance**: 25% improvement in average response time
 - **Connection Handling**: Better connection pooling and management
 - **Storage Performance**: Consistent IOPS with gp3 storage
 
-### Operational Benefits
+### Operational benefits
 - **Automated Backups**: Point-in-time recovery up to 35 days
 - **Multi-AZ**: Automatic failover for high availability
 - **Maintenance Windows**: Automated patching and updates
 - **Monitoring**: Enhanced monitoring with Performance Insights
 
-### Cost Optimization
+### Cost optimization
 - **Infrastructure**: 40% reduction in database infrastructure costs
 - **Operations**: Reduced DBA overhead for routine maintenance
 - **Licensing**: No MySQL Enterprise license fees
 
-## Best Practices Applied
+## Best practices applied
 
 ### Security
 ```bash
@@ -343,7 +343,7 @@ mat rds configure-ssl \
   --require-ssl true
 ```
 
-### Backup and Recovery
+### Backup and recovery
 ```bash
 # Configure automated backups
 --backup-retention-period 7
@@ -355,9 +355,9 @@ mat rds create-snapshot \
   --snapshot-id myapp-pre-upgrade-snapshot
 ```
 
-## Troubleshooting Common Issues
+## Troubleshooting common issues
 
-### Connection Issues
+### Connection issues
 ```bash
 # Test connectivity
 mat test connection \
@@ -371,7 +371,7 @@ mat security audit-rds \
   --source-ips app-server-ips.txt
 ```
 
-### Performance Issues
+### Performance issues
 ```bash
 # Analyze performance metrics
 mat rds performance-analysis \
@@ -385,7 +385,7 @@ mat mysql show-processlist \
   --filter-state "Waiting for table metadata lock"
 ```
 
-## Next Steps
+## Next steps
 
 1. **Read Replicas**: Set up read replicas for read scaling
 2. **Cross-Region Backup**: Configure cross-region automated backups
