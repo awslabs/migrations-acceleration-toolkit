@@ -217,7 +217,7 @@ function matPeeringSteps(server: IWaveServer): ICommandBlock[][] {
     ],
     [
       commandBlock(
-        `${request}, with the same credentials, and \`${TARGET_VPC_ID_PLACEHOLDER}\` replaced by the ID that ${findVpc} printed. The request goes to MAT's VPC, \`${peering.matVpcId}\`, in MAT's account, \`${mat.accountId}\`${target.region === mat.region ? '' : `, in MAT's Region, ${mat.region}`}, named \`${peeringName(peering)}\`. It prints the peering's ID:`,
+        `${request}, ${targetCredentials(peering)}, and \`${TARGET_VPC_ID_PLACEHOLDER}\` replaced by the ID that ${findVpc} printed. The request goes to MAT's VPC, \`${peering.matVpcId}\`, in MAT's account, \`${mat.accountId}\`${target.region === mat.region ? '' : `, in MAT's Region, ${mat.region}`}, named \`${peeringName(peering)}\`. It prints the peering's ID:`,
         [peeringRequest(peering)],
       ),
     ],
@@ -235,7 +235,7 @@ function matPeeringSteps(server: IWaveServer): ICommandBlock[][] {
     ],
     [
       commandBlock(
-        `**Route MAT's private subnets to its VPC**, with the same credentials: run this once for each ID that ${findMatTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it and ${peeringId}. It adds a route to ${serverName}'s range, \`${target.cidr}\`, through the peering, and prints \`True\`. ${ALREADY_THERE_NOTE}`,
+        `**Route MAT's private subnets to its VPC**, ${matCredentials(peering)}: run this once for each ID that ${findMatTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it and ${peeringId}. It adds a route to ${serverName}'s range, \`${target.cidr}\`, through the peering, and prints \`True\`. ${ALREADY_THERE_NOTE}`,
         [routeCreation(peering, 'mat')],
       ),
     ],
@@ -247,13 +247,13 @@ function matPeeringSteps(server: IWaveServer): ICommandBlock[][] {
     ],
     [
       commandBlock(
-        `**Route its database's subnets to MAT's VPC**, with the same credentials: run this once for each ID that ${findDatabaseTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it and ${peeringId}. It adds a route to MAT's range, \`${mat.cidr}\`, through the peering, and prints \`True\`. The database's security group already admits that range: the \`${migrationStackName(projectName)}\` stack adds the rule. ${ALREADY_THERE_NOTE}`,
+        `**Route its database's subnets to MAT's VPC**, ${targetCredentials(peering)}: run this once for each ID that ${findDatabaseTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it and ${peeringId}. It adds a route to MAT's range, \`${mat.cidr}\`, through the peering, and prints \`True\`. The database's security group already admits that range: the \`${migrationStackName(projectName)}\` stack adds the rule. ${ALREADY_THERE_NOTE}`,
         [routeCreation(peering, 'target')],
       ),
     ],
     [
       commandBlock(
-        `**Check the peering is active**, with the same credentials, and \`${PEERING_ID_PLACEHOLDER}\` replaced by the peering's ID. This prints \`active\` once MAT can reach ${serverName}'s database. If it prints \`failed\`, \`rejected\` or \`expired\`, start again from ${request}:`,
+        `**Check the peering is active**, ${targetCredentials(peering)}, and \`${PEERING_ID_PLACEHOLDER}\` replaced by the peering's ID. This prints \`active\` once MAT can reach ${serverName}'s database. If it prints \`failed\`, \`rejected\` or \`expired\`, start again from ${request}:`,
         [peeringStatusLookup(peering)],
       ),
     ],
@@ -283,13 +283,13 @@ function matPeeringRemovalSteps(server: IWaveServer): ICommandBlock[][] {
     ],
     [
       commandBlock(
-        `${findTargetTables}, with the same credentials and ${peeringId}. It prints their IDs, and nothing if MAT's account never accepted the peering: then go on to **${deletion}**:`,
+        `${findTargetTables}, ${targetCredentials(peering)}, and ${peeringId}. It prints their IDs, and nothing if MAT's account never accepted the peering: then go on to **${deletion}**:`,
         [peeredRouteTablesLookup(peering, 'target')],
       ),
     ],
     [
       commandBlock(
-        `**Remove ${serverName}'s routes to MAT's VPC**, with the same credentials: run this once for each ID that ${findTargetTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it. It removes the route to MAT's range, \`${mat.cidr}\`:`,
+        `**Remove ${serverName}'s routes to MAT's VPC**, ${targetCredentials(peering)}: run this once for each ID that ${findTargetTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it. It removes the route to MAT's range, \`${mat.cidr}\`:`,
         [routeDeletion(peering, 'target')],
       ),
     ],
@@ -301,7 +301,7 @@ function matPeeringRemovalSteps(server: IWaveServer): ICommandBlock[][] {
     ],
     [
       commandBlock(
-        `**Remove MAT's routes to ${serverName}'s VPC**, with the same credentials: run this once for each ID that ${findMatTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it. It removes the route to ${serverName}'s range, \`${target.cidr}\`:`,
+        `**Remove MAT's routes to ${serverName}'s VPC**, ${matCredentials(peering)}: run this once for each ID that ${findMatTables} printed, with \`${ROUTE_TABLE_ID_PLACEHOLDER}\` replaced by it. It removes the route to ${serverName}'s range, \`${target.cidr}\`:`,
         [routeDeletion(peering, 'mat')],
       ),
     ],
@@ -341,11 +341,11 @@ function uncoveredPeeringRemovalStep(server: IWaveServer): ICommandBlock[] {
       [targetVpcIdLookup(targetSide)],
     ),
     commandBlock(
-      `With \`${TARGET_VPC_ID_PLACEHOLDER}\` replaced by that ID, these list its peerings, each with its ID, then the ID and range of the VPC at its other end${matVpc ? `, which are ${matVpc} for MAT's` : ''}. A request MAT's account hasn't accepted shows \`None\` for the range:`,
+      `${capitalized(targetCredentials(targetSide))}, and \`${TARGET_VPC_ID_PLACEHOLDER}\` replaced by that ID, these list its peerings, each with its ID, then the ID and range of the VPC at its other end${matVpc ? `, which are ${matVpc} for MAT's` : ''}. A request MAT's account hasn't accepted shows \`None\` for the range:`,
       vpcPeeringsLookup(targetSide),
     ),
     commandBlock(
-      `Remove the routes through it from both VPCs' route tables. Then delete it, with \`${PEERING_ID_PLACEHOLDER}\` replaced by its ID. It prints \`True\`:`,
+      `Remove the routes through it from both VPCs' route tables. Then delete it, ${targetCredentials(targetSide)}, and \`${PEERING_ID_PLACEHOLDER}\` replaced by its ID. It prints \`True\`:`,
       [peeringDeletion(targetSide)],
     ),
   ];
