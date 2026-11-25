@@ -9,8 +9,8 @@ When you start a wave (refer to Task - Start the Wave](/userguide/migration-stag
 
 Each database in a wave follows one of two migration paths, configured per database in the [Data migration settings](/userguide/data-migration/data-migration-settings/).
 
-- **DataPump only** path keeps a single, consistent copy of the source. MAT exports the source once, while nothing writes to it, and loads that copy into the target. The source application is offline while MAT [Stops the app and prepares the source DB](/userguide/data-migration/stop-app-prepare-source/) until it [brings the target database online](/userguide/data-migration/bring-target-online/).
-- **DataPump + DMS** path keeps the application running at all times. MAT loads the one-time export, AWS DMS captures the source's ongoing changes (change data capture, or CDC) and replays them onto the target until you cut over. Total downtime is limited to the final cutover window.
+- **Data Pump only** path keeps a single, consistent copy of the source. MAT exports the source once, while nothing writes to it, and loads that copy into the target. The source application is offline while MAT [Stops the app and prepares the source DB](/userguide/data-migration/stop-app-prepare-source/) until it [brings the target database online](/userguide/data-migration/bring-target-online/).
+- **Data Pump + DMS** path keeps the application running at all times. MAT loads the one-time export, AWS DMS captures the source's ongoing changes (change data capture, or CDC) and replays them onto the target until you cut over. Total downtime is limited to the final cutover window.
 
 Every database, whichever path it takes, ends with the same cutover and release steps: 
 - Compare the data, 
