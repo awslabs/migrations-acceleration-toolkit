@@ -61,7 +61,7 @@ export function applyEntityScope(
       entityMetadata,
       def?.entityFilter,
     );
-    const hasRun = card.status !== 'backlog' && card.status !== 'skipped';
+    const hasRun = card.status !== 'backlog';
     if (def?.entityFilter && count === 0 && !hasRun) return [];
     return [
       {
