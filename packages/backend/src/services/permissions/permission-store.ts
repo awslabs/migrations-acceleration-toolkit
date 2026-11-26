@@ -87,6 +87,9 @@ interface RoleIdRow {
   id: string;
 }
 
+/** How often the permission cache checks `data_version` for other connections' commits. */
+const DATA_VERSION_CHECK_MS = 5_000;
+
 /**
  * The template key of the role every authenticated user holds.
  *
@@ -129,6 +132,51 @@ export class PermissionStore {
     return this.injectedDb ?? getPermissionDatabase();
   }
 
+  /** Cached permission sets, to save NFS round trips when /data is on EFS. */
+  private permissionCache = new Map<string, Set<string>>();
+  /** The database the cache was filled from, its `data_version`, and when that was last checked. */
+  private permissionCacheSource?: {
+    db: Database.Database;
+    dataVersion: number;
+    checkedAt: number;
+  };
+
+  private clearPermissionCache(): void {
+    this.permissionCache.clear();
+  }
+
+  /** `data_version` only moves for other connections' commits, so our own writes clear the cache here. */
+  private clearingPermissionCache<T>(write: () => T): T {
+    try {
+      return write();
+    } finally {
+      this.clearPermissionCache();
+    }
+  }
+
+  /**
+   * Drop the cache if another connection has committed since it was filled.
+   * Reading `data_version` is itself a lock and a header read on NFS, so it is
+   * checked at most every `DATA_VERSION_CHECK_MS`; a change made by the other
+   * instance during a deploy is seen within that long.
+   */
+  private refreshPermissionCacheSource(db: Database.Database): void {
+    const source = this.permissionCacheSource;
+    const now = Date.now();
+    const checkedRecently =
+      source?.db === db && now - source.checkedAt < DATA_VERSION_CHECK_MS;
+    if (checkedRecently) {
+      return;
+    }
+
+    const dataVersion = db.pragma('data_version', { simple: true }) as number;
+    const unchanged = source?.db === db && source.dataVersion === dataVersion;
+    if (!unchanged) {
+      this.permissionCache.clear();
+    }
+    this.permissionCacheSource = { db, dataVersion, checkedAt: now };
+  }
+
   // ---------------------------------------------------------------- roles
 
   createRole(input: CreateRoleInput): RoleRow {
@@ -166,7 +214,7 @@ export class PermissionStore {
     });
 
     try {
-      insert();
+      this.clearingPermissionCache(insert);
     } catch (err) {
       if (isUniqueViolation(err, 'ux_roles_name')) {
         throw new RoleNameConflictError(input.name, input.scope, migrationId);
@@ -192,11 +240,13 @@ export class PermissionStore {
         : changes.description;
 
     try {
-      const result = this.db
-        .prepare(
-          `UPDATE roles SET name = ?, description = ?, updated_at = ? WHERE id = ?`,
-        )
-        .run(name, description, nowIso(), id);
+      const result = this.clearingPermissionCache(() =>
+        this.db
+          .prepare(
+            `UPDATE roles SET name = ?, description = ?, updated_at = ? WHERE id = ?`,
+          )
+          .run(name, description, nowIso(), id),
+      );
       return result.changes > 0;
     } catch (err) {
       if (isUniqueViolation(err, 'ux_roles_name')) {
@@ -215,8 +265,9 @@ export class PermissionStore {
    * `ON DELETE CASCADE`, so no assignment can outlive the role it refers to.
    */
   deleteRole(id: string): boolean {
-    return (
-      this.db.prepare(`DELETE FROM roles WHERE id = ?`).run(id).changes > 0
+    return this.clearingPermissionCache(
+      () =>
+        this.db.prepare(`DELETE FROM roles WHERE id = ?`).run(id).changes > 0,
     );
   }
 
@@ -328,7 +379,7 @@ export class PermissionStore {
       return changed;
     });
 
-    return apply();
+    return this.clearingPermissionCache(apply);
   }
 
   permissionsOfRole(roleId: string): string[] {
@@ -358,28 +409,30 @@ export class PermissionStore {
       .get(input.roleId) as { migration_id: string | null } | undefined;
     if (!role) return false;
 
-    return (
-      this.db
-        .prepare(
-          `INSERT OR IGNORE INTO user_roles
-             (user_id, role_id, migration_id, assigned_by, assigned_at)
-           VALUES (?, ?, ?, ?, ?)`,
-        )
-        .run(
-          input.userId,
-          input.roleId,
-          role.migration_id,
-          input.assignedBy ?? null,
-          nowIso(),
-        ).changes > 0
+    return this.clearingPermissionCache(
+      () =>
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO user_roles
+               (user_id, role_id, migration_id, assigned_by, assigned_at)
+             VALUES (?, ?, ?, ?, ?)`,
+          )
+          .run(
+            input.userId,
+            input.roleId,
+            role.migration_id,
+            input.assignedBy ?? null,
+            nowIso(),
+          ).changes > 0,
     );
   }
 
   revokeUserRole(input: { userId: string; roleId: string }): boolean {
-    return (
-      this.db
-        .prepare(`DELETE FROM user_roles WHERE user_id = ? AND role_id = ?`)
-        .run(input.userId, input.roleId).changes > 0
+    return this.clearingPermissionCache(
+      () =>
+        this.db
+          .prepare(`DELETE FROM user_roles WHERE user_id = ? AND role_id = ?`)
+          .run(input.userId, input.roleId).changes > 0,
     );
   }
 
@@ -451,13 +504,14 @@ export class PermissionStore {
 
   /** Maps a Cognito group to a system role (R8). Idempotent. */
   setGroupRoleMapping(input: { groupName: string; roleId: string }): boolean {
-    return (
-      this.db
-        .prepare(
-          `INSERT OR IGNORE INTO group_role_mappings (group_name, role_id)
-           VALUES (?, ?)`,
-        )
-        .run(input.groupName, input.roleId).changes > 0
+    return this.clearingPermissionCache(
+      () =>
+        this.db
+          .prepare(
+            `INSERT OR IGNORE INTO group_role_mappings (group_name, role_id)
+             VALUES (?, ?)`,
+          )
+          .run(input.groupName, input.roleId).changes > 0,
     );
   }
 
@@ -465,12 +519,13 @@ export class PermissionStore {
     groupName: string;
     roleId: string;
   }): boolean {
-    return (
-      this.db
-        .prepare(
-          `DELETE FROM group_role_mappings WHERE group_name = ? AND role_id = ?`,
-        )
-        .run(input.groupName, input.roleId).changes > 0
+    return this.clearingPermissionCache(
+      () =>
+        this.db
+          .prepare(
+            `DELETE FROM group_role_mappings WHERE group_name = ? AND role_id = ?`,
+          )
+          .run(input.groupName, input.roleId).changes > 0,
     );
   }
 
@@ -595,9 +650,28 @@ export class PermissionStore {
    * super-user rule, which is `decide.ts`'s job.
    */
   permissionsForUser(query: EffectivePermissionsQuery): Set<string> {
+    const db = this.db;
+    this.refreshPermissionCacheSource(db);
+
+    const key = JSON.stringify(query);
+    const cached = this.permissionCache.get(key);
+    if (cached) {
+      return new Set(cached);
+    }
+
+    const keys = this.readPermissionsForUser(db, query);
+    this.permissionCache.set(key, keys);
+    // A copy: callers add to the set they get back.
+    return new Set(keys);
+  }
+
+  private readPermissionsForUser(
+    db: Database.Database,
+    query: EffectivePermissionsQuery,
+  ): Set<string> {
     const groups = JSON.stringify([...(query.groups ?? [])]);
 
-    const global = this.db
+    const global = db
       .prepare(
         `SELECT DISTINCT rp.permission_key AS permission_key
          FROM role_permissions rp
@@ -636,7 +710,7 @@ export class PermissionStore {
     const keys = new Set(global.map((row) => row.permission_key));
     if (!query.migrationId) return keys;
 
-    const scoped = this.db
+    const scoped = db
       .prepare(
         `SELECT DISTINCT rp.permission_key AS permission_key
          FROM user_roles ur
@@ -706,7 +780,7 @@ export class PermissionStore {
         .run(migrationId);
       return roles.length;
     });
-    return remove();
+    return this.clearingPermissionCache(remove);
   }
 
   // ------------------------------------------------------------ internal

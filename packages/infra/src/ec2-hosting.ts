@@ -123,6 +123,13 @@ export type DataStorageMode = 'ebs' | 'efs';
 // 10s polls while the EFS mount targets finish coming up on a fresh stack.
 const MOUNT_ATTEMPTS = 30;
 
+/**
+ * How often the NFS latency sampler publishes to CloudWatch (EFS mode only).
+ * One minute is CloudWatch's standard resolution; each publish is one
+ * `PutMetricData` call carrying about ten metrics.
+ */
+const NFS_LATENCY_INTERVAL_SECONDS = 60;
+
 // 10s polls for the backend to serve its health check. Generous: the first
 // boot pulls four container images.
 const HEALTH_ATTEMPTS = 90;
@@ -636,6 +643,33 @@ export function createEc2Hosting(
         },
       )
     : undefined;
+  // Client-side NFS latency for /data, published to CloudWatch once a minute.
+  // EFS reports throughput and IO-limit metrics but not per-operation latency
+  // as the client experiences it.
+  const stagedNfsLatency = useEfs
+    ? stagedScript(
+        scope,
+        'mat-nfs-latency-script',
+        'mat-nfs-latency.sh',
+        '/usr/local/bin/mat-nfs-latency.sh',
+        {
+          REGION: props.awsRegion,
+          INTERVAL_SECONDS: String(NFS_LATENCY_INTERVAL_SECONDS),
+        },
+      )
+    : undefined;
+  const nfsLatencyCommands: string[] = useEfs
+    ? [
+        ...stagedNfsLatency!.commands,
+        `chmod +x /usr/local/bin/mat-nfs-latency.sh`,
+        ...writeFileCommands(
+          'mat-nfs-latency.service',
+          '/etc/systemd/system/mat-nfs-latency.service',
+        ),
+        'systemctl enable --now mat-nfs-latency',
+      ]
+    : [];
+
   const drainCommands: string[] = useEfs
     ? [
         ...stagedDrain!.commands,
@@ -991,6 +1025,7 @@ export function createEc2Hosting(
     ...(useEfs ? [] : discoverListenerCommands),
     ...maintenanceCommands,
     ...drainCommands,
+    ...nfsLatencyCommands,
 
     // Run backend
     `echo Starting MAT Backend`,
@@ -1100,6 +1135,7 @@ export function createEc2Hosting(
     stagedHandoff,
     stagedMaintenanceOn,
     stagedMaintenanceOff,
+    stagedNfsLatency,
   ]) {
     staged?.grantRead(asg.role);
   }

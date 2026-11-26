@@ -53,6 +53,7 @@ const STAGED_FROM_S3 = new Set([
   'mat-drain.sh',
   'mat-maintenance-on.sh',
   'mat-maintenance-off.sh',
+  'mat-nfs-latency.sh',
 ]);
 
 describe('user-data assets', () => {
@@ -119,6 +120,7 @@ describe('user-data assets', () => {
         'RELEASE_REFRESH_SECONDS',
         'CHAT_AGENT_CONTAINER',
         'PRIORITY',
+        'INTERVAL_SECONDS',
       ]);
       const unknown = [...found].filter((f) => !known.has(f));
       expect(unknown, `unwired placeholders in ${file}`).toEqual([]);
