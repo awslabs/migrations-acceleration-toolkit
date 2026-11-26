@@ -1002,8 +1002,18 @@ export const submitReviewAssessment = publicProcedure
     // (inventoryEdited) is not refused: it is how the fix is applied. The
     // check fails closed: a state or revision that cannot be read refuses the
     // finalize rather than skipping the check.
-    const pending = await readTaskState(token).catch(() => {
-      throw notFoundError();
+    const pending = await readTaskState(token).catch((err) => {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw notFoundError();
+      }
+      console.error(
+        `[ReviewAssessment] Could not read the task state of token ${token}: ${err}`,
+      );
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message:
+          'The review task could not be read to check it before finalizing. Try again.',
+      });
     });
     let checkedRevisionId: string | undefined;
     if (
@@ -1044,12 +1054,13 @@ export const submitReviewAssessment = publicProcedure
           });
         }
         if (!state.currentRevisionId) throw noInventoryError();
-        // Including or excluding a database moves the revision without
-        // marking an edit, so one made while the check above ran would
-        // otherwise be finalized unchecked. An edit that did mark the
-        // inventory goes back to the assessment, so it needs no check.
+        // A finalize goes through only for the revision checked above. Two
+        // changes can make it something else while the check ran, neither of
+        // which marks an edit: including or excluding a database moves the
+        // revision, and Undo edits clears the mark and restores the original
+        // revision after a re-assessment skipped the check. An edit that did
+        // mark the inventory goes back to the assessment, so it needs no check.
         if (
-          checkedRevisionId !== undefined &&
           !state.inventoryEdited &&
           state.currentRevisionId !== checkedRevisionId
         ) {

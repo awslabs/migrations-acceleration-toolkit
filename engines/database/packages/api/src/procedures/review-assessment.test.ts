@@ -331,6 +331,30 @@ describe('submitReviewAssessment', () => {
       expect(callbackBodies).toHaveLength(0);
     });
 
+    it('refuses a re-assessment that Undo edits turned into a finalize', async () => {
+      // The submit reads an edited inventory, so it skips the check; Undo
+      // edits then restores the original revision and clears the mark before
+      // the task is claimed.
+      withRecords([dms({})]);
+      await store.writeTaskState('tok', taskState());
+      vi.spyOn(fs, 'readFile').mockResolvedValueOnce(
+        JSON.stringify(
+          taskState({
+            inventoryEdited: true,
+            currentRevisionId: EDITED_REVISION_ID,
+          }),
+        ),
+      );
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+        code: 'CONFLICT',
+      });
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(callbackBodies).toHaveLength(0);
+    });
+
     it('sends an edit made while it was checked back to the assessment', async () => {
       await store.writeTaskState('tok', taskState());
       vi.mocked(loadRevision).mockImplementation((async () => {
@@ -351,6 +375,15 @@ describe('submitReviewAssessment', () => {
   it('rejects a token with no task state', async () => {
     await expect(callSubmit({ token: 'missing' })).rejects.toMatchObject({
       code: 'NOT_FOUND',
+    });
+    expect(callbackBodies).toHaveLength(0);
+  });
+
+  it('reports a task state that cannot be read as a server error, not a missing task', async () => {
+    await fs.writeFile(store.getTaskFilePath('tok'), '{ not json', 'utf-8');
+
+    await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+      code: 'INTERNAL_SERVER_ERROR',
     });
     expect(callbackBodies).toHaveLength(0);
   });

@@ -678,6 +678,7 @@ const ReviewAssessmentContent: React.FC<{
           <SpaceBetween size="xs">
             <Box variant="p">
               {t('reviewAssessment.migrationSchemasMissingMessage', {
+                count: missingMigrationSchemas.length,
                 databases: missingMigrationSchemas.join(', '),
               })}
             </Box>
