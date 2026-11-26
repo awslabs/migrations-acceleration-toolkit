@@ -192,70 +192,37 @@ function buildSwimlaneCards(
       ? getMandatoryFromActive?.([...activeElementIds])
       : undefined;
 
+  const everyStartedTaskEnded =
+    executionStateByElement.size > 0 && activeElementIds.size === 0;
+
+  // Tasks reachable from the active ones. None active yet, or an empty set
+  // (the active elements are CallActivities not in the task graph), means all.
+  const reachable =
+    activeElementIds.size > 0
+      ? getForwardReachable?.([...activeElementIds])
+      : undefined;
+
   for (const taskDef of taskDefinitions) {
     const executionItems = executionStateByElement.get(taskDef.id) || [];
 
-    // No execution items → backlog, skipped, or hidden
+    // No execution items → backlog, or hidden
     if (executionItems.length === 0) {
-      console.log(
-        `[buildSwimlaneCards] taskDef=${taskDef.id} has no exec items. workflowFinished=${executionStateByElement.size > 0 && activeElementIds.size === 0} activeSize=${activeElementIds.size}`,
-      );
-      const workflowFinished =
-        executionStateByElement.size > 0 && activeElementIds.size === 0;
-
-      if (workflowFinished) {
-        // Workflow done, task was never reached → skipped
-        cards.push({
-          id: `${taskDef.id}:${swimlane.id}`,
-          elementId: taskDef.id,
-          name: taskDef.name,
-          ...(taskDef.labelKey ? { labelKey: taskDef.labelKey } : {}),
-          elementType: taskDef.type,
-          status: 'skipped',
-          engineName: taskDef.engineName,
-          swimlaneId: swimlane.id,
-          parentWorkflowName: taskDef.parentWorkflowName,
-        });
-      } else if (activeElementIds.size === 0) {
-        // No active tasks yet (workflow not started) → show all as backlog
-        cards.push({
-          id: `${taskDef.id}:${swimlane.id}`,
-          elementId: taskDef.id,
-          name: taskDef.name,
-          ...(taskDef.labelKey ? { labelKey: taskDef.labelKey } : {}),
-          elementType: taskDef.type,
-          status: 'backlog',
-          engineName: taskDef.engineName,
-          swimlaneId: swimlane.id,
-          isConditional: conditionalTasks?.has(taskDef.id),
-          isLoop: !!getLoopGroup?.(taskDef.id),
-          parentWorkflowName: taskDef.parentWorkflowName,
-        });
-      } else {
-        // Workflow in progress — only show backlog if reachable from active tasks.
-        // If getForwardReachable returns an empty set (e.g., active elements are
-        // CallActivities not in the task graph), treat all tasks as reachable.
-        const reachable = getForwardReachable?.([...activeElementIds]);
-        if (!reachable || reachable.size === 0 || reachable.has(taskDef.id)) {
-          const isConditional =
-            conditionalTasks?.has(taskDef.id) &&
-            !committedTasks?.has(taskDef.id);
-          cards.push({
-            id: `${taskDef.id}:${swimlane.id}`,
-            elementId: taskDef.id,
-            name: taskDef.name,
-            ...(taskDef.labelKey ? { labelKey: taskDef.labelKey } : {}),
-            elementType: taskDef.type,
-            status: 'backlog',
-            engineName: taskDef.engineName,
-            swimlaneId: swimlane.id,
-            isConditional,
-            isLoop: !!getLoopGroup?.(taskDef.id),
-            parentWorkflowName: taskDef.parentWorkflowName,
-          });
-        }
-        // else: not reachable from active tasks → hidden (no card created)
-      }
+      if (everyStartedTaskEnded) continue;
+      if (reachable?.size && !reachable.has(taskDef.id)) continue;
+      cards.push({
+        id: `${taskDef.id}:${swimlane.id}`,
+        elementId: taskDef.id,
+        name: taskDef.name,
+        ...(taskDef.labelKey ? { labelKey: taskDef.labelKey } : {}),
+        elementType: taskDef.type,
+        status: 'backlog',
+        engineName: taskDef.engineName,
+        swimlaneId: swimlane.id,
+        isConditional:
+          conditionalTasks?.has(taskDef.id) && !committedTasks?.has(taskDef.id),
+        isLoop: !!getLoopGroup?.(taskDef.id),
+        parentWorkflowName: taskDef.parentWorkflowName,
+      });
       continue;
     }
 

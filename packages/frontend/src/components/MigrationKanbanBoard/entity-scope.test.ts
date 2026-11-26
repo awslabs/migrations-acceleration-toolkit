@@ -78,16 +78,19 @@ describe('applyEntityScope', () => {
     ]);
   });
 
-  it('keeps a card that ran even when no database of the wave is on its Path', () => {
-    const cards = applyEntityScope(
-      [card('Activity_AB3', 'completed')],
-      ['a1'],
-      defs,
-      METADATA,
-    );
-    expect(cards).toHaveLength(1);
-    expect(cards[0].entityCount).toBe(0);
-  });
+  it.each<BoardTaskStatus>(['completed', 'skipped'])(
+    "keeps a %s card even when its filter selects none of the wave's databases",
+    (status) => {
+      const cards = applyEntityScope(
+        [card('Activity_AB3', status)],
+        ['a1'],
+        defs,
+        METADATA,
+      );
+      expect(cards).toHaveLength(1);
+      expect(cards[0].entityCount).toBe(0);
+    },
+  );
 
   it('leaves out of each card only the databases excluded before it started', () => {
     // a2 excluded at UA1, after UA1 started; b1 excluded later, after A1.
@@ -119,17 +122,6 @@ describe('applyEntityScope', () => {
       ['Activity_A1', 2],
       // Not started: b1, its only database, is excluded, so it is dropped.
     ]);
-  });
-
-  it('drops a skipped card of a finished wave the same way', () => {
-    expect(
-      applyEntityScope(
-        [card('Activity_AB3', 'skipped')],
-        ['a1'],
-        defs,
-        METADATA,
-      ),
-    ).toEqual([]);
   });
 });
 
