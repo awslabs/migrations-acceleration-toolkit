@@ -296,10 +296,62 @@ describe('submitReviewAssessment', () => {
       expect(result.status).toBe('completed');
       expect(callbackBodies).toHaveLength(1);
     });
+
+    it('refuses to finalize when the revision cannot be read to check it', async () => {
+      vi.mocked(loadRevision).mockRejectedValue(new Error('disk error'));
+      await store.writeTaskState('tok', taskState());
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+        code: 'INTERNAL_SERVER_ERROR',
+      });
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('refuses to finalize a revision that changed while it was checked', async () => {
+      // An excluded database passes the check; it is included again, without
+      // marking an edit, before the task is claimed.
+      await store.writeTaskState('tok', taskState());
+      vi.mocked(loadRevision).mockImplementation((async () => {
+        await store.updateTaskState('tok', (state) => {
+          state.currentRevisionId = EDITED_REVISION_ID;
+        });
+        return { ...inventory, records: [dms({ included: false })] };
+      }) as never);
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+        code: 'CONFLICT',
+      });
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(state.currentRevisionId).toBe(EDITED_REVISION_ID);
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('sends an edit made while it was checked back to the assessment', async () => {
+      await store.writeTaskState('tok', taskState());
+      vi.mocked(loadRevision).mockImplementation((async () => {
+        await store.updateTaskState('tok', (state) => {
+          state.currentRevisionId = EDITED_REVISION_ID;
+          state.inventoryEdited = true;
+        });
+        return { ...inventory, records: [dms({ migrationSchemas: ['HR'] })] };
+      }) as never);
+
+      const result = await callSubmit({ token: 'tok' });
+
+      expect(result.inventoryEdited).toBe(true);
+      expect(result.inventoryRevisionId).toBe(EDITED_REVISION_ID);
+    });
   });
 
   it('rejects a token with no task state', async () => {
-    await expect(callSubmit({ token: 'missing' })).rejects.toThrow();
+    await expect(callSubmit({ token: 'missing' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
     expect(callbackBodies).toHaveLength(0);
   });
 

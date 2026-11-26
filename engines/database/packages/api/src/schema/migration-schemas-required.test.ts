@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { describe, expect, it } from 'vitest';
-import type { IInventoryRecord } from '../schema/inventory.js';
+import type { IInventoryRecord } from './inventory.js';
 import {
   databasesMissingMigrationSchemas,
   missingMigrationSchemasProblem,

@@ -75,7 +75,7 @@ import {
 } from './report-export';
 import { reportMarkdownComponents } from './report-markdown';
 import { isReportOutdated } from './report-freshness';
-import { databasesMissingMigrationSchemas } from '@mat/engine-database-api/dist/procedures/migration-schemas-required.js';
+import { databasesMissingMigrationSchemas } from '@mat/engine-database-api/dist/schema/migration-schemas-required.js';
 
 // ─── Helper: build column definitions ────────────────────────────────────────
 

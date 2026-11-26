@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { ORACLE_DATA_PUMP_AND_DMS } from '../assessment-workflows/types.js';
-import type { IInventoryRecord } from '../schema/inventory.js';
+import type { IInventoryRecord } from './inventory.js';
 
 /**
  * The databases in the migration whose IaC cannot be generated because their
