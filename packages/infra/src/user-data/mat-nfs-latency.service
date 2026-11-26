@@ -1,0 +1,10 @@
+[Unit]
+  Description=Publish NFS client latency for /data to CloudWatch
+  After=network-online.target data.mount
+[Service]
+  Type=simple
+  ExecStart=/bin/bash /usr/local/bin/mat-nfs-latency.sh
+  Restart=always
+  RestartSec=30
+[Install]
+  WantedBy=multi-user.target
