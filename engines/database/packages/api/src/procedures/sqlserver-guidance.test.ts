@@ -731,7 +731,6 @@ describe('SQL Server pages', () => {
   /** The EC2 and CloudFormation commands of a section's code blocks, by the account the text before each says to use. */
   const awsCommandsByAccount = (section: string) => {
     const commands = { mat: [] as string[], target: [] as string[] };
-    let last: keyof typeof commands | undefined;
     for (const [, intro, code] of section.matchAll(
       /([^\n]*)\n\n```bash[^\n]*\n([\s\S]*?)\n```/g,
     )) {
@@ -739,10 +738,7 @@ describe('SQL Server pages', () => {
         ? 'mat'
         : /credentials for the target account/i.test(intro)
           ? 'target'
-          : /the same credentials/i.test(intro)
-            ? last
-            : undefined;
-      last = account;
+          : undefined;
       if (account) {
         commands[account].push(
           ...code
