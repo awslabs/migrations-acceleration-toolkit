@@ -209,6 +209,10 @@
     "undoEdits": "Deshacer cambios",
     "reAssess": "Reevaluar",
     "finalizeAssessment": "Finalizar evaluación",
+    "migrationSchemasMissingHeader": "Defina los esquemas de migración de {{count}} bases de datos antes de finalizar",
+    "migrationSchemasMissingHeader_one": "Defina los esquemas de migración de 1 base de datos antes de finalizar",
+    "migrationSchemasMissingMessage": "{{databases}} se migrará con DataPump + DMS. Su tarea de DMS replica solo los esquemas indicados en Esquemas de migración, y su infraestructura no se puede generar mientras la lista esté vacía. Después de esta página ya no se puede editar la lista.",
+    "migrationSchemasMissingHowToFix": "Edite la base de datos (el icono de lápiz en la tabla de abajo), introduzca los esquemas que se van a migrar en Esquemas de migración en la pestaña Información general, guarde y elija Reevaluar. Finalizar evaluación vuelve a estar disponible cuando todas las bases de datos los tengan.",
     "resultsHeader": "Resultados de la evaluación",
     "resultsHeaderReadOnly": "Resultados de la evaluación (Solo lectura)",
     "editRecord": "Editar registro"

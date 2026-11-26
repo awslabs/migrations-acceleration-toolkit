@@ -242,6 +242,62 @@ describe('submitReviewAssessment', () => {
     expect(callbackBodies).toHaveLength(1);
   });
 
+  describe('a DataPump + DMS database without migration schemas', () => {
+    const dms = (fields: Record<string, unknown>) => ({
+      dbIdentifier: 'TESTCDB_PDB1',
+      included: true,
+      recMigrationStrategy: 'oracle-data-pump-and-aws-dms',
+      migrationSchemas: [],
+      ...fields,
+    });
+    const withRecords = (records: Record<string, unknown>[]) =>
+      vi.mocked(loadRevision).mockResolvedValue({
+        ...inventory,
+        records,
+      } as never);
+
+    it('refuses to finalize, naming it, and leaves the task open', async () => {
+      withRecords([dms({}), { dbIdentifier: 'ORCLCDB_PDB1', included: true }]);
+      await store.writeTaskState('tok', taskState());
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toThrow(
+        /Set the migration schemas of TESTCDB_PDB1 before finalizing/,
+      );
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(state.submittedRevisionId).toBeUndefined();
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('still lets an edited inventory go back to the assessment', async () => {
+      withRecords([dms({})]);
+      await store.writeTaskState('tok', taskState({ inventoryEdited: true }));
+
+      const result = await callSubmit({ token: 'tok' });
+
+      expect(result.inventoryEdited).toBe(true);
+      expect(callbackBodies).toHaveLength(1);
+    });
+
+    it.each([
+      ['its schemas are set', dms({ migrationSchemas: ['HR', 'CO'] })],
+      ['it is excluded from the migration', dms({ included: false })],
+      [
+        'it migrates with DataPump only',
+        dms({ recMigrationStrategy: 'oracle-data-pump' }),
+      ],
+    ])('finalizes once %s', async (_case, record) => {
+      withRecords([record]);
+      await store.writeTaskState('tok', taskState());
+
+      const result = await callSubmit({ token: 'tok' });
+
+      expect(result.status).toBe('completed');
+      expect(callbackBodies).toHaveLength(1);
+    });
+  });
+
   it('rejects a token with no task state', async () => {
     await expect(callSubmit({ token: 'missing' })).rejects.toThrow();
     expect(callbackBodies).toHaveLength(0);

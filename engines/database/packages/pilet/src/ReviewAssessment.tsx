@@ -75,6 +75,7 @@ import {
 } from './report-export';
 import { reportMarkdownComponents } from './report-markdown';
 import { isReportOutdated } from './report-freshness';
+import { databasesMissingMigrationSchemas } from '@mat/engine-database-api/dist/procedures/migration-schemas-required.js';
 
 // ─── Helper: build column definitions ────────────────────────────────────────
 
@@ -631,6 +632,11 @@ const ReviewAssessmentContent: React.FC<{
 
   const onFieldClick = revisionHistoryQuery.data ? handleFieldClick : undefined;
 
+  // A DataPump + DMS database without migration schemas cannot get its IaC
+  // generated, and after this page the schemas can no longer be edited, so the
+  // assessment is not finalized until they are set (the engine refuses too).
+  const missingMigrationSchemas = databasesMissingMigrationSchemas(records);
+
   return (
     <SpaceBetween size="m">
       {isCompleted && (
@@ -658,6 +664,27 @@ const ReviewAssessmentContent: React.FC<{
           {inventoryEdited
             ? t('reviewAssessment.submittedEditedMessage')
             : t('reviewAssessment.submittedProceedMessage')}
+        </Alert>
+      )}
+
+      {!isCompleted && missingMigrationSchemas.length > 0 && (
+        <Alert
+          type="error"
+          header={t('reviewAssessment.migrationSchemasMissingHeader', {
+            count: missingMigrationSchemas.length,
+          })}
+          data-testid="migration-schemas-missing"
+        >
+          <SpaceBetween size="xs">
+            <Box variant="p">
+              {t('reviewAssessment.migrationSchemasMissingMessage', {
+                databases: missingMigrationSchemas.join(', '),
+              })}
+            </Box>
+            <Box variant="p">
+              {t('reviewAssessment.migrationSchemasMissingHowToFix')}
+            </Box>
+          </SpaceBetween>
         </Alert>
       )}
 
@@ -805,7 +832,9 @@ const ReviewAssessmentContent: React.FC<{
                     variant="primary"
                     onClick={handleFinalizeClick}
                     loading={submitMutation.isPending}
-                    disabled={inventoryEdited}
+                    disabled={
+                      inventoryEdited || missingMigrationSchemas.length > 0
+                    }
                     data-testid="btn-accept"
                   >
                     {t('reviewAssessment.finalizeAssessment')}

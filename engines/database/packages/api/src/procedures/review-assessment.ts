@@ -45,6 +45,7 @@ import { applyDmsUnsupportedTypeEdit } from './dms-unsupported-types.js';
 import { errorMessage } from '../utils/errors.js';
 import { sleep } from '../utils/sleep.js';
 import { TRPCError } from '@trpc/server';
+import { missingMigrationSchemasProblem } from './migration-schemas-required.js';
 import { checkEditedDbIdentifier } from '../schema/db-identifier.js';
 import { TaskTokenInputSchema } from '../schema/task.js';
 import { promises as fs } from 'fs';
@@ -988,6 +989,29 @@ export const submitReviewAssessment = publicProcedure
         code: 'BAD_REQUEST',
         message: 'No inventory data available yet.',
       });
+
+    // Finalizing hands the migration on to the waves, where an inventory can
+    // no longer be edited, so a database whose IaC cannot be generated there
+    // is refused here, while it can still be fixed. Checked before the task
+    // is claimed, so a refused finalize leaves it open. A re-assessment
+    // (inventoryEdited) is not refused: it is how the fix is applied.
+    const pending = await readTaskState(token).catch(() => undefined);
+    if (
+      pending &&
+      pending.status !== 'completed' &&
+      !pending.inventoryEdited &&
+      pending.currentRevisionId
+    ) {
+      const revision = await loadRevision(
+        pending.migrationId,
+        pending.currentRevisionId,
+      ).catch(() => undefined);
+      const problem =
+        revision && missingMigrationSchemasProblem(revision.records);
+      if (problem) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: problem });
+      }
+    }
 
     // Claiming the task and recording the revision to submit happen in one
     // mutation so a double submit cannot fire the callback twice, and so the
