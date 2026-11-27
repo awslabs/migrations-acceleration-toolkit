@@ -10,10 +10,16 @@ runs:
         cache: pnpm
     - shell: bash
       run: pnpm install --frozen-lockfile
-    # cdk synth needs a certificate and an admin email even when nothing is deployed.
+    # cdk synth needs a certificate and an admin email even when nothing is
+    # deployed. Only written when absent, so a job that has already supplied the
+    # real context keeps it and can never synth against these placeholders.
     - name: Placeholder CDK context
       shell: bash
       run: |
+        if [ -f packages/infra/cdk.context.json ]; then
+          echo "packages/infra/cdk.context.json exists; keeping it"
+          exit 0
+        fi
         cat > packages/infra/cdk.context.json <<'EOF'
         {
           "tlsCertificateArn": "arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000",

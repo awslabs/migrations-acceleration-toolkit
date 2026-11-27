@@ -30,8 +30,12 @@ body:
     attributes:
       label: Steps to Reproduce
       description: Provide detailed instructions to reproduce the issue. Screenshots of the page you were on are very welcome.
-      value: |
-        1.
+      # A placeholder rather than a value: a prefilled value counts as an answer,
+      # so the required check below would pass on the untouched template.
+      placeholder: |
+        1. Go to ...
+        2. Select ...
+        3. The page shows ...
     validations:
       required: true
   - type: dropdown
@@ -101,13 +105,15 @@ body:
     attributes:
       label: Environment Information
       description: Provide your environment details, as far as they are relevant to the issue.
-      value: |
+      # A placeholder rather than a value, for the same reason as the steps
+      # above. `render` is left off so the details render as a list instead of
+      # being wrapped in a code block.
+      placeholder: |
         - AWS region:
         - Browser and version:
         - Source database version and edition: [e.g. Oracle 19c Enterprise Edition, SQL Server 2019 Standard]
         - Migration target: [e.g. RDS for Oracle, RDS for SQL Server]
         - Inventory size (approx. number of databases):
-      render: markdown
     validations:
       required: true
   - type: textarea

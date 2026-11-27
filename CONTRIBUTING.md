@@ -50,7 +50,7 @@ You can update individual pages by using GitHub. Each page contains an **Edit pa
 2. Select the **Edit page** link at the bottom. The page will open in Github.
 3. To update or edit the file, select the **edit pencil** icon from the top right of the GitHub file viewer, or press `e` to edit the file.
 4. Update/Edit the file with your changes.
-5. To submit your changes, select the **Commit changes…**​ button. This button creates a GitHub pull request against the `dev` branch of the repository. The guide maintainers will review this pull request, and a reviewer will:
+5. To submit your changes, select the **Commit changes…**​ button. This button creates a GitHub pull request against the `main` branch of the repository. The guide maintainers will review this pull request, and a reviewer will:
    - approve the pull request, or
    - request changes on your pull request.
 
