@@ -24,12 +24,12 @@ import {
   backsUpStraightToS3,
   backsUpToS3,
   onWindows,
-  SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   uploadsFromItsDisk,
   waveHas,
   wavePaths,
   wavePlatforms,
+  withCustomerDms,
   withSyncStack,
   type IWave,
   type IWaveServer,
@@ -50,6 +50,7 @@ import {
   migrationStackNames,
   migrationStacksDeletionCommands,
 } from './migration-stacks.js';
+import { cdcTaskDeletionNote, SYNC_STACK_CONTENTS } from './customer-dms.js';
 
 const RDS_USER_REMOVAL_STEP = "Remove MAT's user from the databases on RDS";
 
@@ -201,7 +202,7 @@ function migrationStackRemovalStep(server: IWaveServer): ICommandBlock[] {
   const noun = migrationStacksNoun(server);
   return [
     {
-      intro: `**${migrationStackStepTitle(server)}**, ${stackNames.map((name) => `\`${name}\``).join(' then ')}, with credentials for the target account. Deleting the ${noun} removes ${removedWithMigrationStack(server)}.${vpn && server.backedUpByMat ? ` Delete the ${noun} only after **${RDS_USER_REMOVAL_STEP}**, which goes through that VPN.` : ''} The database and its admin secret stay:`,
+      intro: `**${migrationStackStepTitle(server)}**, ${stackNames.map((name) => `\`${name}\``).join(' then ')}, with credentials for the target account.${withCustomerDms(server) ? ` ${cdcTaskDeletionNote(plan.projectName)}` : ''} Deleting the ${noun} removes ${removedWithMigrationStack(server)}.${vpn && server.backedUpByMat ? ` Delete the ${noun} only after **${RDS_USER_REMOVAL_STEP}**, which goes through that VPN.` : ''} The database and its admin secret stay:`,
       language: 'bash',
       build: () =>
         migrationStacksDeletionCommands(plan.projectName, region, stacks),
@@ -237,9 +238,9 @@ function removedWithMigrationStack(server: IWaveServer): string {
       : ['the landing bucket and its KMS key']),
     ...(backedUpByMat ? ["the secret for MAT's source login"] : []),
     ...(server.connection === 'client-vpn' ? ['the VPN into its VPC'] : []),
-    ...(withSyncStack(server) ? [SYNC_STACK_CONTENTS] : []),
+    ...(withCustomerDms(server) ? [SYNC_STACK_CONTENTS] : []),
   ];
-  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `${parts.slice(0, -1).join(', ')}${parts.length > 2 ? ',' : ''} and ${parts[parts.length - 1]}`;
 }
 
 /** What MAT leaves until Clean up, of what the wave's servers have; all of it before MAT knows them. */

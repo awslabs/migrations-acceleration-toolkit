@@ -85,7 +85,7 @@ kept in `<%= s3BackupKeySecretName %>`. An SCP or permissions boundary that
 denies `iam:CreateUser` or `iam:CreateAccessKey` fails that deploy: have it
 allow them for this user, or set **Back up to** to Source disk in Data
 Migration Settings and generate the IaC again.
-<% } %><% if (needsDms) { %>
+<% } %><% if (dmsRunBy) { %>
 ### DMS account-level roles
 
 DMS assumes two roles whose names are fixed by the service and are therefore
@@ -167,7 +167,7 @@ stack replaces the VPC and everything in it, including the Target database.
 <% if (target === 'rds-li' || target === 'rds-byol') { %>- `<%= databaseStackName %>`: RDS <%= engineLabel %> instance (<%= edition %>, <%= licenseModel %>).
 <% } %><% if (target === 'rds-custom') { %>- `<%= databaseStackName %>`: RDS Custom <%= engineLabel %> instance.
 <% } %><% if (target === 'ec2') { %>- `<%= databaseStackName %>`: EC2 <%= engineLabel %> instance.
-<% } %><% if (needsSyncStack) { const syncParts = [needsDms && 'DMS', needsVpcWorker && 'MAT worker', needsGoldenGate && 'GoldenGate Hub', needsStagingEc2 && 'XTTS Staging'].filter(Boolean); %>- `<%= migrationSyncStackName %>`: <%= syncParts.join(', ') %>. Deployed after the database stack<% if (needsDms) { %>, whose Target DB secret the DMS Target endpoint names<% } %>, and deleted at [Clean up](#clean-up).
+<% } %><% if (needsSyncStack) { const syncParts = [dmsRunBy && 'DMS', needsVpcWorker && 'MAT worker', needsGoldenGate && 'GoldenGate Hub', needsStagingEc2 && 'XTTS Staging'].filter(Boolean); %>- `<%= migrationSyncStackName %>`: <%= syncParts.join(', ') %>. Deployed after the database stack<% if (dmsRunBy) { %>, whose Target DB secret <%= dmsRunBy === 'mat' ? 'the' : 'each' %> DMS Target endpoint names<% } %>, and deleted at [Clean up](#clean-up).
 <% } %>
 
 <% if (isUpgradeRequired) { %>
@@ -183,7 +183,7 @@ Please complete the version upgrade before deploying this infrastructure.
 <%= ruMismatchWarning %>
 
 <% } %>
-<% if (needsDms) { %>
+<% if (dmsRunBy === 'mat') { %>
 ## DataPump `.dmp` path
 
 The `.dmp` file goes from S3 to the RDS instance's own storage (`DATA_PUMP_DIR`), through `rdsadmin.rdsadmin_s3_tasks.download_from_s3`, and is imported from there. MAT deletes it after the Import, but the storage it took stays allocated: RDS storage cannot be shrunk (design §6.1.4). The Import needs free space for the whole dump on top of the data it loads.<% if (maxAllocatedStorageGiB) { %> Storage autoscaling (up to <%= maxAllocatedStorageGiB %> GiB) can grow the instance while it runs, but it scales in steps, at most four times a day, so on a large dump check the instance's `FreeStorageSpace` before the Import starts.<% } else { %> Storage autoscaling is not on for this instance, so before the Import of a large dump check the instance's `FreeStorageSpace` and raise its allocated storage if the dump will not fit.<% } %>
@@ -237,22 +237,13 @@ Notes:
 - Data file placement across volumes is configured at the database level, not in this stack.
 <% } %>
 
-<% if (needsDms) { %>
+<% if (dmsRunBy) { %>
 ## DMS Configuration
 
-<% if (sourceEngine !== 'oracle') { %>
-The DMS replication task is configured with placeholder connection details.
-Before deploying, update the following in `src/stacks/migration-sync-stack.ts`:
-
-- `SOURCE_HOST_PLACEHOLDER` — Source <%= engineLabel %> hostname
-- `SOURCE_DB_PLACEHOLDER` — Source <%= engineLabel %> database name
-- `SOURCE_USER_PLACEHOLDER` — Source <%= engineLabel %> username
-- `SOURCE_PASSWORD_PLACEHOLDER` — Source <%= engineLabel %> password
-- `TARGET_HOST_PLACEHOLDER` — Target <%= engineLabel %> hostname (auto-populated after RDS deployment)
-- `TARGET_DB_PLACEHOLDER` — Target <%= engineLabel %> database name
-- `TARGET_PASSWORD_PLACEHOLDER` — Target <%= engineLabel %> password
-<% if (needsVpcWorker) { %>- `MAT_WORKER_IMAGE_PLACEHOLDER` — MAT worker container image URI
-<% } %>
+<% if (customerDms) { %>
+`<%= migrationSyncStackName %>` has <%- customerDms.stackContents %>. The secret is
+`<%= dmsSourceSecretName %>`, and the endpoints' ARNs are in the stack's Outputs.
+<%- customerDms.cdcTaskCreationNote %>
 <% } else { %>
 **There is nothing to edit in `src/stacks/migration-sync-stack.ts`.** Both endpoints
 authenticate through Secrets Manager, so the connection details live in secrets
@@ -260,7 +251,7 @@ rather than in stack code — which means no code change and no second deploy.
 
 | Endpoint | What you must do |
 |---|---|
-| **Source** | Populate the secret `<%= projectName %>-dms-source-credentials` with the Source `host`, `port`, `username` and `password`. It is created carrying placeholder `host`/`username` and a generated `password`. As with the Source DB secret above, a redeploy will **not** update it once it exists. |
+| **Source** | Populate the secret `<%= dmsSourceSecretName %>` with the Source `host`, `port`, `username` and `password`. It is created carrying placeholder `host`/`username` and a generated `password`. As with the Source DB secret above, a redeploy will **not** update it once it exists. |
 | **Target** | Nothing at deploy time. It references `<%= targetDbSecretName %>` by name; the stack creates that secret and passes its generated password to the RDS instance, so both sides start in agreement. |
 
 **The Target secret is stack-owned, not RDS-managed.** `MasterUserSecret` on the
@@ -345,8 +336,10 @@ stopped task. Do it before the wave reaches AF1:
 <% const peersWithMat = ['peering', 'peering-by-hand'].includes(targetConnection); %>
 Once the migration is finished and <% if (peersWithMat) { %>you have removed the peering with MAT's VPC, as
 MAT's **Clean up** step gives it,<% } else { %>nothing needs the Client VPN any more,<% } %>
-delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>.
-This deletes the landing bucket with every file in it<% if (usesNativeBackup) { %>:
+delete the stacks only the migration needs<% if (needsSyncStack) { %>, `<%= migrationSyncStackName %>` first<% } %>.<% if (customerDms) { %>
+<%- customerDms.cdcTaskDeletionNote %>
+Deleting the stacks deletes<% } else { %>
+This deletes<% } %> the landing bucket with every file in it<% if (usesNativeBackup) { %>:
 the migration's full backups and all its log backups, which were the
 databases' log chains during the migration. If your backup policy keeps them,
 copy them out first, with the commands on MAT's **Clean up** page<% } %>. Then:

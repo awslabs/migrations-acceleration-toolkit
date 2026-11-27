@@ -12,7 +12,11 @@ import { errorMessage } from '../utils/errors.js';
 import { parseIpv4Cidr } from '../utils/ipv4-cidr.js';
 import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
 import { resolveTargetVersion } from './generate-iac.js';
-import { ENGINE_PROFILES, needsSyncStack } from './engine-profiles.js';
+import {
+  customerRunsDms,
+  ENGINE_PROFILES,
+  needsSyncStack,
+} from './engine-profiles.js';
 import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
 import {
   ACCOUNT_PLACEHOLDER,
@@ -226,17 +230,20 @@ export function targetDatabase({
   return TARGET_DATABASES[targetPlatform];
 }
 
-/** What a server migrated with DMS has in its `-migration-sync` stack. */
-export const SYNC_STACK_CONTENTS =
-  'the DMS replication instance, with its endpoints, task and source secret';
+function capabilitiesOf({ migrationStrategy }: IWaveServer) {
+  return ENGINE_PROFILES.sqlserver.capabilities(
+    migrationStrategy as MigrationDecisionOutput,
+  );
+}
 
 /** Its project has a `-migration-sync` stack too. */
-export function withSyncStack({ migrationStrategy }: IWaveServer): boolean {
-  return needsSyncStack(
-    ENGINE_PROFILES.sqlserver.capabilities(
-      migrationStrategy as MigrationDecisionOutput,
-    ),
-  );
+export function withSyncStack(server: IWaveServer): boolean {
+  return needsSyncStack(capabilitiesOf(server));
+}
+
+/** You create and start the CDC tasks on its DMS endpoints. */
+export function withCustomerDms(server: IWaveServer): boolean {
+  return customerRunsDms(capabilitiesOf(server));
 }
 
 /** Refuses a server whose names would break the commands MAT renders for it. */

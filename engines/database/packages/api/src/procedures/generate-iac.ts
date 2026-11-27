@@ -43,8 +43,11 @@ import {
 } from './inventory-io.js';
 import type { SourceEngine } from '../schema/source-engine.js';
 import {
+  customerRunsDms,
   needsSyncStack,
   resolveEngineProfile,
+  type DmsProfile,
+  type DmsRunner,
   type Gp3Performance,
   type RdsIntegration,
   type SourceDbSecretProfile,
@@ -86,9 +89,22 @@ import {
   RDS_S3_ROLE_PREFIX,
   scopedRoleName,
 } from '../execution-runtime/project-scoped-names.js';
-import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
+import {
+  dmsSourceSecretName,
+  sourceDbSecretName,
+} from '../execution-runtime/source-db-secret.js';
 import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
 import { migrationStacksDeletionCommands } from './migration-stacks.js';
+import {
+  listedMigrationDatabases,
+  NO_MIGRATION_DATABASES_LISTED_FOR,
+} from '../execution-runtime/resolve-record.js';
+import {
+  CDC_TASK_CREATION_NOTE,
+  cdcTaskDeletionNote,
+  SYNC_STACK_CONTENTS,
+} from './customer-dms.js';
+import { createHash } from 'crypto';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
   createTaskStateStore<IGenerateIacTaskState>('generate-iac');
@@ -191,8 +207,16 @@ interface IacGenerationContext {
   databaseSubnetGroup: string;
   /** The range the laptop VPN gives its clients unless the deploy names one. */
   clientVpnCidr: string;
-  dmsEngineName: string;
-  dmsExtraConnectionAttributes: string;
+  dms?: DmsProfile;
+  dmsSourceSecretName: string;
+  /** Set where the customer runs DMS: the databases given endpoints, and what the README says. */
+  customerDms?: {
+    /** Each gets a source and a target endpoint, whose logical IDs end in `logicalIdSuffix`. */
+    endpointDatabases: { databaseName: string; logicalIdSuffix: string }[];
+    stackContents: string;
+    cdcTaskCreationNote: string;
+    cdcTaskDeletionNote: string;
+  };
   isUpgradeRequired: boolean;
   instanceType: string;
   /** {@link instanceType} without its `db.` prefix, as `ec2.InstanceType` takes it. */
@@ -221,7 +245,7 @@ interface IacGenerationContext {
   multiAz: boolean;
   readReplica: boolean;
   migrationStrategy: MigrationDecisionOutput;
-  needsDms: boolean;
+  dmsRunBy?: DmsRunner;
   needsGoldenGate: boolean;
   needsStagingEc2: boolean;
   /** Derived: something sits in subnets with internet egress, which then need
@@ -317,7 +341,7 @@ interface IacGenerationContext {
    * schema, which costs replication-instance work, produces continuous errors
    * on objects that should never replicate, and fails the task outright the
    * moment a table without a primary key is included (CDC needs one to
-   * identify rows). Only populated when `needsDms`: DataPump alone has no DMS task.
+   * identify rows). Only populated where MAT runs DMS: no other path has MAT's DMS task.
    */
   migrationSchemas: string[];
 }
@@ -532,10 +556,14 @@ export function buildIacGenerationContext(
   const migrationStrategy = (record.recMigrationStrategy ||
     profile.defaults
       .migrationStrategy) as IacGenerationContext['migrationStrategy'];
-  // Resolved here rather than just before the return because the route/worker
-  // consistency check below needs `needsDms`.
   const capabilities = profile.capabilities(migrationStrategy);
-  const needsDms = capabilities.needsDms;
+  const { dmsRunBy } = capabilities;
+  if (dmsRunBy && !profile.dms) {
+    throw new Error(
+      `${record.dbIdentifier}'s migration strategy, ${migrationStrategy}, needs DMS, which Generate IaC doesn't build for ${profile.label}.`,
+    );
+  }
+  const matRunsDms = dmsRunBy === 'mat';
 
   const { rdsIntegration } = profile;
   const { executionMode, workerPlacement } = settings;
@@ -632,8 +660,16 @@ export function buildIacGenerationContext(
     targetConnection,
     databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),
-    dmsEngineName: profile.dms?.engineName ?? '',
-    dmsExtraConnectionAttributes: profile.dms?.extraConnectionAttributes ?? '',
+    dms: profile.dms,
+    dmsSourceSecretName: dmsSourceSecretName(projectName),
+    customerDms: customerRunsDms(capabilities)
+      ? {
+          endpointDatabases: dmsEndpointDatabasesOf(record),
+          stackContents: SYNC_STACK_CONTENTS,
+          cdcTaskCreationNote: CDC_TASK_CREATION_NOTE,
+          cdcTaskDeletionNote: cdcTaskDeletionNote(projectName),
+        }
+      : undefined,
     isUpgradeRequired: record.recIsUpgradeRequired || false,
     instanceType,
     ec2InstanceType: instanceType.slice('db.'.length),
@@ -658,7 +694,7 @@ export function buildIacGenerationContext(
     multiAz: record.recRequireMultiAZ ?? record.requireMultiAZ ?? false,
     readReplica: record.isReadReplicaRequired || false,
     migrationStrategy,
-    needsDms,
+    dmsRunBy,
     needsGoldenGate: capabilities.needsGoldenGate,
     needsStagingEc2: capabilities.needsStagingEc2,
     migrationId,
@@ -671,14 +707,41 @@ export function buildIacGenerationContext(
     needsSourceDbSecret:
       executionMode === 'hybrid' && capabilities.usesSourceDbSecret,
     sourceDbSecret: profile.sourceDbSecret,
-    needsVpcWorker: needsDms && workerPlacement !== 'option-c',
-    workerEphemeral: needsDms && workerPlacement === 'option-b',
+    needsVpcWorker: matRunsDms && workerPlacement !== 'option-c',
+    workerEphemeral: matRunsDms && workerPlacement === 'option-b',
     createDmsAccountRoles:
-      needsDms && process.env.MAT_SKIP_DMS_ACCOUNT_ROLES !== 'true',
-    migrationSchemas: needsDms
+      dmsRunBy !== undefined &&
+      process.env.MAT_SKIP_DMS_ACCOUNT_ROLES !== 'true',
+    migrationSchemas: matRunsDms
       ? validateMigrationSchemas(record.migrationSchemas, record.dbIdentifier)
       : [],
   };
+}
+
+const MAX_STACK_OUTPUTS = 200;
+/** One output for the replication instance, and two for each database's endpoints. */
+const MAX_DMS_ENDPOINT_DATABASES = Math.floor((MAX_STACK_OUTPUTS - 1) / 2);
+
+function dmsEndpointDatabasesOf(
+  record: IInventoryRecord,
+): NonNullable<IacGenerationContext['customerDms']>['endpointDatabases'] {
+  const databaseNames = [...new Set(listedMigrationDatabases(record))];
+  if (databaseNames.length === 0) {
+    throw new Error(
+      `${NO_MIGRATION_DATABASES_LISTED_FOR} ${record.dbIdentifier}.`,
+    );
+  }
+  if (databaseNames.length > MAX_DMS_ENDPOINT_DATABASES) {
+    throw new Error(
+      `${record.dbIdentifier} lists ${databaseNames.length} Migration Databases, but its DMS endpoints fit at most ${MAX_DMS_ENDPOINT_DATABASES}: a CloudFormation stack has at most ${MAX_STACK_OUTPUTS} outputs, one for the replication instance and two for each database's endpoints. To migrate it with DMS, list at most ${MAX_DMS_ENDPOINT_DATABASES} of its databases in a new migration's inventory.`,
+    );
+  }
+  return databaseNames.map((databaseName) => ({
+    databaseName,
+    logicalIdSuffix:
+      databaseName.replace(/[^A-Za-z0-9]/g, '') +
+      createHash('sha256').update(databaseName).digest('hex').slice(0, 8),
+  }));
 }
 
 function requiredTargetVpcCidr(
