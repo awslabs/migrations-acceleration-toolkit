@@ -161,7 +161,7 @@ export class MigrationSyncStack extends Stack {
     const sourceEndpoint = new dms.CfnEndpoint(this, 'SourceEndpoint', {
       endpointType: 'source',
       engineName: '<%= dmsEngineName %>',
-<% if (sourceEngine === 'oracle') { %>
+
       // `serverName`/`port`/`username`/`password` are deliberately absent.
       // AWS allows one of two credential sets, "but not both": clear-text
       // UserName/Password/ServerName/Port, or SecretsManagerSecretId +
@@ -231,16 +231,6 @@ export class MigrationSyncStack extends Stack {
       // prerequisite guidance.
       extraConnectionAttributes: 'useLogMinerReader=Y;useBfile=N',
 <% } %>
-<% } else { %>
-      serverName: 'SOURCE_HOST_PLACEHOLDER',
-      port: <%= dbPort %>,
-      databaseName: 'SOURCE_DB_PLACEHOLDER',
-      username: 'SOURCE_USER_PLACEHOLDER',
-      password: 'SOURCE_PASSWORD_PLACEHOLDER',
-<% if (dmsExtraConnectionAttributes) { %>
-      extraConnectionAttributes: '<%= dmsExtraConnectionAttributes %>',
-<% } %>
-<% } %>
     });
 
     // The Target's placeholders could not be filled in by hand even in
@@ -273,7 +263,7 @@ export class MigrationSyncStack extends Stack {
     const targetEndpoint = new dms.CfnEndpoint(this, 'TargetEndpoint', {
       endpointType: 'target',
       engineName: '<%= dmsEngineName %>',
-<% if (sourceEngine === 'oracle') { %>
+
       // Same one-set-or-the-other rule as the Source: no serverName/port/
       // username/password alongside the secret.
       //
@@ -309,13 +299,6 @@ export class MigrationSyncStack extends Stack {
         // changes from that SCN forward. See `migrationType: 'cdc'` below.
         useDirectPathFullLoad: false,
       },
-<% } else { %>
-      serverName: 'TARGET_HOST_PLACEHOLDER',
-      port: <%= dbPort %>,
-      databaseName: 'TARGET_DB_PLACEHOLDER',
-      username: 'admin',
-      password: 'TARGET_PASSWORD_PLACEHOLDER',
-<% } %>
     });
 
     const replicationTask = new dms.CfnReplicationTask(this, 'ReplicationTask', {

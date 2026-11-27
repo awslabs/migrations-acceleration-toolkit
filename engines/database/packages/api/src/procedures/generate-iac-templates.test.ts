@@ -147,7 +147,6 @@ function makeContext(overrides: Record<string, unknown>) {
     databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
     dmsEngineName: 'oracle',
-    dmsExtraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
     isUpgradeRequired: false,
     instanceType: 'db.r5.large',
     ec2InstanceType: 'r5.large',
@@ -194,7 +193,10 @@ function makeContext(overrides: Record<string, unknown>) {
 }
 
 /** The context Generate IaC builds for a SQL Server server MAT backs up and restores. */
-function sqlServerContext(settings: Parameters<typeof iacContext>[1] = {}) {
+function sqlServerContext(
+  settings: Parameters<typeof iacContext>[1] = {},
+  record: Partial<IInventoryRecord> = {},
+) {
   return iacContext(
     makeRecord({
       dbIdentifier: 'test-project',
@@ -204,6 +206,7 @@ function sqlServerContext(settings: Parameters<typeof iacContext>[1] = {}) {
       recEdition: 'standard-edition',
       recTargetVersion: 15,
       recMigrationStrategy: 'native-backup-restore',
+      ...record,
     }),
     { executionMode: 'hybrid', ...settings },
   );
@@ -631,22 +634,9 @@ describe('generateCdkProject template smoke test', () => {
 
   it('warns before the backups in the bucket go only in a project restored from them', async () => {
     const readme = async (recMigrationStrategy: string) =>
-      (
-        await renderProject(
-          iacContext(
-            makeRecord({
-              dbIdentifier: 'test-project',
-              sourceEngine: 'sqlserver',
-              dbEngineVersion: '15.0',
-              recTargetPlatform: 'rds-custom',
-              recTargetVersion: 15,
-              recMigrationStrategy,
-              migrationSchemas: ['dbo'],
-            }),
-            { executionMode: 'hybrid' },
-          ),
-        )
-      )('README.md');
+      (await renderProject(sqlServerContext({}, { recMigrationStrategy })))(
+        'README.md',
+      );
 
     expect(await readme('native-backup-restore')).toContain(
       "MAT's **Clean up** page",
@@ -654,6 +644,21 @@ describe('generateCdkProject template smoke test', () => {
     expect(await readme('native-backup-restore-dms')).not.toContain(
       "MAT's **Clean up** page",
     );
+  });
+
+  it('generates a SQL Server project for native backup and restore, then DMS, with no schemas and no migration-sync stack', async () => {
+    const read = await renderProject(
+      sqlServerContext(
+        {},
+        {
+          recMigrationStrategy: 'native-backup-restore-dms',
+          migrationSchemas: [],
+        },
+      ),
+    );
+
+    expect(await read('src/main.ts')).not.toContain('-migration-sync');
+    expect(await read('README.md')).not.toContain('-migration-sync');
   });
 
   it('restores SQL Server backups through the option group, with a role that can only read the bucket', async () => {
