@@ -10,9 +10,12 @@ runs:
         cache: pnpm
     - shell: bash
       run: pnpm install --frozen-lockfile
-    # cdk synth needs a certificate and an admin email even when nothing is
-    # deployed. Only written when absent, so a job that has already supplied the
-    # real context keeps it and can never synth against these placeholders.
+    # `pnpm build:all` synthesises the CDK app (@mat/infra:build dependsOn
+    # synth), which needs a certificate and an admin email even when nothing is
+    # deployed. Written only when absent, so a job that supplies the real context
+    # before calling this action keeps it. These placeholders are for build-only
+    # jobs: no job publishes the cdk.out they produce, and the deploy job writes
+    # its own context and re-synthesises without using this action.
     - name: Placeholder CDK context
       shell: bash
       run: |
