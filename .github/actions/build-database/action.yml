@@ -1,0 +1,18 @@
+name: Build database engine
+description: >-
+  Install and build the database engine. It is a standalone npm workspace, so it
+  uses npm and its own lockfile rather than the platform's pnpm workspace.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: engines/database/package-lock.json
+    - shell: bash
+      working-directory: engines/database
+      run: npm ci
+    - shell: bash
+      working-directory: engines/database
+      run: npm run build

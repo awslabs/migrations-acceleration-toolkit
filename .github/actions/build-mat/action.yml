@@ -1,0 +1,24 @@
+name: Build MAT platform
+description: Install the pnpm workspace and build the MAT platform and core engine
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: pnpm
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    # cdk synth needs a certificate and an admin email even when nothing is deployed.
+    - name: Placeholder CDK context
+      shell: bash
+      run: |
+        cat > packages/infra/cdk.context.json <<'EOF'
+        {
+          "tlsCertificateArn": "arn:aws:acm:us-east-1:111111111111:certificate/00000000-0000-0000-0000-000000000000",
+          "adminUserEmail": "admin@example.com"
+        }
+        EOF
+    - shell: bash
+      run: pnpm build:all

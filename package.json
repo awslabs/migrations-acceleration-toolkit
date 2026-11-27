@@ -15,7 +15,34 @@
     "lint": "nx run-many --target lint --fix --output-style=stream",
     "affected:all": "nx affected --target build",
     "commitlint": "commitlint --edit",
-    "prepare": "husky"
+    "prepare": "husky",
+    "release:manual": "HUSKY=0 semantic-release --no-ci",
+    "release:preview": "HUSKY=0 semantic-release --no-ci --dry-run"
+  },
+  "release": {
+    "branches": [
+      "main"
+    ],
+    "plugins": [
+      "@semantic-release/commit-analyzer",
+      "@semantic-release/release-notes-generator",
+      [
+        "@semantic-release/changelog",
+        {
+          "changelogFile": "CHANGELOG.md"
+        }
+      ],
+      [
+        "@semantic-release/git",
+        {
+          "assets": [
+            "CHANGELOG.md"
+          ],
+          "message": "chore(release): ${nextRelease.version} [skip ci]\n\n${nextRelease.notes}"
+        }
+      ],
+      "@semantic-release/github"
+    ]
   },
   "private": true,
   "dependencies": {
@@ -108,6 +135,9 @@
     "@nx/web": "22.4.2",
     "@nx/workspace": "22.4.2",
     "@playwright/test": "^1.63.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/git": "^10.0.1",
+    "@semantic-release/github": "^11.0.6",
     "@smithy/types": "4.6.0",
     "@swc-node/register": "~1.9.1",
     "@swc/cli": "~0.6.0",
@@ -152,6 +182,7 @@
     "piral-cli-vite7": "^1.0.0",
     "prettier": "3.8.3",
     "rolldown": "1.0.0-beta.52",
+    "semantic-release": "^24.2.7",
     "sharp": "^0.34.5",
     "tslib": "^2.3.0",
     "tsx": "4.21.0",

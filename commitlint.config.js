@@ -5,11 +5,12 @@
 /**
  * Conventional Commits configuration.
  *
- * The release tooling decides which stream to bump from FILE PATHS, not
- * from commit scopes (see nx.json `release.conventionalCommits.useCommitScope`
- * = false). Scopes here are advisory: they make changelogs and PR titles
- * easier to scan, but a commit with no scope or an unrecognised scope still
- * triggers the right bump as long as the files land in the right tree.
+ * semantic-release (configured under `release` in package.json) decides the
+ * version bump from the commit TYPE alone: `feat` bumps the minor, `fix` and
+ * `perf` bump the patch, and a `BREAKING CHANGE:` footer bumps the major.
+ * Scopes here are advisory: they make changelogs and PR titles easier to scan,
+ * but a commit with no scope or an unrecognised scope still triggers the right
+ * bump.
  *
  * Type is enforced (level 2 = error). Scope is suggested (level 1 = warning):
  * the listed scopes are the conventional ones, but `feat:` or
@@ -18,6 +19,14 @@
  */
 export default {
   extends: ['@commitlint/config-conventional'],
+  // semantic-release commits the changelog as `chore(release): x.y.z [skip ci]`
+  // with the full release notes in the body, whose markdown lines routinely
+  // exceed body-max-line-length. The hook must not reject the tool's own
+  // commit. Matched tightly so a hand-written `chore(release):` is still linted.
+  ignores: [
+    (message) =>
+      /^chore\(release\): \d+\.\d+\.\d+\S* \[skip ci\]\n/.test(message),
+  ],
   rules: {
     'type-enum': [
       2,

@@ -1,0 +1,130 @@
+name: 🐞 Bug Report
+description: Report unexpected behavior in the Migrations Acceleration Toolkit.
+labels: ['bug', 'needs-triage']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking time to file an issue! Sorry for the inconvenience this issue may have caused you. We would love to resolve it as soon as possible.
+
+        The first step in fixing this issue is for us to understand the issue. Taking some extra time to ensure that we are able to reproduce the issue will help us significantly in resolving the issue.
+
+        > [!WARNING]
+        > This is a **public** repository. Before you paste logs, screenshots, inventory files or generated infrastructure code, remove anything you would not publish: AWS account IDs, resource ARNs and endpoints, host names, database names, user names, connection strings and credentials.
+  - type: textarea
+    id: current-behavior
+    attributes:
+      label: Current Behavior
+      description: What is the behavior that you currently experience?
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: What is the behavior that you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Provide detailed instructions to reproduce the issue. Screenshots of the page you were on are very welcome.
+      value: |
+        1.
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      description: Which part of MAT is affected? Pick the closest match — we will re-route it if needed.
+      options:
+        - Web UI
+        - API / backend
+        - Workflow orchestration (tasks, waves, BPMN)
+        - Database migration engine
+        - AI assistant / chat
+        - Deployment of MAT itself (AWS CDK stack)
+        - Administration (engines, users, roles, permissions)
+        - Dashboards and metrics
+        - Documentation
+        - Other / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: migration-stage
+    attributes:
+      label: Migration stage
+      description: If the issue happened while working through a migration, which stage were you on?
+      options:
+        - 1 - Inventory discovery and management
+        - 2 - Assessment
+        - 3 - Review recommendations
+        - 4 - IaC generation
+        - 5 - Infrastructure deployment
+        - 6 - Data migration
+        - 7 - Validation
+        - Not during a migration / not sure
+    validations:
+      required: false
+  - type: dropdown
+    id: source-engine
+    attributes:
+      label: Source database engine
+      description: For issues raised against the database migration engine.
+      options:
+        - Oracle
+        - SQL Server
+        - Not applicable
+    validations:
+      required: false
+  - type: input
+    id: mat-version
+    attributes:
+      label: MAT version
+      description: The version at the bottom of the MAT navigation panel (for example `v1.4.0`, or `dev` for a locally built platform). If you know the commit it was built from, include that too.
+    validations:
+      required: true
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: How is MAT running?
+      options:
+        - Deployed to AWS with the CDK stack
+        - Local development server
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment Information
+      description: Provide your environment details, as far as they are relevant to the issue.
+      value: |
+        - AWS region:
+        - Browser and version:
+        - Source database version and edition: [e.g. Oracle 19c Enterprise Edition, SQL Server 2019 Standard]
+        - Migration target: [e.g. RDS for Oracle, RDS for SQL Server]
+        - Inventory size (approx. number of databases):
+      render: markdown
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: |
+        Paste any error message, along with the logs around it. Useful sources are the browser console, the MAT backend log, and the migration engine's container log (`docker logs <container>`). Remember to remove account IDs, endpoints and credentials. Note - The content you paste will be automatically formatted into code format, so you do not need to type in backticks.
+      render: shell
+    validations:
+      required: false
+  - type: textarea
+    id: additional
+    attributes:
+      label: Additional Information
+      description: Is there any additional information that you can provide?
+  - type: markdown
+    attributes:
+      value: |
+        > If we are not able to reproduce the issue, we will likely prioritize fixing other issues we can reproduce. Please do your best to fill out all of the sections above.

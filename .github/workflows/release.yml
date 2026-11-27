@@ -1,0 +1,70 @@
+name: Release
+
+# Releases are cut by hand, never on a push: a maintainer runs this workflow
+# from the Actions tab when main is ready to be released. The platform and the
+# database engine are built first, so a release can only ever tag a commit that
+# builds; semantic-release then works out the version from the
+# conventional-commit messages since the last tag, updates CHANGELOG.md, tags
+# the commit and publishes a GitHub release.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview the next version and notes without releasing
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  # Both builds use the same composite actions as the CI workflow.
+  build-mat:
+    name: MAT platform and core engine
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-mat
+
+  build-database:
+    name: Database engine
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/build-database
+
+  release:
+    name: semantic-release
+    needs: [build-mat, build-database]
+    # Only the upstream repository publishes releases; forks would otherwise
+    # tag themselves whenever someone ran this workflow.
+    if: github.repository == 'awslabs/migrations-acceleration-toolkit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write # push the changelog commit and the version tag
+      issues: write # @semantic-release/github comments on released issues
+      pull-requests: write # ... and on the pull requests they came from
+    steps:
+      # semantic-release needs the whole history and every tag to work out the
+      # last release and which commits came after it.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Release
+        run: pnpm exec semantic-release ${{ inputs.dry_run && '--dry-run' || '' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUSKY: 0 # git hooks have no business running in CI
