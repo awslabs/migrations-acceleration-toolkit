@@ -1,0 +1,19 @@
+---
+title: Task - Take the full backups
+description: MAT starts its log backup job on each source and takes a full backup of every migration database while the applications keep running
+---
+
+MAT performs this step automatically, and no action is needed from you.
+
+MAT starts the log backup job on each source, and takes a full backup of every migration database. 
+The applications keep running throughout, as the log backup job captures the changes made while the full backup runs.
+
+- If the full backup succeeds, MAT continues to [Restore the full backups into RDS](restore-full-backups.mdx).
+- If it fails on a server, the wave moves to [Fix and retry a failed step](fix-and-retry.mdx), which displays the failures, and runs the backup again once you have fixed it.
+
+## Backing up servers manually
+
+For a server your DBA backs up, this is a manual step: **Take your full backups**. 
+The DBA starts the log backup job and takes the full backups to S3, or to a disk folder that a scheduled job then uploads to S3. 
+
+Follow the instructions on the report for that server.

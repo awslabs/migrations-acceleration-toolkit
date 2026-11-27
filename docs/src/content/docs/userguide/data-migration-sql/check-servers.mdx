@@ -1,0 +1,14 @@
+---
+title: Task - Check the servers
+description: MAT checks each RDS target and each source it backs up before any backup is taken
+---
+
+MAT performs this step automatically, and no action is needed from you.
+
+Before anything is backed up, MAT checks each RDS target and each source it backs up through its login, to confirm the servers are ready for native backup and restore, and details the results, including any warnings.
+
+## Actioning server check results
+
+- If a check fails, the wave returns to [Set up the servers](set-up-servers.mdx) and you can fix any errors, and choose **Proceed** to check the servers again.
+- If the server checks are successful, MAT continues to the [take full backups](take-full-backups.mdx) task.
+

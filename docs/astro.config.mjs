@@ -204,6 +204,68 @@ export default defineConfig({
                       link: 'userguide/data-migration/switch-connection-string/'
                     }
                   ]
+                },
+                {
+                  label: 'Data migration (SQL Server)',
+                  collapsed: true,
+                  items: [
+                    {
+                      label: 'Data migration for SQL Server databases',
+                      link: 'userguide/data-migration-sql/'
+                    },
+                    {
+                      label: 'Task: Deploy infrastructure',
+                      link: 'userguide/data-migration-sql/deploy-infrastructure/'
+                    },
+                    {
+                      label: 'Task: Set up the servers',
+                      link: 'userguide/data-migration-sql/set-up-servers/'
+                    },
+                    {
+                      label: 'Task: Check the servers',
+                      link: 'userguide/data-migration-sql/check-servers/'
+                    },
+                    {
+                      label: 'Task: Take the full backups',
+                      link: 'userguide/data-migration-sql/take-full-backups/'
+                    },
+                    {
+                      label: 'Task: Restore the full backups into RDS',
+                      link: 'userguide/data-migration-sql/restore-full-backups/'
+                    },
+                    {
+                      label: 'Task: Restore the log backups',
+                      link: 'userguide/data-migration-sql/restore-log-backups/'
+                    },
+                    {
+                      label: 'Task: Ready to cut over',
+                      link: 'userguide/data-migration-sql/ready-to-cut-over/'
+                    },
+                    {
+                      label: 'Task: Stop the applications',
+                      link: 'userguide/data-migration-sql/stop-applications/'
+                    },
+                    {
+                      label: 'Task: Take the final log backups',
+                      link: 'userguide/data-migration-sql/take-final-log-backups/'
+                    },
+                    {
+                      label: 'Task: Finish the restore',
+                      link: 'userguide/data-migration-sql/finish-restore/'
+                    },
+                    {
+                      label: 'Task: Switch the applications to RDS',
+                      link: 'userguide/data-migration-sql/switch-applications/'
+                    },
+                    {
+                      label: 'Task: Clean up',
+                      link: 'userguide/data-migration-sql/clean-up/'
+                    },
+                    {
+                      label: 'Migrate a server another way',
+                      link: 'userguide/data-migration-sql/migrate-another-way/'
+                    },
+                  ]
                 }
               ]
             },

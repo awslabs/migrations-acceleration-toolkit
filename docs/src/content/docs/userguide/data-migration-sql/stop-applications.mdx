@@ -1,0 +1,25 @@
+---
+title: Task - Stop the applications
+description: Stop every application that writes to the source databases and confirm nothing is still connected. This starts the maintenance window for the whole wave
+---
+
+In this task, you stop every application that writes to the source databases. 
+
+:::caution
+From now until you switch the applications over, do not write any data to these databases.
+:::
+
+Follow the instructions in the report for each server:
+
+- **Stop every application** that writes to the database, or put it into maintenance mode.
+- **Confirm nothing else is connected** by running the report's query, which lists application connections, query windows, and SQL Server Agent jobs still using the database.
+
+After you have stopped all applications, choose **Proceed**. 
+MAT [takes the final log backups](take-final-log-backups.mdx) of the servers it backs up, but stops if anything is connected or writing to the database.
+
+:::tip
+If there is a chance of anything reconnecting, such as a job you cannot stop, make the database read-only instead with `ALTER DATABASE ... SET READ_ONLY WITH ROLLBACK IMMEDIATE`. 
+This will disconnect everything and roll back open transactions, and you can still take the final log backups. 
+
+The database will be online as read-only on RDS, and [switching the applications to RDS](switch-applications.mdx) sets it back.
+:::

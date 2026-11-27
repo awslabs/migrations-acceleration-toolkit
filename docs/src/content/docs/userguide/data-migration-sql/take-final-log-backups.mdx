@@ -1,0 +1,18 @@
+---
+title: Task - Take the final log backups
+description: MAT removes its log backup job and takes each database's final log backup during the maintenance window
+---
+
+MAT performs this step automatically, and no action is needed from you.
+
+With the applications stopped, MAT removes the log backup jobs from each source and takes each database's final log backup. 
+This is the last set of changes the target needs to be a complete copy of the source.
+
+- If the final log backup succeeds, MAT continues to [Finish the restore](finish-restore.mdx).
+- If it fails on a server, the wave moves to the [Fix and retry a failed step](fix-and-retry.mdx) task.
+
+## Backing up servers manually
+
+For a server your DBA backs up, this is a manual step: **Take your final log backups**. 
+The DBA takes the final log backups to S3, or to a disk folder and then uploads them. Follow the instructions on the report's for each server.
+
