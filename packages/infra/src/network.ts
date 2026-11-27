@@ -10,10 +10,11 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as r53 from 'aws-cdk-lib/aws-route53';
 import * as r53Targets from 'aws-cdk-lib/aws-route53-targets';
 
+import { Duration, Fn } from 'aws-cdk-lib';
+
 import { AutoScalingGroup } from 'aws-cdk-lib/aws-autoscaling';
 import { Construct } from 'constructs';
 import { DataStorageMode } from './ec2-hosting.js';
-import { Duration, Fn } from 'aws-cdk-lib';
 import { FargateService } from 'aws-cdk-lib/aws-ecs';
 import { MatAuthentication } from './auth.js';
 
@@ -72,6 +73,7 @@ export function createNetwork(
     internetFacing: true,
     securityGroup: albSecurityGroup,
     vpcSubnets: { subnetType: ec2.SubnetType.PUBLIC },
+    idleTimeout: Duration.minutes(5),
   });
 
   loadBalancer.addListener('http-redirect', {
@@ -157,9 +159,6 @@ export function createTargetGroups(
       },
     },
   );
-
-  // Configure idle timeout for WebSocket connections (default is 60s, increase to 1 hour)
-  network.loadBalancer.alb.setAttribute('idle_timeout.timeout_seconds', '3600');
 
   // Configure WebSocket-specific target group attributes
   backendTargetGroup.setAttribute(

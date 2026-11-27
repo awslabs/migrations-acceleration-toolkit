@@ -122,6 +122,8 @@ const server = createHTTPServer({
   createContext,
   basePath: '/api/',
 });
+// Above the ALB idle timeout (300 s), see infra network.ts.
+server.keepAliveTimeout = 330_000;
 
 const wss = new WebSocketServer({
   server,
@@ -131,6 +133,7 @@ applyWSSHandler<AppRouter>({
   wss,
   router: appRouter,
   createContext,
+  keepAlive: { enabled: true },
 });
 
 if (MAT_PROXY_MODE === 'traefik-host') {

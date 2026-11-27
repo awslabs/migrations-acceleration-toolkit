@@ -31,7 +31,9 @@ function writeMountInfo(lines: string[]): string {
 }
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'data-dir-mode-'));
+  tmpDir = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'data-dir-mode-')),
+  );
   vi.stubEnv('MAT_DATA_DIR', tmpDir);
   // Cleared explicitly: the local-mode cases would otherwise read the ambient
   // environment and fail wherever MAT_DATA_SHARED=1 happens to be exported.
