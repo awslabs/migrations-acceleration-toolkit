@@ -192,7 +192,6 @@ interface IacGenerationContext {
   /** The range the laptop VPN gives its clients unless the deploy names one. */
   clientVpnCidr: string;
   dmsEngineName: string;
-  dmsExtraConnectionAttributes: string;
   isUpgradeRequired: boolean;
   instanceType: string;
   /** {@link instanceType} without its `db.` prefix, as `ec2.InstanceType` takes it. */
@@ -633,7 +632,6 @@ export function buildIacGenerationContext(
     databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),
     dmsEngineName: profile.dms?.engineName ?? '',
-    dmsExtraConnectionAttributes: profile.dms?.extraConnectionAttributes ?? '',
     isUpgradeRequired: record.recIsUpgradeRequired || false,
     instanceType,
     ec2InstanceType: instanceType.slice('db.'.length),

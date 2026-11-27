@@ -240,20 +240,6 @@ Notes:
 <% if (needsDms) { %>
 ## DMS Configuration
 
-<% if (sourceEngine !== 'oracle') { %>
-The DMS replication task is configured with placeholder connection details.
-Before deploying, update the following in `src/stacks/migration-sync-stack.ts`:
-
-- `SOURCE_HOST_PLACEHOLDER` — Source <%= engineLabel %> hostname
-- `SOURCE_DB_PLACEHOLDER` — Source <%= engineLabel %> database name
-- `SOURCE_USER_PLACEHOLDER` — Source <%= engineLabel %> username
-- `SOURCE_PASSWORD_PLACEHOLDER` — Source <%= engineLabel %> password
-- `TARGET_HOST_PLACEHOLDER` — Target <%= engineLabel %> hostname (auto-populated after RDS deployment)
-- `TARGET_DB_PLACEHOLDER` — Target <%= engineLabel %> database name
-- `TARGET_PASSWORD_PLACEHOLDER` — Target <%= engineLabel %> password
-<% if (needsVpcWorker) { %>- `MAT_WORKER_IMAGE_PLACEHOLDER` — MAT worker container image URI
-<% } %>
-<% } else { %>
 **There is nothing to edit in `src/stacks/migration-sync-stack.ts`.** Both endpoints
 authenticate through Secrets Manager, so the connection details live in secrets
 rather than in stack code — which means no code change and no second deploy.
@@ -339,7 +325,6 @@ stopped task. Do it before the wave reaches AF1:
 3. If you stopped it, start it again with
    `--start-replication-task-type resume-processing`, so it carries on from where
    it stopped. A task that has not run yet is left for AB3 to start.
-<% } %>
 <% } %>
 ## Clean up
 <% const peersWithMat = ['peering', 'peering-by-hand'].includes(targetConnection); %>

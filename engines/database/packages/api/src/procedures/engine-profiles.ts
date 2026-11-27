@@ -65,7 +65,7 @@ export function needsSyncStack({
 interface EngineProfile {
   /** Human-readable name for generated docs/comments, e.g. 'SQL Server'. */
   label: string;
-  /** Listener port for the DB security group and DMS endpoints. */
+  /** Listener port for the DB security group. */
   dbPort: number;
   /** Fallback values used when the assessment left a field unset. */
   defaults: {
@@ -82,7 +82,6 @@ interface EngineProfile {
   /** DMS endpoint settings; omitted for engines that don't use DMS here. */
   dms?: {
     engineName: string;
-    extraConnectionAttributes?: string;
   };
   capabilities(strategy: MigrationDecisionOutput): MigrationCapabilities;
   sourceDbSecret: SourceDbSecretProfile;
@@ -128,7 +127,6 @@ export const ENGINE_PROFILES = {
     },
     dms: {
       engineName: 'oracle',
-      extraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
     },
     capabilities(strategy) {
       return {
@@ -182,12 +180,9 @@ export const ENGINE_PROFILES = {
           : 'custom-sqlserver-ee';
       },
     },
-    dms: {
-      engineName: 'sqlserver',
-    },
     capabilities(strategy) {
       return {
-        needsDms: strategy === 'native-backup-restore-dms',
+        needsDms: false,
         needsGoldenGate: false,
         needsStagingEc2: false,
         usesSourceDbSecret: strategy === SQLSERVER_NATIVE_BACKUP_RESTORE,

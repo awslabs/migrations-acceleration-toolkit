@@ -31,9 +31,6 @@ describe('buildIacGenerationContext engine awareness', () => {
         recEdition: 'standard-edition',
         recTargetVersion: 15,
         recMigrationStrategy: 'native-backup-restore-dms',
-        // A DMS strategy now requires an explicit schema list — the
-        // replication task's selection rules are built from it.
-        migrationSchemas: ['MATSCHEMA'],
       }),
     );
 
@@ -44,8 +41,6 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.cdkEngine).toBe(
       'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_15 })',
     );
-    expect(ctx.dmsEngineName).toBe('sqlserver');
-    expect(ctx.needsDms).toBe(true);
     expect(ctx.needsGoldenGate).toBe(false);
     expect(ctx.needsStagingEc2).toBe(false);
   });
