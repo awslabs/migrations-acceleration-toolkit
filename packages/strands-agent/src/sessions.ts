@@ -1,10 +1,10 @@
-import type { ChatAgentBackend, SessionRef } from './types.js';
-import { atomicWriteFileSync, matDataPath } from ':mat/common';
-
 /**
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+import type { ChatAgentBackend, SessionRef } from './types.js';
+import { atomicWriteFileSync, matDataPath } from ':mat/common';
+
 import { MessageSchema } from './schema.js';
 import { assertSafeSessionId } from './session-id.js';
 import fs from 'fs';

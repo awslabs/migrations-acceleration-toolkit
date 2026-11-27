@@ -47,6 +47,8 @@ export const startChatAgentServer = (
     createContext,
     basePath: '/invocations/',
   });
+  // Above the ALB idle timeout (300 s), see infra network.ts.
+  server.keepAliveTimeout = 330_000;
 
   const wss = new WebSocketServer({
     server,
@@ -56,6 +58,7 @@ export const startChatAgentServer = (
     wss,
     router: appRouter,
     createContext,
+    keepAlive: { enabled: true },
   });
 
   server.listen(KIRO_AGENT_PORT);

@@ -139,6 +139,9 @@ export async function startTraefik(): Promise<void> {
       `--providers.docker.network=${MAT_NETWORK}`,
       `--entrypoints.api.address=:${TRAEFIK_API_PORT}`,
       `--entrypoints.mcp.address=:${TRAEFIK_MCP_PORT}`,
+      // Above the ALB idle timeout (300 s), see infra network.ts.
+      '--entrypoints.api.transport.respondingTimeouts.idleTimeout=330s',
+      '--entrypoints.mcp.transport.respondingTimeouts.idleTimeout=330s',
       '--ping=true',
       '--ping.entrypoint=api',
     ],
