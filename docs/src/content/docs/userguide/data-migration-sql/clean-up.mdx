@@ -1,0 +1,32 @@
+---
+title: Task - Clean up
+description: Once the rollback period is over, remove MAT's login and user, delete the migration stack and the VPN certificate, and leave the database and network stacks in place
+---
+
+In this task, you will clean up all the tasks required only for migration.
+
+:::caution
+Until you clean up, the landing bucket holds full copies of the databases, MAT's login stays on the servers it backed up, each VPN keeps MAT's path to the databases open, and you keep paying for the VPNs (from about $0.10 an hour each) and the backups in S3. Clean up promptly once the rollback period ends, but not before.
+:::
+
+Follow the instructions in the report for each server:
+
+- **Remove MAT's login from the source.** Run the report's script as a `sysadmin` login to drop MAT's login, its users, and the S3 credential, and to drop MAT's log backup job if a step that ended early left it behind.
+- **Remove MAT's user from the databases on RDS**, which the backups brought across. Do this before you delete the migration stack, because you reach RDS through that VPN.
+- **Delete the migration stack** (`<project>-migration`) with `aws cloudformation delete-stack`. It removes MAT's role, the landing bucket and its KMS key, the S3 user and access key, the source-login secret, and the VPN. Delete the server's profile in the AWS VPN Client.
+
+:::note
+The setup script switched the database to the **FULL** recovery model if it was in simple. 
+- If the source stays in use, keep backing up its log or switch it back to SIMPLE. 
+- In FULL, a log grows until it is backed up and can fill the disk.
+:::
+
+## Deleting the VPN certificate
+
+Once no wave in this account and Region has a VPN left, 
+- Delete the VPN's certificate with `aws acm delete-certificate`, and 
+- Remove the `mat-vpn-certs` folder, which holds its private keys.
+
+Each server keeps its `<project>-network` stack and its database's `<project>-rds` stack, with the database and its admin secret. 
+
+Choose **Proceed** to complete the wave execution.

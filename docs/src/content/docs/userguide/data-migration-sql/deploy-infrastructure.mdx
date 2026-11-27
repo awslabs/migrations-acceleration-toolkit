@@ -1,0 +1,47 @@
+---
+title: Task - Deploy infrastructure
+description: Deploy the generated CDK stacks for each SQL Server, connect the VPN MAT reaches RDS through, and open the applications' network path, before the maintenance window
+---
+
+Based on your data migration settings, MAT generates the AWS CDK stacks in **Review and refine IaC**; 
+In this task, you deploy the infrastructure for every server in the wave, before the maintenance window, and connect the network paths MAT needs.
+
+Each server's projects create three stacks: 
+- `<project>-network` stack with an isolated VPC for the database, 
+- `<project>-migration` stack with everything only the migration needs (MAT's role, the landing S3 bucket and its KMS key, the source-login secret, and the VPN into the VPC), and 
+- `<project>-rds` stack with the RDS for SQL Server instance.
+
+## Before you begin
+
+Make sure you have the following:
+
+- **Credentials in your terminal** for the target account that can deploy CDK stacks (they create IAM roles and users, a VPC, the database, and an S3 bucket). `aws sts get-caller-identity` shows which account they are for.
+- **Node.js 18 or later**. Each project brings its own AWS CDK. `cdk bootstrap` is needed only once per account and Region.
+- **The applications' network path.** Each database sits in isolated subnets that admit connections only from inside the VPC. 
+    - Add an ingress rule for the applications' IP range to each server's `src/stacks/network-stack.ts` before you deploy, and 
+    - Give the applications' network a route into the VPC through VPC peering or a Transit Gateway.
+- **A VPN certificate for each VPC.** MAT runs on your computer and reaches each target database through a Client VPN. Create the certificate once per account and Region with OpenSSL, and import it with `aws acm import-certificate`. Follow the exact commands in the **Deploy infrastructure** report.
+
+Follow the instructions in the report for each server, including:
+
+- Deploying its stacks with `npx cdk deploy`
+- Creating its VPN configuration file from your client certificate
+- Connecting your computer to the VPC in the [AWS VPN Client](https://aws.amazon.com/vpn/client-vpn-download/)
+
+:::caution
+Never expose SQL Server to the internet. MAT reaches each target through the VPN and reaches a source it backs up over your computer's existing connection. Stay connected to each VPN until you clean up, as the RDS access this too.
+:::
+
+## Rolling back the deployment
+
+:::caution
+To remove a server's infrastructure, for example after a failed deployment, 
+- Turn off the database's deletion protection in the RDS console, and 
+- Run `npx cdk destroy --all` for its project. 
+
+Destroying the stacks deletes the landing bucket with every backup in it and keeps a final snapshot of the database. Delete the snapshot in the RDS console once you no longer need it.
+:::
+
+## Next steps
+
+When every server is deployed, and the VPN is connected, choose **Proceed** to [set up the servers](set-up-servers.mdx).

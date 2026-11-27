@@ -1,0 +1,21 @@
+---
+title: Task - Ready to cut over
+description: Prepare each target for cutover, recreate the logins, jobs, linked servers, and Database Mail the applications need right before the maintenance window
+---
+
+In this task, you prepare each target for cutover while MAT restores each new log backup into RDS.
+
+The page displays updates as MAT records progress, so you can confirm the target is close behind the source before you proceed. 
+Connect to each target in AWS with Management Studio through the server's VPN, using the address and admin login.
+
+Follow the instructions in the report for each server, including:
+
+- **Recreate the logins**: The migrated databases have their users but not their logins. On the source, run Microsoft's `sp_help_revlogin` to generate a `CREATE LOGIN` statement for each login with its SID and password, then run on the target the statements for the logins the applications use. See [Transfer logins and passwords between instances](https://learn.microsoft.com/troubleshoot/sql/database-engine/security/transfer-logins-passwords-between-instances).
+- **Recreate jobs, linked servers, and Database Mail**: Rhe applications rely on, following [SQL Server Agent on RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Appendix.SQLServer.CommonDBATasks.Agent.html) and [Database Mail on RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/SQLServer.DBMail.html).
+
+:::note
+RDS refuses logins in the `sysadmin` role. Windows logins work on RDS only once the instance is joined to AWS Managed Microsoft AD.
+:::
+
+Choose **Proceed** before you stop the applications. MAT stops restoring logs and restores every log backup during the downtime. 
+You can [stop the applications](stop-applications.mdx).

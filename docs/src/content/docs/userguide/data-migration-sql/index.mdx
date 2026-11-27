@@ -1,0 +1,56 @@
+---
+title: Data migration for SQL Server databases
+description: Detailed instructions on how to migrate a SQL Server database during a wave, from deploying infrastructure through native backup and restore to cutover, switch, and clean up
+---
+
+When you start a wave, MAT works through the wave's tasks in order on the **Task Board**.
+
+## Choosing a data migration strategy
+
+Each SQL Server database in a wave follows one of two migration paths, set per database with the **Migration strategy** in **Review Inventory**.
+
+- **Native backup and restore**: Default path. MAT takes a full backup of the source, restores it into Amazon RDS for SQL Server, and restores each new log backup as it arrives until you cut over. The applications keep running until the maintenance window, so downtime is limited to the final cutover.
+- **Native backup and restore, then AWS DMS** : Alternaitive path. MAT provisions the target, you manually bring the database up to the cutover with AWS DMS, and finish the migration during the window.
+
+### Backup tasks
+
+On the native backup and restore path, a server is set up in one of two ways, which changes who acts on the backup tasks.
+
+- **Hybrid mode (MAT backs up)**: MAT logs in to the source, takes the full and log backups, and writes them straight to S3. The backup tasks run as MAT's steps, and no manual intervention required.
+- **You back up (DBA)**: your DBA takes the full and final log backups, to S3 or to a disk folder that a scheduled job uploads.
+
+## Progressing with the data migration steps
+
+The table lists the tasks in the order a wave runs them for the native backup and restore path.
+- The **Who** column shows whether the task is MAT's (automated) or needs your action.
+- The **Stage** column shows which stage of the wave the task belongs to.
+
+| # | Step | Who | Stage |
+|---|------|-----|-------|
+| 1 | [Deploy infrastructure](deploy-infrastructure.mdx) | You | Before the window |
+| 2 | [Set up the servers](set-up-servers.mdx) | You | Native backup and restore |
+| 3 | [Check the servers](check-servers.mdx) | MAT | Native backup and restore |
+| 4 | [Take full backups](take-full-backups.mdx) | MAT or you | Native backup and restore |
+| 5 | [Restore the full backups into RDS](restore-full-backups.mdx) | MAT | Native backup and restore |
+| 6 | [Restore the log backups](restore-log-backups.mdx) | MAT | Native backup and restore |
+| 7 | [Ready to cut over](ready-to-cut-over.mdx) | You | Native backup and restore |
+| 8 | [Stop the applications](stop-applications.mdx) | You | Whole wave |
+| 9 | [Take the final log backups](take-final-log-backups.mdx) | MAT or you | Native backup and restore |
+| 10 | [Finish the restore](finish-restore.mdx) | MAT | Native backup and restore |
+| 11 | [Switch the applications to RDS](switch-applications.mdx) | You | Whole wave |
+| 12 | [Clean up](clean-up.mdx) | You | Whole wave |
+
+:::note
+Two tasks run only in some waves:
+
+- [Fix and retry a failed step](fix-and-retry/) runs when one of MAT's steps (4 through 10) fails on a server, then returns the wave to the step that failed.
+- [Migrate a server another way](migrate-another-way/) replaces steps 2 through 10 for a database migrated with native backup and restore, and AWS DMS.
+:::
+
+## Rolling back
+
+:::danger
+The source databases stay intact and keep the pre-cutover data until you [switch the applications to RDS](switch-applications/). Until then, you can roll back by pointing the applications at the source again.
+
+After you switch over, the target is the system of record. Any write that reaches a source database from that point is a divergence, not something MAT replicates. Keep the applications off the source after cutover, and do not [clean up](clean-up/) until you no longer need to roll back.
+:::

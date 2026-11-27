@@ -1,0 +1,32 @@
+---
+title: Task - Set up the servers
+description: Prepare each source server for native backup and restore - create MAT's login and S3 credential, confirm the recovery model, and turn off any other log backups - before the maintenance window
+---
+
+In this task, you set up each server migrated by the native backup and restore, before the maintenance window. 
+The applications will keep running, except where a step restarts SQL Server. 
+
+:::note
+To run the scripts in SQL Server Management Studio, connect as a login in the `sysadmin` role, such as `sa`.
+:::
+
+Follow the instructions in the **Set up the servers** report for each server, including:
+
+- **Reading the S3 backup access key** the IaC created, which the setup script needs (for a server that backs up straight to S3).
+- **Running the setup script**, which creates MAT's login with only the permissions MAT needs, creates the credential SQL Server writes to S3 with, and switches the database to the full recovery model.
+- **Giving MAT its login** by writing `mat-login.json` into MAT's secret, and deleting the file.
+- **Checking whether the source runs SQL Server on Linux**, which may need Amazon's certificate authority installed so it can back up to S3.
+
+:::caution
+Discard the setup script once it has run, as it holds a password and an access key. Close it unsaved, or delete the file. 
+
+Installing the certificate authority on a Linux source restarts SQL Server (a minute of downtime), so do it only in a maintenance window agreed for that server.
+:::
+
+## Backing up the server yourself
+
+If you/the DBA back up your servers, there is no MAT login to create. 
+- The DBA runs the source-check query instead, and the backup tasks become your steps rather than MAT's. 
+- A server that backs up to a disk folder sets up a scheduled upload to S3 in place of the Linux certificate step.
+
+Choose **Proceed** once every server is set up. MAT [checks the servers](check-servers.mdx). If a check fails, you can use this page to fix the errors above and retry.

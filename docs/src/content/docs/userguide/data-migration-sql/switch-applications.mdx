@@ -1,0 +1,31 @@
+---
+title: Task - Switch the applications to RDS
+description: Confirm the logins and row counts on each target, point the applications at their databases in AWS, and verify they work.
+---
+
+In this task, you point the applications at their databases in AWS, ending the maintenance window.
+
+The applications reach their databases through the ingress rule and route you added in [Deploy infrastructure](deploy-infrastructure.mdx). 
+If you have not added that rule yet, add it and re-run the deploy command.
+
+Follow the instructions in the report for each server:
+
+- **Confirm every database user has its login** by running the report's query on RDS, which should list nothing. Create any logins it lists as on [Ready to cut over](ready-to-cut-over.mdx).
+- **Set the database back to read-write** if you made it read-only when you stopped the applications, with `ALTER DATABASE ... SET READ_WRITE WITH ROLLBACK IMMEDIATE`.
+- **Confirm every row arrived** by running the row-count query on the source and on RDS and comparing the lists. If a table has fewer rows on RDS, a log backup was not restored.
+- **Point the applications at RDS**, at the address and port from Ready to cut over, with their logins, check that reads, writes, and scheduled jobs work.
+
+:::note
+Applications that check RDS's certificate need its certificate authority. See [Using SSL with RDS for SQL Server](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/SQLServer.Concepts.General.SSL.Using.html).
+:::
+
+## Rolling back changes
+
+If a row count differs or an application does not work in AWS:
+
+1. Point the applications at the source servers again.
+2. Set any databases you made read-only back to read-write on the source.
+3. Turn back on the log backups you turned off in the [Set up the servers](set-up-servers.mdx) task.
+
+Once the applications are running against their new databases, choose **Proceed**. 
+If you do not need to roll back to the source servers, proceed to [clean up](clean-up.mdx).

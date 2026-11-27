@@ -1,0 +1,20 @@
+---
+title: Task - Restore the log backups
+description: MAT restores each new log backup into RDS as it reaches S3, keeping the target close behind the source until you cut over
+---
+
+MAT performs this step automatically, and no action is needed from you.
+
+MAT restores each new log backup into RDS as it reaches S3, and keeps doing so until you cut over. 
+This keeps the target close behind the source while the applications stay online. 
+
+The page displays updates as MAT records progress, with how recent a log each database is restored up to and how many logs are queued.
+
+:::note
+Ensure you keep MAT running for this step. If MAT stops, the logs wait in S3, and MAT catches up when it starts again.
+:::
+
+This step runs alongside the [Ready to cut over](ready-to-cut-over.mdx) task until the maintenance window. 
+When you are ready, continue to begin the cutover. 
+
+If the log restores fails on a server, the wave moves to the [fix and retry a failed step](/userguide/data-migration-sql/fix-and-retry/) task.

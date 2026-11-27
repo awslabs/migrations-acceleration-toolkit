@@ -1,0 +1,10 @@
+---
+title: Task - Fix and retry a failed step
+description: Fix any failed steps, and retry the full backup
+---
+
+This task runs only when one of MAT's steps fails on a server: the full backup, the restore, the log restores, the final log backup, or finishing the restore. 
+The wave displays the failure and waits for you to fix any errors. For example, an access-denied error writing a backup to S3.
+
+Fix the error the alert describes, and choose **Proceed** to try again. 
+MAT runs the failed step again on only the servers whose step failed, for every database on them. The other servers keep the work they already completed.
