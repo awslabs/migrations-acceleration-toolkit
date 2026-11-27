@@ -7,15 +7,15 @@ import { isAwsDeployment } from '../dbc-calculator/config.js';
 import { isPeering } from './execution-settings-rules.js';
 import {
   assertSafeServer,
-  SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   targetDatabase,
   targetStackName,
   wavePlatforms,
-  withSyncStack,
+  withCustomerDms,
   type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
+import { SYNC_STACK_CONTENTS } from './customer-dms.js';
 import {
   deploymentSection,
   type ICommandBlock,
@@ -206,7 +206,7 @@ ${codeFence('ts', APPLICATIONS_INGRESS_RULE, ['<applications range>'])}
 /** What each of a project's stacks holds, for the platforms the wave deploys. */
 export function deployedStacksSection(wave: IWave): string {
   const platforms = wavePlatforms(wave);
-  const anySyncStack = wave.servers?.some(withSyncStack) ?? false;
+  const anyCustomerDms = wave.servers?.some(withCustomerDms) ?? false;
   const matPath = isAwsDeployment()
     ? "the rule that admits MAT's VPC to the database"
     : 'the VPN into the VPC, for a server MAT restores';
@@ -228,7 +228,7 @@ export function deployedStacksSection(wave: IWave): string {
       const { stackSuffix, stackContents } = TARGET_DATABASES[platform];
       return `- \`<project>-${stackSuffix}\`: ${stackContents}`;
     }),
-    ...(anySyncStack
+    ...(anyCustomerDms
       ? [
           `- \`<project>-migration-sync\`: For a server migrated with DMS, deployed after the database: ${SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`.`,
         ]

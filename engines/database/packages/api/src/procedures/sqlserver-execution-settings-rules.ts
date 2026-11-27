@@ -16,7 +16,7 @@ import {
 } from '../execution-runtime/sqlserver-execution-route.js';
 import {
   listedMigrationDatabases,
-  NO_MIGRATION_DATABASES,
+  NO_MIGRATION_DATABASES_LISTED_FOR,
 } from '../execution-runtime/resolve-record.js';
 import { nativeBackupSettings } from '../schema/execution-settings.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
@@ -135,7 +135,7 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   ],
   submitChecks: [
     {
-      refusal: `${NO_MIGRATION_DATABASES} No Migration Databases are listed for`,
+      refusal: NO_MIGRATION_DATABASES_LISTED_FOR,
       breaks: ({ record }) =>
         usesNativeBackup(record) &&
         listedMigrationDatabases(record).length === 0,

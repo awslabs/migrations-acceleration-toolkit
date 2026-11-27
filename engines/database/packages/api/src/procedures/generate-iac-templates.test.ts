@@ -25,13 +25,16 @@ import {
 } from './generate-iac.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import { iacContext } from './generate-iac.test-support.js';
-import { resolveEngineProfile } from './engine-profiles.js';
+import { ENGINE_PROFILES, resolveEngineProfile } from './engine-profiles.js';
 import {
   landingBucketKeyAlias,
   landingBucketName,
   s3BackupKeySecretName,
 } from '../execution-runtime/landing-bucket.js';
-import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
+import {
+  dmsSourceSecretName,
+  sourceDbSecretName,
+} from '../execution-runtime/source-db-secret.js';
 import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
 import {
   BACKUP_UPLOAD_ROLE_PREFIX,
@@ -146,7 +149,9 @@ function makeContext(overrides: Record<string, unknown>) {
     targetConnection: 'client-vpn',
     databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
-    dmsEngineName: 'oracle',
+    dms: ENGINE_PROFILES.oracle.dms,
+    dmsSourceSecretName: dmsSourceSecretName(projectName),
+    customerDms: undefined,
     isUpgradeRequired: false,
     instanceType: 'db.r5.large',
     ec2InstanceType: 'r5.large',
@@ -168,7 +173,7 @@ function makeContext(overrides: Record<string, unknown>) {
     multiAz: false,
     readReplica: false,
     migrationStrategy: 'oracle-data-pump-and-aws-dms',
-    needsDms: true,
+    dmsRunBy: 'mat',
     needsGoldenGate: false,
     needsStagingEc2: false,
     migrationId: '00000000-0000-0000-0000-000000000000',
@@ -194,10 +199,7 @@ function makeContext(overrides: Record<string, unknown>) {
 }
 
 /** The context Generate IaC builds for a SQL Server server MAT backs up and restores. */
-function sqlServerContext(
-  settings: Parameters<typeof iacContext>[1] = {},
-  record: Partial<IInventoryRecord> = {},
-) {
+function sqlServerContext(settings: Parameters<typeof iacContext>[1] = {}) {
   return iacContext(
     makeRecord({
       dbIdentifier: 'test-project',
@@ -207,7 +209,6 @@ function sqlServerContext(
       recEdition: 'standard-edition',
       recTargetVersion: 15,
       recMigrationStrategy: 'native-backup-restore',
-      ...record,
     }),
     { executionMode: 'hybrid', ...settings },
   );
@@ -456,7 +457,7 @@ describe('generateCdkProject template smoke test', () => {
       name: 'DataPump only',
       overrides: {
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,
@@ -464,11 +465,11 @@ describe('generateCdkProject template smoke test', () => {
     },
     {
       // DataPump alone in Hybrid mode still needs the Source DB secret and
-      // the executor role (needsSourceDbSecret is not gated by needsDms).
+      // the executor role (needsSourceDbSecret is not gated by DMS).
       name: 'DataPump only / Hybrid',
       overrides: {
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
         executionMode: 'hybrid',
         needsSourceDbSecret: true,
         needsVpcWorker: false,
@@ -698,9 +699,22 @@ describe('generateCdkProject template smoke test', () => {
 
   it('warns before the backups in the bucket go only in a project restored from them', async () => {
     const readme = async (recMigrationStrategy: string) =>
-      (await renderProject(sqlServerContext({}, { recMigrationStrategy })))(
-        'README.md',
-      );
+      (
+        await renderProject(
+          iacContext(
+            makeRecord({
+              dbIdentifier: 'test-project',
+              sourceEngine: 'sqlserver',
+              dbEngineVersion: '15.0',
+              recTargetPlatform: 'rds-custom',
+              recTargetVersion: 15,
+              recMigrationStrategy,
+              migrationDatabases: ['Sales'],
+            }),
+            { executionMode: 'hybrid' },
+          ),
+        )
+      )('README.md');
 
     expect(await readme('native-backup-restore')).toContain(
       "MAT's **Clean up** page",
@@ -710,19 +724,24 @@ describe('generateCdkProject template smoke test', () => {
     );
   });
 
-  it('generates a SQL Server project for native backup and restore, then DMS, with no schemas and no migration-sync stack', async () => {
-    const read = await renderProject(
-      sqlServerContext(
-        {},
-        {
-          recMigrationStrategy: 'native-backup-restore-dms',
-          migrationSchemas: [],
-        },
-      ),
-    );
+  it('generates a SQL Server server migrated with DMS with no schemas, task or worker', async () => {
+    const syncStack = await (
+      await renderProject(
+        iacContext(
+          makeRecord({
+            sourceEngine: 'sqlserver',
+            recMigrationStrategy: 'native-backup-restore-dms',
+            migrationSchemas: [],
+            migrationDatabases: ['Sales'],
+          }),
+          { workerPlacement: 'option-a' },
+        ),
+      )
+    )('src/stacks/migration-sync-stack.ts');
 
-    expect(await read('src/main.ts')).not.toContain('-migration-sync');
-    expect(await read('README.md')).not.toContain('-migration-sync');
+    expect(syncStack).toContain('new dms.CfnEndpoint(');
+    expect(syncStack).not.toContain('CfnReplicationTask');
+    expect(syncStack).not.toContain('ecs.');
   });
 
   it('restores SQL Server backups through the option group, with a role that can only read the bucket', async () => {
@@ -1221,7 +1240,7 @@ describe('generateCdkProject template smoke test', () => {
     const read = await renderProject(
       makeContext({
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,
