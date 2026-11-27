@@ -80,6 +80,9 @@ export function listedMigrationDatabases(record: IInventoryRecord): string[] {
 export const NO_MIGRATION_DATABASES =
   "Native backup and restore has nothing to migrate on a server whose inventory row lists no Migration Databases, and this migration's inventory can no longer change. To migrate the server, list its databases in its row, or None to only assess it, in a new migration's inventory.";
 
+/** The refusal for those servers, followed by their identifiers. */
+export const NO_MIGRATION_DATABASES_LISTED_FOR = `${NO_MIGRATION_DATABASES} No Migration Databases are listed for`;
+
 /**
  * The Target's Oracle major version, used to pick the DataPump Export dump
  * format (§6.4.1 B1). A dump is only readable by an Import at or above the

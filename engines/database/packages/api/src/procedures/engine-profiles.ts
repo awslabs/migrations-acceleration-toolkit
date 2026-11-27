@@ -38,9 +38,13 @@ export interface Gp3Performance {
 
 const GP3_BASELINE: StoragePerformance = { iops: 3000, throughputMiBps: 125 };
 
+/** Who creates, starts and watches the migration's DMS tasks. */
+export type DmsRunner = 'mat' | 'customer';
+
 /** Which optional migration resources a strategy needs. */
 interface MigrationCapabilities {
-  needsDms: boolean;
+  /** Unset where the migration has no DMS. */
+  dmsRunBy?: DmsRunner;
   needsGoldenGate: boolean;
   needsStagingEc2: boolean;
   usesSourceDbSecret: boolean;
@@ -49,16 +53,32 @@ interface MigrationCapabilities {
 /** The capabilities whose resources go in `<project>-migration-sync`. */
 export type SyncStackCapabilities = Pick<
   MigrationCapabilities,
-  'needsDms' | 'needsGoldenGate' | 'needsStagingEc2'
+  'dmsRunBy' | 'needsGoldenGate' | 'needsStagingEc2'
 >;
 
 /** The migration needs resources created after the database, in `<project>-migration-sync`. */
 export function needsSyncStack({
-  needsDms,
+  dmsRunBy,
   needsGoldenGate,
   needsStagingEc2,
 }: SyncStackCapabilities): boolean {
-  return needsDms || needsGoldenGate || needsStagingEc2;
+  return dmsRunBy !== undefined || needsGoldenGate || needsStagingEc2;
+}
+
+/** The customer creates and starts the CDC tasks on the migration's DMS endpoints. */
+export function customerRunsDms({
+  dmsRunBy,
+}: Pick<MigrationCapabilities, 'dmsRunBy'>): boolean {
+  return dmsRunBy === 'customer';
+}
+
+/** How the engine's DMS endpoints are built. */
+export interface DmsProfile {
+  engineName: string;
+  /** The `CfnEndpoint` property its settings go in. */
+  settingsProperty: 'oracleSettings' | 'microsoftSqlServerSettings';
+  /** The source endpoints' secret. */
+  sourceSecret: { description: string; passwordLength: number };
 }
 
 // Per-engine values needed to generate IaC.
@@ -79,11 +99,8 @@ interface EngineProfile {
     /** RDS Custom `CfnDBInstance.engine` string. */
     customEngine(edition: string): string;
   };
-  /** DMS endpoint settings; omitted for engines that don't use DMS here. */
-  dms?: {
-    engineName: string;
-    extraConnectionAttributes?: string;
-  };
+  /** Omitted for engines that don't use DMS here. */
+  dms?: DmsProfile;
   capabilities(strategy: MigrationDecisionOutput): MigrationCapabilities;
   sourceDbSecret: SourceDbSecretProfile;
   /** What RDS restores the data from. */
@@ -128,11 +145,17 @@ export const ENGINE_PROFILES = {
     },
     dms: {
       engineName: 'oracle',
-      extraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
+      settingsProperty: 'oracleSettings',
+      sourceSecret: {
+        description:
+          'Source Oracle credentials for the DMS SOURCE endpoint. Distinct from the Source DB secret, which carries the host MAT itself reaches the Source at. Populate host/username/password before starting CDC.',
+        // ORA-00972 beyond 30 characters.
+        passwordLength: 30,
+      },
     },
     capabilities(strategy) {
       return {
-        needsDms: strategy === ORACLE_DATA_PUMP_AND_DMS,
+        dmsRunBy: strategy === ORACLE_DATA_PUMP_AND_DMS ? 'mat' : undefined,
         needsGoldenGate: strategy === 'oracle-data-pump-and-golden-gate',
         needsStagingEc2: strategy === 'xtts',
         usesSourceDbSecret: true,
@@ -184,10 +207,17 @@ export const ENGINE_PROFILES = {
     },
     dms: {
       engineName: 'sqlserver',
+      settingsProperty: 'microsoftSqlServerSettings',
+      sourceSecret: {
+        description:
+          'Source SQL Server login for the DMS source endpoints, one for each migration database. Populate host/port/username/password before creating the CDC tasks.',
+        passwordLength: 32,
+      },
     },
     capabilities(strategy) {
       return {
-        needsDms: strategy === 'native-backup-restore-dms',
+        dmsRunBy:
+          strategy === 'native-backup-restore-dms' ? 'customer' : undefined,
         needsGoldenGate: false,
         needsStagingEc2: false,
         usesSourceDbSecret: strategy === SQLSERVER_NATIVE_BACKUP_RESTORE,

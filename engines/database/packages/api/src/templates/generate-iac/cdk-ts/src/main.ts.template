@@ -55,8 +55,8 @@ const migrationSyncStack = new MigrationSyncStack(app, '<%= migrationSyncStackNa
   executorRoleArn: migrationStack.executorRole.roleArn,
 <% } %>
 });
-<% if (needsDms) { %>
-// Its DMS Target endpoint names the database stack's
+<% if (dmsRunBy) { %>
+// <%= dmsRunBy === 'mat' ? 'Its' : 'Each' %> DMS Target endpoint names the database stack's
 // `<%= targetDbSecretName %>` secret, which must exist first.
 <% } %>
 migrationSyncStack.addDependency(databaseStack);

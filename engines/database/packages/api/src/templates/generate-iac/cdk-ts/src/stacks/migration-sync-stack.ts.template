@@ -1,7 +1,7 @@
 import { Stack, StackProps, CfnOutput<% if (needsVpcWorker) { %>, RemovalPolicy<% } %> } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
-<% if (needsDms) { %>
+<% if (dmsRunBy) { %>
 import * as dms from 'aws-cdk-lib/aws-dms';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 <% } %>
@@ -9,7 +9,7 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 <% } %>
-<% if (needsDms && createDmsAccountRoles) { %>
+<% if (dmsRunBy && createDmsAccountRoles) { %>
 import * as cr from 'aws-cdk-lib/custom-resources';
 <% } %>
 import { Construct } from 'constructs';
@@ -31,12 +31,12 @@ export class MigrationSyncStack extends Stack {
   constructor(scope: Construct, id: string, props: MigrationSyncStackProps) {
     super(scope, id, props);
 
-<% if (needsDms) { %>
+<% if (dmsRunBy) { %>
     // DMS writes replication task logs by assuming a role with the FIXED name
     // `dms-cloudwatch-logs-role`. It is not configurable per task, so
-    // EnableLogging (see replicationTaskSettings below) silently produces no
-    // logs at all unless this role exists in the target account. Without it a
-    // FATAL task failure surfaces only as a one-line StopReason such as
+    // EnableLogging silently produces no logs at all unless this role exists in
+    // the target account. Without it a FATAL task failure surfaces only as a
+    // one-line StopReason such as
     //   "Last Error  Endpoint initialization failed. Stop Reason FATAL_ERROR"
     // with no log group anywhere to explain it — which makes any CDC problem
     // effectively undiagnosable for the customer.
@@ -118,6 +118,7 @@ export class MigrationSyncStack extends Stack {
       assumedBy: new iam.ServicePrincipal(`dms.${this.region}.amazonaws.com`),
     });
 
+<% if (dmsRunBy === 'mat') { %>
     // The DMS source endpoint's own credentials secret. In Hybrid mode this is
     // deliberately a SECOND secret alongside MAT's own
     // `<%= sourceDbSecretName %>` (migration stack), even though both describe
@@ -133,17 +134,18 @@ export class MigrationSyncStack extends Stack {
     // Pinning the DNS name to loopback in the worker's /etc/hosts was considered
     // and does not work: DMS does not read the worker's /etc/hosts.
     //
+<% } -%>
     // Only `host`/`port`/`username` are templated — DMS requires exactly
     // username/password/port/host and ignores extra JSON members, so this
     // carries topology only. The customer overwrites `host` (the address the
     // replication instance can reach) and `password` post-deploy.
     const dmsSourceSecret = new secretsmanager.Secret(this, 'DmsSourceCredentials', {
-      secretName: `<%= projectName %>-dms-source-credentials`,
-      description: 'Source Oracle credentials for the DMS SOURCE endpoint. Distinct from <%= sourceDbSecretName %>, which carries the host MAT itself reaches the Source at. Populate host/username/password before starting CDC.',
+      secretName: `<%= dmsSourceSecretName %>`,
+      description: <%- JSON.stringify(dms.sourceSecret.description) %>,
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
           host: 'SOURCE_HOST_PLACEHOLDER',
-          port: 1521,
+          port: <%= dbPort %>,
           username: 'SOURCE_USER_PLACEHOLDER',
         }),
         generateStringKey: 'password',
@@ -151,17 +153,15 @@ export class MigrationSyncStack extends Stack {
         // about the charset when it fails, so even the generated placeholder
         // avoids them. Excluding all punctuation is the blunt safe superset.
         excludePunctuation: true,
-        // Oracle passwords are at most 30 characters (ORA-00972 beyond that);
-        // Secrets Manager generates 32 unless told otherwise.
-        passwordLength: 30,
+        passwordLength: <%= dms.sourceSecret.passwordLength %>,
       },
     });
     dmsSourceSecret.grantRead(sourceDbSecretAccessRole);
 
+<% if (dmsRunBy === 'mat') { %>
     const sourceEndpoint = new dms.CfnEndpoint(this, 'SourceEndpoint', {
       endpointType: 'source',
-      engineName: '<%= dmsEngineName %>',
-<% if (sourceEngine === 'oracle') { %>
+      engineName: '<%= dms.engineName %>',
       // `serverName`/`port`/`username`/`password` are deliberately absent.
       // AWS allows one of two credential sets, "but not both": clear-text
       // UserName/Password/ServerName/Port, or SecretsManagerSecretId +
@@ -177,7 +177,7 @@ export class MigrationSyncStack extends Stack {
       // connectValue before starting CDC when the two differ; in DBA mode it
       // stays as generated.
       databaseName: '<%= sourceServiceName %>',
-      oracleSettings: {
+      <%= dms.settingsProperty %>: {
         secretsManagerSecretId: dmsSourceSecret.secretArn,
         secretsManagerAccessRoleArn: sourceDbSecretAccessRole.roleArn,
       },
@@ -231,20 +231,11 @@ export class MigrationSyncStack extends Stack {
       // prerequisite guidance.
       extraConnectionAttributes: 'useLogMinerReader=Y;useBfile=N',
 <% } %>
-<% } else { %>
-      serverName: 'SOURCE_HOST_PLACEHOLDER',
-      port: <%= dbPort %>,
-      databaseName: 'SOURCE_DB_PLACEHOLDER',
-      username: 'SOURCE_USER_PLACEHOLDER',
-      password: 'SOURCE_PASSWORD_PLACEHOLDER',
-<% if (dmsExtraConnectionAttributes) { %>
-      extraConnectionAttributes: '<%= dmsExtraConnectionAttributes %>',
-<% } %>
-<% } %>
     });
+<% } %>
 
     // The Target's placeholders could not be filled in by hand even in
-    // principle, which is why this endpoint is secret-based rather than
+    // principle, which is why Target endpoints are secret-based rather than
     // clear-text: `serverName` is the RDS EndpointAddress and the master
     // password is generated, so neither value exists until after the RDS
     // instance is created.
@@ -256,7 +247,7 @@ export class MigrationSyncStack extends Stack {
     // Referenced BY NAME: the name is the one MAT's own migration steps use to
     // find it, so this is a shared contract rather than a guess. A name carries
     // no deploy ordering, though, so main.ts declares this stack's dependency
-    // on the RDS stack explicitly — without it the endpoint was created before
+    // on the RDS stack explicitly — without it an endpoint was created before
     // the secret existed and the stack failed with `SecretsManagerSecretId is
     // invalid` (measured).
     const targetDbSecret = secretsmanager.Secret.fromSecretNameV2(
@@ -270,10 +261,10 @@ export class MigrationSyncStack extends Stack {
     });
     targetDbSecret.grantRead(targetDbSecretAccessRole);
 
+<% if (dmsRunBy === 'mat') { %>
     const targetEndpoint = new dms.CfnEndpoint(this, 'TargetEndpoint', {
       endpointType: 'target',
-      engineName: '<%= dmsEngineName %>',
-<% if (sourceEngine === 'oracle') { %>
+      engineName: '<%= dms.engineName %>',
       // Same one-set-or-the-other rule as the Source: no serverName/port/
       // username/password alongside the secret.
       //
@@ -281,7 +272,7 @@ export class MigrationSyncStack extends Stack {
       // its own default and emits it as the DatabaseName output — this is that
       // same value, and emphatically not the Source's database/PDB name.
       databaseName: '<%= targetServiceName %>',
-      oracleSettings: {
+      <%= dms.settingsProperty %>: {
         secretsManagerSecretId: targetDbSecret.secretArn,
         secretsManagerAccessRoleArn: targetDbSecretAccessRole.roleArn,
         // `UseDirectPathFullLoad` defaults to TRUE, and direct-path loading
@@ -309,13 +300,6 @@ export class MigrationSyncStack extends Stack {
         // changes from that SCN forward. See `migrationType: 'cdc'` below.
         useDirectPathFullLoad: false,
       },
-<% } else { %>
-      serverName: 'TARGET_HOST_PLACEHOLDER',
-      port: <%= dbPort %>,
-      databaseName: 'TARGET_DB_PLACEHOLDER',
-      username: 'admin',
-      password: 'TARGET_PASSWORD_PLACEHOLDER',
-<% } %>
     });
 
     const replicationTask = new dms.CfnReplicationTask(this, 'ReplicationTask', {
@@ -488,6 +472,33 @@ export class MigrationSyncStack extends Stack {
       value: replicationTask.ref,
       description: 'DMS ReplicationTask ARN MAT starts CDC with',
     });
+<% } else { %>
+    new CfnOutput(this, 'ReplicationInstanceArn', {
+      value: replicationInstance.ref,
+      description: 'DMS replication instance for the CDC tasks',
+    });
+    const endpointKinds = [
+      { endpointType: 'source', name: 'Source', secret: dmsSourceSecret, accessRole: sourceDbSecretAccessRole },
+      { endpointType: 'target', name: 'Target', secret: targetDbSecret, accessRole: targetDbSecretAccessRole },
+    ];
+    for (const { databaseName, logicalIdSuffix } of <%- JSON.stringify(customerDms.endpointDatabases) %>) {
+      for (const { endpointType, name, secret, accessRole } of endpointKinds) {
+        const endpoint = new dms.CfnEndpoint(this, `${name}Endpoint${logicalIdSuffix}`, {
+          endpointType,
+          engineName: '<%= dms.engineName %>',
+          <%= dms.settingsProperty %>: {
+            databaseName,
+            secretsManagerSecretId: secret.secretArn,
+            secretsManagerAccessRoleArn: accessRole.roleArn,
+          },
+        });
+        new CfnOutput(this, `${name}Endpoint${logicalIdSuffix}Arn`, {
+          value: endpoint.ref,
+          description: `DMS ${endpointType} endpoint for ${databaseName}`,
+        });
+      }
+    }
+<% } %>
 <% } %>
 
 <% if (needsVpcWorker) { %>
@@ -549,9 +560,6 @@ export class MigrationSyncStack extends Stack {
     // invokes RunTask against workerTaskDefinition on demand and the task
     // terminates at Phase 9 end (cost-sensitive customers, §6.7.7).
 <% } %>
-    // Option C (out-of-VPC): no in-VPC worker resources are
-    // generated. MAT's own worker assumes <%= executorRoleName %>
-    // cross-account via STS.
 
 <% if (needsGoldenGate) { %>
     const goldenGateRole = new iam.Role(this, 'GoldenGateRole', {
@@ -606,7 +614,7 @@ export class MigrationSyncStack extends Stack {
 <% } %>
   }
 }
-<% if (needsDms && createDmsAccountRoles) { %>
+<% if (dmsRunBy && createDmsAccountRoles) { %>
 
 /**
  * Makes sure the account has the DMS service role `roleName`, trusting the

@@ -31,9 +31,7 @@ describe('buildIacGenerationContext engine awareness', () => {
         recEdition: 'standard-edition',
         recTargetVersion: 15,
         recMigrationStrategy: 'native-backup-restore-dms',
-        // A DMS strategy now requires an explicit schema list — the
-        // replication task's selection rules are built from it.
-        migrationSchemas: ['MATSCHEMA'],
+        migrationDatabases: ['Sales'],
       }),
     );
 
@@ -44,8 +42,8 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.cdkEngine).toBe(
       'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_15 })',
     );
-    expect(ctx.dmsEngineName).toBe('sqlserver');
-    expect(ctx.needsDms).toBe(true);
+    expect(ctx.dms?.engineName).toBe('sqlserver');
+    expect(ctx.dmsRunBy).toBe('customer');
     expect(ctx.needsGoldenGate).toBe(false);
     expect(ctx.needsStagingEc2).toBe(false);
   });
@@ -83,6 +81,45 @@ describe('buildIacGenerationContext engine awareness', () => {
   it('throws for a missing source engine rather than assuming Oracle', () => {
     expect(() => iacContext(record())).toThrow(/unknown source engine/i);
   });
+
+  const dmsContext = (migrationDatabases: string[]) =>
+    iacContext(
+      record({
+        sourceEngine: 'sqlserver',
+        recMigrationStrategy: 'native-backup-restore-dms',
+        migrationDatabases,
+      }),
+    );
+
+  it("keeps each database's DMS endpoint IDs, unique to its name, wherever it is listed", () => {
+    const idsOf = (migrationDatabases: string[]) =>
+      Object.fromEntries(
+        (
+          dmsContext(migrationDatabases).customerDms?.endpointDatabases ?? []
+        ).map(({ databaseName, logicalIdSuffix }) => [
+          databaseName,
+          logicalIdSuffix,
+        ]),
+      );
+    const ids = idsOf(['A-B', 'AB', 'A-B']);
+
+    expect(ids).toEqual(idsOf(['AB', 'A-B']));
+    expect(ids['A-B']).not.toBe(ids.AB);
+  });
+
+  it.each([
+    ['no', [], /No Migration Databases are listed for FINDB/],
+    [
+      '100',
+      Array.from({ length: 100 }, (_, i) => `db${i}`),
+      /FINDB lists 100 Migration Databases, .* at most 99/,
+    ],
+  ])(
+    'refuses a SQL Server server migrated with DMS with %s databases',
+    (_, migrationDatabases, refusal) => {
+      expect(() => dmsContext(migrationDatabases)).toThrow(refusal);
+    },
+  );
 
   it('throws for an unknown source engine', () => {
     expect(() =>

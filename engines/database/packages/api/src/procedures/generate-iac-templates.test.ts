@@ -25,13 +25,16 @@ import {
 } from './generate-iac.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import { iacContext } from './generate-iac.test-support.js';
-import { resolveEngineProfile } from './engine-profiles.js';
+import { ENGINE_PROFILES, resolveEngineProfile } from './engine-profiles.js';
 import {
   landingBucketKeyAlias,
   landingBucketName,
   s3BackupKeySecretName,
 } from '../execution-runtime/landing-bucket.js';
-import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
+import {
+  dmsSourceSecretName,
+  sourceDbSecretName,
+} from '../execution-runtime/source-db-secret.js';
 import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
 import {
   BACKUP_UPLOAD_ROLE_PREFIX,
@@ -146,8 +149,9 @@ function makeContext(overrides: Record<string, unknown>) {
     targetConnection: 'client-vpn',
     databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
-    dmsEngineName: 'oracle',
-    dmsExtraConnectionAttributes: 'useLogMinerReader=N;useBfile=Y',
+    dms: ENGINE_PROFILES.oracle.dms,
+    dmsSourceSecretName: dmsSourceSecretName(projectName),
+    customerDms: undefined,
     isUpgradeRequired: false,
     instanceType: 'db.r5.large',
     ec2InstanceType: 'r5.large',
@@ -168,7 +172,7 @@ function makeContext(overrides: Record<string, unknown>) {
     multiAz: false,
     readReplica: false,
     migrationStrategy: 'oracle-data-pump-and-aws-dms',
-    needsDms: true,
+    dmsRunBy: 'mat',
     needsGoldenGate: false,
     needsStagingEc2: false,
     migrationId: '00000000-0000-0000-0000-000000000000',
@@ -452,7 +456,7 @@ describe('generateCdkProject template smoke test', () => {
       name: 'DataPump only',
       overrides: {
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,
@@ -460,11 +464,11 @@ describe('generateCdkProject template smoke test', () => {
     },
     {
       // DataPump alone in Hybrid mode still needs the Source DB secret and
-      // the executor role (needsSourceDbSecret is not gated by needsDms).
+      // the executor role (needsSourceDbSecret is not gated by DMS).
       name: 'DataPump only / Hybrid',
       overrides: {
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
         executionMode: 'hybrid',
         needsSourceDbSecret: true,
         needsVpcWorker: false,
@@ -641,7 +645,7 @@ describe('generateCdkProject template smoke test', () => {
               recTargetPlatform: 'rds-custom',
               recTargetVersion: 15,
               recMigrationStrategy,
-              migrationSchemas: ['dbo'],
+              migrationDatabases: ['Sales'],
             }),
             { executionMode: 'hybrid' },
           ),
@@ -654,6 +658,26 @@ describe('generateCdkProject template smoke test', () => {
     expect(await readme('native-backup-restore-dms')).not.toContain(
       "MAT's **Clean up** page",
     );
+  });
+
+  it('generates a SQL Server server migrated with DMS with no schemas, task or worker', async () => {
+    const syncStack = await (
+      await renderProject(
+        iacContext(
+          makeRecord({
+            sourceEngine: 'sqlserver',
+            recMigrationStrategy: 'native-backup-restore-dms',
+            migrationSchemas: [],
+            migrationDatabases: ['Sales'],
+          }),
+          { workerPlacement: 'option-a' },
+        ),
+      )
+    )('src/stacks/migration-sync-stack.ts');
+
+    expect(syncStack).toContain('new dms.CfnEndpoint(');
+    expect(syncStack).not.toContain('CfnReplicationTask');
+    expect(syncStack).not.toContain('ecs.');
   });
 
   it('restores SQL Server backups through the option group, with a role that can only read the bucket', async () => {
@@ -1152,7 +1176,7 @@ describe('generateCdkProject template smoke test', () => {
     const read = await renderProject(
       makeContext({
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,
