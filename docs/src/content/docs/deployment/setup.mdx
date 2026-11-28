@@ -8,17 +8,17 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 This section describes how to set up your AWS account for the MAT toolkit.
 
-## Create an IAM role with access permissions
+## Creating an IAM role with access permissions
 
 In your current AWS account, create an IAM user or an assumable IAM role that has necessary permissions to bootstrap the AWS account with AWS CDK2, and access the AWS Console.
 
-## Retrieve your AWS account credentials
+## Retrieving your AWS account credentials
 
 Retrieve your AWS account credentials (AWS Access Key, AWS Secret Access Key etc) for the account where you run MAT. 
 
 For more information, refer to the [Getting IAM Identity Center credentials](https://docs.aws.amazon.com/singlesignon/latest/userguide/howtogetcredentials.html) page.
 
-## Choose a Region
+## Choosing a Region
 
 Choose a Region to deploy MAT. We recommend selecting a Region where Kiro CLI is supported. For more information, refer to the [Supported Regions for Kiro CLI](https://kiro.dev/docs/cli/enterprise/supported-regions/) page.
 
@@ -26,7 +26,7 @@ Choose a Region to deploy MAT. We recommend selecting a Region where Kiro CLI is
 
 Ensure the AWS account has at least 2 new Elastic IPs and 1 VPC in the selected Region. If not, request a quota increase from the Service Quotas console. For more information, refer to the [AWS service quotas](https://docs.aws.amazon.com/general/latest/gr/aws_service_limits.html) page.
 
-## Create a managed policy in IAM 
+## Creating a managed policy in IAM 
 
 :::tip
 If you do not want to use `Administrator` permissions for deployment, you can create a specific Managed Policy to provide permissions.
@@ -258,7 +258,7 @@ Create a [Managed policy](https://docs.aws.amazon.com/IAM/latest/UserGuide/acces
 }
 ```
 
-## Bootstrap with CDK
+## Bootstrapping with CDK
 
 To bootstrap the selected Region in the AWS account CDK v2 CLI, and the newly created Managed policy, in your terminal, run:
 

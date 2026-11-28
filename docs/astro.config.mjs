@@ -43,7 +43,6 @@ export default defineConfig({
           collapsed: true,
           items: [
             { label: 'Architecture overview', link: '/architecture/' },
-            { label: 'Architecture details', link: '/architecture/details/' },
           ],
         },
         {
@@ -51,7 +50,6 @@ export default defineConfig({
           collapsed: true,
           items: [
             { label: 'Overview', link: '/plan-deployment/' },
-            { label: 'Cost', link: '/plan-deployment/cost/' },
             { label: 'Security', link: '/plan-deployment/security/' },
             { label: 'Quotas', link: '/plan-deployment/quotas/' },
           ],
