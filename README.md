@@ -29,8 +29,7 @@ This is an Nx monorepo managed with pnpm.
 - Oracle Instant Client, required by the database engine's Oracle data collector.
   See [engines/database/README.md](engines/database/README.md#oracle-instant-client-required-for-oracle-data-collector).
 
-For local-deployment hardware guidance (ARM/Graviton, Apple Silicon, 64 GB RAM),
-see [Prerequisites](docs/src/content/docs/deployment/prerequisites.mdx).
+For local-deployment hardware guidance (ARM/Graviton, Apple Silicon, 64 GB RAM), see [Prerequisites](docs/src/content/docs/deployment/prerequisites.mdx).
 
 ## Deploy to AWS
 
@@ -98,10 +97,8 @@ Hot-reloading dev server for MAT's frontend and backend:
 pnpm dev            # or: pnpm nx serve-local frontend --output-style=stream
 ```
 
-Run individual services (`frontend`, `backend`, `mcp-servers`) or the full
-production Docker build locally with `pnpm nx serve @mat/infra` (app at
-http://localhost:4200). To iterate on an engine, rebuild its image, for example
-`pnpm nx build engine-core`, then reload it in the MAT UI.
+Run individual services (`frontend`, `backend`, `mcp-servers`) or the full production Docker build locally with `pnpm nx serve @mat/infra` (app at
+http://localhost:4200). To iterate on an engine, rebuild its image, for example `pnpm nx build engine-core`, then reload it in the MAT UI.
 
 ## Docs
 
