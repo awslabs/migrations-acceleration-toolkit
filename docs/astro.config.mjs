@@ -14,8 +14,8 @@ import starlightLinksValidator from 'starlight-links-validator';
 export default defineConfig({
   site: 'https://awslabs.github.io',
   base: '/migrations-acceleration-toolkit',
-  outDir: './dist/docs',
-  publicDir: './public',  
+  outDir: './dist',
+  publicDir: './public',
   integrations: [
     starlight({
       title: 'Migrations Acceleration Toolkit',
