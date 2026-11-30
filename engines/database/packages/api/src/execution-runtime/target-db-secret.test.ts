@@ -7,10 +7,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 const mockSend = vi.fn();
 
 vi.mock('@aws-sdk/client-secrets-manager', () => ({
-  SecretsManagerClient: vi.fn().mockImplementation(() => ({ send: mockSend })),
-  GetSecretValueCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'GetSecretValue', input })),
+  SecretsManagerClient: vi.fn().mockImplementation(function () {
+    return { send: mockSend };
+  }),
+  GetSecretValueCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'GetSecretValue', input };
+  }),
 }));
 
 import { getTargetDbSecret } from './target-db-secret.js';

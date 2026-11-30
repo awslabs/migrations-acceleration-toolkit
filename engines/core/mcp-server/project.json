@@ -41,7 +41,7 @@
       "executor": "@nx/vitest:test",
       "outputs": ["{options.reportsDirectory}"],
       "options": {
-        "reportsDirectory": "../../../coverage/{projectRoot}"
+        "reportsDirectory": "{workspaceRoot}/coverage/{projectRoot}"
       }
     },
     "mcp-server-serve-stdio": {

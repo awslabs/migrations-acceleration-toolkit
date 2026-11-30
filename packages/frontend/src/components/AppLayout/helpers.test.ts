@@ -5,8 +5,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SideNavigationProps } from '@cloudscape-design/components';
-import { createRouter, matchByPath } from '@tanstack/react-router';
+import { createRouter } from '@tanstack/react-router';
 
+import { matchesRoutePattern } from '../../utils/match-route-pattern';
 import { routeTree } from '../../routeTree.gen';
 import {
   ADMIN_NAV_ENTRIES,
@@ -39,7 +40,8 @@ const navItems: SideNavigationProps.Item[] = [
  * (`useParams({ strict: false })`); these assert the matching that read relies on,
  * against the **real generated route tree**, without having to render the layout.
  *
- * The bug they exist for: `matchByPath` — the raw single-pattern matcher — knows
+ * The bug they exist for: a raw single-pattern matcher (`matchesRoutePattern`,
+ * and `matchByPath` before Router 1.170 removed it) knows
  * nothing about the route tree, so a `$executionId` pattern happily captured the
  * literal "create" from /migrations/create, and the shell asked the backend for a
  * migration with that id. The backend reported it as a permission denial against
@@ -102,11 +104,8 @@ describe('breadcrumb ids come from the route tree', () => {
     // reads "create" as a migration id, because on its own it cannot know that
     // /migrations/create is a route in its own right.
     expect(
-      matchByPath('/migrations/create', {
-        to: '/migrations/$executionId',
-        fuzzy: true,
-      } as never),
-    ).toStrictEqual({ executionId: 'create' });
+      matchesRoutePattern('/migrations/create', '/migrations/$executionId'),
+    ).toBe(true);
 
     expect(paramsOf('/migrations/create').executionId).toBeUndefined();
   });

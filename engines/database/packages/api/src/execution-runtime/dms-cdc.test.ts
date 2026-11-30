@@ -99,33 +99,35 @@ vi.mock('./identity-columns.js', () => ({
 
 const { mockDmsSend } = vi.hoisted(() => ({ mockDmsSend: vi.fn() }));
 vi.mock('@aws-sdk/client-database-migration-service', () => ({
-  DatabaseMigrationServiceClient: vi
-    .fn()
-    .mockImplementation(() => ({ send: mockDmsSend })),
-  DescribeConnectionsCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeConnections', input })),
-  DescribeEndpointsCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeEndpoints', input })),
-  ModifyEndpointCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'ModifyEndpoint', input })),
+  DatabaseMigrationServiceClient: vi.fn().mockImplementation(function () {
+    return { send: mockDmsSend };
+  }),
+  DescribeConnectionsCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeConnections', input };
+  }),
+  DescribeEndpointsCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeEndpoints', input };
+  }),
+  ModifyEndpointCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'ModifyEndpoint', input };
+  }),
   DescribeReplicationInstancesCommand: vi
     .fn()
-    .mockImplementation((input) => ({
-      __type: 'DescribeReplicationInstances',
-      input,
-    })),
-  DescribeReplicationTasksCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeReplicationTasks', input })),
-  StartReplicationTaskCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'StartReplicationTask', input })),
-  StopReplicationTaskCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'StopReplicationTask', input })),
+    .mockImplementation(function (input) {
+      return {
+        __type: 'DescribeReplicationInstances',
+        input,
+      };
+    }),
+  DescribeReplicationTasksCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeReplicationTasks', input };
+  }),
+  StartReplicationTaskCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'StartReplicationTask', input };
+  }),
+  StopReplicationTaskCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'StopReplicationTask', input };
+  }),
 }));
 
 import {
@@ -138,7 +140,9 @@ import {
 } from './dms-cdc.js';
 import { DatabaseMigrationServiceClient } from '@aws-sdk/client-database-migration-service';
 
-function makeRecord(overrides: Partial<IInventoryRecord> = {}): IInventoryRecord {
+function makeRecord(
+  overrides: Partial<IInventoryRecord> = {},
+): IInventoryRecord {
   return {
     dbIdentifier: 'orcl-db1',
     targetAWSRegion: 'us-east-1',
@@ -186,7 +190,9 @@ beforeEach(() => {
  * awaiting a rejecting promise before `runAllTimersAsync` deadlocks, since the
  * sleep it is parked on only advances under the fake clock.
  */
-async function runStartWithFakeTimers(): Promise<Awaited<ReturnType<typeof runStartDmsCdc>> | Error> {
+async function runStartWithFakeTimers(): Promise<
+  Awaited<ReturnType<typeof runStartDmsCdc>> | Error
+> {
   vi.useFakeTimers();
   try {
     const promise = runStartDmsCdc(MIGRATION_ID, record).catch(
@@ -252,7 +258,9 @@ describe('runStartDmsCdc', () => {
       .mockResolvedValueOnce({}) // StartReplicationTask
       .mockResolvedValueOnce({ ReplicationTasks: [{ Status: 'running' }] }) // poll
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'running', CdcStartPosition: '123456789' }],
+        ReplicationTasks: [
+          { Status: 'running', CdcStartPosition: '123456789' },
+        ],
       }); // post-start confirmation polls + read-back
 
     const output = await runStartWithFakeTimers();
@@ -292,7 +300,9 @@ describe('runStartDmsCdc', () => {
       })
       .mockResolvedValueOnce({})
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'running', CdcStartPosition: '123456789' }],
+        ReplicationTasks: [
+          { Status: 'running', CdcStartPosition: '123456789' },
+        ],
       });
 
     await runStartWithFakeTimers();
@@ -321,7 +331,9 @@ describe('runStartDmsCdc', () => {
       })
       .mockResolvedValueOnce({})
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'running', CdcStartPosition: '123456789' }],
+        ReplicationTasks: [
+          { Status: 'running', CdcStartPosition: '123456789' },
+        ],
       });
 
     const output = await runStartWithFakeTimers();
@@ -353,7 +365,9 @@ describe('runStartDmsCdc', () => {
       })
       .mockResolvedValueOnce({})
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'running', CdcStartPosition: '123456789' }],
+        ReplicationTasks: [
+          { Status: 'running', CdcStartPosition: '123456789' },
+        ],
       });
 
     const output = await runStartWithFakeTimers();
@@ -381,7 +395,9 @@ describe('runStartDmsCdc', () => {
       })
       .mockResolvedValueOnce({})
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'running', CdcStartPosition: '999999999' }],
+        ReplicationTasks: [
+          { Status: 'running', CdcStartPosition: '999999999' },
+        ],
       });
 
     await runStartWithFakeTimers();
@@ -458,7 +474,9 @@ describe('runStartDmsCdc', () => {
       .mockResolvedValueOnce({})
       .mockResolvedValueOnce({ ReplicationTasks: [{ Status: 'running' }] })
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'stopped', StopReason: 'Stop Reason FATAL_ERROR' }],
+        ReplicationTasks: [
+          { Status: 'stopped', StopReason: 'Stop Reason FATAL_ERROR' },
+        ],
       });
 
     const output = await runStartWithFakeTimers();
@@ -991,7 +1009,9 @@ describe('runStartDmsCdc opening identity columns for CDC', () => {
       .mockResolvedValueOnce({ ReplicationTasks: [{ Status: 'ready' }] })
       .mockResolvedValueOnce({})
       .mockResolvedValue({
-        ReplicationTasks: [{ Status: 'running', CdcStartPosition: '123456789' }],
+        ReplicationTasks: [
+          { Status: 'running', CdcStartPosition: '123456789' },
+        ],
       });
   }
 
@@ -1045,7 +1065,9 @@ describe('runStartDmsCdc opening identity columns for CDC', () => {
   it('does not start CDC when the columns cannot be opened', async () => {
     mockLoadIdentityColumns.mockResolvedValue([ALWAYS_ID]);
     mockOpenIdentityColumns.mockRejectedValue(
-      new Error('Setting the identity columns to BY DEFAULT ON NULL for CDC failed: ORA-01031: insufficient privileges'),
+      new Error(
+        'Setting the identity columns to BY DEFAULT ON NULL for CDC failed: ORA-01031: insufficient privileges',
+      ),
     );
     neverRunThenRunning();
 
@@ -1271,7 +1293,10 @@ describe('getDmsTaskIdentifiers', () => {
 
     const client = new DatabaseMigrationServiceClient({});
     await expect(
-      getDmsTaskIdentifiers(client, 'arn:aws:dms:us-east-1:123456789012:rep:INST123'),
+      getDmsTaskIdentifiers(
+        client,
+        'arn:aws:dms:us-east-1:123456789012:rep:INST123',
+      ),
     ).rejects.toThrow(/Could not resolve identifiers/);
   });
 
@@ -1280,7 +1305,10 @@ describe('getDmsTaskIdentifiers', () => {
 
     const client = new DatabaseMigrationServiceClient({});
     await expect(
-      getDmsTaskIdentifiers(client, 'arn:aws:dms:us-east-1:123456789012:task:ABC123'),
+      getDmsTaskIdentifiers(
+        client,
+        'arn:aws:dms:us-east-1:123456789012:task:ABC123',
+      ),
     ).rejects.toThrow(/Could not resolve identifiers/);
   });
 
@@ -1299,7 +1327,10 @@ describe('getDmsTaskIdentifiers', () => {
 
     const client = new DatabaseMigrationServiceClient({});
     await expect(
-      getDmsTaskIdentifiers(client, 'arn:aws:dms:us-east-1:123456789012:task:ABC123'),
+      getDmsTaskIdentifiers(
+        client,
+        'arn:aws:dms:us-east-1:123456789012:task:ABC123',
+      ),
     ).rejects.toThrow(/Could not resolve replication instance identifier/);
   });
 });

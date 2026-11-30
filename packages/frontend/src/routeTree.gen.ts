@@ -9,47 +9,32 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SystemAdminRouteImport } from './routes/system-admin'
-import { Route as RoleTemplatesRouteImport } from './routes/role-templates'
-import { Route as ResourcesRouteImport } from './routes/resources'
-import { Route as MetricsRouteImport } from './routes/metrics'
-import { Route as DashboardsRouteImport } from './routes/dashboards'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
-import { Route as TasksIndexRouteImport } from './routes/tasks/index'
-import { Route as MigrationsIndexRouteImport } from './routes/migrations/index'
+import { Route as DashboardsRouteImport } from './routes/dashboards'
+import { Route as MetricsRouteImport } from './routes/metrics'
+import { Route as ResourcesRouteImport } from './routes/resources'
+import { Route as RoleTemplatesRouteImport } from './routes/role-templates'
+import { Route as SystemAdminRouteImport } from './routes/system-admin'
 import { Route as EnginesIndexRouteImport } from './routes/engines.index'
-import { Route as WorkflowsCreateRouteImport } from './routes/workflows/create'
-import { Route as TasksTokenRouteImport } from './routes/tasks/$token'
-import { Route as MigrationsCreateRouteImport } from './routes/migrations/create'
-import { Route as EnginesRegisterRouteImport } from './routes/engines.register'
 import { Route as EnginesEngineIdRouteImport } from './routes/engines.$engineId'
-import { Route as WorkflowsWorkflowIdIndexRouteImport } from './routes/workflows/$workflowId/index'
+import { Route as EnginesRegisterRouteImport } from './routes/engines.register'
+import { Route as MigrationsIndexRouteImport } from './routes/migrations/index'
+import { Route as MigrationsCreateRouteImport } from './routes/migrations/create'
+import { Route as TasksIndexRouteImport } from './routes/tasks/index'
+import { Route as TasksTokenRouteImport } from './routes/tasks/$token'
+import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
+import { Route as WorkflowsCreateRouteImport } from './routes/workflows/create'
 import { Route as MigrationsExecutionIdIndexRouteImport } from './routes/migrations/$executionId/index'
-import { Route as WorkflowsWorkflowIdEditRouteImport } from './routes/workflows/$workflowId/edit'
-import { Route as MigrationsExecutionIdPlanWavesRouteImport } from './routes/migrations/$executionId/plan-waves'
-import { Route as MigrationsExecutionIdExecutionRouteImport } from './routes/migrations/$executionId/execution'
 import { Route as MigrationsExecutionIdEditRouteImport } from './routes/migrations/$executionId/edit'
+import { Route as MigrationsExecutionIdExecutionRouteImport } from './routes/migrations/$executionId/execution'
+import { Route as MigrationsExecutionIdPlanWavesRouteImport } from './routes/migrations/$executionId/plan-waves'
+import { Route as WorkflowsWorkflowIdIndexRouteImport } from './routes/workflows/$workflowId/index'
+import { Route as WorkflowsWorkflowIdEditRouteImport } from './routes/workflows/$workflowId/edit'
 import { Route as WorkflowsWorkflowIdVersionsVersionRouteImport } from './routes/workflows/$workflowId/versions/$version'
 
-const SystemAdminRoute = SystemAdminRouteImport.update({
-  id: '/system-admin',
-  path: '/system-admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const RoleTemplatesRoute = RoleTemplatesRouteImport.update({
-  id: '/role-templates',
-  path: '/role-templates',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ResourcesRoute = ResourcesRouteImport.update({
-  id: '/resources',
-  path: '/resources',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MetricsRoute = MetricsRouteImport.update({
-  id: '/metrics',
-  path: '/metrics',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardsRoute = DashboardsRouteImport.update({
@@ -57,24 +42,24 @@ const DashboardsRoute = DashboardsRouteImport.update({
   path: '/dashboards',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const MetricsRoute = MetricsRouteImport.update({
+  id: '/metrics',
+  path: '/metrics',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
-  id: '/workflows/',
-  path: '/workflows/',
+const ResourcesRoute = ResourcesRouteImport.update({
+  id: '/resources',
+  path: '/resources',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TasksIndexRoute = TasksIndexRouteImport.update({
-  id: '/tasks/',
-  path: '/tasks/',
+const RoleTemplatesRoute = RoleTemplatesRouteImport.update({
+  id: '/role-templates',
+  path: '/role-templates',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MigrationsIndexRoute = MigrationsIndexRouteImport.update({
-  id: '/migrations/',
-  path: '/migrations/',
+const SystemAdminRoute = SystemAdminRouteImport.update({
+  id: '/system-admin',
+  path: '/system-admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnginesIndexRoute = EnginesIndexRouteImport.update({
@@ -82,19 +67,9 @@ const EnginesIndexRoute = EnginesIndexRouteImport.update({
   path: '/engines/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkflowsCreateRoute = WorkflowsCreateRouteImport.update({
-  id: '/workflows/create',
-  path: '/workflows/create',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TasksTokenRoute = TasksTokenRouteImport.update({
-  id: '/tasks/$token',
-  path: '/tasks/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MigrationsCreateRoute = MigrationsCreateRouteImport.update({
-  id: '/migrations/create',
-  path: '/migrations/create',
+const EnginesEngineIdRoute = EnginesEngineIdRouteImport.update({
+  id: '/engines/$engineId',
+  path: '/engines/$engineId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EnginesRegisterRoute = EnginesRegisterRouteImport.update({
@@ -102,38 +77,40 @@ const EnginesRegisterRoute = EnginesRegisterRouteImport.update({
   path: '/engines/register',
   getParentRoute: () => rootRouteImport,
 } as any)
-const EnginesEngineIdRoute = EnginesEngineIdRouteImport.update({
-  id: '/engines/$engineId',
-  path: '/engines/$engineId',
+const MigrationsIndexRoute = MigrationsIndexRouteImport.update({
+  id: '/migrations/',
+  path: '/migrations/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkflowsWorkflowIdIndexRoute =
-  WorkflowsWorkflowIdIndexRouteImport.update({
-    id: '/workflows/$workflowId/',
-    path: '/workflows/$workflowId/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const MigrationsCreateRoute = MigrationsCreateRouteImport.update({
+  id: '/migrations/create',
+  path: '/migrations/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TasksIndexRoute = TasksIndexRouteImport.update({
+  id: '/tasks/',
+  path: '/tasks/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TasksTokenRoute = TasksTokenRouteImport.update({
+  id: '/tasks/$token',
+  path: '/tasks/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkflowsIndexRoute = WorkflowsIndexRouteImport.update({
+  id: '/workflows/',
+  path: '/workflows/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkflowsCreateRoute = WorkflowsCreateRouteImport.update({
+  id: '/workflows/create',
+  path: '/workflows/create',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MigrationsExecutionIdIndexRoute =
   MigrationsExecutionIdIndexRouteImport.update({
     id: '/migrations/$executionId/',
     path: '/migrations/$executionId/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const WorkflowsWorkflowIdEditRoute = WorkflowsWorkflowIdEditRouteImport.update({
-  id: '/workflows/$workflowId/edit',
-  path: '/workflows/$workflowId/edit',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MigrationsExecutionIdPlanWavesRoute =
-  MigrationsExecutionIdPlanWavesRouteImport.update({
-    id: '/migrations/$executionId/plan-waves',
-    path: '/migrations/$executionId/plan-waves',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const MigrationsExecutionIdExecutionRoute =
-  MigrationsExecutionIdExecutionRouteImport.update({
-    id: '/migrations/$executionId/execution',
-    path: '/migrations/$executionId/execution',
     getParentRoute: () => rootRouteImport,
   } as any)
 const MigrationsExecutionIdEditRoute =
@@ -142,6 +119,29 @@ const MigrationsExecutionIdEditRoute =
     path: '/migrations/$executionId/edit',
     getParentRoute: () => rootRouteImport,
   } as any)
+const MigrationsExecutionIdExecutionRoute =
+  MigrationsExecutionIdExecutionRouteImport.update({
+    id: '/migrations/$executionId/execution',
+    path: '/migrations/$executionId/execution',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const MigrationsExecutionIdPlanWavesRoute =
+  MigrationsExecutionIdPlanWavesRouteImport.update({
+    id: '/migrations/$executionId/plan-waves',
+    path: '/migrations/$executionId/plan-waves',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const WorkflowsWorkflowIdIndexRoute =
+  WorkflowsWorkflowIdIndexRouteImport.update({
+    id: '/workflows/$workflowId/',
+    path: '/workflows/$workflowId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const WorkflowsWorkflowIdEditRoute = WorkflowsWorkflowIdEditRouteImport.update({
+  id: '/workflows/$workflowId/edit',
+  path: '/workflows/$workflowId/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const WorkflowsWorkflowIdVersionsVersionRoute =
   WorkflowsWorkflowIdVersionsVersionRouteImport.update({
     id: '/workflows/$workflowId/versions/$version',
@@ -161,16 +161,16 @@ export interface FileRoutesByFullPath {
   '/migrations/create': typeof MigrationsCreateRoute
   '/tasks/$token': typeof TasksTokenRoute
   '/workflows/create': typeof WorkflowsCreateRoute
-  '/engines': typeof EnginesIndexRoute
-  '/migrations': typeof MigrationsIndexRoute
-  '/tasks': typeof TasksIndexRoute
-  '/workflows': typeof WorkflowsIndexRoute
+  '/engines/': typeof EnginesIndexRoute
+  '/migrations/': typeof MigrationsIndexRoute
+  '/tasks/': typeof TasksIndexRoute
+  '/workflows/': typeof WorkflowsIndexRoute
   '/migrations/$executionId/edit': typeof MigrationsExecutionIdEditRoute
   '/migrations/$executionId/execution': typeof MigrationsExecutionIdExecutionRoute
   '/migrations/$executionId/plan-waves': typeof MigrationsExecutionIdPlanWavesRoute
   '/workflows/$workflowId/edit': typeof WorkflowsWorkflowIdEditRoute
-  '/migrations/$executionId': typeof MigrationsExecutionIdIndexRoute
-  '/workflows/$workflowId': typeof WorkflowsWorkflowIdIndexRoute
+  '/migrations/$executionId/': typeof MigrationsExecutionIdIndexRoute
+  '/workflows/$workflowId/': typeof WorkflowsWorkflowIdIndexRoute
   '/workflows/$workflowId/versions/$version': typeof WorkflowsWorkflowIdVersionsVersionRoute
 }
 export interface FileRoutesByTo {
@@ -236,16 +236,16 @@ export interface FileRouteTypes {
     | '/migrations/create'
     | '/tasks/$token'
     | '/workflows/create'
-    | '/engines'
-    | '/migrations'
-    | '/tasks'
-    | '/workflows'
+    | '/engines/'
+    | '/migrations/'
+    | '/tasks/'
+    | '/workflows/'
     | '/migrations/$executionId/edit'
     | '/migrations/$executionId/execution'
     | '/migrations/$executionId/plan-waves'
     | '/workflows/$workflowId/edit'
-    | '/migrations/$executionId'
-    | '/workflows/$workflowId'
+    | '/migrations/$executionId/'
+    | '/workflows/$workflowId/'
     | '/workflows/$workflowId/versions/$version'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -324,32 +324,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/system-admin': {
-      id: '/system-admin'
-      path: '/system-admin'
-      fullPath: '/system-admin'
-      preLoaderRoute: typeof SystemAdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/role-templates': {
-      id: '/role-templates'
-      path: '/role-templates'
-      fullPath: '/role-templates'
-      preLoaderRoute: typeof RoleTemplatesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/resources': {
-      id: '/resources'
-      path: '/resources'
-      fullPath: '/resources'
-      preLoaderRoute: typeof ResourcesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/metrics': {
-      id: '/metrics'
-      path: '/metrics'
-      fullPath: '/metrics'
-      preLoaderRoute: typeof MetricsRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboards': {
@@ -359,67 +338,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/metrics': {
+      id: '/metrics'
+      path: '/metrics'
+      fullPath: '/metrics'
+      preLoaderRoute: typeof MetricsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workflows/': {
-      id: '/workflows/'
-      path: '/workflows'
-      fullPath: '/workflows'
-      preLoaderRoute: typeof WorkflowsIndexRouteImport
+    '/resources': {
+      id: '/resources'
+      path: '/resources'
+      fullPath: '/resources'
+      preLoaderRoute: typeof ResourcesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tasks/': {
-      id: '/tasks/'
-      path: '/tasks'
-      fullPath: '/tasks'
-      preLoaderRoute: typeof TasksIndexRouteImport
+    '/role-templates': {
+      id: '/role-templates'
+      path: '/role-templates'
+      fullPath: '/role-templates'
+      preLoaderRoute: typeof RoleTemplatesRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/migrations/': {
-      id: '/migrations/'
-      path: '/migrations'
-      fullPath: '/migrations'
-      preLoaderRoute: typeof MigrationsIndexRouteImport
+    '/system-admin': {
+      id: '/system-admin'
+      path: '/system-admin'
+      fullPath: '/system-admin'
+      preLoaderRoute: typeof SystemAdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/engines/': {
       id: '/engines/'
       path: '/engines'
-      fullPath: '/engines'
+      fullPath: '/engines/'
       preLoaderRoute: typeof EnginesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/workflows/create': {
-      id: '/workflows/create'
-      path: '/workflows/create'
-      fullPath: '/workflows/create'
-      preLoaderRoute: typeof WorkflowsCreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/tasks/$token': {
-      id: '/tasks/$token'
-      path: '/tasks/$token'
-      fullPath: '/tasks/$token'
-      preLoaderRoute: typeof TasksTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/migrations/create': {
-      id: '/migrations/create'
-      path: '/migrations/create'
-      fullPath: '/migrations/create'
-      preLoaderRoute: typeof MigrationsCreateRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/engines/register': {
-      id: '/engines/register'
-      path: '/engines/register'
-      fullPath: '/engines/register'
-      preLoaderRoute: typeof EnginesRegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/engines/$engineId': {
@@ -429,32 +380,67 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnginesEngineIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workflows/$workflowId/': {
-      id: '/workflows/$workflowId/'
-      path: '/workflows/$workflowId'
-      fullPath: '/workflows/$workflowId'
-      preLoaderRoute: typeof WorkflowsWorkflowIdIndexRouteImport
+    '/engines/register': {
+      id: '/engines/register'
+      path: '/engines/register'
+      fullPath: '/engines/register'
+      preLoaderRoute: typeof EnginesRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/migrations/': {
+      id: '/migrations/'
+      path: '/migrations'
+      fullPath: '/migrations/'
+      preLoaderRoute: typeof MigrationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/migrations/create': {
+      id: '/migrations/create'
+      path: '/migrations/create'
+      fullPath: '/migrations/create'
+      preLoaderRoute: typeof MigrationsCreateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tasks/': {
+      id: '/tasks/'
+      path: '/tasks'
+      fullPath: '/tasks/'
+      preLoaderRoute: typeof TasksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tasks/$token': {
+      id: '/tasks/$token'
+      path: '/tasks/$token'
+      fullPath: '/tasks/$token'
+      preLoaderRoute: typeof TasksTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows/': {
+      id: '/workflows/'
+      path: '/workflows'
+      fullPath: '/workflows/'
+      preLoaderRoute: typeof WorkflowsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows/create': {
+      id: '/workflows/create'
+      path: '/workflows/create'
+      fullPath: '/workflows/create'
+      preLoaderRoute: typeof WorkflowsCreateRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/migrations/$executionId/': {
       id: '/migrations/$executionId/'
       path: '/migrations/$executionId'
-      fullPath: '/migrations/$executionId'
+      fullPath: '/migrations/$executionId/'
       preLoaderRoute: typeof MigrationsExecutionIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workflows/$workflowId/edit': {
-      id: '/workflows/$workflowId/edit'
-      path: '/workflows/$workflowId/edit'
-      fullPath: '/workflows/$workflowId/edit'
-      preLoaderRoute: typeof WorkflowsWorkflowIdEditRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/migrations/$executionId/plan-waves': {
-      id: '/migrations/$executionId/plan-waves'
-      path: '/migrations/$executionId/plan-waves'
-      fullPath: '/migrations/$executionId/plan-waves'
-      preLoaderRoute: typeof MigrationsExecutionIdPlanWavesRouteImport
+    '/migrations/$executionId/edit': {
+      id: '/migrations/$executionId/edit'
+      path: '/migrations/$executionId/edit'
+      fullPath: '/migrations/$executionId/edit'
+      preLoaderRoute: typeof MigrationsExecutionIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/migrations/$executionId/execution': {
@@ -464,11 +450,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MigrationsExecutionIdExecutionRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/migrations/$executionId/edit': {
-      id: '/migrations/$executionId/edit'
-      path: '/migrations/$executionId/edit'
-      fullPath: '/migrations/$executionId/edit'
-      preLoaderRoute: typeof MigrationsExecutionIdEditRouteImport
+    '/migrations/$executionId/plan-waves': {
+      id: '/migrations/$executionId/plan-waves'
+      path: '/migrations/$executionId/plan-waves'
+      fullPath: '/migrations/$executionId/plan-waves'
+      preLoaderRoute: typeof MigrationsExecutionIdPlanWavesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows/$workflowId/': {
+      id: '/workflows/$workflowId/'
+      path: '/workflows/$workflowId'
+      fullPath: '/workflows/$workflowId/'
+      preLoaderRoute: typeof WorkflowsWorkflowIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workflows/$workflowId/edit': {
+      id: '/workflows/$workflowId/edit'
+      path: '/workflows/$workflowId/edit'
+      fullPath: '/workflows/$workflowId/edit'
+      preLoaderRoute: typeof WorkflowsWorkflowIdEditRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workflows/$workflowId/versions/$version': {

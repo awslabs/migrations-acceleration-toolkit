@@ -18,21 +18,29 @@ const rdsSend = vi.fn();
 const ec2Send = vi.fn();
 
 vi.mock('@aws-sdk/client-rds', () => ({
-  RDSClient: vi.fn().mockImplementation(() => ({ send: rdsSend })),
-  DescribeDBEngineVersionsCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeVersions', input })),
+  RDSClient: vi.fn().mockImplementation(function () {
+    return { send: rdsSend };
+  }),
+  DescribeDBEngineVersionsCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeVersions', input };
+  }),
   DescribeOrderableDBInstanceOptionsCommand: vi
     .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeOrderable', input })),
+    .mockImplementation(function (input) {
+      return { __type: 'DescribeOrderable', input };
+    }),
 }));
 
 vi.mock('@aws-sdk/client-ec2', () => ({
-  EC2Client: vi.fn().mockImplementation(() => ({ send: ec2Send })),
-  DescribeInstanceTypesCommand: vi.fn().mockImplementation((input) => ({
-    __type: 'DescribeInstanceTypes',
-    input,
-  })),
+  EC2Client: vi.fn().mockImplementation(function () {
+    return { send: ec2Send };
+  }),
+  DescribeInstanceTypesCommand: vi.fn().mockImplementation(function (input) {
+    return {
+      __type: 'DescribeInstanceTypes',
+      input,
+    };
+  }),
 }));
 
 vi.mock('./pricing-client', () => ({

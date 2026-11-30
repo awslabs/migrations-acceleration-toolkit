@@ -11,10 +11,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 const mockSend = vi.fn();
 
 vi.mock('@aws-sdk/client-ec2', () => ({
-  EC2Client: vi.fn().mockImplementation(() => ({ send: mockSend })),
-  DescribeRegionsCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeRegions', input })),
+  EC2Client: vi.fn().mockImplementation(function () {
+    return { send: mockSend };
+  }),
+  DescribeRegionsCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeRegions', input };
+  }),
 }));
 
 import {

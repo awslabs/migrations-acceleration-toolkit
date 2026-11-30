@@ -80,16 +80,20 @@ vi.mock('./scn-store.js', () => ({
 
 const { mockS3Send } = vi.hoisted(() => ({ mockS3Send: vi.fn() }));
 vi.mock('@aws-sdk/client-s3', () => ({
-  S3Client: vi.fn().mockImplementation(() => ({ send: mockS3Send })),
-  PutObjectCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'PutObject', input })),
+  S3Client: vi.fn().mockImplementation(function () {
+    return { send: mockS3Send };
+  }),
+  PutObjectCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'PutObject', input };
+  }),
 }));
 
 import { runDataPumpExport } from './data-pump-export.js';
 
 /** Path A by default — `recMigrationStrategy` is what selects the path. */
-function makeRecord(overrides: Partial<IInventoryRecord> = {}): IInventoryRecord {
+function makeRecord(
+  overrides: Partial<IInventoryRecord> = {},
+): IInventoryRecord {
   return {
     dbIdentifier: 'orcl-db1',
     targetAWSRegion: 'us-east-1',
@@ -166,15 +170,14 @@ beforeEach(() => {
 });
 
 describe('runDataPumpExport (Path A)', () => {
-
   it('Hybrid mode: throws when targetAwsAccountId is not configured', async () => {
     mockLoadExecutionSettings.mockResolvedValue(
       makeSettings({ executionMode: 'hybrid', targetAwsAccountId: undefined }),
     );
 
-    await expect(
-      runDataPumpExport(MIGRATION_ID, record),
-    ).rejects.toThrow(/targetAwsAccountId/);
+    await expect(runDataPumpExport(MIGRATION_ID, record)).rejects.toThrow(
+      /targetAwsAccountId/,
+    );
   });
 
   it('Hybrid mode: runs Export, polls to completion, and uploads the manifest to S3', async () => {
@@ -186,7 +189,12 @@ describe('runDataPumpExport (Path A)', () => {
     );
     mockRunSqlInline
       .mockResolvedValueOnce(readinessResult()) // export-user pre-flight
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // export kickoff
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // export kickoff
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:COMPLETED',
         stderr: '',
@@ -226,7 +234,12 @@ describe('runDataPumpExport (Path A)', () => {
     );
     mockRunSqlInline
       .mockResolvedValueOnce(readinessResult()) // export-user pre-flight
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // export kickoff
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // export kickoff
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:COMPLETED',
         stderr: '',
@@ -265,9 +278,9 @@ describe('runDataPumpExport (Path A)', () => {
         errors: [{ code: 'ORA-31626', message: 'job does not exist' }],
       });
 
-    await expect(
-      runDataPumpExport(MIGRATION_ID, record),
-    ).rejects.toThrow(/ORA-31626/);
+    await expect(runDataPumpExport(MIGRATION_ID, record)).rejects.toThrow(
+      /ORA-31626/,
+    );
   });
 
   it('Hybrid mode: refuses to start when the export user has no tablespace quota', async () => {
@@ -343,8 +356,18 @@ describe('runDataPumpExport (Path A)', () => {
       }),
     );
     mockRunSqlInline
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // probe said nothing
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // export kickoff
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // probe said nothing
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // export kickoff
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:COMPLETED',
         stderr: '',
@@ -372,7 +395,12 @@ describe('runDataPumpExport (Path A)', () => {
     );
     mockRunSqlInline
       .mockResolvedValueOnce(readinessResult())
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] })
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      })
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:STOPPED',
         stderr: '',
@@ -388,9 +416,9 @@ describe('runDataPumpExport (Path A)', () => {
         errors: [],
       });
 
-    await expect(
-      runDataPumpExport(MIGRATION_ID, record),
-    ).rejects.toThrow(/did not complete/);
+    await expect(runDataPumpExport(MIGRATION_ID, record)).rejects.toThrow(
+      /did not complete/,
+    );
   });
 
   it('Hybrid mode: treats NOT RUNNING as success when the log says the job completed', async () => {
@@ -405,7 +433,12 @@ describe('runDataPumpExport (Path A)', () => {
     );
     mockRunSqlInline
       .mockResolvedValueOnce(readinessResult()) // export-user pre-flight
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // export kickoff
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // export kickoff
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:NOT RUNNING',
         stderr: '',
@@ -517,7 +550,10 @@ describe('runDataPumpExport (stalled IDLING job)', () => {
     ],
     [
       'cannot be looked up',
-      async () => ({ ...ok, stdout: 'MAT_JOB_CHECK_ERROR:ORA-01031: insufficient privileges' }),
+      async () => ({
+        ...ok,
+        stdout: 'MAT_JOB_CHECK_ERROR:ORA-01031: insufficient privileges',
+      }),
       /could not read the job list in time/,
     ],
     [
@@ -668,7 +704,6 @@ describe('runDataPumpExport (status query timeout)', () => {
     ).toHaveLength(2);
   });
 
-
   // A resumable quota wait in the master-table build holds the start call
   // itself, inside the Source host's slot. Bounded, and the job OPEN left
   // behind is stopped before the slot is freed.
@@ -775,7 +810,12 @@ describe('runDataPumpExport (Path B)', () => {
         exitCode: 0,
         errors: [],
       }) // current SCN query
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // export kickoff
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // export kickoff
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:COMPLETED',
         stderr: '',
@@ -789,7 +829,7 @@ describe('runDataPumpExport (Path B)', () => {
         errors: [],
       }); // sha256 compute
     const sqlInsideSlot: string[] = [];
-    const withSourceHost = vi.fn(async <T,>(work: () => Promise<T>) => {
+    const withSourceHost = vi.fn(async <T>(work: () => Promise<T>) => {
       // Only the export-user pre-flight has run before the slot is taken.
       expect(mockRunSqlInline).toHaveBeenCalledTimes(1);
       const result = await work();
@@ -827,7 +867,12 @@ describe('runDataPumpExport (Path B)', () => {
         exitCode: 0,
         errors: [],
       }) // current SCN query
-      .mockResolvedValueOnce({ stdout: '', stderr: '', exitCode: 0, errors: [] }) // export kickoff
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // export kickoff
       .mockResolvedValueOnce({
         stdout: 'MAT_JOB_STATE:COMPLETED',
         stderr: '',

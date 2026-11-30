@@ -67,7 +67,7 @@
       "executor": "@nx/vitest:test",
       "outputs": ["{options.reportsDirectory}"],
       "options": {
-        "reportsDirectory": "../../coverage/packages/kiro-agent"
+        "reportsDirectory": "{workspaceRoot}/coverage/{projectRoot}"
       }
     }
   }

@@ -33,6 +33,9 @@
   "overrides": {
     "@babel/plugin-transform-modules-systemjs": "^7.29.7",
     "@hono/node-server": "^1.19.14",
+    "@modelcontextprotocol/sdk@1": "^1.32.2",
+    "@trpc/server@11": "11.8.1",
+    "better-auth@1": "^1.7.29",
     "brace-expansion@2": "^2.0.3",
     "fast-uri": "^3.1.2",
     "fast-xml-builder": "^1.2.0",
@@ -45,6 +48,7 @@
     "postcss@8": "^8.5.10",
     "qs@6": "^6.15.2",
     "undici@7": "^7.27.2",
+    "vitest": "^4.1.12",
     "ws@8": "^8.20.1"
   }
 }

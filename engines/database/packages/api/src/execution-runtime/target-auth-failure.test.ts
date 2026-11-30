@@ -6,10 +6,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 const { mockRdsSend } = vi.hoisted(() => ({ mockRdsSend: vi.fn() }));
 vi.mock('@aws-sdk/client-rds', () => ({
-  RDSClient: vi.fn().mockImplementation(() => ({ send: mockRdsSend })),
-  DescribeDBInstancesCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeDBInstances', input })),
+  RDSClient: vi.fn().mockImplementation(function () {
+    return { send: mockRdsSend };
+  }),
+  DescribeDBInstancesCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeDBInstances', input };
+  }),
 }));
 
 const { mockRunSqlInline } = vi.hoisted(() => ({ mockRunSqlInline: vi.fn() }));

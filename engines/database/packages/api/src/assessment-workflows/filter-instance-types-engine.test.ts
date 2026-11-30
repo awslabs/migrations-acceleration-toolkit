@@ -9,9 +9,10 @@
  * lookups must run against the custom engine verbatim — stripping the
  * `custom-` prefix would surface families RDS Custom cannot provision.
  */
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { FilterCriteria } from './types';
+import { filterInstanceTypes } from './rds-client.js';
 
 // ─── Mock the RDS + EC2 clients ────────────────────────────────────────────
 // filterInstanceTypes issues DescribeDBEngineVersions + DescribeOrderable...
@@ -22,21 +23,29 @@ const rdsSend = vi.fn();
 const ec2Send = vi.fn();
 
 vi.mock('@aws-sdk/client-rds', () => ({
-  RDSClient: vi.fn().mockImplementation(() => ({ send: rdsSend })),
-  DescribeDBEngineVersionsCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeVersions', input })),
+  RDSClient: vi.fn().mockImplementation(function () {
+    return { send: rdsSend };
+  }),
+  DescribeDBEngineVersionsCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeVersions', input };
+  }),
   DescribeOrderableDBInstanceOptionsCommand: vi
     .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeOrderable', input })),
+    .mockImplementation(function (input) {
+      return { __type: 'DescribeOrderable', input };
+    }),
 }));
 
 vi.mock('@aws-sdk/client-ec2', () => ({
-  EC2Client: vi.fn().mockImplementation(() => ({ send: ec2Send })),
-  DescribeInstanceTypesCommand: vi.fn().mockImplementation((input) => ({
-    __type: 'DescribeInstanceTypes',
-    input,
-  })),
+  EC2Client: vi.fn().mockImplementation(function () {
+    return { send: ec2Send };
+  }),
+  DescribeInstanceTypesCommand: vi.fn().mockImplementation(function (input) {
+    return {
+      __type: 'DescribeInstanceTypes',
+      input,
+    };
+  }),
 }));
 
 // Pricing dataset is irrelevant to engine selection — stub the same functions
@@ -48,8 +57,6 @@ vi.mock('./pricing-client', () => ({
   getStoragePricing: vi.fn(async () => undefined),
   getOcpuLicenseRates: vi.fn(async () => ({})),
 }));
-
-import { filterInstanceTypes } from './rds-client.js';
 
 const VERSIONS_RESPONSE = {
   DBEngineVersions: [

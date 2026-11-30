@@ -95,13 +95,15 @@ vi.mock('./resolve-record.js', async (importOriginal) => ({
 
 const { mockS3Send } = vi.hoisted(() => ({ mockS3Send: vi.fn() }));
 vi.mock('@aws-sdk/client-s3', () => ({
-  S3Client: vi.fn().mockImplementation(() => ({ send: mockS3Send })),
-  HeadObjectCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'HeadObject', input })),
-  GetObjectCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'GetObject', input })),
+  S3Client: vi.fn().mockImplementation(function () {
+    return { send: mockS3Send };
+  }),
+  HeadObjectCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'HeadObject', input };
+  }),
+  GetObjectCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'GetObject', input };
+  }),
 }));
 
 import { runImportToRds } from './import-to-rds.js';
