@@ -1,12 +1,11 @@
-/**
- * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
- * SPDX-License-Identifier: Apache-2.0
- */
+// @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import starlightLinksValidator from 'starlight-links-validator';
 
+// https://astro.build/config
 export default defineConfig({
-  site: 'https://mat-docs.example.com',
+  site: 'https://awslabs.github.io',
   outDir: './dist/docs',
   publicDir: './public',
   integrations: [
