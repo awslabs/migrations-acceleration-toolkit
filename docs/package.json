@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
+    "starlight-links-validator": "^0.27.1",
     "astro": "~7.3.8",
     "sharp": "^0.35.6"
   },

@@ -9,4 +9,31 @@ MAT performs this step automatically, and no action is needed from you.
 
 This is the cutover gate: the point at which the target is confirmed to hold everything the source ever accepted.
 
+In this step, MAT:
+- Freezes the target SCN by reading the Source's CURRENT_SCN now that the application is quiesced.
+- Waits until DMS has applied everything up to that SCN. DMS records the SCN it has applied up to in the Target's `awsdms_txn_state` table, and the gate clears once that SCN reaches the frozen SCN.
+- Stops the replication task once the gate clears.
+
+## Accessing MAT externally
+
+If you want to view the copy task progress from outside MAT, connect to the target database as `master` user, and run:
+
+```
+SELECT state_time, checkpoint FROM "ADMIN"."awsdms_txn_state";
+```
+
+The SCN is in the checkpoint column, after its second #, in hex, written one of two ways depending on how DMS reads the Source's redo:
+
+- LogMiner (a non-CDB Source): no dots. The SCN is the first 16 hex digits after the second #. For example, …#7873#00000000011B39DA… is 0x00000000011B39DA = 18561498.
+- Binary Reader (a PDB Source): the first two dot-separated hex fields after the second # are the SCN's wrap and base (wrap × 2^32 + base).
+
+### Common failures
+
+- StatusTableEnabled off; a failed task that is not restarted; 
+- REDO sequence 1022318; stop-task failure after the gate.
+
+:::caution
+Any write to the source database will be a divergence, as the application is still pointing to the source.
+:::
+
 When the gate clears and the task stops, MAT continues to [Compare source and target data](/userguide/data-migration/compare-source-target/).

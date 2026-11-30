@@ -13,15 +13,23 @@ In this task, you will keep your applications running during the data migration 
 - Replays them onto the target.
 
 A database migrated with DataPump + DMS connects two users to the source, each read from its own secret: 
-- `dms_user`, which DMS reads the changes once syncing starts, and 
-- `mat_export`, which MAT exports the data right after this step. 
+- `dms_user`, the user DMS reads the changes as, once syncing starts, and 
+- `mat_export`, the user MAT exports the data as, right after this step. 
 
 Follow the instructions provided in the report, including:
-- Enabling archive logging and supplemental logging at the database level, then verify the archive log mode.
-- Creating the DMS source user with the redo-reading grants.
-- Registering `dms_user` with DMS. 
+- Enabling archive logging and supplemental logging, and verify the archive log mode.
+- Creating the DMS source user with the redo-reading grants. Note that the PDB needs the Binary Reader grants, and that the user is created in the PDB itself.
+- Registering `dms_user` with DMS, which includes writing `{host, port, username, password}` to `<db>-dms-source-credentials` (no database name). Note that DMS rejects `;.:+{}*&,%\` (special characters) in the password 
 - Creating the Data Pump export user MAT will connect as, similar to the DataPump only path. Refer to [Task - Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/) for more information.
 - Registering `mat_export` in the source DB secret.
 
-Once the DDL has been actioned, choose **Proceed**. 
+Before you proceed, confirm the source is ready for CDC, including checking for:
+- Archivelog paramenters
+- Supplemental logging
+- LogMiner access
+- User can create directories
+
+Remember to test the endpoint, using `aws dms test-connection`.
+
+Once the source is prepared and both secrets are filled in, choose **Proceed**. 
 MAT automatically copies the source data to a file in [Copy the source data to a file](/userguide/data-migration/copy-source-data/).

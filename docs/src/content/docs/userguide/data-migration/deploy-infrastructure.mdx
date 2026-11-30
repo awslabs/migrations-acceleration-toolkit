@@ -6,7 +6,7 @@ description: Deploy the generated AWS CDK stacks to provision the target Oracle 
 import { Steps } from '@astrojs/starlight/components';
 
 In this task, you deploy the AWS CDK infrastructure generated. 
-This provisions the target Oracle database environment (Amazon RDS for Oracle, RDS Custom for Oracle, or Oracle on EC2) along with the supporting network, security, and migration tooling resources.
+This provisions the target Oracle database environment (Amazon RDS for Oracle or Oracle on EC2) along with the supporting network, security, and migration tooling resources.
 
 ## Before you begin
 
@@ -28,13 +28,18 @@ Follow the instructions provided in the **Deploy infrastructure** report, includ
 - Verifying post-deployment
 - Configuring the target database
 
+:::caution
+When populating the Source DB secret (Hybrid execution mode only), the deployment creates `<project>-source-db-credentials` holding placeholders (SOURCE_HOST_PLACEHOLDER and friends) and a generated password. 
+
+MAT reads the Source connection from this secret only, and not from the connection you entered in the Data Collector. We recommend you enter it in yourself with `aws secretsmanager put-secret-value: {host, port, connectType, connectValue, username, password}`, where connectType is SID or SERVICE_NAME, and the password goes on stdin (not on the command line).
+:::
+
 ## Rolling back changes
 
 :::caution
 RDS instances are deployed with `deletionProtection: true` and `removalPolicy: SNAPSHOT`. 
 
-- You must manually disable deletion protection in the RDS console before `cdk destroy` can remove the database instance. 
-- Destroying the stacks also deletes the Data Pump bucket with every file in it.
+Use `aws cloudformation delete-stack` to individually delete each stack (migration-sync, migration for clean-up).
 :::
 
 ## Next steps
@@ -42,3 +47,6 @@ RDS instances are deployed with `deletionProtection: true` and `removalPolicy: S
 When the target infrastructure is deployed and verified, continue to the data migration steps. 
 - For a database migrated with Data Pump only, continue to [Task - Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/). 
 - For a database migrated with Data Pump + DMS, continue to [Task - Keep the app up and log source changes](/userguide/data-migration/keep-app-log-changes/).
+    :::note
+    You will provide the DMS secret in the next task, and test the endpoint, using `aws dms test-connection`.
+    :::

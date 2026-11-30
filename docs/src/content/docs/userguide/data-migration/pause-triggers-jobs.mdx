@@ -1,5 +1,5 @@
 ---
-title: Task - Pause triggers and jobs on the target (Data Pump)
+title: Task - Pause triggers and jobs on the target (Data Pump + DMS)
 description: DataPump + DMS. Disable the migrated schemas' triggers and scheduler jobs on the target before DMS starts applying source changes
 ---
 
@@ -7,14 +7,21 @@ import { Steps } from '@astrojs/starlight/components';
 
 **Migration path: DataPump + DMS**
 
+## Pausing target jobs and triggers
 In this task, you disable the migrated schemas' triggers and scheduler jobs on the target before MAT starts syncing changes. 
 
 Follow the instructions provided in the report, including:
 - Disabling your triggers and jobs
 - Waiting for running or unfinished jobs
 
+## Before you proceed 
+
+Ensure that the triggers, scheduled jobs, and running jobs are all checked as 0 (not running). Address any archive-log warnings.
+
 Once you have disabled the triggers and jobs, choose **Proceed**. MAT then starts syncing in [Start syncing changes to the target](/userguide/data-migration/start-syncing/).
 
 :::note
-You leave triggers and jobs disabled until you [bring the target database online](/userguide/data-migration/bring-target-online/).
+You leave triggers and jobs disabled until you [bring the target database online](/userguide/data-migration/bring-target-online/). 
+
+We recommend saving the list of enabled triggers and jobs (both on Source and Target) as bringing the target database online will re-enable only those the source database has enabled.
 :::
