@@ -4,8 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'fs';
-import path from 'path';
+
 import { fileURLToPath } from 'url';
+import path from 'path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const userDataDir = path.join(here, 'user-data');
@@ -54,6 +55,10 @@ const STAGED_FROM_S3 = new Set([
   'mat-maintenance-on.sh',
   'mat-maintenance-off.sh',
   'mat-nfs-latency.sh',
+  // A systemd unit, not a script, but staged for the same reason: the shared
+  // `mat_fetch` helper makes a staged file cost ~100 bytes of user data, which
+  // is less than this unit's ~500 bytes of content.
+  'mat-maintenance.service',
 ]);
 
 describe('user-data assets', () => {
@@ -121,6 +126,7 @@ describe('user-data assets', () => {
         'CHAT_AGENT_CONTAINER',
         'PRIORITY',
         'INTERVAL_SECONDS',
+        'MAINTENANCE_ACTION_JSON',
       ]);
       const unknown = [...found].filter((f) => !known.has(f));
       expect(unknown, `unwired placeholders in ${file}`).toEqual([]);

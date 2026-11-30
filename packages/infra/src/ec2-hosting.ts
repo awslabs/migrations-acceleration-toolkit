@@ -9,11 +9,12 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as efs from 'aws-cdk-lib/aws-efs';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
-import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as s3assets from 'aws-cdk-lib/aws-s3-assets';
+import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as sns from 'aws-cdk-lib/aws-sns';
 
 import { Annotations, Duration, RemovalPolicy, Size, Stack } from 'aws-cdk-lib';
+import { mkdtempSync, readFileSync, writeFileSync } from 'fs';
 
 import { Construct } from 'constructs';
 import { DockerImage } from './docker-image.js';
@@ -22,7 +23,6 @@ import { IRole } from 'aws-cdk-lib/aws-iam';
 import { NagSuppressions } from 'cdk-nag';
 import { fileURLToPath } from 'url';
 import path from 'path';
-import { mkdtempSync, writeFileSync, readFileSync } from 'fs';
 import { tmpdir } from 'os';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -60,7 +60,34 @@ function writeFileCommands(
 }
 
 /**
- * Ship a user-data script as an S3 asset and fetch it at boot, instead of
+ * The retry loop every staged fetch shares, emitted into user data once.
+ *
+ * A shell function rather than a copy per staged file: each inlined copy cost
+ * ~380 bytes of the 16 KB user-data budget, and there are three of them in
+ * either storage mode. As a function, each additional staged file costs about
+ * a hundred bytes, which is what makes staging a file as small as a systemd
+ * unit worth doing at all.
+ *
+ * `exit 1` deliberately leaves the whole script, not just the function: a file
+ * that failed to download is not recoverable further down.
+ */
+const STAGED_FETCH_HELPER = [
+  'mat_fetch() {',
+  '  echo "Fetching $2 from S3"',
+  // Retried: a brand-new instance can reach S3 before its instance profile has
+  // propagated, and a failed fetch here means the file simply does not exist —
+  // so it must fail the boot loudly rather than silently.
+  '  for i in $(seq 1 10); do',
+  '    aws s3 cp "$1" "$2" && break',
+  '    echo "Waiting to fetch $2 ($i/10)"',
+  '    sleep 6',
+  '  done',
+  '  [ -s "$2" ] || { echo "Failed to fetch $2 from S3"; exit 1; }',
+  '}',
+];
+
+/**
+ * Ship a user-data file as an S3 asset and fetch it at boot, instead of
  * embedding it in the instance's user data.
  *
  * **Why this exists.** EC2 rejects a launch template whose user data exceeds
@@ -70,8 +97,15 @@ function writeFileCommands(
  * `mat-lease-handoff.sh` alone is ~37 KB, which is over the limit for the whole
  * of user data by itself. That is how this was found, on a real deploy.
  *
- * The asset's content hash is its identity, so an unchanged script re-uses the
- * same S3 object and does not churn the launch template.
+ * Shell scripts are the main use, but anything user data would otherwise write
+ * byte-for-byte qualifies — systemd units included; nothing here is specific to
+ * a script. The returned commands assume {@link STAGED_FETCH_HELPER} has
+ * already been emitted.
+ *
+ * The asset's content hash is its identity, so an unchanged file re-uses the
+ * same S3 object and does not churn the launch template. Substituted content is
+ * part of that hash, so editing a substituted value (the maintenance page, say)
+ * still rolls the instances.
  */
 function stagedScript(
   scope: Construct,
@@ -90,16 +124,7 @@ function stagedScript(
   const staged = new s3assets.Asset(scope, id, { path: file });
   return {
     commands: [
-      `echo "Fetching ${asset} from S3"`,
-      // Retried: a brand-new instance can reach S3 before its instance profile
-      // has propagated, and a failed fetch here means the script simply does
-      // not exist — so it must fail the boot loudly rather than silently.
-      `for i in $(seq 1 10); do`,
-      `  aws s3 cp s3://${staged.s3BucketName}/${staged.s3ObjectKey} ${target} && break`,
-      `  echo "Waiting to fetch ${asset} ($i/10)"`,
-      `  sleep 6`,
-      `done`,
-      `[ -s ${target} ] || { echo "Failed to fetch ${asset} from S3"; exit 1; }`,
+      `mat_fetch s3://${staged.s3BucketName}/${staged.s3ObjectKey} ${target}`,
     ],
     grantRead: (role: IRole) => staged.grantRead(role),
   };
@@ -545,6 +570,24 @@ export function createEc2Hosting(
   const maintenanceSubstitutions = {
     REGION: props.awsRegion,
     PRIORITY: String(MAINTENANCE_RULE_PRIORITY),
+    // The ALB rule's action, carried into the staged script rather than written
+    // by user data. It is ~1 KB — the page HTML plus JSON escaping — and
+    // mat-maintenance-on.sh is its only reader, so there is nothing to gain
+    // from spending user-data bytes on it. Listed last so a `{{...}}` sequence
+    // in the page could never be read as another placeholder.
+    MAINTENANCE_ACTION_JSON: JSON.stringify([
+      {
+        Type: 'fixed-response',
+        FixedResponseConfig: {
+          StatusCode: '503',
+          ContentType: 'text/html',
+          MessageBody: readFileSync(
+            path.join(__dirname, 'user-data', 'maintenance-page.html'),
+            'utf-8',
+          ).trimEnd(),
+        },
+      },
+    ]),
   };
   // Fetched from S3 like the EFS-mode scripts. EBS mode was the *closer* of
   // the two to EC2's user-data limit before this change — the maintenance
@@ -567,37 +610,27 @@ export function createEc2Hosting(
         '/usr/local/bin/mat-maintenance-off.sh',
         maintenanceSubstitutions,
       );
+  // Raise the page when this instance shuts down (the start of the cutover
+  // window). The incoming instance removes it once healthy. Staged rather than
+  // written inline for the same reason as the scripts: with the shared
+  // `mat_fetch` helper a staged file costs ~100 bytes of user data, so even a
+  // ~500-byte unit is cheaper to fetch than to embed.
+  const stagedMaintenanceUnit = useEfs
+    ? undefined
+    : stagedScript(
+        scope,
+        'mat-maintenance-unit',
+        'mat-maintenance.service',
+        '/etc/systemd/system/mat-maintenance.service',
+      );
   const maintenanceCommands: string[] = useEfs
     ? []
     : [
-        `cat <<'EOF' > /etc/mat-maintenance-action.json`,
-        JSON.stringify([
-          {
-            Type: 'fixed-response',
-            FixedResponseConfig: {
-              StatusCode: '503',
-              ContentType: 'text/html',
-              MessageBody: readFileSync(
-                path.join(__dirname, 'user-data', 'maintenance-page.html'),
-                'utf-8',
-              ).trimEnd(),
-            },
-          },
-        ]),
-        `EOF`,
-        `cat <<'EOF' > /etc/mat-maintenance-conditions.json`,
-        `[{"Field":"path-pattern","PathPatternConfig":{"Values":["/*"]}}]`,
-        `EOF`,
         ...stagedMaintenanceOn!.commands,
         `chmod +x /usr/local/bin/mat-maintenance-on.sh`,
         ...stagedMaintenanceOff!.commands,
         `chmod +x /usr/local/bin/mat-maintenance-off.sh`,
-        // Raise the page when this instance shuts down (the start of the
-        // cutover window). The incoming instance removes it once healthy.
-        ...writeFileCommands(
-          'mat-maintenance.service',
-          '/etc/systemd/system/mat-maintenance.service',
-        ),
+        ...stagedMaintenanceUnit!.commands,
         'systemctl enable --now mat-maintenance',
       ];
 
@@ -725,6 +758,10 @@ export function createEc2Hosting(
     `# chat-agent (${chatAgentImageName}): ${kiroImageHash}`,
     `# database-engine: ${dbEngineImageHash}`,
     `# core-engine: ${coreEngineImageHash}`,
+    '',
+    // Defined before anything that stages a file, and used by every one of
+    // them. No dependency on Docker or on /data, so it can sit up here.
+    ...STAGED_FETCH_HELPER,
     '',
     '# Install Docker',
     // Amazon Linux 2023 runs its own dnf activity at boot (makecache/update
@@ -1135,6 +1172,7 @@ export function createEc2Hosting(
     stagedHandoff,
     stagedMaintenanceOn,
     stagedMaintenanceOff,
+    stagedMaintenanceUnit,
     stagedNfsLatency,
   ]) {
     staged?.grantRead(asg.role);
