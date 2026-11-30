@@ -342,6 +342,15 @@ export class ApplicationStack extends Stack {
           reason:
             'Cognito AdvancedSecurityMode is not enforced by default. This is subject to customer preferences and their security requirements.',
         },
+        {
+          id: 'AwsSolutions-COG8',
+          // COG8 is COG3's successor: AWS replaced AdvancedSecurityMode with
+          // the Lite/Essentials/Plus feature plan, and cdk-nag added the new
+          // rule alongside the old one. The decision above is unchanged — the
+          // Plus tier is a paid upgrade, so it stays a customer choice.
+          reason:
+            'The Cognito user pool feature plan is not raised to Plus by default. Plus is a paid tier, so enabling it is subject to customer preferences and their security requirements.',
+        },
       ],
     );
 

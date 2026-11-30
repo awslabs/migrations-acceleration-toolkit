@@ -39,18 +39,22 @@ vi.mock('html2canvas-pro', () => ({
 }));
 
 vi.mock('jspdf', () => ({
-  jsPDF: vi.fn(() => ({
-    internal: {
-      pageSize: { getWidth: () => 595.28, getHeight: () => 841.89 }, // A4 pt
-    },
-    addImage,
-    addPage,
-    save,
-    text,
-    setFont,
-    setFontSize,
-    splitTextToSize,
-  })),
+  // `function`, not an arrow: `jsPDF` is called with `new`, and as of Vitest 4
+  // a mock whose implementation is an arrow is not constructable.
+  jsPDF: vi.fn(function () {
+    return {
+      internal: {
+        pageSize: { getWidth: () => 595.28, getHeight: () => 841.89 }, // A4 pt
+      },
+      addImage,
+      addPage,
+      save,
+      text,
+      setFont,
+      setFontSize,
+      splitTextToSize,
+    };
+  }),
 }));
 
 import html2canvas from 'html2canvas-pro';

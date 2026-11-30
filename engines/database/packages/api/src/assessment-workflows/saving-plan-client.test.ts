@@ -12,13 +12,15 @@ const mockSend = vi.fn();
 const clientCtor = vi.fn();
 
 vi.mock('@aws-sdk/client-savingsplans', () => ({
-  SavingsplansClient: vi.fn().mockImplementation((cfg) => {
+  SavingsplansClient: vi.fn().mockImplementation(function (cfg) {
     clientCtor(cfg);
     return { send: mockSend };
   }),
   DescribeSavingsPlansOfferingRatesCommand: vi
     .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeRates', input })),
+    .mockImplementation(function (input) {
+      return { __type: 'DescribeRates', input };
+    }),
 }));
 
 import {

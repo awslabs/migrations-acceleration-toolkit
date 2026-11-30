@@ -21,12 +21,9 @@ import {
   useMemo,
   useState,
 } from 'react';
-import {
-  matchByPath,
-  useLocation,
-  useNavigate,
-  useParams,
-} from '@tanstack/react-router';
+import { useLocation, useNavigate, useParams } from '@tanstack/react-router';
+
+import { matchesRoutePattern } from '../../utils/match-route-pattern';
 import { useQueries } from '@tanstack/react-query';
 
 import AgentChatDrawer from '../AgentChatDrawer';
@@ -120,8 +117,11 @@ const getBreadcrumbs = (
             .join('/')
             .replace('//', '/')}`;
 
+    // No caller passes `availableRoutes` today, so every crumb stays linked.
+    // When one does, a crumb is only linked if some available route matches it.
     const matched =
-      !availableRoutes || availableRoutes.find((r) => matchByPath(href, {}));
+      !availableRoutes ||
+      availableRoutes.some((route) => matchesRoutePattern(href, route));
 
     // The href keeps the encoded segment (it has to round-trip through the
     // router), but the label is decoded: ids like "mat-core:sample" arrive as

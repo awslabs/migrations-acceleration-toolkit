@@ -20,7 +20,7 @@
       "executor": "@nx/vitest:test",
       "outputs": ["{options.reportsDirectory}"],
       "options": {
-        "reportsDirectory": "../../coverage/packages/orchestrator"
+        "reportsDirectory": "{workspaceRoot}/coverage/{projectRoot}"
       }
     }
   },

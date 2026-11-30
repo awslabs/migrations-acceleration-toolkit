@@ -163,7 +163,11 @@ export function createAuthentication(
   // create a circular dependency. A Lambda-backed custom resource patches the
   // URLs out-of-band once both resources exist.
   const setCallbackFn = new lambda.Function(scope, 'set-callback-lambda', {
-    runtime: lambda.Runtime.NODEJS_22_X,
+    // AwsSolutions-L1 wants the newest runtime aws-cdk-lib knows for the
+    // family, so this tracks that rather than pinning an older LTS. The handler
+    // is CommonJS and uses only the runtime-bundled AWS SDK v3, so it carries
+    // across Node majors unchanged.
+    runtime: lambda.Runtime.NODEJS_26_X,
     handler: 'index.handler',
     code: lambda.Code.fromAsset(path.join(__dirname, 'set-callback-lambda')),
     timeout: Duration.minutes(5),

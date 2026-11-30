@@ -255,6 +255,11 @@ afterEach(async () => {
     delete process.env.DATA_DIR;
   }
   await fs.rm(tmpDir, { recursive: true, force: true });
+  // `restoreAllMocks` only restores `vi.spyOn` spies; as of Vitest 4 it no
+  // longer clears the recorded calls of `vi.fn()` module mocks. `savedRecord()`
+  // reads `mock.calls[0]`, so without an explicit clear the next test would
+  // silently assert against this test's first call.
+  vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 

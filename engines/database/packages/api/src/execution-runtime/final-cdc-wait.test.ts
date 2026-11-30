@@ -91,12 +91,16 @@ vi.mock('./cfn-outputs.js', () => ({
 }));
 
 vi.mock('@aws-sdk/client-database-migration-service', () => ({
-  DatabaseMigrationServiceClient: vi.fn().mockImplementation(() => ({})),
+  DatabaseMigrationServiceClient: vi.fn().mockImplementation(function () {
+    return {};
+  }),
 }));
 
 import { runFinalCdcWait } from './final-cdc-wait.js';
 
-function makeRecord(overrides: Partial<IInventoryRecord> = {}): IInventoryRecord {
+function makeRecord(
+  overrides: Partial<IInventoryRecord> = {},
+): IInventoryRecord {
   return {
     dbIdentifier: 'orcl-db1',
     targetAWSRegion: 'us-east-1',
@@ -122,7 +126,12 @@ function checkpointAt(scn: bigint): string {
   const hex = (n: bigint) => n.toString(16).padStart(8, '0');
   return `checkpoint:V1#1#${hex(scn >> 32n)}.${hex(scn & 0xffffffffn)}.00000001.0000.00.0000:131.1.16#0#0#*#0#1`;
 }
-const ok = (stdout: string) => ({ stdout, stderr: '', exitCode: 0, errors: [] });
+const ok = (stdout: string) => ({
+  stdout,
+  stderr: '',
+  exitCode: 0,
+  errors: [],
+});
 
 /** What the Target's recovery table answers, poll by poll (the last repeats). */
 let appliedAnswers: string[] = [];
@@ -142,7 +151,10 @@ beforeEach(() => {
     }
     return ok('MAT_SCN:555000111');
   });
-  mockGetTargetDbSecret.mockResolvedValue({ username: 'admin', password: 'pw' });
+  mockGetTargetDbSecret.mockResolvedValue({
+    username: 'admin',
+    password: 'pw',
+  });
   mockReadCfnStackOutputs.mockResolvedValue({
     EndpointAddress: 'target.example.com',
     EndpointPort: '1521',
@@ -169,7 +181,6 @@ beforeEach(() => {
 });
 
 describe('runFinalCdcWait', () => {
-
   it.each(['1,234,567', '0x1A2B', ' 123'])(
     'Path B: refuses a frozen SCN of %j before touching the replication task',
     async (value) => {
@@ -253,9 +264,9 @@ describe('runFinalCdcWait', () => {
     });
     mockRunSqlInline.mockResolvedValue(ok('no marker'));
 
-    await expect(
-      runFinalCdcWait(MIGRATION_ID, record),
-    ).rejects.toThrow(/Could not read the Source's frozen CURRENT_SCN/);
+    await expect(runFinalCdcWait(MIGRATION_ID, record)).rejects.toThrow(
+      /Could not read the Source's frozen CURRENT_SCN/,
+    );
   });
 
   it('Path B: clears the gate once DMS has applied up to the frozen SCN, and stops CDC', async () => {
@@ -385,7 +396,9 @@ describe('runFinalCdcWait', () => {
       await vi.runAllTimersAsync();
       const err = (await run) as Error;
 
-      expect(err.message).toMatch(/could not read how far DMS has applied \(secret not found\)/);
+      expect(err.message).toMatch(
+        /could not read how far DMS has applied \(secret not found\)/,
+      );
       expect(mockStopDmsCdc).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

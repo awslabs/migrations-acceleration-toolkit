@@ -109,7 +109,7 @@
       "executor": "@nx/vitest:test",
       "outputs": ["{options.reportsDirectory}"],
       "options": {
-        "reportsDirectory": "../../coverage/packages/infra"
+        "reportsDirectory": "{workspaceRoot}/coverage/{projectRoot}"
       }
     }
   }

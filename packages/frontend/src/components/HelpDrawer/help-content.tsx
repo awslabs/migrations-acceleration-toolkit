@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { type ReactElement } from 'react';
-import { matchByPath } from '@tanstack/react-router';
+import { matchesRoutePattern } from '../../utils/match-route-pattern';
 import type { FileRouteTypes } from '../../routeTree.gen';
 import Tasks from './contents/tasks';
 import Metrics from './contents/metrics';
@@ -42,19 +42,22 @@ const helpEntries: readonly HelpEntry[] = [
   // "/" and "/migrations" both render MigrationDashboard (the side-nav
   // "Migrations" link points at "/"), so both get the Migrations help panel.
   { pattern: '/', content: <Migrations /> },
-  { pattern: '/tasks', content: <Tasks /> },
+  // Index routes carry a trailing slash in the generated route types
+  // (`/tasks/`, not `/tasks`). `matchesRoutePattern` ignores it, so these still
+  // match the slashless pathname the router reports.
+  { pattern: '/tasks/', content: <Tasks /> },
   { pattern: '/tasks/$token', content: <TaskDetails /> },
-  { pattern: '/migrations', content: <Migrations /> },
+  { pattern: '/migrations/', content: <Migrations /> },
   { pattern: '/migrations/create', content: <MigrationCreate /> },
-  { pattern: '/migrations/$executionId', content: <MigrationDetails /> },
-  { pattern: '/workflows', content: <Workflows /> },
+  { pattern: '/migrations/$executionId/', content: <MigrationDetails /> },
+  { pattern: '/workflows/', content: <Workflows /> },
   { pattern: '/workflows/create', content: <WorkflowCreate /> },
   { pattern: '/workflows/$workflowId/edit', content: <WorkflowEdit /> },
   {
     pattern: '/workflows/$workflowId/versions/$version',
     content: <WorkflowVersion />,
   },
-  { pattern: '/engines', content: <Engines /> },
+  { pattern: '/engines/', content: <Engines /> },
   { pattern: '/engines/register', content: <EngineRegister /> },
   { pattern: '/engines/$engineId', content: <EngineDetails /> },
   { pattern: '/metrics', content: <Metrics /> },
@@ -88,7 +91,7 @@ export type HelpTopic = keyof typeof helpTopics;
  */
 export function getHelpContent(pathname: string): ReactElement {
   const entry = helpEntries.find((e) =>
-    matchByPath(pathname, { to: e.pattern }),
+    matchesRoutePattern(pathname, e.pattern),
   );
   return entry?.content ?? <Fallback />;
 }

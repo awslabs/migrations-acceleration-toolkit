@@ -41,12 +41,16 @@ vi.mock('./dms-cloudwatch-metrics.js', () => ({
 }));
 
 vi.mock('@aws-sdk/client-database-migration-service', () => ({
-  DatabaseMigrationServiceClient: vi.fn().mockImplementation(() => ({})),
+  DatabaseMigrationServiceClient: vi.fn().mockImplementation(function () {
+    return {};
+  }),
 }));
 
 import { runReadinessEval } from './readiness-eval.js';
 
-function makeRecord(overrides: Partial<IInventoryRecord> = {}): IInventoryRecord {
+function makeRecord(
+  overrides: Partial<IInventoryRecord> = {},
+): IInventoryRecord {
   return {
     dbIdentifier: 'orcl-db1',
     targetAWSRegion: 'us-east-1',

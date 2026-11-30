@@ -7,10 +7,12 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 const mockSend = vi.fn();
 
 vi.mock('@aws-sdk/client-cloudformation', () => ({
-  CloudFormationClient: vi.fn().mockImplementation(() => ({ send: mockSend })),
-  DescribeStacksCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'DescribeStacks', input })),
+  CloudFormationClient: vi.fn().mockImplementation(function () {
+    return { send: mockSend };
+  }),
+  DescribeStacksCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'DescribeStacks', input };
+  }),
 }));
 
 import { readCfnStackOutputs } from './cfn-outputs.js';

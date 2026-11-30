@@ -6,10 +6,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const { mockCwSend } = vi.hoisted(() => ({ mockCwSend: vi.fn() }));
 vi.mock('@aws-sdk/client-cloudwatch', () => ({
-  CloudWatchClient: vi.fn().mockImplementation(() => ({ send: mockCwSend })),
-  GetMetricDataCommand: vi
-    .fn()
-    .mockImplementation((input) => ({ __type: 'GetMetricData', input })),
+  CloudWatchClient: vi.fn().mockImplementation(function () {
+    return { send: mockCwSend };
+  }),
+  GetMetricDataCommand: vi.fn().mockImplementation(function (input) {
+    return { __type: 'GetMetricData', input };
+  }),
 }));
 
 import {
@@ -95,9 +97,13 @@ describe('getDmsCdcMetrics', () => {
     );
 
     const command = mockCwSend.mock.calls[0][0];
-    const dimensions = command.input.MetricDataQueries[0].MetricStat.Metric.Dimensions;
+    const dimensions =
+      command.input.MetricDataQueries[0].MetricStat.Metric.Dimensions;
     expect(dimensions).toEqual([
-      { Name: 'ReplicationInstanceIdentifier', Value: 'my-replication-instance' },
+      {
+        Name: 'ReplicationInstanceIdentifier',
+        Value: 'my-replication-instance',
+      },
       { Name: 'ReplicationTaskIdentifier', Value: 'my-replication-task' },
     ]);
   });

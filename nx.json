@@ -114,5 +114,6 @@
         "linter": "eslint"
       }
     }
-  }
+  },
+  "analytics": false
 }

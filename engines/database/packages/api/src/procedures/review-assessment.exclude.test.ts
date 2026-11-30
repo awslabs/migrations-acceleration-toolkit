@@ -212,11 +212,12 @@ beforeEach(async () => {
   process.env.DATA_DIR = tmpDir;
   await store.ensureTasksDir();
 
-  // Call history has to be cleared explicitly. `vi.restoreAllMocks()` in
-  // afterEach clears it on this Vitest (3.2.6), but that is a version-specific
-  // behaviour — Vitest 4 narrows `restoreAllMocks` to spies only — and an
-  // assertion like "never saved a revision" would then silently start reading
-  // an earlier test's calls.
+  // Call history has to be cleared explicitly. On Vitest 4 `restoreAllMocks()`
+  // is narrowed to `vi.spyOn` spies, so it no longer clears the call history or
+  // the implementations of `vi.fn()` module mocks; without this an assertion
+  // like "never saved a revision" would silently read an earlier test's calls.
+  // `afterEach` also calls `vi.resetAllMocks()` so per-test
+  // `mockImplementation` overrides fall back to the module factory's default.
   vi.clearAllMocks();
 
   revisions = new Map();
@@ -248,6 +249,10 @@ afterEach(async () => {
     delete process.env.DATA_DIR;
   }
   await fs.rm(tmpDir, { recursive: true, force: true });
+  // `resetAllMocks` returns each `vi.fn()` to the implementation its module
+  // factory supplied, which is what `restoreAllMocks` used to do on Vitest 3.
+  // Tests that override `generateJson` would otherwise leak into later ones.
+  vi.resetAllMocks();
   vi.restoreAllMocks();
 });
 

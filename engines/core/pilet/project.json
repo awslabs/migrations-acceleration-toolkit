@@ -40,7 +40,7 @@
       "executor": "@nx/vitest:test",
       "outputs": ["{options.reportsDirectory}"],
       "options": {
-        "reportsDirectory": "../../../coverage/engines/core/pilet"
+        "reportsDirectory": "{workspaceRoot}/coverage/{projectRoot}"
       }
     }
   },
