@@ -9,4 +9,22 @@ MAT exports the source data to a file, for every database.
 - For a database migrated with DataPump + DMS, the export is pinned to a `FLASHBACK_SCN` so DMS CDC can start replaying from exactly where the dump ends. 
 - For a database migrated with DataPump only, the application was stopped in [Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/).
 
+## Accessing MAT externally
+
+If you want to view the copy task progress from outside MAT, connect to the source database as `master` user, and running
+
+```
+SELECT job_name, state, degree FROM dba_datapump_jobs
+ WHERE job_name = 'mat-export-<project>-<migration-id>';
+```
+
+### Common failures
+
+ORA-31626: job does not exist from DBMS_DATAPUMP.OPEN
+    - Provide the export user a quota as described in **Stop the app and prepare the source DB**, and retry.
+ORA-01555: snapshot too old
+ORA-08180 no snapshot found based on specified time
+    - Increase UNDO_RETENTION (or the undo tablespace) and re-run the query.
+
+## Next step
 When the export completes, MAT moves to [Task - Upload the data file to S3](/userguide/data-migration/upload-data-s3/).

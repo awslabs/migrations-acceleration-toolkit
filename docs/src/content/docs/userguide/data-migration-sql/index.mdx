@@ -7,10 +7,9 @@ When you start a wave, MAT works through the wave's tasks in order on the **Task
 
 ## Choosing a data migration strategy
 
-Each SQL Server database in a wave follows one of two migration paths, set per database with the **Migration strategy** in **Review Inventory**.
+Each SQL Server database in a wave follows these migration path, set per database with the **Migration strategy** in **Review Inventory**.
 
 - **Native backup and restore**: Default path. MAT takes a full backup of the source, restores it into Amazon RDS for SQL Server, and restores each new log backup as it arrives until you cut over. The applications keep running until the maintenance window, so downtime is limited to the final cutover.
-- **Native backup and restore, then AWS DMS** : Alternaitive path. MAT provisions the target, you manually bring the database up to the cutover with AWS DMS, and finish the migration during the window.
 
 ### Backup tasks
 
@@ -41,10 +40,9 @@ The table lists the tasks in the order a wave runs them for the native backup an
 | 12 | [Clean up](clean-up.mdx) | You | Whole wave |
 
 :::note
-Two tasks run only in some waves:
+This task run only in some waves:
 
 - [Fix and retry a failed step](fix-and-retry/) runs when one of MAT's steps (4 through 10) fails on a server, then returns the wave to the step that failed.
-- [Migrate a server another way](migrate-another-way/) replaces steps 2 through 10 for a database migrated with native backup and restore, and AWS DMS.
 :::
 
 ## Rolling back

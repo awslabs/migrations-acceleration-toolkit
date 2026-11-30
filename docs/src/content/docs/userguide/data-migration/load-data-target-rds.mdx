@@ -5,10 +5,29 @@ description: MAT downloads the dump from S3 into the target RDS and runs the Dat
 
 MAT loads the data file it exported into the target RDS, for every database. It performs this step automatically, and no action is needed from you.
 
+## Accessing MAT externally
+
+If you want to view the copy task progress from outside MAT, connect to the target database, and run
+
+```
+SELECT job_name, state FROM dba_datapump_jobs
+ WHERE job_name = 'mat-import-<project>-<migration-id>';
+
+-- The S3 → RDS download stage:
+SELECT text FROM TABLE(rdsadmin.rds_file_util.read_text_file(
+  'BDUMP', 'dbtask-<task-id>.log'));
+```
+
+You can also connect to the target database to view:
+
+- The dbtask log via `aws rds describe-db-log-files --filename-contains dbtask` / `download-db-log-file-portion` (no DB connection needed);
+- `dba_datapump_jobs` (empty once finished);
+- The import log via `rdsadmin.rds_file_util.read_text_file('DATA_PUMP_DIR','mat-import-<project>-<migration-id>.log')`;
+- CloudWatch FreeStorageSpace (pdb1: dump 1.7 GiB, peak use 3.6 GiB).
+
 ## Troubleshooting
 
 Before you re-run this task, verify why this data load task stopped or failed:
-
 - **Failed before the import job started** (a credential error, a missing `.sha256` file, the occupied-schema refusal): nothing was written to the target. Fix the cause and re-run.
 - **Failed with the import job still running:** wait. MAT gave up polling; Data Pump did not stop working. Check `dba_datapump_jobs` and the job's log on the target before proceeding.
 - **Failed with data partially loaded:** the target must be put back to a known state first. Drop the imported schemas (`DROP USER <schema> CASCADE`, which destroys target data) and re-run from here, or for a deliberate re-run over a known-partial load, re-run with `TABLE_EXISTS_ACTION = TRUNCATE`. MAT does not choose between those on your behalf as both destroy target data.

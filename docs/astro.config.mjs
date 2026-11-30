@@ -265,10 +265,6 @@ export default defineConfig({
                       label: 'Task: Clean up',
                       link: 'userguide/data-migration-sql/clean-up/'
                     },
-                    {
-                      label: 'Migrate a server another way',
-                      link: 'userguide/data-migration-sql/migrate-another-way/'
-                    },
                   ]
                 }
               ]
@@ -296,32 +292,6 @@ export default defineConfig({
               ],
             },
           ],
-        },
-        {
-          label: 'Troubleshooting',
-          collapsed: true,
-          items: [
-            { label: 'Common Issues', link: '/troubleshooting/' },
-            {
-              label: 'Access control (operator runbook)',
-              link: '/troubleshooting/access-control/',
-            },
-          ],
-        },
-        {
-          label: 'Developer guide',
-          collapsed: true,
-          items: [{ label: 'Overview', link: '/developer/' }],
-        },
-        {
-          label: 'Reference',
-          collapsed: true,
-          items: [{ label: 'Overview', link: '/api/' }],
-        },
-        {
-          label: 'Resources',
-          collapsed: true,
-          items: [{ label: 'Overview', link: '/community/' }],
         },
       ],
     }),
