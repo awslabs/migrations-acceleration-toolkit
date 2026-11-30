@@ -13,14 +13,23 @@ import starlightLinksValidator from 'starlight-links-validator';
 // https://astro.build/config
 export default defineConfig({
   site: 'https://awslabs.github.io',
+  base: '/migrations-acceleration-toolkit',
   outDir: './dist/docs',
-  publicDir: './public',
+  publicDir: './public',  
   integrations: [
     starlight({
-      title: {
-        en: 'Migrations Acceleration Toolkit on AWS',
+      title: 'Migrations Acceleration Toolkit',
+      social: [
+        {
+          icon: 'github',
+          label: 'GitHub',
+          href: 'https://www.github.com/awslabs/migrations-acceleration-toolkit/'
+        }
+      ],
+      tableOfContents: {
+        minHeadingLevel: 2,
+        maxHeadingLevel: 3
       },
-      description: 'Migrations Acceleration Toolkit on AWS',
       defaultLocale: 'root',
       locales: {
         root: {
