@@ -4,8 +4,17 @@
   "projectType": "application",
   "sourceRoot": "./docs/src",
   "targets": {
+    "install": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "command": "[ -d node_modules/astro ] || npm ci",
+        "cwd": "docs"
+      }
+    },
     "build": {
       "executor": "nx:run-commands",
+      "dependsOn": ["install", "^build"],
       "options": {
         "command": "astro build",
         "cwd": "docs"
