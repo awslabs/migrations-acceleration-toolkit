@@ -209,6 +209,9 @@
     "undoEdits": "編集を元に戻す",
     "reAssess": "再アセスメント",
     "finalizeAssessment": "アセスメントを確定",
+    "migrationSchemasMissingHeader": "確定する前に {{count}} 件のデータベースの移行対象スキーマを設定してください",
+    "migrationSchemasMissingMessage": "{{databases}} は DataPump + DMS で移行します。DMS タスクは「移行対象スキーマ」に挙げたスキーマだけを複製するため、空のままではインフラストラクチャを生成できません。このページのあとはこの一覧を編集できません。",
+    "migrationSchemasMissingHowToFix": "データベースを編集し（下の表の鉛筆アイコン）、「一般情報」タブの「移行対象スキーマ」に移行するスキーマを入力して保存し、「再アセスメント」を選んでください。すべてのデータベースに設定されると「アセスメントを確定」を再び選べます。",
     "resultsHeader": "アセスメント結果",
     "resultsHeaderReadOnly": "アセスメント結果（読み取り専用）",
     "editRecord": "レコードを編集"

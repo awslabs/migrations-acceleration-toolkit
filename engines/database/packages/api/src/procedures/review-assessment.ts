@@ -45,6 +45,7 @@ import { applyDmsUnsupportedTypeEdit } from './dms-unsupported-types.js';
 import { errorMessage } from '../utils/errors.js';
 import { sleep } from '../utils/sleep.js';
 import { TRPCError } from '@trpc/server';
+import { missingMigrationSchemasProblem } from '../schema/migration-schemas-required.js';
 import { checkEditedDbIdentifier } from '../schema/db-identifier.js';
 import { TaskTokenInputSchema } from '../schema/task.js';
 import { promises as fs } from 'fs';
@@ -988,6 +989,57 @@ export const submitReviewAssessment = publicProcedure
         code: 'BAD_REQUEST',
         message: 'No inventory data available yet.',
       });
+    const notFoundError = () =>
+      new TRPCError({
+        code: 'NOT_FOUND',
+        message: `Review assessment task not found for token: ${token}`,
+      });
+
+    // Finalizing hands the migration on to the waves, where an inventory can
+    // no longer be edited, so a database whose IaC cannot be generated there
+    // is refused here, while it can still be fixed. Checked before the task
+    // is claimed, so a refused finalize leaves it open. A re-assessment
+    // (inventoryEdited) is not refused: it is how the fix is applied. The
+    // check fails closed: a state or revision that cannot be read refuses the
+    // finalize rather than skipping the check.
+    const pending = await readTaskState(token).catch((err) => {
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw notFoundError();
+      }
+      console.error(
+        `[ReviewAssessment] Could not read the task state of token ${token}: ${err}`,
+      );
+      throw new TRPCError({
+        code: 'INTERNAL_SERVER_ERROR',
+        message:
+          'The review task could not be read to check it before finalizing. Try again.',
+      });
+    });
+    let checkedRevisionId: string | undefined;
+    if (
+      pending.status !== 'completed' &&
+      !pending.inventoryEdited &&
+      pending.currentRevisionId
+    ) {
+      checkedRevisionId = pending.currentRevisionId;
+      const revision = await loadRevision(
+        pending.migrationId,
+        checkedRevisionId,
+      ).catch((err) => {
+        console.error(
+          `[ReviewAssessment] Could not read revision ${checkedRevisionId} to check migration schemas: ${err}`,
+        );
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message:
+            'The inventory could not be read to check it before finalizing. Try again.',
+        });
+      });
+      const problem = missingMigrationSchemasProblem(revision.records);
+      if (problem) {
+        throw new TRPCError({ code: 'BAD_REQUEST', message: problem });
+      }
+    }
 
     // Claiming the task and recording the revision to submit happen in one
     // mutation so a double submit cannot fire the callback twice, and so the
@@ -1002,15 +1054,28 @@ export const submitReviewAssessment = publicProcedure
           });
         }
         if (!state.currentRevisionId) throw noInventoryError();
+        // A finalize goes through only for the revision checked above. Two
+        // changes can make it something else while the check ran, neither of
+        // which marks an edit: including or excluding a database moves the
+        // revision, and Undo edits clears the mark and restores the original
+        // revision after a re-assessment skipped the check. An edit that did
+        // mark the inventory goes back to the assessment, so it needs no check.
+        if (
+          !state.inventoryEdited &&
+          state.currentRevisionId !== checkedRevisionId
+        ) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message:
+              'The inventory changed while the assessment was being finalized. Review it and finalize again.',
+          });
+        }
         state.status = 'completed';
         state.submittedRevisionId = state.currentRevisionId;
       });
     } catch (error) {
       if (error instanceof TRPCError) throw error;
-      throw new TRPCError({
-        code: 'NOT_FOUND',
-        message: `Review assessment task not found for token: ${token}`,
-      });
+      throw notFoundError();
     }
 
     const inventoryRevisionId = claimed.submittedRevisionId;

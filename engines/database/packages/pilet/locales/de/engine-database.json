@@ -209,6 +209,11 @@
     "undoEdits": "Bearbeitungen rückgängig machen",
     "reAssess": "Neu bewerten",
     "finalizeAssessment": "Bewertung abschließen",
+    "migrationSchemasMissingHeader": "Legen Sie vor dem Abschluss die Migrationsschemas von {{count}} Datenbanken fest",
+    "migrationSchemasMissingHeader_one": "Legen Sie vor dem Abschluss die Migrationsschemas von 1 Datenbank fest",
+    "migrationSchemasMissingMessage_one": "{{databases}} wird mit DataPump + DMS migriert. Die DMS-Aufgabe repliziert nur die unter „Migrationsschemas“ aufgeführten Schemas, und solange die Liste leer ist, kann die Infrastruktur nicht generiert werden. Nach dieser Seite kann die Liste nicht mehr bearbeitet werden.",
+    "migrationSchemasMissingMessage": "{{databases}} werden mit DataPump + DMS migriert. Ihre DMS-Aufgaben replizieren nur die unter „Migrationsschemas“ aufgeführten Schemas, und solange die Listen leer sind, kann ihre Infrastruktur nicht generiert werden. Nach dieser Seite können die Listen nicht mehr bearbeitet werden.",
+    "migrationSchemasMissingHowToFix": "Bearbeiten Sie die Datenbank (Stiftsymbol in der Tabelle unten), geben Sie auf der Registerkarte „Allgemeine Informationen“ unter „Migrationsschemas“ die zu migrierenden Schemas ein, speichern Sie und wählen Sie „Neu bewerten“. „Bewertung abschließen“ ist wieder verfügbar, sobald alle Datenbanken Schemas haben.",
     "resultsHeader": "Bewertungsergebnisse",
     "resultsHeaderReadOnly": "Bewertungsergebnisse (Nur Lesen)",
     "editRecord": "Datensatz bearbeiten"

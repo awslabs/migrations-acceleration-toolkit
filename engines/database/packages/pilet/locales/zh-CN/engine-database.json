@@ -209,6 +209,9 @@
     "undoEdits": "撤销编辑",
     "reAssess": "重新评估",
     "finalizeAssessment": "确定评估",
+    "migrationSchemasMissingHeader": "确定之前，请设置 {{count}} 个数据库的迁移架构",
+    "migrationSchemasMissingMessage": "{{databases}} 将使用 DataPump + DMS 迁移。其 DMS 任务仅复制“迁移架构”中列出的架构，列表为空时无法生成基础设施。此页面之后将无法再编辑该列表。",
+    "migrationSchemasMissingHowToFix": "编辑该数据库（下表中的铅笔图标），在“基本信息”选项卡的“迁移架构”中输入要迁移的架构，保存后选择“重新评估”。所有数据库都设置后，即可再次选择“确定评估”。",
     "resultsHeader": "评估结果",
     "resultsHeaderReadOnly": "评估结果（只读）",
     "editRecord": "编辑记录"
