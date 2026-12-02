@@ -62,3 +62,6 @@ packages/infra/certs
 CLAUDE.md
 prepare.sh
 .devcontainer
+
+# Playwright writes run artifacts here; they are not source.
+engines/database/test-results/
