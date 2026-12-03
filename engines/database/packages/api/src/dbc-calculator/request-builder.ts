@@ -17,6 +17,10 @@
  */
 import type { IInventoryRecord } from '../schema/inventory.js';
 import {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types.js';
+import {
   DBC_MODEL,
   type DbcEdition,
   type DbcEngine,
@@ -105,15 +109,47 @@ export function dbcTargetEdition(record: IInventoryRecord): DbcEdition {
 }
 
 /**
+ * The engine's bring-your-own licence label. `BYOM` is the SQL Server-only
+ * value in `DbcLicenseModel`; Oracle's bring-your-own option is `BYOL`, and
+ * sending Oracle+BYOM is a pair DBC does not recognise.
+ */
+function bringYourOwn(record: IInventoryRecord): DbcLicenseModel {
+  return isSqlServer(record) ? 'BYOM' : 'BYOL';
+}
+
+/**
  * Licence model of the recommended target. DBC has no EC2 or RDS Custom
  * target, so those map to the bring-your-own RDS variant — the nearest proxy,
  * and labor cost does not depend on the licence model anyway.
+ *
+ * Only a *regular RDS* recommendation can report `LI`: RDS Custom License
+ * Included (and EC2) have no DBC equivalent to report it against, and neither
+ * does a record whose platform is missing or unrecognised — all of those fall
+ * back to the engine's bring-your-own label.
  */
 export function dbcTargetLicenseModel(
   record: IInventoryRecord,
 ): DbcLicenseModel {
-  if (record.recTargetPlatform === 'rds-li') return 'LI';
-  return isSqlServer(record) ? 'BYOM' : 'BYOL';
+  // `recLicenseModel` / `recTargetPlatform` are the authoritative fields; a
+  // record assessed before the platform/license split carries both inside
+  // `recTargetPlatform`, so normalize it as the fallback for each.
+  const normalized = normalizeTargetPlatform(record.recTargetPlatform ?? '');
+  const platform = normalized?.target;
+  // `recLicenseModel` is a plain `z.string()` in the record, so an empty string
+  // from a cleared edit or a near-miss like 'LI' must not win over the
+  // platform-derived value — `??` let both through, and the DBC request then
+  // disagreed with the pricing estimate, which already guards this way.
+  const licenseModel = isRdsLicenseModel(record.recLicenseModel)
+    ? record.recLicenseModel
+    : normalized?.licenseModel;
+
+  // Positive check on the platform rather than ruling out the other two: an
+  // absent or unrecognised `recTargetPlatform` leaves `platform` undefined, and
+  // ruling out meant a `recLicenseModel: 'li'` on such a record still reported
+  // LI — contradicting the rule above, and reporting a DBC target that was
+  // never recommended.
+  if (platform === 'rds' && licenseModel === 'li') return 'LI';
+  return bringYourOwn(record);
 }
 
 /** Source vCPUs: the cluster aggregate (Oracle) or logical CPU count (SQL). */

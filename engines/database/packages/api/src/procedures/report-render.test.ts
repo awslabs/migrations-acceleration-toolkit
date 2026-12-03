@@ -45,6 +45,85 @@ const PROSE: ReportProse = {
   conclusion: ['conclusion bullet'],
 };
 
+describe('licensing references', () => {
+  /** One assessed record of the given engine, rendered to markdown. */
+  function reportFor(sourceEngine: string): string {
+    const data = {
+      migrationId: 'm',
+      revisionId: 'r',
+      records: [assessedRec({ dbIdentifier: 'A', sourceEngine })],
+    } as IInventoryData;
+    return renderReportMarkdown(buildReportFacts(data), PROSE);
+  }
+
+  it('offers BYOM, not BYOL, for a SQL Server portfolio', () => {
+    // SQL Server has no BYOL on RDS — its bring-your-own model is BYOM. The
+    // BYOL reference used to be appended unconditionally *and* pointed at the
+    // Oracle FAQ, so a SQL-Server-only report cited the wrong licence model and
+    // the wrong engine's documentation.
+    const md = reportFor('sqlserver');
+    expect(md).toContain('Bring Your Own Media (BYOM) for Amazon RDS for SQL');
+    expect(md).toContain('sqlserver-byom.html');
+    expect(md).not.toContain('BYOL');
+    expect(md).not.toContain('rds/oracle/faqs');
+  });
+
+  it('offers BYOL for an Oracle portfolio', () => {
+    const md = reportFor('oracle');
+    expect(md).toContain(
+      'Bring Your Own License (BYOL) guidance for Amazon RDS for Oracle',
+    );
+    expect(md).not.toContain('BYOM');
+  });
+
+  it('offers each engine its own reference in a mixed portfolio', () => {
+    const data = {
+      migrationId: 'm',
+      revisionId: 'r',
+      records: [
+        assessedRec({ dbIdentifier: 'A', sourceEngine: 'oracle' }),
+        assessedRec({ dbIdentifier: 'B', sourceEngine: 'sqlserver' }),
+      ],
+    } as IInventoryData;
+    const md = renderReportMarkdown(buildReportFacts(data), PROSE);
+    expect(md).toContain('(BYOL) guidance for Amazon RDS for Oracle');
+    expect(md).toContain('(BYOM) for Amazon RDS for SQL');
+  });
+
+  it.each(['postgresql', 'mysql'])(
+    'offers no SQL Server guidance for a %s portfolio',
+    (sourceEngine) => {
+      // `includes('sql')` matched these too, so an open-source portfolio was
+      // handed SQL Server licensing *and* BYOM references. Not reachable from
+      // today's `SOURCE_ENGINES` (oracle | sqlserver), but records pass unknown
+      // fields through, and this is the behaviour to keep if MAT gains these
+      // engines.
+      const md = reportFor(sourceEngine);
+      expect(md).not.toContain('SQL Server');
+      expect(md).not.toContain('BYOM');
+      expect(md).not.toContain('BYOL');
+      // The engine-agnostic reference still stands.
+      expect(md).toContain('Amazon RDS pricing & licensing overview');
+    },
+  );
+
+  it('still matches the SQL Server spellings that do mean SQL Server', () => {
+    for (const sourceEngine of ['sqlserver', 'SQL Server', 'mssql']) {
+      expect(reportFor(sourceEngine)).toContain(
+        '(BYOM) for Amazon RDS for SQL',
+      );
+    }
+  });
+
+  it('always keeps the engine-agnostic pricing reference', () => {
+    for (const engine of ['oracle', 'sqlserver']) {
+      expect(reportFor(engine)).toContain(
+        'Amazon RDS pricing & licensing overview',
+      );
+    }
+  });
+});
+
 describe('renderReportMarkdown', () => {
   const data: IInventoryData = {
     migrationId: 'm',

@@ -1274,7 +1274,11 @@
     },
     "recTargetPlatform": {
       "label": "Plataforma destino recomendada",
-      "description": "Plataforma destino de AWS recomendada (ej. rds-li, rds-byol, rds-custom, ec2)."
+      "description": "Plataforma destino de AWS recomendada (rds, rds-custom o ec2). El modelo de licencia se informa por separado."
+    },
+    "recLicenseModel": {
+      "label": "Modelo de licencia recomendado",
+      "description": "Modelo de licencia recomendado: li (License Included — AWS proporciona la licencia), byom (Bring Your Own Media — medios de SQL Server proporcionados por el cliente con Software Assurance / License Mobility) o byol (Bring Your Own License)."
     },
     "recTargetVersion": {
       "label": "Versión destino recomendada",
@@ -1604,6 +1608,14 @@
       "softwareAssuranceAvailable": {
         "label": "Software Assurance disponible",
         "description": "¿Está disponible Microsoft Software Assurance para esta licencia?"
+      },
+      "requiresSSRS": {
+        "label": "Requiere SSRS",
+        "description": "¿La carga de trabajo requiere SQL Server Reporting Services? RDS no ofrece SSRS con BYOM, por lo que la recomendación se mantiene en License Included."
+      },
+      "requiresSSAS": {
+        "label": "Requiere SSAS",
+        "description": "¿La carga de trabajo requiere SQL Server Analysis Services? RDS no ofrece SSAS con BYOM, por lo que la recomendación se mantiene en License Included."
       },
       "isReadReplicaRequired": {
         "label": "Réplica de lectura requerida",

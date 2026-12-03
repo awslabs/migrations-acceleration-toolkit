@@ -3,7 +3,7 @@ import 'source-map-support/register';
 import * as cdk from 'aws-cdk-lib';
 import { NetworkStack } from './stacks/network-stack';
 import { MigrationStack } from './stacks/migration-stack';
-<% if (target === 'rds-li' || target === 'rds-byol') { %>
+<% if (target === 'rds') { %>
 import { RdsStack } from './stacks/rds-stack';
 <% } %>
 <% if (target === 'rds-custom') { %>
@@ -31,7 +31,7 @@ const migrationStack = new MigrationStack(app, '<%= migrationStackName %>', {
   securityGroup: networkStack.dbSecurityGroup,
 });
 
-<% if (target === 'rds-li' || target === 'rds-byol') { %>
+<% if (target === 'rds') { %>
 const databaseStack = new RdsStack(app, '<%= databaseStackName %>', {
 <% } %>
 <% if (target === 'rds-custom') { %>

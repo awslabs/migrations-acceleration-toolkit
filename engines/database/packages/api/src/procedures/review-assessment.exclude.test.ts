@@ -165,6 +165,13 @@ async function waitForReport(token: string): Promise<void> {
       const state = await store.readTaskState(token);
       expect(state.reportGenerated).toBe(true);
       expect(state.status).not.toBe('generating_report');
+      // The file too, not just the flag. `reportGenerated` is set in the task
+      // state, and the callers here immediately `readReport()` — so waiting on
+      // the flag alone is a race: on a loaded runner the state write is visible
+      // before `report.md` is, and the read fails with ENOENT rather than
+      // waiting a moment longer. Observed on CI; the local window is small
+      // enough that it effectively never lost.
+      await fs.access(reportPath(token));
     },
     { timeout: 5_000, interval: 10 },
   );

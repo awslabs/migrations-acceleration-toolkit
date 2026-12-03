@@ -2,19 +2,24 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { describe, it, expect } from 'vitest';
-import {
-  scanFieldEditStates,
-  findOverriddenManualEdits,
-  findActiveManualOverrides,
-  buildRecommendationOverrides,
-} from './assessment-overrides.js';
 import type {
-  IRevisionHistory,
-  IRevisionMetadata,
   EditSource,
   IFieldChangeEntry,
+  IRevisionHistory,
+  IRevisionMetadata,
 } from '../schema/revision-history.js';
+import {
+  buildRecommendationOverrides,
+  findActiveManualOverrides,
+  findOverriddenManualEdits,
+  scanFieldEditStates,
+} from './assessment-overrides.js';
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import { describe, expect, it } from 'vitest';
+
 import type { IInventoryRecord } from '../schema/inventory.js';
 
 const MIGRATION_ID = '00000000-0000-0000-0000-000000000000';
@@ -172,9 +177,88 @@ describe('buildRecommendationOverrides', () => {
     ).toBeUndefined();
   });
 
-  // Route A is gone, so a stored recStorageRoute (from an older inventory) is
-  // no lever and must not reach the assessment as an override.
-  it('does not map a stored recStorageRoute to any override', () => {
+  it('maps an overridden recLicenseModel to the licenseModel override key', () => {
+    const withLicense = {
+      ...record,
+      recLicenseModel: 'byom',
+    } as unknown as IInventoryRecord;
+    const overrides = buildRecommendationOverrides(
+      withLicense,
+      new Set(['recLicenseModel']),
+    );
+    expect(overrides).toEqual({ licenseModel: 'byom' });
+  });
+
+  describe('recTargetPlatform normalization', () => {
+    const platform = (value: unknown) =>
+      buildRecommendationOverrides(
+        { ...record, recTargetPlatform: value } as unknown as IInventoryRecord,
+        new Set(['recTargetPlatform']),
+      );
+
+    it('passes a platform-only value through without a license model', () => {
+      expect(platform('rds-custom')).toEqual({ targetPlatform: 'rds-custom' });
+    });
+
+    it('splits a legacy combined value into platform + license model', () => {
+      expect(platform('rds-li')).toEqual({
+        targetPlatform: 'rds',
+        licenseModel: 'li',
+      });
+      expect(platform('rds-byol')).toEqual({
+        targetPlatform: 'rds',
+        licenseModel: 'byol',
+      });
+      // Legacy `rds-byom` only ever meant RDS Custom BYOM.
+      expect(platform('rds-byom')).toEqual({
+        targetPlatform: 'rds-custom',
+        licenseModel: 'byom',
+      });
+    });
+
+    it('lets an explicit recLicenseModel override win over the legacy value', () => {
+      // `rds` + `byom` is the combination this feature adds: RDS BYOM for SQL
+      // Server. (Legacy `rds-byom` meant RDS *Custom* BYOM, which is why the
+      // normalization of that value maps to `rds-custom` — not because standard
+      // RDS cannot be BYOM.) Engine-specific validity is enforced downstream:
+      // Oracle narrows BYOM to BYOL in `resolveOracleLicenseModel`, and IaC
+      // generation rejects an engine/platform/license triple RDS does not
+      // offer. This layer is engine-agnostic by design.
+      const overrides = buildRecommendationOverrides(
+        {
+          ...record,
+          recTargetPlatform: 'rds-li',
+          recLicenseModel: 'byom',
+        } as unknown as IInventoryRecord,
+        new Set(['recTargetPlatform', 'recLicenseModel']),
+      );
+      expect(overrides).toEqual({
+        targetPlatform: 'rds',
+        licenseModel: 'byom',
+      });
+    });
+
+    it('ignores an unrecognised platform value', () => {
+      expect(platform('aurora')).toBeUndefined();
+    });
+
+    it.each([
+      ['a number', 3],
+      ['a boolean', true],
+      ['an object', { target: 'rds' }],
+      ['an array', ['rds']],
+    ])('ignores a non-string platform value (%s)', (_label, value) => {
+      // The type check used to live in the branch's condition, so a non-string
+      // value skipped normalization and fell through to the generic assignment
+      // at the end of the loop — `overrides.targetPlatform` ended up holding
+      // the raw value, which is exactly what the unrecognised-platform guard
+      // exists to prevent. A malformed record must leave the engine to compute
+      // the platform, the same outcome as never having overridden it.
+      expect(platform(value)).toBeUndefined();
+    });
+  });
+
+  it('maps an overridden recStorageRoute to the storageRoute override key', () => {
     const withRoute = {
       ...record,
       recStorageRoute: 'route-a-efs-bridge',

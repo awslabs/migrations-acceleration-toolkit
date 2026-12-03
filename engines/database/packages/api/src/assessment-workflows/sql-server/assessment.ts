@@ -10,6 +10,9 @@ import {
   SqlServerAssessmentResult,
   SqlServerEdition,
   SqlServerMigrationDecisionOutput,
+  TargetAssessmentResult,
+  isRdsCustomPlatform,
+  pricingLicenseTypeFor,
 } from '../types';
 import {
   SIZING_ERRORS,
@@ -19,7 +22,12 @@ import {
 } from './error';
 
 import { assessVersionUpgrade } from './version-upgrade';
-import { decideTarget } from './target-selection';
+import {
+  assessByomEligibility,
+  decideTarget,
+  reconcileSqlServerEditionLicense,
+  resolveSqlServerLicenseModel,
+} from './target-selection';
 import {
   downgradeEdition,
   recommendDeveloperForNonProd,
@@ -99,12 +107,35 @@ async function getSqlServerAssessment(
     // step 2: target assessment.
     // A manual override of the target platform is taken as-is (including 'ec2').
     currentPhase = 'target-selection';
-    let targetAssessment;
+    let targetAssessment: TargetAssessmentResult;
     if (overrides?.targetPlatform !== undefined) {
       eventTrail.push(
         `Using overridden target platform: ${overrides.targetPlatform}`,
       );
-      targetAssessment = { target: overrides.targetPlatform };
+      // RDS Custom decides BYOM from Software Assurance alone, and that
+      // decision has to be made here too: step 3b only assesses regular RDS, so
+      // a plain `rds-custom` override would otherwise be pinned to License
+      // Included and sized/priced against the AWS-provided media SKUs even for
+      // a customer with Software Assurance. (A legacy `rds-byom` override is
+      // unaffected — `normalizeTargetPlatform` supplies `byom` for it.)
+      // Regular RDS keeps License Included as the provisional value and is
+      // refined below by the BYOM gates.
+      const overriddenLicenseModel =
+        overrides.targetPlatform === 'rds-custom' &&
+        questionaires.softwareAssuranceAvailable
+          ? ('byom' as const)
+          : ('li' as const);
+      if (overrides.targetPlatform === 'rds-custom') {
+        eventTrail.push(
+          questionaires.softwareAssuranceAvailable
+            ? 'Software Assurance available, using RDS Custom for SQL Server BYOM for the overridden platform...'
+            : 'Software Assurance not available, using RDS Custom for SQL Server License Included for the overridden platform...',
+        );
+      }
+      targetAssessment = {
+        target: overrides.targetPlatform,
+        licenseModel: overriddenLicenseModel,
+      };
     } else {
       targetAssessment = decideTarget(
         {
@@ -114,6 +145,7 @@ async function getSqlServerAssessment(
             questionaires.osLevelAccessRequired ||
             questionaires.systemAccessRequired,
           biFeaturesInUse: input.biFeatures,
+          requiresSSAS: questionaires.requiresSSAS ?? false,
           softwareAssuranceAvailable: questionaires.softwareAssuranceAvailable,
           utilisationMetrics: input.utilisationMetrics,
         },
@@ -189,28 +221,72 @@ async function getSqlServerAssessment(
       );
     }
 
+    // step 3b: license model.
+    // Decided here rather than inside target selection because the BYOM gates
+    // key off the RECOMMENDED edition and major version, which are only known
+    // once the version-upgrade and edition-downgrade steps have run. RDS Custom
+    // is excluded because it has no edition/version/region constraints — its
+    // license model comes from Software Assurance alone, resolved either by
+    // `decideTarget` or, for an overridden platform, in step 2 above.
+    currentPhase = 'target-selection';
+    if (overrides?.licenseModel !== undefined) {
+      eventTrail.push(
+        `Using overridden license model: ${overrides.licenseModel}`,
+      );
+      // `RdsLicenseModel` is engine-agnostic, so an override can name BYOL —
+      // which SQL Server does not offer. Narrow it here, or the recommendation
+      // would report BYOL while pricing had already charged it as BYOM.
+      targetAssessment.licenseModel = resolveSqlServerLicenseModel(
+        overrides.licenseModel,
+        eventTrail,
+      );
+    } else if (targetAssessment.target === 'rds') {
+      targetAssessment.licenseModel = await assessByomEligibility(
+        {
+          recommendedEdition: downgradeAssessment as SqlServerEdition,
+          recommendedMajorVersion: versionUpgradeAssessment.target,
+          region: questionaires.targetAWSRegion,
+          requiresSSRS: questionaires.requiresSSRS ?? false,
+          requiresSSAS: questionaires.requiresSSAS ?? false,
+          softwareAssuranceAvailable: questionaires.softwareAssuranceAvailable,
+          environment: questionaires.environment,
+        },
+        eventTrail,
+      );
+    }
+
+    // Both paths above can settle on License Included, and Developer Edition is
+    // published as own-media only — so either can leave a Developer + License
+    // Included pair AWS does not offer. Reconciled here, after both, rather
+    // than inside the BYOM gates: the override path never reaches those gates.
+    // Runs before sizing, so the engine name and pricing SKU below match the
+    // edition that gets reported.
+    downgradeAssessment = reconcileSqlServerEditionLicense(
+      downgradeAssessment as SqlServerEdition,
+      sourceEdition,
+      targetAssessment.licenseModel,
+      targetAssessment.target,
+      eventTrail,
+    );
+
     // Edition used to constrain and price the instance during sizing: the
-    // recommended (post-downgrade) edition, so an Enterprise source downgraded
-    // to Standard is sized/priced as Standard and a non-prod Developer switch
-    // feeds the Developer sizing/pricing constraints.
+    // recommended (post-downgrade, post-reconcile) edition, so an Enterprise
+    // source downgraded to Standard is sized/priced as Standard and a non-prod
+    // Developer switch feeds the Developer sizing/pricing constraints.
     const sizingEdition = downgradeAssessment as SqlServerEdition;
 
     // step 4: sizing.
-    // Both RDS Custom targets use a `custom-sqlserver-*` engine so they are
-    // priced from the dedicated RDS Custom SKUs: `rds-custom` is RDS Custom
-    // with License Included (AWS-provided media) and `rds-byom` is RDS Custom
-    // with Bring Your Own Media (Customer-provided media). `rds-li` is regular
-    // Amazon RDS. The License-Included vs BYOM distinction is carried by the
-    // sizing `licenseType` (derived from the target) and resolved to the
-    // correct Custom media-type SKU during pricing.
+    // RDS Custom uses a `custom-sqlserver-*` engine so it is priced from the
+    // dedicated RDS Custom SKUs, whose License Included (AWS-provided media) vs
+    // BYOM (Customer-provided media) split is selected by the license model.
+    // Regular RDS prices from the standard SKUs, where the same license model
+    // selects the "License included" or "Bring your own media" rows.
     //
     // The engine's edition suffix comes from the recommended (post-downgrade)
     // edition — not the source edition — so the pricing SKU matches what the
     // recommendation actually proposes (e.g. Standard, not Enterprise).
     currentPhase = 'sizing';
-    const isCustom =
-      targetAssessment.target === 'rds-custom' ||
-      targetAssessment.target === 'rds-byom';
+    const isCustom = isRdsCustomPlatform(targetAssessment.target);
     // Both Enterprise and Developer editions run on the `-ee` engine: Developer
     // Edition is functionally equivalent to Enterprise, and its supported
     // instance classes (m6i/r6i) are only orderable under the `sqlserver-ee`
@@ -230,15 +306,15 @@ async function getSqlServerAssessment(
         ? 'custom-sqlserver-se'
         : 'sqlserver-se';
 
-    let sizingAssessment;
-    try {
-      sizingAssessment = await sizeRdsInstance(
+    const runSizing = (licenseModel: TargetAssessmentResult['licenseModel']) =>
+      sizeRdsInstance(
         {
           engine: engineName,
           version: `${versionUpgradeAssessment.target}.00`,
           region: questionaires.targetAWSRegion,
           utilisationMetrics: input.utilisationMetrics,
           target: targetAssessment.target,
+          licenseModel,
           deploymentOption: questionaires.requireMultiAZ
             ? 'Multi-AZ'
             : 'Single-AZ',
@@ -255,6 +331,10 @@ async function getSqlServerAssessment(
         eventTrail,
         overrides,
       );
+
+    let sizingAssessment;
+    try {
+      sizingAssessment = await runSizing(targetAssessment.licenseModel);
     } catch (sizingError) {
       // AWS offers no engine version for the recommended target on this engine —
       // e.g. RDS Custom for SQL Server has no template for the source's major
@@ -277,7 +357,100 @@ async function getSqlServerAssessment(
           'sizing',
         );
       }
-      throw sizingError;
+
+      // BYOM instance-family gate (decision-tree step 4). BYOM is published only
+      // on the newer unbundled families, so a workload whose requirements can
+      // only be met by another family has no BYOM-priced candidate and sizing
+      // ends with NO_INSTANCE_FOUND. That is a license-model constraint rather
+      // than a dead end: re-size the same workload as License Included, which is
+      // orderable on every family, so the record still gets a recommendation.
+      // Skipped when the reviewer pinned the license model by hand — then the
+      // constraint is the answer they asked for and must surface as an error.
+      // A pinned instance type is skipped for the same reason, and to match the
+      // vCPU-shortfall fallback further down, which already declines to move
+      // the licence model when the class was chosen by hand: here it means the
+      // pinned class is not BYOM-eligible, and quietly re-pricing it as License
+      // Included hides exactly that.
+      // Developer Edition is excluded: AWS publishes it only as "Bring your own
+      // media", so there is no License Included variant to fall back to and the
+      // fallback would mask a genuine "no Developer class available" result.
+      const canFallBackToLicenseIncluded =
+        !isCustom &&
+        targetAssessment.licenseModel === 'byom' &&
+        sizingEdition !== 'developer-edition' &&
+        overrides?.licenseModel === undefined &&
+        overrides?.instanceType === undefined &&
+        sizingError instanceof SqlServerAssessmentError &&
+        sizingError.code === SIZING_ERRORS.NO_INSTANCE_FOUND;
+      if (canFallBackToLicenseIncluded) {
+        eventTrail.push(
+          `No BYOM-eligible instance family in ${questionaires.targetAWSRegion} satisfies the sizing requirements; falling back to RDS License Included and re-sizing...`,
+        );
+        targetAssessment.licenseModel = 'li';
+        sizingAssessment = await runSizing('li');
+      } else {
+        throw sizingError;
+      }
+    }
+
+    // The family gate above only catches the case where BYOM sizing found
+    // *nothing*. Sizing has its own memory-priority fallback: when no class
+    // satisfies both the vCPU and the memory requirement it relaxes the vCPU
+    // floor and returns the closest match. Restricted to the BYOM families that
+    // can leave an under-provisioned recommendation standing while a License
+    // Included family — orderable on every generation — would have met both.
+    // So compare the result against the requirement and prefer License Included
+    // when it genuinely does better.
+    if (
+      !isCustom &&
+      targetAssessment.licenseModel === 'byom' &&
+      sizingEdition !== 'developer-edition' &&
+      overrides?.licenseModel === undefined &&
+      overrides?.instanceType === undefined
+    ) {
+      const requiredVCPU = calculatevCPURequirements(input.utilisationMetrics);
+      if (sizingAssessment.vCPU < requiredVCPU) {
+        eventTrail.push(
+          `BYOM-eligible families could only satisfy the memory requirement: ${sizingAssessment.instanceType} has ${sizingAssessment.vCPU} vCPU against a requirement of ${requiredVCPU.toFixed(1)}. Checking whether RDS License Included can satisfy both...`,
+        );
+        try {
+          const licenseIncluded = await runSizing('li');
+          if (licenseIncluded.vCPU >= requiredVCPU) {
+            eventTrail.push(
+              `RDS License Included satisfies both requirements with ${licenseIncluded.instanceType} (${licenseIncluded.vCPU} vCPU); falling back to License Included rather than recommending an under-provisioned BYOM instance.`,
+            );
+            targetAssessment.licenseModel = 'li';
+            sizingAssessment = licenseIncluded;
+          } else {
+            eventTrail.push(
+              'RDS License Included cannot satisfy the vCPU requirement either; keeping the BYOM recommendation.',
+            );
+          }
+        } catch (liSizingError) {
+          // Only "no orderable class" justifies keeping the under-provisioned
+          // BYOM result. A pricing/API outage or a bug must not be reported as
+          // "found no candidate either" — that reads as a priced answer while
+          // silently recommending too few vCPU, and nothing downstream reads
+          // the trail. Classified on the error code rather than the class,
+          // since SqlServerAssessmentError covers every failure sizing raises.
+          if (
+            !(liSizingError instanceof SqlServerAssessmentError) ||
+            liSizingError.code !== SIZING_ERRORS.NO_INSTANCE_FOUND
+          ) {
+            throw liSizingError;
+          }
+          eventTrail.push(
+            'RDS License Included sizing found no candidate either; keeping the BYOM recommendation.',
+          );
+        }
+      }
+    }
+
+    if (!isCustom && targetAssessment.licenseModel === 'byom') {
+      const family = sizingAssessment.instanceType.split('.')[1];
+      eventTrail.push(
+        `Recommended instance ${sizingAssessment.instanceType} is on BYOM-eligible family ${family}; keeping the RDS BYOM recommendation.`,
+      );
     }
 
     // step 4b: read-replica sizing. Independent of the edition decision — a
@@ -300,8 +473,7 @@ async function getSqlServerAssessment(
         engine: engineName,
         version: `${versionUpgradeAssessment.target}.00`,
         region: questionaires.targetAWSRegion,
-        licenseType:
-          targetAssessment.target === 'rds-byom' ? 'rds-byom' : 'rds-li',
+        licenseType: pricingLicenseTypeFor(targetAssessment.licenseModel),
         environment: questionaires.environment,
         sourceEdition: sizingEdition,
         eventTrail,

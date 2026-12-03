@@ -25,7 +25,14 @@ import {
   MigrationExecutionSettingsSchema,
   nativeBackupSettings,
 } from '../schema/execution-settings.js';
-import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
+import type {
+  MigrationDecisionOutput,
+  RdsLicenseModel,
+} from '../assessment-workflows/types.js';
+import {
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types.js';
 import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
 import { checkTargetEngineVersionOffered } from '../assessment-workflows/oracle/target-engine-version.js';
 import {
@@ -112,35 +119,210 @@ import { TaskTokenInputSchema } from '../schema/task.js';
 
 // ─── IaC Generation Context ─────────────────────────────────────────────────
 
-const IAC_TARGETS = ['ec2', 'rds-custom', 'rds-li', 'rds-byol'] as const;
-export type IacTarget = (typeof IAC_TARGETS)[number];
+/**
+ * The CDK expression for an RDS instance's `licenseModel`.
+ *
+ * `rds.LicenseModel` has no BYOM member (CDK's enum predates RDS BYOM for SQL
+ * Server), so BYOM is emitted as the raw CloudFormation value cast through the
+ * enum type — the L2 passes it straight to the resource property.
+ */
+/**
+ * SQL Server editions Amazon RDS offers BYOM on.
+ *
+ * Enterprise and Standard are what `byomPricingEdition` covers — the
+ * assessment's own source for this, driven by the BYOM SKUs AWS publishes.
+ * Developer belongs here too: `assessByomEligibility` recommends BYOM for a
+ * non-prod Developer target without a Software Assurance check, because AWS
+ * publishes the Developer engines as own-media and the licence is free. It is
+ * rejected further down on a different ground (there is no deployable CDK
+ * engine for it), so leaving it out of this list refused those records with the
+ * wrong reason attached.
+ */
+const BYOM_CAPABLE_SQLSERVER_EDITIONS: readonly string[] = [
+  'enterprise-edition',
+  'standard-edition',
+  'developer-edition',
+];
 
-/** RDS Custom with the customer's own media is built as RDS Custom. */
-function iacTargetOf({
-  dbIdentifier,
-  recTargetPlatform,
-}: IInventoryRecord): IacTarget {
-  const target = recTargetPlatform || 'rds-byol';
-  if (target === 'rds-byom') return 'rds-custom';
-  const known = IAC_TARGETS.find((iacTarget) => iacTarget === target);
-  if (!known) {
-    throw new Error(
-      `${dbIdentifier}'s target platform, ${target}, isn't one Generate IaC builds: ${IAC_TARGETS.join(', ')}.`,
-    );
+/**
+ * Why the recommended edition cannot be deployed on the recommended managed
+ * platform, or `undefined` when it can.
+ *
+ * The engine a stack is built from comes from the edition, and both mappings
+ * used to collapse everything outside one pair onto **Enterprise**:
+ * `edition === 'standard-edition' ? sqlServerSe : sqlServerEe` for regular RDS,
+ * and `? 'custom-sqlserver-se' : 'custom-sqlserver-ee'` for RDS Custom. For a
+ * non-prod Developer recommendation — which the assessment makes routinely,
+ * precisely because the Developer licence is free — that meant generating a
+ * stack for a **paid Enterprise** database on either platform.
+ *
+ * Web now maps to its own regular-RDS engine. Developer maps to nothing on
+ * either managed platform:
+ *
+ * - regular RDS: `sqlserver-dev-ee`/`-se` have no CDK L2 engine factory, and
+ *   every published version is `requires-custom-engine-version` with zero
+ *   orderable options (verified against live AWS);
+ * - RDS Custom: `engine-profiles.customEngine` only ever returns `-se` or
+ *   `-ee`. `getDeveloperEditionInstanceClasses` borrows `custom-sqlserver-*`
+ *   as a *sizing* proxy for Developer, which is sound for picking an instance
+ *   class — but naming it in a generated stack deploys that edition's engine,
+ *   which is the Enterprise substitution all over again.
+ *
+ * Which engine a deployable RDS Custom Developer stack should name is an open
+ * question for the SQL Server specialist (`custom-sqlserver-dev` has been
+ * suggested; it does not appear in this account's `DescribeDBEngineVersions`).
+ * Until that is settled, refusing is visible and has a way forward; quietly
+ * generating an Enterprise engine is neither.
+ *
+ * EC2 is deliberately exempt: the database is installed by the customer, so the
+ * stack names no engine and Developer is a perfectly ordinary target there.
+ */
+function unsupportedRdsEdition(
+  sourceEngine: SourceEngine,
+  target: IacGenerationContext['target'],
+  edition: string,
+): string | undefined {
+  if (sourceEngine !== 'sqlserver' || target === 'ec2') return undefined;
+  if (edition === 'developer-edition') {
+    const platform = target === 'rds' ? 'Amazon RDS' : 'RDS Custom';
+    return `SQL Server Developer Edition has no deployable ${platform} engine to generate against (regular RDS: \`sqlserver-dev-*\` is CEV-gated with no CDK L2 factory; RDS Custom: the custom engine name for Developer is unconfirmed, and \`custom-sqlserver-ee\` would deploy Enterprise) — deploy Developer on EC2, or override the recommended edition to Standard or Enterprise`;
   }
-  return known;
+  return undefined;
 }
 
-function databaseStackName(projectName: string, target: IacTarget): string {
+/**
+ * Why a (engine, platform, license model) triple cannot be deployed, or
+ * `undefined` when it can.
+ *
+ * `RdsLicenseModel` is engine-agnostic by design — `types.ts` says
+ * engine-specific callers must narrow it — and IaC generation is the last place
+ * to do so before the value becomes a CloudFormation property. RDS Custom is
+ * excluded: its stack template does not take a license model (the media type is
+ * a property of the engine it is created from).
+ */
+function unsupportedEngineLicenseModel(
+  sourceEngine: SourceEngine,
+  target: IacGenerationContext['target'],
+  licenseModel: RdsLicenseModel,
+  edition: IacGenerationContext['edition'],
+): string | undefined {
+  if (target !== 'rds') return undefined;
+  if (sourceEngine === 'sqlserver' && licenseModel === 'byol') {
+    return 'Amazon RDS for SQL Server does not offer BYOL — use License Included (li) or Bring Your Own Media (byom)';
+  }
+  if (sourceEngine !== 'sqlserver' && licenseModel === 'byom') {
+    return `Amazon RDS for ${sourceEngine === 'oracle' ? 'Oracle' : sourceEngine} does not offer BYOM — use License Included (li) or BYOL (byol)`;
+  }
+  // Oracle License Included is a Standard Edition 2 offering. The engine the
+  // stack is built from comes from `edition`, so Enterprise + License Included
+  // emits an `oracleEe` engine with LICENSE_INCLUDED — rejected at deploy.
+  if (
+    sourceEngine === 'oracle' &&
+    licenseModel === 'li' &&
+    edition !== 'standard-edition'
+  ) {
+    return 'Amazon RDS for Oracle offers License Included on Standard Edition 2 only — use BYOL (byol) for an Enterprise Edition target, or recommend Standard Edition';
+  }
+  // The SQL Server mirror of the same rule: RDS offers BYOM on Enterprise and
+  // Standard only (the assessment knows this too — `byomPricingEdition`
+  // reports no BYOM edition for anything else, and AWS publishes BYOM SKUs for
+  // those two editions alone). An overridden Web-edition recommendation would
+  // otherwise emit a BYOM stack AWS does not sell.
+  if (
+    sourceEngine === 'sqlserver' &&
+    licenseModel === 'byom' &&
+    !BYOM_CAPABLE_SQLSERVER_EDITIONS.includes(edition)
+  ) {
+    return `Amazon RDS for SQL Server offers Bring Your Own Media on Enterprise, Standard and Developer editions only (target edition is ${edition}) — use License Included (li), or recommend Enterprise or Standard`;
+  }
+  return undefined;
+}
+
+/**
+ * License model to assume when the record names a platform but no license model
+ * — a platform-only `recTargetPlatform` with `recLicenseModel` absent or
+ * cleared, or no recommendation at all.
+ *
+ * Engine-aware on purpose. The engine-agnostic default from
+ * `normalizeTargetPlatform` is License Included, which RDS for Oracle offers
+ * only on Standard Edition 2; BYOL is the one Oracle model that is always
+ * available. SQL Server is the mirror image: it has no BYOL at all, so License
+ * Included is the only safe assumption there. EC2 is BYOL for both, being
+ * self-managed.
+ */
+function engineDefaultLicenseModel(
+  sourceEngine: SourceEngine,
+  target: IacGenerationContext['target'],
+): RdsLicenseModel {
+  if (target === 'ec2') return 'byol';
+  return sourceEngine === 'sqlserver' ? 'li' : 'byol';
+}
+
+/**
+ * Human-readable license-model name for prose (the generated README).
+ *
+ * Separate from `cdkLicenseModelExpression`, which emits TypeScript: rendering
+ * that expression into the README printed raw code with HTML-escaped quotes
+ * where a licence name belonged.
+ */
+function licenseModelLabel(licenseModel: RdsLicenseModel): string {
+  switch (licenseModel) {
+    case 'li':
+      return 'License Included';
+    case 'byom':
+      return 'Bring Your Own Media';
+    case 'byol':
+      return 'Bring Your Own License';
+    default: {
+      const unreachable: never = licenseModel;
+      throw new Error(`Unsupported license model: ${String(unreachable)}`);
+    }
+  }
+}
+
+/**
+ * Exported so `generate-iac-license-cast.test.ts` can type-check what this
+ * actually emits. That test used to type-check string literals copied from
+ * here, which proved the *shape* was legal TypeScript without proving this
+ * function still produced it.
+ */
+export function cdkLicenseModelExpression(
+  licenseModel: RdsLicenseModel,
+): string {
+  switch (licenseModel) {
+    case 'li':
+      return 'rds.LicenseModel.LICENSE_INCLUDED';
+    case 'byom':
+      return "'bring-your-own-media' as rds.LicenseModel";
+    case 'byol':
+      return 'rds.LicenseModel.BRING_YOUR_OWN_LICENSE';
+    default: {
+      // Exhaustive rather than defaulting to BYOL: silently emitting a license
+      // model the caller did not ask for produces a stack that deploys the
+      // wrong licence (or, for SQL Server, fails in CloudFormation).
+      const unreachable: never = licenseModel;
+      throw new Error(`Unsupported license model: ${String(unreachable)}`);
+    }
+  }
+}
+
+/** The database stack's name. `target` is platform-only since the
+ * platform/license split, so it is the suffix as-is: the licence no longer
+ * forms part of the stack name (`rds-li` / `rds-byol` both used to collapse
+ * to `rds` here). */
+function databaseStackName(
+  projectName: string,
+  target: IacGenerationContext['target'],
+): string {
   assertProjectName(projectName, 'the database stack name');
-  return `${projectName}-${target === 'rds-li' || target === 'rds-byol' ? 'rds' : target}`;
+  return `${projectName}-${target}`;
 }
 
 /** The project's stacks, and what deletes its migration stacks at Clean up. */
 export function stackLayout(
   projectName: string,
   region: string,
-  target: IacTarget,
+  target: IacGenerationContext['target'],
   capabilities: SyncStackCapabilities,
 ): Pick<
   IacGenerationContext,
@@ -176,7 +358,7 @@ interface IacGenerationContext {
   region: string;
   sourceEngine: SourceEngine;
   engineLabel: string;
-  target: IacTarget;
+  target: 'ec2' | 'rds-custom' | 'rds';
   migrationStackName: string;
   migrationSyncStackName: string;
   databaseStackName: string;
@@ -208,7 +390,17 @@ interface IacGenerationContext {
   memoryGiB: number;
   edition: 'enterprise-edition' | 'standard-edition';
   cdkEngine: string;
-  licenseModel: 'LICENSE_INCLUDED' | 'BRING_YOUR_OWN_LICENSE';
+  /**
+   * The CDK expression rendered for the RDS instance's `licenseModel`.
+   *
+   * A full expression rather than an enum member name because SQL Server BYOM
+   * has no `rds.LicenseModel` member: CDK's enum predates it, so the raw
+   * CloudFormation value is cast through the enum type instead. Only for
+   * generated *code* — prose uses `licenseModelLabel`.
+   */
+  licenseModel: string;
+  /** Human-readable license-model name, for the generated README. */
+  licenseModelLabel: string;
   /**
    * The Target RDS service name MAT's connect strings use, emitted as the RDS
    * stack's `DatabaseName` Output. rds-stack leaves CDK's `databaseName` unset
@@ -524,9 +716,104 @@ export function buildIacGenerationContext(
     record.dbIdentifier,
     record.recInstanceType || 'db.r5.large',
   );
-  const target = iacTargetOf(record);
+  // `recTargetPlatform` is platform-only, but records assessed before the
+  // platform/license split still carry combined values (`rds-li`, `rds-byom`,
+  // …), so normalize and take the license model from `recLicenseModel` when the
+  // assessment supplied one.
+  // An unrecognised value must fail here rather than be coerced: silently
+  // treating it as RDS + BYOL generates a stack for a combination the engine
+  // never recommended (and, for SQL Server, one RDS does not support), which
+  // then fails at CloudFormation deploy time instead of at generation.
+  if (
+    record.recTargetPlatform &&
+    normalizeTargetPlatform(record.recTargetPlatform) === undefined
+  ) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message:
+        `Unrecognised recommended target platform "${record.recTargetPlatform}" for ` +
+        `${record.dbIdentifier}. Expected one of: rds, rds-custom, ec2.`,
+    });
+  }
+  // With no recommendation at all, default per engine rather than to RDS+BYOL
+  // for everything: RDS for SQL Server has no BYOL, so that default produced a
+  // stack that synthesised and then failed in CloudFormation.
+  const normalizedTarget = normalizeTargetPlatform(
+    record.recTargetPlatform || '',
+  ) ?? {
+    target: 'rds' as const,
+    licenseModel: engineDefaultLicenseModel(sourceEngine, 'rds'),
+  };
+  const target = normalizedTarget.target;
+  // `recLicenseModel` is free text in the record. A present-but-invalid value
+  // must fail here rather than fall through `cdkLicenseModelExpression` to
+  // BYOL — for SQL Server that is a license model RDS does not support, so the
+  // stack would synthesise cleanly and then fail at CloudFormation deploy time.
+  // An empty string counts as absent (a cleared edit), which is why this is not
+  // a plain `??`.
+  if (record.recLicenseModel && !isRdsLicenseModel(record.recLicenseModel)) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message:
+        `Unrecognised recommended license model "${record.recLicenseModel}" for ` +
+        `${record.dbIdentifier}. Expected one of: li, byom, byol.`,
+    });
+  }
+  // `normalizeTargetPlatform` is engine-agnostic: for a platform-only value it
+  // reports License Included as a *default*, which is wrong for Oracle (RDS for
+  // Oracle offers it on Standard Edition 2 only, and `edition` below defaults to
+  // Enterprise). A legacy combined value, by contrast, states its license model
+  // and is taken as read — `rds-byol` means BYOL. The two are distinguished by
+  // whether the stored value is the platform alone.
+  const platformOnlyTarget =
+    !record.recTargetPlatform ||
+    record.recTargetPlatform === normalizedTarget.target;
+  const licenseModel: RdsLicenseModel = isRdsLicenseModel(
+    record.recLicenseModel,
+  )
+    ? record.recLicenseModel
+    : platformOnlyTarget
+      ? engineDefaultLicenseModel(sourceEngine, target)
+      : normalizedTarget.licenseModel;
+
   const edition = (record.recEdition ||
     'enterprise-edition') as IacGenerationContext['edition'];
+
+  // A license model that is individually valid can still be invalid *for this
+  // engine, platform and edition*, and `isRdsLicenseModel` cannot see any of
+  // that. Emitting the wrong one synthesises a stack that CloudFormation then
+  // rejects, so reject it here — the last point before the value becomes a
+  // resource property.
+  const unsupportedLicenseModel = unsupportedEngineLicenseModel(
+    sourceEngine,
+    target,
+    licenseModel,
+    edition,
+  );
+  if (unsupportedLicenseModel) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `${unsupportedLicenseModel} (database ${record.dbIdentifier}).`,
+    });
+  }
+
+  // Same reasoning one step earlier: the edition itself decides which engine
+  // the stack is built from, and not every recommended edition has one.
+  const unsupportedEdition = unsupportedRdsEdition(
+    sourceEngine,
+    target,
+    edition,
+  );
+  if (unsupportedEdition) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: `${unsupportedEdition} (database ${record.dbIdentifier}).`,
+    });
+  }
+  // Via the helper, not inline: `sqlserver-guidance-wave.ts` resolves the
+  // target version the same way, and two copies of the fallback chain can
+  // drift — the generated stack naming one major version while the wave
+  // guidance names another.
   const targetVersion = resolveTargetVersion(record);
   const migrationStrategy = (record.recMigrationStrategy ||
     profile.defaults
@@ -646,8 +933,8 @@ export function buildIacGenerationContext(
     memoryGiB: record.recInstanceMemoryGib || record.clusterTotalMemoryGb || 32,
     edition,
     cdkEngine: profile.cdk.engine(edition, targetVersion),
-    licenseModel:
-      target === 'rds-li' ? 'LICENSE_INCLUDED' : 'BRING_YOUR_OWN_LICENSE',
+    licenseModel: cdkLicenseModelExpression(licenseModel),
+    licenseModelLabel: licenseModelLabel(licenseModel),
     targetServiceName: DEFAULT_TARGET_SERVICE_NAME,
     // The Assessment's decision, which the pricing estimate is also built on —
     // not the Source's `haSetup`, which the Collector writes as 'None' (never
@@ -747,8 +1034,7 @@ export async function generateCdkProject(
 
   // Remove inapplicable stack templates based on target
   const stacksToRemove: Record<string, string[]> = {
-    'rds-li': ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
-    'rds-byol': ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
+    rds: ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
     'rds-custom': ['src/stacks/rds-stack.ts', 'src/stacks/ec2-stack.ts'],
     ec2: ['src/stacks/rds-stack.ts', 'src/stacks/rds-custom-stack.ts'],
   };

@@ -368,10 +368,24 @@ export const InventoryRecordSchema = z
       .describe('Assessment event trail (log of assessment decisions)'),
 
     // ── Recommendation (populated by assessment) ─────────────────────────────
+    // Both of the next two are deliberately `z.string()` rather than enums:
+    // records assessed before the platform/license split hold combined values
+    // (`rds-li`, `rds-byom`, …), and an enum here would fail to parse them —
+    // taking a whole saved inventory down rather than one field. They are
+    // interpreted on read with `normalizeTargetPlatform` / `isRdsLicenseModel`,
+    // and constrained at the point of *entry* by the enum controls in the
+    // pilet's field definitions.
     recTargetPlatform: z
       .string()
       .optional()
       .describe('Recommended target platform'),
+    recLicenseModel: z
+      .string()
+      .optional()
+      .describe(
+        'Recommended license model (li = License Included, byom = Bring Your ' +
+          'Own Media, byol = Bring Your Own License)',
+      ),
     recTargetVersion: z
       .number()
       .optional()
@@ -640,6 +654,7 @@ export const ASSESSMENT_STATUS_FIELDS: (keyof IInventoryRecord)[] = [
  */
 export const RECOMMENDATION_FIELDS: (keyof IInventoryRecord)[] = [
   'recTargetPlatform',
+  'recLicenseModel',
   'recTargetVersion',
   'recIsUpgradeRequired',
   'recUpgradeNotes',
@@ -663,6 +678,25 @@ export const RECOMMENDATION_FIELDS: (keyof IInventoryRecord)[] = [
  * Editing any other recommendation field has no effect (it is recomputed every
  * assessment pass), so only these are exposed as editable in the review UI.
  */
+/**
+ * Re-exported so a consumer that reads `recTargetPlatform` / `recLicenseModel`
+ * can interpret them the same way the engine does — the UI has to normalize
+ * legacy combined values and validate the free-text license model exactly as
+ * IaC generation and the calculators do, or the same record ends up labelled
+ * two different ways in two places.
+ */
+export {
+  RDS_LICENSE_MODELS,
+  RDS_PLATFORMS,
+  isRdsLicenseModel,
+  narrowLicenseModelForEngine,
+  normalizeTargetPlatform,
+} from '../assessment-workflows/types';
+export type {
+  RdsLicenseModel,
+  RdsPlatform,
+} from '../assessment-workflows/types';
+
 export const RECOMMENDATION_OVERRIDE_FIELDS: (keyof IInventoryRecord)[] =
   Object.keys(RECOMMENDATION_OVERRIDE_KEYS) as (keyof IInventoryRecord)[];
 

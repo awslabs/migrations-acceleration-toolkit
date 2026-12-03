@@ -88,6 +88,19 @@ vi.mock('../rds-client', () => {
   };
 });
 
+/**
+ * BYOM eligibility reaches the Pricing API from inside `getSqlServerAssessment`
+ * (`getSqlServerByomInstanceClasses`), which this suite does not exercise.
+ * Without the stub each test fetches the live pricing dataset — seconds per
+ * test, at the mercy of the network, and over the default 5s timeout under
+ * load. Only that one export is replaced, so everything else here still runs
+ * against the real module.
+ */
+vi.mock('../pricing-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../pricing-client')>()),
+  getSqlServerByomInstanceClasses: async () => new Set<string>(),
+}));
+
 // A v13 (2016) source with an RDS-unsupported feature (Service Broker) so the
 // target is RDS Custom. The version-upgrade step lands on 14 (the minimum
 // supported), which is below the RDS Custom floor of 15.
@@ -168,7 +181,8 @@ describe('SQL Server RDS Custom minimum version floor', () => {
     );
 
     expect(result.error).toBeUndefined();
-    expect(result.target?.target).toBe('rds-li');
+    expect(result.target?.target).toBe('rds');
+    expect(result.target?.licenseModel).toBe('li');
     const criteria = filterInstanceTypes.mock.calls[0][0] as {
       engine: string;
       engineVersion: string;

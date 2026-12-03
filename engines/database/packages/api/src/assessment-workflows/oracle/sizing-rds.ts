@@ -8,6 +8,7 @@ import {
   RecommendationOverrides,
   SizeRdsInstanceInput,
   StorageType,
+  pricingLicenseTypeFor,
 } from '../types';
 import {
   MAX_TOTAL_STORAGE_TIB,
@@ -282,7 +283,7 @@ async function sizeRdsInstance(
     const spec = await getInstanceSpec(overrides.instanceType, {
       engine: input.engine,
       engineVersion: input.version,
-      licenseType: input.target === 'rds-li' ? 'rds-li' : 'rds-byol',
+      licenseType: pricingLicenseTypeFor(input.licenseModel),
       minIOPS: iopsRequirement,
       minMemoryGiB: memoryRequirement,
       minStorageGiB: storageGiB,
@@ -318,7 +319,7 @@ async function sizeRdsInstance(
     const instanceTypes = await filterInstanceTypes({
       engine: input.engine,
       engineVersion: input.version,
-      licenseType: input.target === 'rds-li' ? 'rds-li' : 'rds-byol',
+      licenseType: pricingLicenseTypeFor(input.licenseModel),
       minIOPS: iopsRequirement,
       minMemoryGiB: memoryRequirement,
       minStorageGiB: storageGiB,

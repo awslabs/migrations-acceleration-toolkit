@@ -118,6 +118,11 @@ const sqlServerConfig = {
     'SSRS subscriptions through Microsoft Windows File share',
     'SSRS Scale out',
   ],
+  // SQL Server major versions Amazon RDS offers BYOM ("Bring your own media")
+  // on: 2019 (15), 2022 (16) and 2025 (17). A record recommended onto an older
+  // major version (e.g. 2017, which regular RDS still supports) cannot use BYOM
+  // and is routed to License Included instead.
+  byomSupportedMajorVersions: [15, 16, 17],
   rdsMaxCapacity: {
     vCPU: 192,
     memory: 4096, //4 TB

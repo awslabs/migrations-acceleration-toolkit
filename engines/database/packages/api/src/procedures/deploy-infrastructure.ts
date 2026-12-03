@@ -167,9 +167,54 @@ async function deployInfrastructureGuidance(
   state: IDeployInfrastructureTaskState,
 ): Promise<string> {
   return state.engine === 'sqlserver'
-    ? sqlServerDeployInfrastructureGuidance(state)
+    ? SQLSERVER_DEPLOY_LICENSING +
+        (await sqlServerDeployInfrastructureGuidance(state))
     : ORACLE_DEPLOY_INFRASTRUCTURE_GUIDANCE;
 }
+
+/**
+ * Exported for tests: the licensing facts a SQL Server deploy is handed, ahead
+ * of the runbook itself.
+ *
+ * The runbook explains *how* to deploy; this explains *what licence* is being
+ * deployed, which the recommendation has already chosen and which the SQL
+ * Server runbook does not cover. BYOM is the whole reason it has to be said: it
+ * is the one model where "the licence is yours" and "the instance is free of
+ * licence cost" are different claims, and the one with a prerequisite that can
+ * make a recommended target non-creatable in the account doing the deploying.
+ */
+export const SQLSERVER_DEPLOY_LICENSING = `# Deploy Infrastructure — SQL Server
+
+## Licensing
+
+- **Amazon RDS for SQL Server has no BYOL.** The two models are **License
+  Included** and **Bring Your Own Media (BYOM)** — License Mobility under
+  Software Assurance, where you supply the media and your own SQL Server
+  licences.
+- **BYOM has an account prerequisite, and your account may not have it yet.**
+  AWS publishes BYOM prices for Enterprise and Standard, which is what the
+  assessment reads to decide eligibility — but
+  \`DescribeOrderableDBInstanceOptions\` returns **no** BYOM options until the
+  account has completed the own-media prerequisite with AWS, and until then a
+  \`bring-your-own-media\` instance cannot actually be created. Confirm the
+  prerequisite before deploying a BYOM stack; if it is outstanding, deploy
+  License Included and switch later, or use RDS Custom for SQL Server, where
+  own media has always been supported.
+- **BYOM is not licence-free.** The SQL Server licence is yours, but the
+  instance price still carries a per-vCPU **Windows** licence fee. That fee is
+  why "optimise for licence cost" still changes the recommendation under BYOM,
+  just by much less than under License Included.
+- **Developer Edition** carries no SQL Server licence cost and the full
+  Enterprise feature set, but it is **not licensed for production use** — expect
+  it only on non-production records.
+- **RDS Custom for SQL Server** uses the \`custom-sqlserver-*\` engines. Unlike
+  RDS Custom for Oracle (BYOL-only, your own media), RDS Custom for SQL Server
+  also offers **License Included** from AWS-provided media, so a CEV built from
+  your own installation media is required only for a BYOM or Developer target.
+
+---
+
+`;
 
 const ORACLE_DEPLOY_INFRASTRUCTURE_GUIDANCE = `# Deploy Infrastructure
 

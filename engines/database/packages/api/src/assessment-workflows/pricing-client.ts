@@ -7,6 +7,7 @@ import type { StorageType } from './types';
 
 type LicenseModel =
   | 'Bring your own license'
+  | 'Bring your own media'
   | 'License included'
   | 'Marketplace'
   | 'NA'
@@ -365,6 +366,65 @@ export const DEVELOPER_PRICING_EDITIONS = {
   ee: 'Enterprise Developer',
   se: 'Standard Developer',
 } as const;
+
+/**
+ * The `databaseEdition` string the `AmazonRDSOCPULicenseFees` offer uses for the
+ * BYOM variant of a SQL Server edition.
+ *
+ * Three different spellings of "BYOM" are in play across the AWS datasets, so
+ * this mapping cannot be derived by string surgery:
+ * - `AmazonRDSOCPULicenseFees` (license rates) → `'Enterprise - BYOM'` /
+ *   `'Standard - BYOM'` (spaces around the dash);
+ * - `AmazonRDS` BYOM *instance* SKUs → plain `'Enterprise'` / `'Standard'`
+ *   (distinguished by `licenseModel: 'Bring your own media'`);
+ * - `AmazonRDS` BYOM *storage* SKUs → `'Enterprise-BYOM'` / `'Standard-BYOM'`.
+ *
+ * Only the Windows OS rate is published under these keys: BYOM means the
+ * customer supplies the SQL Server license, so AWS bills no SQL Server fee (and
+ * the SQL Server core-licensing floor does not apply).
+ */
+export const BYOM_OCPU_LICENSE_EDITIONS: Record<string, string> = {
+  Enterprise: 'Enterprise - BYOM',
+  Standard: 'Standard - BYOM',
+};
+
+/**
+ * Instance classes AWS publishes a **BYOM** price for under a given SQL Server
+ * edition, in this region — i.e. the classes that can actually be deployed and
+ * costed as "Bring your own media".
+ *
+ * This is the engine's BYOM eligibility source for both the region gate and the
+ * instance-family gate, because `DescribeOrderableDBInstanceOptions` cannot
+ * answer it: `bring-your-own-media` is a valid `LicenseModel` for
+ * `sqlserver-ee`/`sqlserver-se`, but it returns zero orderable options unless
+ * the account has completed the BYOM own-media prerequisite (verified across
+ * every 15/16/17 minor version in us-east-1, ap-southeast-2 and eu-west-1).
+ * Published pricing, by contrast, enumerates exactly the regions/editions/classes
+ * AWS offers BYOM on.
+ *
+ * Only regular-RDS rows count: RDS Custom BYOM is priced from its own
+ * `deploymentModel: 'Custom'` SKUs and is selected by media type instead.
+ */
+export async function getSqlServerByomInstanceClasses(
+  region: string,
+  databaseEdition: string,
+): Promise<Set<string>> {
+  const result = new Set<string>();
+  const pricing = await getPricingMap(region);
+  if (!pricing) return result;
+  for (const entry of pricing.values()) {
+    if (
+      entry.databaseEngine === 'SQL Server' &&
+      entry.licenseModel === 'Bring your own media' &&
+      entry.deploymentModel !== 'Custom' &&
+      entry.databaseEdition === databaseEdition &&
+      entry.instanceType
+    ) {
+      result.add(entry.instanceType);
+    }
+  }
+  return result;
+}
 
 /**
  * Instance classes AWS publishes a price for under a given SQL Server

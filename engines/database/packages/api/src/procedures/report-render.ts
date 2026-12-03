@@ -72,20 +72,32 @@ function paragraphs(items: string[]): string {
 function licensingLinks(byEngine: Record<string, number>): string[] {
   const engines = Object.keys(byEngine).map((e) => e.toLowerCase());
   const links: string[] = [];
+  // `includes('sql')` would also match 'postgresql' and 'mysql', handing an
+  // open-source portfolio two pieces of SQL Server licensing guidance. The keys
+  // are `sourceEngine` values (canonically 'sqlserver'), but records pass
+  // through unknown fields, so match the engine's own spellings rather than a
+  // substring that any SQL-flavoured name satisfies.
+  const isSqlServer = (e: string) =>
+    e.includes('sqlserver') || e.includes('sql server') || e.includes('mssql');
   if (engines.some((e) => e.includes('oracle'))) {
     links.push(
       '[Amazon RDS for Oracle licensing options (BYOL vs License Included)](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Oracle.Concepts.Licensing.html)',
+      // Bring-your-own on RDS is engine-specific, so this reference is too:
+      // Oracle's model is BYOL, and this is the Oracle FAQ.
+      '[Bring Your Own License (BYOL) guidance for Amazon RDS for Oracle](https://aws.amazon.com/rds/oracle/faqs/#Licensing)',
     );
   }
-  if (engines.some((e) => e.includes('sql'))) {
+  if (engines.some(isSqlServer)) {
     links.push(
       '[Amazon RDS for SQL Server licensing](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_SQLServer.html#SQLServer.Concepts.General.Licensing.Overview)',
+      // SQL Server has no BYOL on RDS — its bring-your-own model is BYOM
+      // (License Mobility through Software Assurance).
+      '[Bring Your Own Media (BYOM) for Amazon RDS for SQL Server](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/sqlserver-byom.html)',
     );
   }
-  // Always include the general licensing/pricing references.
+  // Engine-agnostic reference, safe for any portfolio.
   links.push(
     '[Amazon RDS pricing & licensing overview](https://aws.amazon.com/rds/pricing/)',
-    '[Bring Your Own License (BYOL) guidance for AWS databases](https://aws.amazon.com/rds/oracle/faqs/#Licensing)',
   );
   return links;
 }
@@ -610,7 +622,19 @@ export function defaultProse(facts: ReportFacts): ReportProse {
       `The projected annual cost of operating the portfolio on AWS is ${usd(e.onDemandAnnualCostUSD)} using on-demand pricing, with meaningful savings available through Reserved Instance and Savings Plan commitments.`,
     ],
     licensingNote: [
-      `${fin.licensing.byolDatabases} database(s) recommended for BYOL (customer-provided licenses).`,
+      // BYOM is its own line, not folded into BYOL: SQL Server has no BYOL on
+      // RDS, so reporting those records as BYOL names a model AWS does not
+      // sell for that engine.
+      ...(fin.licensing.byolDatabases > 0
+        ? [
+            `${fin.licensing.byolDatabases} database(s) recommended for BYOL (customer-provided licenses).`,
+          ]
+        : []),
+      ...(fin.licensing.byomDatabases > 0
+        ? [
+            `${fin.licensing.byomDatabases} database(s) recommended for BYOM (customer-supplied SQL Server media under Software Assurance).`,
+          ]
+        : []),
       `${fin.licensing.licenseIncludedDatabases} database(s) recommended for RDS License Included.`,
     ],
     rightSizingNote: [

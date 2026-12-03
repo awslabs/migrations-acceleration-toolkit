@@ -18,7 +18,20 @@ import {
   InventoryRecordSchema,
   type IInventoryRecord,
 } from './inventory.js';
-import { RECOMMENDATION_OVERRIDE_KEYS } from '../assessment-workflows/types.js';
+import {
+  RECOMMENDATION_FIELDS,
+  PROTECTED_ASSESSMENT_FIELDS,
+} from './inventory.js';
+import {
+  SQLSERVER_RECOMMENDATION_FIELDS,
+  SQLSERVER_PROTECTED_ASSESSMENT_FIELDS,
+} from './sqlserver-inventory.js';
+import {
+  RECOMMENDATION_OVERRIDE_KEYS,
+  isRdsLicenseModel,
+  pricingLicenseTypeFor,
+} from '../assessment-workflows/types.js';
+import { buildRecommendationOverrides } from '../procedures/assessment-overrides.js';
 
 /**
  * Helper to create a minimal valid IInventoryRecord with optional overrides.
@@ -152,6 +165,112 @@ describe('mergeRecordPreservingAssessment', () => {
   });
 });
 
+describe('license-model override validation', () => {
+  // `recLicenseModel` is free text in the record, and unlike `recTargetPlatform`
+  // it used to reach the pricing layer unchecked: `pricingLicenseTypeFor` mapped
+  // anything unrecognised to License Included, so a near-miss edit produced a
+  // confidently wrong cost with no error. The override layer now drops invalid
+  // values (the engine recomputes the license model) and the mapping is
+  // exhaustive.
+  it('accepts the three valid license models', () => {
+    for (const value of ['li', 'byom', 'byol']) {
+      expect(isRdsLicenseModel(value)).toBe(true);
+      const overrides = buildRecommendationOverrides(
+        { dbIdentifier: 'db1', recLicenseModel: value } as never,
+        new Set(['recLicenseModel']),
+      );
+      expect(overrides).toEqual({ licenseModel: value });
+    }
+  });
+
+  it.each(['BYOM', 'li ', 'License Included', 'rds-byom', '', 'LI'])(
+    'drops the invalid license-model override %o',
+    (value) => {
+      expect(isRdsLicenseModel(value)).toBe(false);
+      expect(
+        buildRecommendationOverrides(
+          { dbIdentifier: 'db1', recLicenseModel: value } as never,
+          new Set(['recLicenseModel']),
+        ),
+      ).toBeUndefined();
+    },
+  );
+
+  it('keeps the legacy implied license model when the explicit override is invalid', () => {
+    // A hand-edited `recLicenseModel` of 'BYOM' is dropped, but it must not
+    // also discard the license model implied by a legacy `recTargetPlatform`:
+    // that left RDS Custom with no license model for the engine to recompute,
+    // and nothing to stop it pairing RDS Custom with License Included.
+    expect(
+      buildRecommendationOverrides(
+        {
+          dbIdentifier: 'db1',
+          recTargetPlatform: 'rds-byom',
+          recLicenseModel: 'BYOM',
+        } as never,
+        new Set(['recTargetPlatform', 'recLicenseModel']),
+      ),
+    ).toEqual({ targetPlatform: 'rds-custom', licenseModel: 'byom' });
+  });
+
+  it('lets a valid explicit override win over the legacy implied model', () => {
+    expect(
+      buildRecommendationOverrides(
+        {
+          dbIdentifier: 'db1',
+          recTargetPlatform: 'rds-byom',
+          recLicenseModel: 'li',
+        } as never,
+        new Set(['recTargetPlatform', 'recLicenseModel']),
+      ),
+    ).toEqual({ targetPlatform: 'rds-custom', licenseModel: 'li' });
+  });
+
+  it('maps each license model to its pricing license type', () => {
+    expect(pricingLicenseTypeFor('li')).toBe('rds-li');
+    expect(pricingLicenseTypeFor('byom')).toBe('rds-byom');
+    expect(pricingLicenseTypeFor('byol')).toBe('rds-byol');
+  });
+
+  it('throws rather than defaulting to License Included on an unknown value', () => {
+    expect(() => pricingLicenseTypeFor('BYOM' as never)).toThrowError(
+      /Unsupported license model/,
+    );
+  });
+});
+
+describe('SQL Server vs base recommendation field lists', () => {
+  // The SQL Server schema mirrors the base recommendation list, and each feeds
+  // its own protected-field set (what discovery / review-inventory refuse to let
+  // a user overwrite). The two drifted historically — `recStorageVolumeCount`
+  // and `recStoragePerVolumeGiB` were only in the base list — which silently
+  // leaves an assessment-populated field unprotected for whichever consumer
+  // reads the SQL Server set. Assert they stay identical so a new `rec*` field
+  // cannot be added to one and forgotten in the other.
+  it('lists the same recommendation fields as the base schema', () => {
+    expect([...SQLSERVER_RECOMMENDATION_FIELDS].sort()).toEqual(
+      [...RECOMMENDATION_FIELDS].sort(),
+    );
+  });
+
+  it('protects every base-protected field in the SQL Server set', () => {
+    const missing = [...PROTECTED_ASSESSMENT_FIELDS].filter(
+      (f) => !SQLSERVER_PROTECTED_ASSESSMENT_FIELDS.has(f),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('protects the license-model recommendation', () => {
+    // `recLicenseModel` is written by the assessment and feeds pricing, the DBC
+    // request and IaC generation, so an unprotected overwrite in a discovery
+    // edit would corrupt the recommendation.
+    expect(SQLSERVER_PROTECTED_ASSESSMENT_FIELDS.has('recLicenseModel')).toBe(
+      true,
+    );
+    expect(PROTECTED_ASSESSMENT_FIELDS.has('recLicenseModel')).toBe(true);
+  });
+});
+
 describe('recommendation lever vs derived field partition', () => {
   it('lever and derived sets are disjoint', () => {
     const levers = new Set(RECOMMENDATION_OVERRIDE_FIELDS as string[]);
@@ -166,11 +285,11 @@ describe('recommendation lever vs derived field partition', () => {
     // hardcoding it, so the two don't have to be kept in sync by hand.
     const expected = Object.keys(RECOMMENDATION_OVERRIDE_KEYS).sort();
     expect([...RECOMMENDATION_OVERRIDE_FIELDS].sort()).toEqual(expected);
-    // Tripwire: the lever set is expected to be these 11 fields (the original
-    // 9, plus the read-replica instance type + count levers; the .dmp storage
-    // route lever went with Route A); if it changes, that should be a
-    // deliberate, reviewed decision.
-    expect(RECOMMENDATION_OVERRIDE_FIELDS).toHaveLength(11);
+    // Tripwire: the lever set is expected to be these 12 fields (the original
+    // 9, plus the read-replica instance type + count levers, plus the
+    // license-model lever; the .dmp storage route lever went with Route A); if
+    // it changes, that should be a deliberate, reviewed decision.
+    expect(RECOMMENDATION_OVERRIDE_FIELDS).toHaveLength(12);
   });
 
   it('exposes the read-replica fields as overridable levers', () => {

@@ -96,7 +96,7 @@ describe('buildIacGenerationContext', () => {
     expect(context.databaseStackName).toBe(`${context.projectName}-rds-custom`);
     expect(() =>
       iacContext(makeDmsRecord({ recTargetPlatform: 'azure-sql' })),
-    ).toThrow(/db-1's target platform, azure-sql/);
+    ).toThrow(/Unrecognised recommended target platform "azure-sql" for db-1/);
   });
 
   it('does not set DMS-only integration flags for a non-DMS migration strategy, but still sets needsSourceDbSecret in Hybrid mode', () => {

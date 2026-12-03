@@ -103,6 +103,24 @@ export function parseTrail(lines: string[]): TrailValues {
       continue;
     }
 
+    // [License] SQL Server: not billed by AWS — the customer supplies the
+    // license (BYOM / Developer Edition) ...
+    //
+    // Recorded as an explicit zero rather than left unparsed: under BYOM the
+    // SQL Server component of the bill really is nothing, and leaving the
+    // fields at their NaN placeholder makes "customer-supplied licence" look
+    // the same as "the trail did not say", which is the one distinction a BYOM
+    // assertion needs.
+    if (/\[License\] SQL Server: not billed by AWS/.test(line)) {
+      result.license = {
+        ...(result.license ?? emptyLicense()),
+        sqlServerPerVCpuHourUSD: 0,
+        sqlServerBillableVCpu: 0,
+        sqlServerHourlyUSD: 0,
+      };
+      continue;
+    }
+
     // [License] Combined license: $<c>/hr × 8760 hrs/year = $<yearly>/year ...
     m = line.match(
       /\[License\] Combined license:\s*\$\s*([\d.,]+)\/hr.*?=\s*\$\s*([\d.,]+)\/year/,

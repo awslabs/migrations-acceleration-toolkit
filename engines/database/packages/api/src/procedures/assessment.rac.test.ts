@@ -134,7 +134,8 @@ describe('assessOracleRecord — source RAC usage vs the target RAC requirement'
     );
 
     expect(result.assessmentStatus).toBe('success');
-    expect(result.recTargetPlatform).toBe('rds-byol');
+    expect(result.recTargetPlatform).toBe('rds');
+    expect(result.recLicenseModel).toBe('byol');
   });
 
   it('assesses a single-instance source for RDS when its target does not need RAC', async () => {
@@ -143,7 +144,8 @@ describe('assessOracleRecord — source RAC usage vs the target RAC requirement'
     );
 
     expect(result.assessmentStatus).toBe('success');
-    expect(result.recTargetPlatform).toBe('rds-byol');
+    expect(result.recTargetPlatform).toBe('rds');
+    expect(result.recLicenseModel).toBe('byol');
   });
 
   it('reads source RAC usage from featureUsage for the RAC memory formula', async () => {
@@ -197,7 +199,8 @@ describe('assessOracleRecord — source RAC usage vs the target RAC requirement'
       );
 
       expect(result.assessmentStatus).toBe('success');
-      expect(result.recTargetPlatform).toBe('rds-byol');
+      expect(result.recTargetPlatform).toBe('rds');
+      expect(result.recLicenseModel).toBe('byol');
     });
 
     it("does not throw when a stored record's featureUsage is not an array", async () => {
@@ -209,7 +212,8 @@ describe('assessOracleRecord — source RAC usage vs the target RAC requirement'
       );
 
       expect(result.assessmentStatus).toBe('success');
-      expect(result.recTargetPlatform).toBe('rds-byol');
+      expect(result.recTargetPlatform).toBe('rds');
+      expect(result.recLicenseModel).toBe('byol');
     });
   });
 });

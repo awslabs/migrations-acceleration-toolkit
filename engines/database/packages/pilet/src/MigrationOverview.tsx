@@ -27,6 +27,15 @@ import {
  */
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  RDS_LICENSE_MODELS,
+  RDS_PLATFORMS,
+} from '@mat/engine-database-api/dist/schema/inventory.js';
+import {
+  isRecognisedRecommendationTarget,
+  recommendationTargetLabel,
+  targetLabelFor,
+} from './recommendation-label';
 
 import Box from '@cloudscape-design/components/box';
 import ColumnLayout from '@cloudscape-design/components/column-layout';
@@ -55,17 +64,53 @@ function AssessmentStatusBadge({ status }: { status: string | undefined }) {
 
 // ─── Pie chart colour palette ─────────────────────────────────────────────────
 
-const SLICE_COLORS: Record<string, string> = {
-  // Assessment failure — always red
-  Failed: '#d13212',
-  // Target platforms — blues and purples, no success/warning connotations
-  'rds-li': '#0972d3', // AWS blue
-  'rds-byol': '#5a6ea1', // slate blue
+/**
+ * Base colour per target platform — blues and purples, no success/warning
+ * connotations.
+ */
+const PLATFORM_COLORS: Record<string, string> = {
+  rds: '#0972d3', // AWS blue
   'rds-custom': '#8456ce', // purple
   ec2: '#3d5a99', // deep blue
+};
+
+/** Per-license-model shade of the platform colour. */
+const LICENSE_COLORS: Record<string, Record<string, string>> = {
+  rds: { li: '#0972d3', byom: '#2ea597', byol: '#5a6ea1' },
+  'rds-custom': { li: '#8456ce', byom: '#a26fe0', byol: '#6b4ba8' },
+  ec2: { li: '#4a6fb5', byom: '#2f4a80', byol: '#3d5a99' },
+};
+
+/**
+ * Slice colours, keyed by the `<Platform> (<License model>)` labels
+ * `recommendationTargetLabel` produces.
+ *
+ * Derived from the platform and license-model vocabularies rather than listed
+ * by hand: a hand-written map silently fell behind the labels the helper can
+ * emit (an `ec2 (li)` record coloured as "unrecognised" in the chart while the
+ * table showed it as perfectly normal), so every producible combination now has
+ * an entry by construction. `recommendation-label.test.ts` asserts the coverage.
+ */
+export const SLICE_COLORS: Record<string, string> = {
+  // Assessment failure — always red
+  Failed: '#d13212',
+  ...Object.fromEntries(
+    RDS_PLATFORMS.flatMap((platform) =>
+      RDS_LICENSE_MODELS.map((licenseModel) => [
+        // Keyed through the same builder the slice label goes through, so the
+        // two cannot drift into "recognised target, no colour".
+        targetLabelFor(platform, licenseModel),
+        LICENSE_COLORS[platform]?.[licenseModel] ??
+          PLATFORM_COLORS[platform] ??
+          '#879596',
+      ]),
+    ),
+  ),
   // Not yet assessed
   'Not Assessed': '#879596',
 };
+
+const UNKNOWN_SLICE_COLOR = '#b88c2e'; // amber — unrecognised, needs a look
 
 // ─── Main Content ─────────────────────────────────────────────────────────────
 
@@ -102,7 +147,7 @@ const MigrationOverviewContent: React.FC<{
   // ── Unified pie data ────────────────────────────────────────────────────────
   // Per record:
   //   - assessmentStatus === 'failure' → error code label (all red shades)
-  //   - recTargetPlatform present      → platform name (coloured by platform)
+  //   - recTargetPlatform present      → "platform (license model)" slice
   //   - otherwise                      → "Not Assessed" (grey)
   //
   // Failed slices are broken down by assessmentErrorCode so users can see
@@ -121,7 +166,14 @@ const MigrationOverviewContent: React.FC<{
           : 'Incomplete';
         failure = true;
       } else if (r.recTargetPlatform) {
-        key = r.recTargetPlatform;
+        // Platform and license model are separate recommendation fields, so the
+        // slice reports both — otherwise an RDS BYOM and an RDS License
+        // Included recommendation would be indistinguishable. Normalized so a
+        // legacy combined value does not split one recommendation across two
+        // slices (see recommendation-label).
+        // Non-null: this branch only runs when `recTargetPlatform` is set,
+        // which is the one input the label needs.
+        key = recommendationTargetLabel(r) as string;
       } else {
         key = 'Not Assessed';
       }
@@ -147,7 +199,13 @@ const MigrationOverviewContent: React.FC<{
         const failureIdx = failureKeys.indexOf(title);
         color = RED_SHADES[failureIdx % RED_SHADES.length];
       } else {
-        color = SLICE_COLORS[title] ?? '#879596';
+        // Every label the helper can produce for a recognised platform has a
+        // colour by construction (SLICE_COLORS is built from the same builder),
+        // so a miss here means an unrecognised `recTargetPlatform` passed
+        // through verbatim — which is exactly what the amber is for. There is
+        // deliberately no third "recognised but uncoloured" case: it used to
+        // exist and was unreachable, which is worse than absent.
+        color = SLICE_COLORS[title] ?? UNKNOWN_SLICE_COLOR;
       }
       return { title, value, color };
     });
@@ -232,9 +290,27 @@ const MigrationOverviewContent: React.FC<{
                   {
                     id: 'recTargetPlatform',
                     header: t('migrationOverview.target'),
-                    cell: (item: InventoryRecord) =>
-                      item.recTargetPlatform ?? '—',
-                    width: 100,
+                    cell: (item: InventoryRecord) => {
+                      const label = recommendationTargetLabel(item);
+                      if (!label) return '—';
+                      // An unrecognised platform is shown as stored, but
+                      // flagged: unmarked, it reads as just another normalized
+                      // label and nobody asks why it is different.
+                      if (isRecognisedRecommendationTarget(item)) return label;
+                      return (
+                        <span>
+                          {label}{' '}
+                          <Box
+                            variant="small"
+                            color="text-status-warning"
+                            display="inline"
+                          >
+                            (unrecognised)
+                          </Box>
+                        </span>
+                      );
+                    },
+                    width: 140,
                   },
                   {
                     id: 'recInstanceType',
