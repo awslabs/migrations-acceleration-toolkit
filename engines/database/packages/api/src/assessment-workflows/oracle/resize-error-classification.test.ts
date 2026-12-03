@@ -38,7 +38,9 @@ const candidate: RdsInstanceSpec = {
   pricing: { onDemandHourlyUSD: 1, licenseModel: 'Bring your own license' },
 };
 
-const filterInstanceTypes = vi.fn(async () => [candidate]);
+const filterInstanceTypes = vi.fn(
+  async (_criteria: unknown): Promise<RdsInstanceSpec[]> => [candidate],
+);
 
 vi.mock('../rds-client', () => ({
   getMinStorageByType: async () => ({ gp2: 20, gp3: 20, io1: 20, io2: 20 }),
@@ -109,11 +111,11 @@ const baseQuestionnaires: OracleAssessmentQuestionnaires = {
 
 /** Fails only the SE2 re-size; the first (Enterprise) sizing still succeeds. */
 function failSe2With(error: unknown) {
-  filterInstanceTypes.mockImplementation((async (criteria: unknown) => {
+  filterInstanceTypes.mockImplementation(async (criteria: unknown) => {
     const { engine } = criteria as { engine: string };
     if (engine === 'oracle-se2') throw error;
     return [candidate];
-  }) as unknown as () => Promise<RdsInstanceSpec[]>);
+  });
 }
 
 beforeEach(() => {

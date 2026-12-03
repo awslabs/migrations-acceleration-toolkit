@@ -45,7 +45,9 @@ const oversizedForSe2: RdsInstanceSpec = {
   memoryGiB: 256,
 };
 
-const filterInstanceTypes = vi.fn(async () => [candidate]);
+const filterInstanceTypes = vi.fn(
+  async (_criteria: unknown): Promise<RdsInstanceSpec[]> => [candidate],
+);
 
 vi.mock('../rds-client', () => ({
   getMinStorageByType: async () => ({ gp2: 20, gp3: 20, io1: 20, io2: 20 }),

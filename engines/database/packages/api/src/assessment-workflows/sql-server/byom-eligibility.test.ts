@@ -11,7 +11,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSqlServerByomInstanceClasses = vi.fn(
-  async () =>
+  async (_region?: string, _edition?: string): Promise<Set<string>> =>
     new Set([
       'db.m7i.xlarge',
       'db.m8i.xlarge',

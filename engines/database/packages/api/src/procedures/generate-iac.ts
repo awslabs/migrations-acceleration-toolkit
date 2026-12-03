@@ -810,10 +810,11 @@ export function buildIacGenerationContext(
       message: `${unsupportedEdition} (database ${record.dbIdentifier}).`,
     });
   }
-  const targetVersion =
-    record.recTargetVersion ||
-    parseInt(record.dbEngineVersion) ||
-    profile.defaults.targetVersion;
+  // Via the helper, not inline: `sqlserver-guidance-wave.ts` resolves the
+  // target version the same way, and two copies of the fallback chain can
+  // drift — the generated stack naming one major version while the wave
+  // guidance names another.
+  const targetVersion = resolveTargetVersion(record);
   const migrationStrategy = (record.recMigrationStrategy ||
     profile.defaults
       .migrationStrategy) as IacGenerationContext['migrationStrategy'];
