@@ -366,6 +366,11 @@ async function getSqlServerAssessment(
       // orderable on every family, so the record still gets a recommendation.
       // Skipped when the reviewer pinned the license model by hand — then the
       // constraint is the answer they asked for and must surface as an error.
+      // A pinned instance type is skipped for the same reason, and to match the
+      // vCPU-shortfall fallback further down, which already declines to move
+      // the licence model when the class was chosen by hand: here it means the
+      // pinned class is not BYOM-eligible, and quietly re-pricing it as License
+      // Included hides exactly that.
       // Developer Edition is excluded: AWS publishes it only as "Bring your own
       // media", so there is no License Included variant to fall back to and the
       // fallback would mask a genuine "no Developer class available" result.
@@ -374,6 +379,7 @@ async function getSqlServerAssessment(
         targetAssessment.licenseModel === 'byom' &&
         sizingEdition !== 'developer-edition' &&
         overrides?.licenseModel === undefined &&
+        overrides?.instanceType === undefined &&
         sizingError instanceof SqlServerAssessmentError &&
         sizingError.code === SIZING_ERRORS.NO_INSTANCE_FOUND;
       if (canFallBackToLicenseIncluded) {
