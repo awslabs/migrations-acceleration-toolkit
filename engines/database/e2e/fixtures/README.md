@@ -31,7 +31,7 @@ where its golden pricing values are pinned. (Set in `generate.mjs` via
 | dbIdentifier   | Scenario / branch exercised                                                          |
 | -------------- | ------------------------------------------------------------------------------------ |
 | `HAPPY/PDB1`   | Happy path: EE within RDS capacity, Single-AZ, small gp3 tier, BYOL                  |
-| `MULTIAZ/PDB1` | Multi-AZ (`requireMultiAZ=Y`): compute ×2, Multi-AZ storage rate  
+| `MULTIAZ/PDB1` | Multi-AZ (`requireMultiAZ=Y`): compute ×2, Multi-AZ storage rate                     |
 | `RACEXA/PDB1`  | RAC + RDS-unsupported feature → target `ec2` → **fails to Review Assessment Issues** |
 | `BIGVOL/PDB1`  | Storage ≥ 200 GiB → Oracle 12000/500 gp3 baseline tier                               |
 | `HIGHIO/PDB1`  | High provisioned IOPS → `io2` storage type                                           |
@@ -41,15 +41,15 @@ where its golden pricing values are pinned. (Set in `generate.mjs` via
 
 ## SQL Server rows (`sqlserver-scenarios.csv`)
 
-| Server Name      | Scenario / branch exercised                                                                               |
-| ---------------- | --------------------------------------------------------------------------------------------------------- |
-| `SQL-HAPPY-01`   | Happy path: Standard 2019 (v15), RDS-compatible → RDS, single-tier gp3                                    |
+| Server Name      | Scenario / branch exercised                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `SQL-HAPPY-01`   | Happy path: Standard 2019 (v15), RDS-compatible → RDS, single-tier gp3                                        |
 | `SQL-BYOM-01`    | `SQL-HAPPY-01` + Software Assurance → RDS **BYOM**; the pair is the controlled comparison `byom.spec.ts` uses |
-| `SQL-DEV-01`     | Non-prod → Developer Edition                                                                              |
-| `SQL-MULTIAZ-01` | Multi-AZ: compute ×2 + Multi-AZ storage; unbundled SQL license billed once                                |
-| `SQL-SMALL-01`   | 2 vCPU → exercises the SQL Server 4-vCPU license floor                                                    |
-| `SQL-ENT-01`     | Enterprise features + upgrade planned → stays Enterprise Edition                                          |
-| `SQL-CUSTOM-01`  | OS-level access + software assurance, RDS-Custom-compatible → platform `rds-custom`, license model `byom` |
+| `SQL-DEV-01`     | Non-prod → Developer Edition                                                                                  |
+| `SQL-MULTIAZ-01` | Multi-AZ: compute ×2 + Multi-AZ storage; unbundled SQL license billed once                                    |
+| `SQL-SMALL-01`   | 2 vCPU → exercises the SQL Server 4-vCPU license floor                                                        |
+| `SQL-ENT-01`     | Enterprise features + upgrade planned → stays Enterprise Edition                                              |
+| `SQL-CUSTOM-01`  | OS-level access + software assurance, RDS-Custom-compatible → platform `rds-custom`, license model `byom`     |
 
 A collector export may have no questionnaire columns, so the generator appends the
 recognised optional headers (`targetAWSRegion`, `Environment`, `requireMultiAZ`,

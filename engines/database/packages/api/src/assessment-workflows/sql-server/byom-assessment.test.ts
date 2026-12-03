@@ -85,6 +85,7 @@ vi.mock('../pricing-client', () => ({
 }));
 
 const { getSqlServerAssessment } = await import('./assessment.js');
+const { SqlServerAssessmentError, SIZING_ERRORS } = await import('./error.js');
 
 const baseInput: SqlServerAssessmentInput = {
   databaseVersion: '16',
@@ -265,6 +266,62 @@ describe('SQL Server assessment — BYOM on regular RDS', () => {
         'BYOM-eligible families could only satisfy the memory requirement',
       );
       expect(trail).toContain('falling back to License Included');
+    });
+
+    it('keeps BYOM when License Included has no orderable class', async () => {
+      // The one failure the License Included probe is allowed to absorb: it
+      // means "License Included cannot do better", so the BYOM result stands.
+      const demanding = {
+        ...baseInput,
+        utilisationMetrics: { ...baseInput.utilisationMetrics, vCPUCount: 8 },
+      };
+      const undersizedByom = candidate('db.m7i.large', 2, 0.2);
+      filterInstanceTypes.mockImplementation(async (criteria) => {
+        if (criteria.licenseType === 'rds-byom') return [undersizedByom];
+        throw new SqlServerAssessmentError(
+          SIZING_ERRORS.NO_INSTANCE_FOUND,
+          'no License Included class is orderable',
+          'sizing',
+        );
+      });
+
+      const result = await getSqlServerAssessment(
+        demanding,
+        baseQuestionnaires,
+      );
+
+      expect(result.error).toBeUndefined();
+      expect(result.target).toEqual({ target: 'rds', licenseModel: 'byom' });
+      expect(result.eventTrail.join('\n')).toContain(
+        'found no candidate either',
+      );
+    });
+
+    it('surfaces a transient License Included sizing failure instead of keeping an under-provisioned BYOM instance', async () => {
+      // The probe used to be wrapped in a bare `catch {}`, so a throttle or a
+      // pricing outage was reported as "found no candidate either" and the
+      // under-provisioned BYOM instance became the recommendation — a priced
+      // answer with too few vCPU and no error raised anywhere.
+      const demanding = {
+        ...baseInput,
+        utilisationMetrics: { ...baseInput.utilisationMetrics, vCPUCount: 8 },
+      };
+      const undersizedByom = candidate('db.m7i.large', 2, 0.2);
+      filterInstanceTypes.mockImplementation(async (criteria) => {
+        if (criteria.licenseType === 'rds-byom') return [undersizedByom];
+        throw new Error('ThrottlingException: Rate exceeded');
+      });
+
+      const result = await getSqlServerAssessment(
+        demanding,
+        baseQuestionnaires,
+      );
+
+      expect(result.error).toBeDefined();
+      expect(result.error?.message).toContain('Rate exceeded');
+      expect(result.eventTrail.join('\n')).not.toContain(
+        'found no candidate either',
+      );
     });
 
     it('keeps BYOM when License Included cannot do better either', async () => {

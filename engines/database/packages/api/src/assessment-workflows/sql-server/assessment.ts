@@ -420,7 +420,19 @@ async function getSqlServerAssessment(
               'RDS License Included cannot satisfy the vCPU requirement either; keeping the BYOM recommendation.',
             );
           }
-        } catch {
+        } catch (liSizingError) {
+          // Only "no orderable class" justifies keeping the under-provisioned
+          // BYOM result. A pricing/API outage or a bug must not be reported as
+          // "found no candidate either" — that reads as a priced answer while
+          // silently recommending too few vCPU, and nothing downstream reads
+          // the trail. Classified on the error code rather than the class,
+          // since SqlServerAssessmentError covers every failure sizing raises.
+          if (
+            !(liSizingError instanceof SqlServerAssessmentError) ||
+            liSizingError.code !== SIZING_ERRORS.NO_INSTANCE_FOUND
+          ) {
+            throw liSizingError;
+          }
           eventTrail.push(
             'RDS License Included sizing found no candidate either; keeping the BYOM recommendation.',
           );

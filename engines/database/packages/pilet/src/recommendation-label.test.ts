@@ -268,22 +268,32 @@ describe('slice colour coverage', () => {
     expect(missing).toEqual([]);
   });
 
-  it('colours the label an actual record produces', () => {
-    // The check above and the map are both built from `targetLabelFor`, so they
-    // would agree even if the label format changed under them. This goes in
-    // through the record instead — the path the chart itself takes — so a
-    // change to how a record is labelled has to keep a colour for it.
-    for (const platform of RDS_PLATFORMS) {
-      for (const licenseModel of RDS_LICENSE_MODELS) {
-        const label = recommendationTargetLabel({
-          recTargetPlatform: platform,
-          recLicenseModel: licenseModel,
-        });
-        expect(label).toBeDefined();
-        expect(SLICE_COLORS[label as string]).toBeDefined();
+  it.each(['sqlserver', 'oracle'])(
+    'colours the label an actual %s record produces',
+    (sourceEngine) => {
+      // The check above and the map are both built from `targetLabelFor`, so
+      // they would agree even if the label format changed under them. This goes
+      // in through the record instead — the path the chart itself takes — so a
+      // change to how a record is labelled has to keep a colour for it.
+      //
+      // Parameterised by engine because `recommendationTargetLabel` narrows the
+      // license model per engine: with `sourceEngine` left out, every record was
+      // narrowed under one engine's rules, so the SQL Server labels (BYOM on
+      // any platform, and License Included on EC2) were never produced here and
+      // a missing colour for one of them could not have failed this test.
+      for (const platform of RDS_PLATFORMS) {
+        for (const licenseModel of RDS_LICENSE_MODELS) {
+          const label = recommendationTargetLabel({
+            sourceEngine,
+            recTargetPlatform: platform,
+            recLicenseModel: licenseModel,
+          });
+          expect(label).toBeDefined();
+          expect(SLICE_COLORS[label as string]).toBeDefined();
+        }
       }
-    }
-  });
+    },
+  );
 
   it('gives every combination a distinct colour from "Not Assessed"', () => {
     // Sharing that grey is what made an unexpected value read as an unassessed

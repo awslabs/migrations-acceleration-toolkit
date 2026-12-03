@@ -18,6 +18,7 @@ import {
 import {
   EDITION_DOWNGRADE_ERRORS,
   OracleAssessmentError,
+  SIZING_ERRORS,
   TARGET_SELECTION_ERRORS,
 } from './errors';
 
@@ -349,6 +350,22 @@ export async function getOracleAssessment(
           // Keeping the source-edition sizing would report the reviewer's
           // pinned edition beside a price for a different one, and silently
           // un-pinning it is not ours to do — so the failure propagates.
+          throw resizeError;
+        }
+        // Only "no orderable class" means the recommended edition cannot be
+        // sized; anything else (a pricing/API outage, a bug) must not quietly
+        // become a different recommendation. The trail records the reason but
+        // nothing downstream reads it, so swallowing a transient failure would
+        // turn SE2 License Included into Enterprise BYOL with no error anywhere.
+        //
+        // Classified on the error CODE, not `instanceof OracleAssessmentError`:
+        // that class is what `sizeRdsInstance` throws for NO_INSTANCE_FOUND
+        // *and* for everything else it raises, which is why the earlier
+        // instanceof check rethrew the very case this block exists to absorb.
+        if (
+          !(resizeError instanceof OracleAssessmentError) ||
+          resizeError.code !== SIZING_ERRORS.NO_INSTANCE_FOUND
+        ) {
           throw resizeError;
         }
         const message =
