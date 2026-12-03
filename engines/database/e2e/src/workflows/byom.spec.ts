@@ -62,6 +62,10 @@ test('SQL Server BYOM: recommended with Software Assurance, priced without the S
   // ── The recommendation ──────────────────────────────────────────────────────
   // Platform and licence model are separate fields now; asserting only the
   // platform is what let the split through without coverage.
+  // Waited on, not read once: the grid fills in asynchronously (the
+  // recLicenseModel assertions below rely on the same), so a bare read can
+  // catch an empty or stale cell and fail intermittently.
+  await reviewAssessment.waitForCell(BYOM, 'recTargetPlatform', /^rds$/i);
   expect(await reviewAssessment.cellText(BYOM, 'recTargetPlatform')).toMatch(
     /^rds$/i,
   );
@@ -73,6 +77,7 @@ test('SQL Server BYOM: recommended with Software Assurance, priced without the S
   await reviewAssessment.waitForCell(BYOM, 'recLicenseModel', /^byom$/i);
 
   // The control row differs in Software Assurance alone.
+  await reviewAssessment.waitForCell(LI, 'recTargetPlatform', /^rds$/i);
   expect(await reviewAssessment.cellText(LI, 'recTargetPlatform')).toMatch(
     /^rds$/i,
   );
@@ -155,6 +160,10 @@ test('SQL Server BYOM: recommended with Software Assurance, priced without the S
   // class comes from live pricing, so pinning it would make this spec fail on
   // price drift instead of on a regression. Naming the real instance keeps the
   // assertion strong — the family gate has to be about what was recommended.
+  // The trail assertions below are built from this, so an empty or not-yet
+  // -filled cell makes `family` wrong and fails them confusingly rather than
+  // here.
+  await reviewAssessment.waitForCell(BYOM, 'recInstanceType', /^db\./i);
   const instanceType = await reviewAssessment.cellText(BYOM, 'recInstanceType');
   const family = instanceType.split('.')[1];
   expect(family, `family parsed from ${instanceType}`).toBeTruthy();
