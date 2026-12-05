@@ -12,8 +12,8 @@ Metrics and Dashboards are modeled closely on [Amazon CloudWatch metrics and das
 This page explains the difference at a conceptual level. 
 For step-by-step instructions, refer to:
 
-- [Using the Metrics page](../userguide/metrics/)
-- [Using the Dashboards page](../userguide/dashboards/)
+- [Using the Metrics page](/migrations-acceleration-toolkit/userguide/metrics/)
+- [Using the Dashboards page](/migrations-acceleration-toolkit/userguide/dashboards/)
 
 ## Basic concepts
 
@@ -47,7 +47,7 @@ MAT's engineering team deliberately modeled the Metrics and Dashboards pages on 
 There are, however, a few deliberate differences, because MAT's data isn't purely time-series data the way CloudWatch's is:
 
 - **Point-in-time vs. time series.** CloudWatch metrics are always time series. MAT metrics support an additional "current state" view (a snapshot with no time window) in addition to time-series views, because a lot of migration data (for example, "how many resources are currently in each status") is more naturally a current snapshot than a trend over time.
-- **Multi-dimension breakdown.** CloudWatch does not support adding an arbitrary second grouping dimension to a single metric widget. MAT does, through the **breakdown by** control on the Metrics page (see [Using the Metrics page](./metrics.md)).
+- **Multi-dimension breakdown.** CloudWatch does not support adding an arbitrary second grouping dimension to a single metric widget. MAT does, through the **breakdown by** control on the Metrics page (see [Using the Metrics page](/migrations-acceleration-toolkit/userguide/metrics/)).
 
 ## Types of dashboards
 

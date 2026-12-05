@@ -16,7 +16,7 @@ The page has two tabs:
 
 1. **Confirm the account and Region.** Review `src/main.ts` to confirm the target AWS account and Region are correct for your deployment.
 
-2. **Choose the VPC CIDR.** The generated VPC CIDR is the database's target VPC range from [Data migration settings](/userguide/data-migration/data-migration-settings/), for example `10.23.0.0/16`. 
+2. **Choose the VPC CIDR.** The generated VPC CIDR is the database's target VPC range from [Data migration settings](/migrations-acceleration-toolkit/userguide/data-migration/data-migration-settings/), for example `10.23.0.0/16`. 
 
    Routing only works between ranges that do not overlap, so the range must overlap none of the networks it connects to: 
    - MAT's own network, 
@@ -44,4 +44,4 @@ The page has two tabs:
    To repopulate from scratch, delete the secret with `--force-delete-without-recovery` and redeploy, and do that only while no migration step is running.
    :::
 
-5. After you review, choose **Submit** to continue to [Deploy infrastructure](/userguide/data-migration/deploy-infrastructure/).
+5. After you review, choose **Submit** to continue to [Deploy infrastructure](/migrations-acceleration-toolkit/userguide/data-migration/deploy-infrastructure/).

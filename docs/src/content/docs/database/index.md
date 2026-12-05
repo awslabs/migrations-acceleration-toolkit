@@ -207,16 +207,12 @@ mat cutover execute \
 ## Next steps
 
 <div class="next-steps">
-  <a href="/database/oracle-postgresql/" class="next-step-card">
+  <a href="/migrations-acceleration-toolkit/examples/oracle-postgresql/" class="next-step-card">
     <h3>Oracle to PostgreSQL →</h3>
     <p>Step-by-step guide for Oracle to Aurora PostgreSQL migration</p>
   </a>
-  <a href="/database/mysql-aurora/" class="next-step-card">
+  <a href="/migrations-acceleration-toolkit/examples/mysql-rds/" class="next-step-card">
     <h3>MySQL to Aurora →</h3>
     <p>Migrate MySQL to Aurora MySQL with enhanced performance</p>
-  </a>
-  <a href="/database/schema-conversion/" class="next-step-card">
-    <h3>Schema Conversion →</h3>
-    <p>Learn about automated schema conversion techniques</p>
   </a>
 </div>

@@ -10,7 +10,7 @@ import { Steps } from '@astrojs/starlight/components';
 In this task, you stop all application connections to the source Oracle database before MAT exports its data.
 
 :::caution
-Your applications will be offline from this step until you [bring the target database online](/userguide/data-migration/bring-target-online/).
+Your applications will be offline from this step until you [bring the target database online](/migrations-acceleration-toolkit/userguide/data-migration/bring-target-online/).
 This database will be migrated with DataPump only, where MAT exports the source once, while nothing writes to it, and loads that copy into the target. 
 
 To keep your applications running during the migration, we recommend using the DataPump + DMS strategy. You can change this in the assessment review before you proceed.
@@ -25,6 +25,6 @@ Follow the instructions provided in the report, including:
 When the application is stopped and the Data Pump user is created, choose **Proceed**. 
 
 After you choose **Proceed**:
-- MAT copies the source data to a file, refer to [Task - Copy the source data to a file](/userguide/data-migration/copy-source-data/).
+- MAT copies the source data to a file, refer to [Task - Copy the source data to a file](/migrations-acceleration-toolkit/userguide/data-migration/copy-source-data/).
 - You upload the file to S3, and 
 - MAT loads it into the target RDS.

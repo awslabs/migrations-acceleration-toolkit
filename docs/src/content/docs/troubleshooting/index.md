@@ -30,22 +30,14 @@ Find solutions to common migration issues and learn how to diagnose and resolve 
 ### Database issues
 Common database migration problems and solutions.
 
-[View Database Troubleshooting →](/troubleshooting/database/)
-
 ### Application issues
 Application-specific migration challenges and fixes.
-
-[View Application Troubleshooting →](/troubleshooting/application/)
 
 ### Infrastructure issues
 Infrastructure migration problems and resolutions.
 
-[View Infrastructure Troubleshooting →](/troubleshooting/infrastructure/)
-
 ### Performance issues
 Performance optimization and tuning guidance.
-
-[View Performance Troubleshooting →](/troubleshooting/performance/)
 
 ## Diagnostic tools
 

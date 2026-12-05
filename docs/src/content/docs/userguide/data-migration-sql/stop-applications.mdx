@@ -15,11 +15,11 @@ Follow the instructions in the report for each server:
 - **Confirm nothing else is connected** by running the report's query, which lists application connections, query windows, and SQL Server Agent jobs still using the database.
 
 After you have stopped all applications, choose **Proceed**. 
-MAT [takes the final log backups](take-final-log-backups.mdx) of the servers it backs up, but stops if anything is connected or writing to the database.
+MAT [takes the final log backups](/migrations-acceleration-toolkit/userguide/data-migration-sql/take-final-log-backups/) of the servers it backs up, but stops if anything is connected or writing to the database.
 
 :::tip
 If there is a chance of anything reconnecting, such as a job you cannot stop, make the database read-only instead with `ALTER DATABASE ... SET READ_ONLY WITH ROLLBACK IMMEDIATE`. 
 This will disconnect everything and roll back open transactions, and you can still take the final log backups. 
 
-The database will be online as read-only on RDS, and [switching the applications to RDS](switch-applications.mdx) sets it back.
+The database will be online as read-only on RDS, and [switching the applications to RDS](/migrations-acceleration-toolkit/userguide/data-migration-sql/switch-applications/) sets it back.
 :::

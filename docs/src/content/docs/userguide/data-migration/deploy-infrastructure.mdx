@@ -16,7 +16,7 @@ Make sure you have the following:
 - **Node.js 18 or later** and **npm** installed (required for CDK).
 - **AWS CDK CLI** installed: `npm install -g aws-cdk`.
 - Sufficient **IAM permissions** to create VPCs, EC2 instances, RDS instances, IAM roles, KMS keys, and S3 buckets.
-- **Write access to the Data Pump S3 bucket** from the host you will upload the dump from. This is a different principal from the credentials above, and this deployment does not grant it by default (refer to [Upload the data file to S3](/userguide/data-migration/upload-data-s3/)).
+- **Write access to the Data Pump S3 bucket** from the host you will upload the dump from. This is a different principal from the credentials above, and this deployment does not grant it by default (refer to [Upload the data file to S3](/migrations-acceleration-toolkit/userguide/data-migration/upload-data-s3/)).
 - Your **Oracle license** available (bring your own license) if deploying to RDS BYOL, RDS Custom, or EC2 targets.
 - **AWS Direct Connect** or VPN connectivity to your on-premises environment (required for the data migration step).
 
@@ -45,8 +45,8 @@ Use `aws cloudformation delete-stack` to individually delete each stack (migrati
 ## Next steps
 
 When the target infrastructure is deployed and verified, continue to the data migration steps. 
-- For a database migrated with Data Pump only, continue to [Task - Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/). 
-- For a database migrated with Data Pump + DMS, continue to [Task - Keep the app up and log source changes](/userguide/data-migration/keep-app-log-changes/).
+- For a database migrated with Data Pump only, continue to [Task - Stop the app and prepare the source DB](/migrations-acceleration-toolkit/userguide/data-migration/stop-app-prepare-source/). 
+- For a database migrated with Data Pump + DMS, continue to [Task - Keep the app up and log source changes](/migrations-acceleration-toolkit/userguide/data-migration/keep-app-log-changes/).
     :::note
     You will provide the DMS secret in the next task, and test the endpoint, using `aws dms test-connection`.
     :::

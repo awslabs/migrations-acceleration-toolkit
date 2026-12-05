@@ -8,8 +8,8 @@ MAT performs this step automatically, and no action is needed from you.
 MAT starts the log backup job on each source, and takes a full backup of every migration database. 
 The applications keep running throughout, as the log backup job captures the changes made while the full backup runs.
 
-- If the full backup succeeds, MAT continues to [Restore the full backups into RDS](restore-full-backups.mdx).
-- If it fails on a server, the wave moves to [Fix and retry a failed step](fix-and-retry.mdx), which displays the failures, and runs the backup again once you have fixed it.
+- If the full backup succeeds, MAT continues to [Restore the full backups into RDS](/migrations-acceleration-toolkit/userguide/data-migration-sql/restore-full-backups/).
+- If it fails on a server, the wave moves to [Fix and retry a failed step](/migrations-acceleration-toolkit/userguide/data-migration-sql/fix-and-retry/), which displays the failures, and runs the backup again once you have fixed it.
 
 ## Backing up servers manually
 

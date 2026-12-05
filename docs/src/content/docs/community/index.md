@@ -9,13 +9,13 @@ Join the MAT community to get help, share experiences, and contribute to the pro
 
 Need help with your migration project? We're here to assist you.
 
-[Get Support →](/community/support/)
+[Get Support →](/migrations-acceleration-toolkit/community/support/)
 
 ## Contributing
 
 Help improve MAT by contributing code, documentation, or feedback.
 
-[Learn How to Contribute →](/community/contributing/)
+[Learn How to Contribute →](/migrations-acceleration-toolkit/community/contributing/)
 
 ## Community resources
 

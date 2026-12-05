@@ -20,7 +20,7 @@ Follow the instructions provided in the report, including:
 - Enabling archive logging and supplemental logging, and verify the archive log mode.
 - Creating the DMS source user with the redo-reading grants. Note that the PDB needs the Binary Reader grants, and that the user is created in the PDB itself.
 - Registering `dms_user` with DMS, which includes writing `{host, port, username, password}` to `<db>-dms-source-credentials` (no database name). Note that DMS rejects `;.:+{}*&,%\` (special characters) in the password 
-- Creating the Data Pump export user MAT will connect as, similar to the DataPump only path. Refer to [Task - Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/) for more information.
+- Creating the Data Pump export user MAT will connect as, similar to the DataPump only path. Refer to [Task - Stop the app and prepare the source DB](/migrations-acceleration-toolkit/userguide/data-migration/stop-app-prepare-source/) for more information.
 - Registering `mat_export` in the source DB secret.
 
 Before you proceed, confirm the source is ready for CDC, including checking for:
@@ -32,4 +32,4 @@ Before you proceed, confirm the source is ready for CDC, including checking for:
 Remember to test the endpoint, using `aws dms test-connection`.
 
 Once the source is prepared and both secrets are filled in, choose **Proceed**. 
-MAT automatically copies the source data to a file in [Copy the source data to a file](/userguide/data-migration/copy-source-data/).
+MAT automatically copies the source data to a file in [Copy the source data to a file](/migrations-acceleration-toolkit/userguide/data-migration/copy-source-data/).

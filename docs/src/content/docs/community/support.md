@@ -75,10 +75,9 @@ MAT provides multiple support channels to help you succeed with your AWS migrati
 ### Official documentation
 Guides and references:
 
-- **Getting Started**: [Installation](/getting-started/installation/) and [Quick Start](/getting-started/quick-start/)
-- **Migration Guides**: [Database](/migration/database/), [Application](/migration/application/), [Infrastructure](/migration/infrastructure/)
+- **Getting Started**: [Installation](/migrations-acceleration-toolkit/deployment/) and [Quick Start](/migrations-acceleration-toolkit/getting-started/)
+- **Migration Guides**: [Database](/migrations-acceleration-toolkit/userguide/migration/), Application, Infrastructure
 - **Examples**: Real-world migration scenarios
-- **API Reference**: [CLI](/api/cli/), [SDK](/api/sdk/), [Configuration](/api/config/)
 
 ### Video tutorials
 Step-by-step video guides:
@@ -247,7 +246,7 @@ A: MAT is designed for migrations to AWS. For other scenarios, consider AWS migr
 ### Technical questions
 
 **Q: How do I troubleshoot connection issues?**
-A: Check network connectivity, security groups, and credentials. See [troubleshooting guide](/getting-started/troubleshooting/).
+A: Check network connectivity, security groups, and credentials. See [troubleshooting guide](/migrations-acceleration-toolkit/troubleshooting/).
 
 **Q: Can MAT handle large databases (>1TB)?**
 A: Yes, MAT supports large database migrations using DMS with optimized settings.

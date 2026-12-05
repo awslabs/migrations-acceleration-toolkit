@@ -19,6 +19,7 @@ export default defineConfig({
   integrations: [
     starlight({
       title: 'Migrations Acceleration Toolkit',
+      plugins: [starlightLinksValidator()],
       social: [
         {
           icon: 'github',
