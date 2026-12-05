@@ -6,7 +6,7 @@ description: Review the comparison report and decide, per database, whether to c
 In this task you decide whether to cut over to the target.
 
 :::note
-For a database migrated with DataPump + DMS this is a different decision from [Approve starting the cutover](/userguide/data-migration/approve-cutover/).
+For a database migrated with DataPump + DMS this is a different decision from [Approve starting the cutover](/migrations-acceleration-toolkit/userguide/data-migration/approve-cutover/).
 :::
 
 Follow the instructions in the report, including:
@@ -17,4 +17,4 @@ Follow the instructions in the report, including:
     - **Export and Import**: Export and import again means dropping the Target schemas first and taking a new SCN, with syncing restarted, or 
     - **Exclude**: takes the database out of the wave until it is re-run
 
-Once you complete these steps, choose **Proceed**. MAT continues to [Bring the target database online](/userguide/data-migration/bring-target-online/).
+Once you complete these steps, choose **Proceed**. MAT continues to [Bring the target database online](/migrations-acceleration-toolkit/userguide/data-migration/bring-target-online/).

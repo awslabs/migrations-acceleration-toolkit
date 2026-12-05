@@ -33,5 +33,5 @@ Before you re-run this task, verify why this data load task stopped or failed:
 - **Failed with data partially loaded:** the target must be put back to a known state first. Drop the imported schemas (`DROP USER <schema> CASCADE`, which destroys target data) and re-run from here, or for a deliberate re-run over a known-partial load, re-run with `TABLE_EXISTS_ACTION = TRUNCATE`. MAT does not choose between those on your behalf as both destroy target data.
 
 When the import is completed, MAT proceeds to the next step automatically. 
-- A database migrated with Data Pump + DMS proceeds to the [Pause triggers and jobs on the target](/userguide/data-migration/pause-triggers-jobs/) task.
-- A database migrated with Data Pump only proceeds to the [Compare source and target data](/userguide/data-migration/compare-source-target/) task.
+- A database migrated with Data Pump + DMS proceeds to the [Pause triggers and jobs on the target](/migrations-acceleration-toolkit/userguide/data-migration/pause-triggers-jobs/) task.
+- A database migrated with Data Pump only proceeds to the [Compare source and target data](/migrations-acceleration-toolkit/userguide/data-migration/compare-source-target/) task.

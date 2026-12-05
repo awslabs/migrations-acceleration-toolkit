@@ -7,9 +7,9 @@ When you start a wave, MAT works through the wave's tasks in order on the **Task
 
 ## Choosing a data migration strategy
 
-Each database in a wave follows one of two migration paths, configured per database in the [Data migration settings](/userguide/data-migration/data-migration-settings/).
+Each database in a wave follows one of two migration paths, configured per database in the [Data migration settings](/migrations-acceleration-toolkit/userguide/data-migration/data-migration-settings/).
 
-- **Data Pump only** path keeps a single, consistent copy of the source. MAT exports the source once, while nothing writes to it, and loads that copy into the target. The source application is offline while MAT [Stops the app and prepares the source DB](/userguide/data-migration/stop-app-prepare-source/) until it [brings the target database online](/userguide/data-migration/bring-target-online/).
+- **Data Pump only** path keeps a single, consistent copy of the source. MAT exports the source once, while nothing writes to it, and loads that copy into the target. The source application is offline while MAT [Stops the app and prepares the source DB](/migrations-acceleration-toolkit/userguide/data-migration/stop-app-prepare-source/) until it [brings the target database online](/migrations-acceleration-toolkit/userguide/data-migration/bring-target-online/).
 - **Data Pump + DMS** path keeps the application running at all times. MAT loads the one-time export, AWS DMS captures the source's ongoing changes (change data capture, or CDC) and replays them onto the target until you cut over. Total downtime is limited to the final cutover window.
 
 Every database, whichever path it takes, ends with the same cutover and release steps: 
@@ -26,25 +26,25 @@ The table lists the tasks in the order the wave runs them.
 
 | # | Step | Who | Path |
 |---|------|-----|------|
-| 1 | [Data migration settings](/userguide/data-migration/data-migration-settings/) | You | All |
-| 2 | [Generate the IaC](/userguide/data-migration/generate-iac/) | MAT | All |
-| 3 | [Review and refine the IaC](/userguide/data-migration/review-refine-iac/) | You | All |
-| 4 | [Deploy infrastructure](/userguide/data-migration/deploy-infrastructure/) | You | All |
-| 5 | [Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/) | You | Data Pump only |
-| 6 | [Keep the app up and log source changes](/userguide/data-migration/keep-app-log-changes/) | You | Data Pump + DMS |
-| 7 | [Copy the source data to a file](/userguide/data-migration/copy-source-data/) | MAT | All |
-| 8 | [Upload the data file to S3](/userguide/data-migration/upload-data-s3/) | You | All |
-| 9 | [Load the data into the target RDS](/userguide/data-migration/load-data-target-rds/) | MAT | All |
-| 10 | [Pause triggers and jobs on the target](/userguide/data-migration/pause-triggers-jobs/) | You | Data Pump + DMS |
-| 11 | [Start syncing changes to the target](/userguide/data-migration/start-syncing/) | MAT | Data Pump + DMS |
-| 12 | [Check how far the target is behind](/userguide/data-migration/check-target-lag/) | MAT | Data Pump + DMS |
-| 13 | [Approve starting the cutover](/userguide/data-migration/approve-cutover/) | You | DataPump + DMS |
-| 14 | [Stop the application (downtime starts)](/userguide/data-migration/stop-application/) | You | Data Pump + DMS |
-| 15 | [Sync the last changes, then stop syncing](/userguide/data-migration/sync-last-changes/) | MAT | Data Pump + DMS |
-| 16 | [Compare source and target data](/userguide/data-migration/compare-source-target/) | MAT | All |
-| 17 | [Review the results and decide on cutover](/userguide/data-migration/review-decide-cutover/) | You | All |
-| 18 | [Bring the target database online](/userguide/data-migration/bring-target-online/) | You | All |
-| 19 | [Switch the application connection string](/userguide/data-migration/switch-connection-string/) | You | All |
+| 1 | [Data migration settings](/migrations-acceleration-toolkit/userguide/data-migration/data-migration-settings/) | You | All |
+| 2 | [Generate the IaC](/migrations-acceleration-toolkit/userguide/data-migration/generate-iac/) | MAT | All |
+| 3 | [Review and refine the IaC](/migrations-acceleration-toolkit/userguide/data-migration/review-refine-iac/) | You | All |
+| 4 | [Deploy infrastructure](/migrations-acceleration-toolkit/userguide/data-migration/deploy-infrastructure/) | You | All |
+| 5 | [Stop the app and prepare the source DB](/migrations-acceleration-toolkit/userguide/data-migration/stop-app-prepare-source/) | You | Data Pump only |
+| 6 | [Keep the app up and log source changes](/migrations-acceleration-toolkit/userguide/data-migration/keep-app-log-changes/) | You | Data Pump + DMS |
+| 7 | [Copy the source data to a file](/migrations-acceleration-toolkit/userguide/data-migration/copy-source-data/) | MAT | All |
+| 8 | [Upload the data file to S3](/migrations-acceleration-toolkit/userguide/data-migration/upload-data-s3/) | You | All |
+| 9 | [Load the data into the target RDS](/migrations-acceleration-toolkit/userguide/data-migration/load-data-target-rds/) | MAT | All |
+| 10 | [Pause triggers and jobs on the target](/migrations-acceleration-toolkit/userguide/data-migration/pause-triggers-jobs/) | You | Data Pump + DMS |
+| 11 | [Start syncing changes to the target](/migrations-acceleration-toolkit/userguide/data-migration/start-syncing/) | MAT | Data Pump + DMS |
+| 12 | [Check how far the target is behind](/migrations-acceleration-toolkit/userguide/data-migration/check-target-lag/) | MAT | Data Pump + DMS |
+| 13 | [Approve starting the cutover](/migrations-acceleration-toolkit/userguide/data-migration/approve-cutover/) | You | DataPump + DMS |
+| 14 | [Stop the application (downtime starts)](/migrations-acceleration-toolkit/userguide/data-migration/stop-application/) | You | Data Pump + DMS |
+| 15 | [Sync the last changes, then stop syncing](/migrations-acceleration-toolkit/userguide/data-migration/sync-last-changes/) | MAT | Data Pump + DMS |
+| 16 | [Compare source and target data](/migrations-acceleration-toolkit/userguide/data-migration/compare-source-target/) | MAT | All |
+| 17 | [Review the results and decide on cutover](/migrations-acceleration-toolkit/userguide/data-migration/review-decide-cutover/) | You | All |
+| 18 | [Bring the target database online](/migrations-acceleration-toolkit/userguide/data-migration/bring-target-online/) | You | All |
+| 19 | [Switch the application connection string](/migrations-acceleration-toolkit/userguide/data-migration/switch-connection-string/) | You | All |
 
 :::note
 The **Who** and **Path** values, the step IDs, and the behavior come from the pre-defined Oracle DB Migration workflow. 
@@ -55,7 +55,7 @@ The **Who** and **Path** values, the step IDs, and the behavior come from the pr
 ## Rolling back
 
 :::danger
-Until the [Bring the target database online](/userguide/data-migration/bring-target-online/) task, the source database is intact and retains the pre-cutover data, so rolling back will restart the source application. 
+Until the [Bring the target database online](/migrations-acceleration-toolkit/userguide/data-migration/bring-target-online/) task, the source database is intact and retains the pre-cutover data, so rolling back will restart the source application. 
 
 After the target comes online, the target is a system of record, and any write action that reaches the source from that point on is a divergence, not something that will be replicated. Close the source to the application after cutover.
 :::

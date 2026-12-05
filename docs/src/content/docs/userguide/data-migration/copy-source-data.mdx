@@ -7,7 +7,7 @@ MAT performs this step automatically, and no action is needed from you.
 
 MAT exports the source data to a file, for every database. 
 - For a database migrated with DataPump + DMS, the export is pinned to a `FLASHBACK_SCN` so DMS CDC can start replaying from exactly where the dump ends. 
-- For a database migrated with DataPump only, the application was stopped in [Stop the app and prepare the source DB](/userguide/data-migration/stop-app-prepare-source/).
+- For a database migrated with DataPump only, the application was stopped in [Stop the app and prepare the source DB](/migrations-acceleration-toolkit/userguide/data-migration/stop-app-prepare-source/).
 
 ## Accessing MAT externally
 
@@ -27,4 +27,4 @@ ORA-08180 no snapshot found based on specified time
     - Increase UNDO_RETENTION (or the undo tablespace) and re-run the query.
 
 ## Next step
-When the export completes, MAT moves to [Task - Upload the data file to S3](/userguide/data-migration/upload-data-s3/).
+When the export completes, MAT moves to [Task - Upload the data file to S3](/migrations-acceleration-toolkit/userguide/data-migration/upload-data-s3/).

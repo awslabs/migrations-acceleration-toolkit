@@ -31,7 +31,7 @@ aws dms describe-table-statistics --replication-task-arn <task-arn> \
 - `SYS.OBJ$` / ORA-00942: Indicates a grant is missing 
 - `Failed to add the REDO sequence [1022318]` indicates archived logs have aged out, the fix is to export and import again.
 
-When the task is confirmed running, MAT continues to [Check how far the target is behind](/userguide/data-migration/check-target-lag/).
+When the task is confirmed running, MAT continues to [Check how far the target is behind](/migrations-acceleration-toolkit/userguide/data-migration/check-target-lag/).
 
 :::note
 From here until cutover, DMS keeps the target in step with the source.

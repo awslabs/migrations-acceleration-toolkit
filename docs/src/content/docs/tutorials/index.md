@@ -12,7 +12,7 @@ Learn how to execute specific migration scenarios with detailed, step-by-step tu
 #### Oracle to PostgreSQL migration
 Complete tutorial covering the migration of Oracle databases to Aurora PostgreSQL, including schema conversion, data migration, and application updates.
 
-[Start Oracle to PostgreSQL Tutorial →](/tutorials/oracle-postgresql/)
+[Start Oracle to PostgreSQL Tutorial →](/migrations-acceleration-toolkit/tutorials/oracle-postgresql/)
 
 ## Tutorial structure
 
@@ -89,7 +89,7 @@ Have a successful migration story to share? We welcome tutorial contributions th
 - Follow our documentation standards
 - Include validation steps
 
-[Learn How to Contribute →](/community/contributing/)
+[Learn How to Contribute →](/migrations-acceleration-toolkit/community/contributing/)
 
 ## Support
 
@@ -99,4 +99,4 @@ Need help with a tutorial?
 - Ask questions in GitHub Discussions
 - Join our community Discord
 
-[Get Support →](/community/support/)
+[Get Support →](/migrations-acceleration-toolkit/community/support/)

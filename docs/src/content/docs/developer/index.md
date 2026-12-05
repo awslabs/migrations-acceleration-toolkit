@@ -10,27 +10,17 @@ Learn how to extend MAT functionality, build custom integrations, and contribute
 ### Development environment setup
 Set up your local development environment for MAT development.
 
-[View Developer Setup →](/developer/setup/)
-
 ### SDK usage
 Learn how to use the MAT SDK in your applications and scripts.
-
-[View SDK Documentation →](/developer/sdk/)
 
 ### Custom scripts
 Build custom migration scripts and automation tools.
 
-[View Custom Scripts Guide →](/developer/scripts/)
-
 ### API integration
 Integrate MAT functionality into your existing systems and workflows.
 
-[View API Integration →](/developer/api/)
-
 ### Testing
 Test your MAT extensions and custom implementations.
-
-[View Testing Guide →](/developer/testing/)
 
 ## Development areas
 

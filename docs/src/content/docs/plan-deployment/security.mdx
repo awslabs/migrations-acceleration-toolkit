@@ -63,14 +63,14 @@ Every API procedure must have an entry in a central access-control policy table;
 - **Workflow Manager, Migration Manager, Report Manager**: Predefined system roles for managing workflows, migrations, and reports across the platform.
 - **Migration roles**: Access inside a single migration is granted per migration, for example Migration Admin, Migration Operator, Reviewer or Read only.
 
-See [Roles and permissions](/userguide/access-control/) for the full model.
+See [Roles and permissions](/migrations-acceleration-toolkit/userguide/admin/manage-system-admin/#configuring-roles) for the full model.
 
 #### Before you deploy
 
 - **Verify your primary administrator**: The email you provide as `adminUserEmail` is created in Cognito and placed in the `mat-admins` group. Anyone you later add to that group is granted the System Admin role.
 - **Audit user actions before enforcing permissions**: MAT enforces permissions by default. If you are upgrading a MAT environment that people already use, you can run `MAT_AUTHZ_MODE=audit` to audit user actions that are logged for you to review.
 
-Refer to the [access-control runbook](/troubleshooting/access-control/) for diagnosing a refusal or recovering from a lock-out.
+Refer to the [access-control runbook](/migrations-acceleration-toolkit/troubleshooting/access-control/) for diagnosing a refusal or recovering from a lock-out.
 
 ### API security
 

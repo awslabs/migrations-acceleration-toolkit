@@ -541,6 +541,6 @@ mat monitoring enable-performance-insights \
 
 ## Resources
 
-- [Database Migration Guide](/migration/database/)
+- [Database Migration Guide](/migrations-acceleration-toolkit/userguide/migration/)
 - [Aurora PostgreSQL Best Practices](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.BestPractices.html)
 - [DMS Troubleshooting Guide](https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Troubleshooting.html)

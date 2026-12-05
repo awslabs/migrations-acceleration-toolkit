@@ -116,9 +116,3 @@ RDS manages tablespaces automatically - adjust application scripts accordingly.
 
 ### Oracle features
 Some Oracle Enterprise features may not be available in RDS Standard Edition.
-
-## Next steps
-
-- [Data Validation](/database/validation/) - Verify migrated data integrity
-- [Performance Tuning](/database/performance/) - Optimize RDS Oracle performance
-- [Monitoring Setup](/database/monitoring/) - Configure CloudWatch monitoring
