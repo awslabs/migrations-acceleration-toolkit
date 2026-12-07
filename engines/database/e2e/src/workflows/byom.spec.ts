@@ -32,6 +32,14 @@ import { HOURS_PER_YEAR } from '../helpers/cost';
 import { assertClose } from '../helpers/money';
 import { runToAssessment } from '../helpers/flows';
 
+/**
+ * The region `sqlserver-scenarios.csv` pins for every SQL Server row (see
+ * fixtures/README.md: Oracle rows use us-west-2, SQL Server rows us-east-1).
+ * Named rather than inlined so a fixture that moves region fails in one
+ * obvious place instead of inside a trail regex.
+ */
+const FIXTURE_REGION = 'us-east-1';
+
 const BYOM = 'SQL-BYOM-01';
 const LI = 'SQL-HAPPY-01';
 
@@ -167,12 +175,16 @@ test('SQL Server BYOM: recommended with Software Assurance, priced without the S
   const instanceType = await reviewAssessment.cellText(BYOM, 'recInstanceType');
   const family = instanceType.split('.')[1];
   expect(family, `family parsed from ${instanceType}`).toBeTruthy();
+  // Escaped before it reaches a RegExp: `family` is parsed out of a live
+  // pricing instance class, so a metacharacter would quietly change the match
+  // rather than fail. Alphanumeric today; the assertion should not rely on it.
+  const familyPattern = family.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   expect(trail).toContain(
-    'BYOM is offered for SQL Server Standard in us-east-1 on instance families:',
+    `BYOM is offered for SQL Server Standard in ${FIXTURE_REGION} on instance families:`,
   );
   expect(trail).toMatch(
     new RegExp(
-      `BYOM is offered for SQL Server Standard in us-east-1 on instance families: .*\\b${family}\\b`,
+      `BYOM is offered for SQL Server Standard in ${FIXTURE_REGION} on instance families: .*\\b${familyPattern}\\b`,
     ),
   );
   expect(trail).toContain(

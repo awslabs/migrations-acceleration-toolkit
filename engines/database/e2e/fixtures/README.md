@@ -8,10 +8,10 @@ parser accepts it unchanged.
 They are **generated** from the sample inventory files in [`base/`](./base) by
 [`generate.mjs`](./generate.mjs):
 
-| Fixture                   | Base file                             | Rows |
-| ------------------------- | ------------------------------------- | ---- |
-| `oracle-scenarios.csv`    | `design-docs/example-inventory-2.csv` | 8    |
-| `sqlserver-scenarios.csv` | `design-docs/TC059.csv`               | 7    |
+| Fixture                   | Base file (in [`base/`](./base)) | Rows |
+| ------------------------- | -------------------------------- | ---- |
+| `oracle-scenarios.csv`    | `oracle-inventory-sample.csv`    | 9    |
+| `sqlserver-scenarios.csv` | `sqlserver-inventory-sample.csv` | 7    |
 
 Regenerate after editing the generator:
 
