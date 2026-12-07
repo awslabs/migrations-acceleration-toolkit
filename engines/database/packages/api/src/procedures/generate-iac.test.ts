@@ -258,18 +258,25 @@ describe('buildIacGenerationContext', () => {
 
   // io2 has no throughput property to set at all, so a floor of 0 keeps it
   // undefined rather than inventing one.
-  it('applies the io2 IOPS floor and does not invent an io2 throughput', () => {
-    const context = iacContext(
-      makeDmsRecord({
-        recStorageType: 'io2',
-        recStorageVolumeCount: 1,
-        recStorageIOPS: 150,
-      } as Partial<IInventoryRecord>),
-      { workerPlacement: 'option-a' },
-    );
-    expect(context.primaryIops).toBe(1000);
-    expect(context.primaryThroughputMBps).toBeUndefined();
-  });
+  it.each([
+    [100, 1000],
+    [4000, 2000],
+  ])(
+    'applies the io2 IOPS floor to %i GiB and does not invent an io2 throughput',
+    (storageGiB, floor) => {
+      const context = iacContext(
+        makeDmsRecord({
+          recStorageType: 'io2',
+          recStorageVolumeCount: 1,
+          recStoragePerVolumeGiB: storageGiB,
+          recStorageIOPS: 150,
+        } as Partial<IInventoryRecord>),
+        { workerPlacement: 'option-a' },
+      );
+      expect(context.primaryIops).toBe(floor);
+      expect(context.primaryThroughputMBps).toBeUndefined();
+    },
+  );
 
   it('keeps an optimized-CPU instance class whole', () => {
     const context = iacContext(

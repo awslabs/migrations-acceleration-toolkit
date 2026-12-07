@@ -6,51 +6,31 @@ import { describe, it, expect } from 'vitest';
 import { getCdkEngine } from './engine-profiles.js';
 
 describe('getCdkEngine', () => {
-  it('returns the non-CDB Standard Edition engine below version 21', () => {
-    expect(getCdkEngine('standard-edition', 19, 'oracle')).toBe(
-      'rds.DatabaseInstanceEngine.oracleSe2({ version: rds.OracleEngineVersion.VER_19 })',
-    );
-  });
+  it.each([
+    ['standard-edition', 19, 'oracleSe2'],
+    ['enterprise-edition', 19, 'oracleEe'],
+    ['standard-edition', 21, 'oracleSe2Cdb'],
+    ['enterprise-edition', 21, 'oracleEeCdb'],
+    ['enterprise-edition', 23, 'oracleEeCdb'],
+  ])(
+    'builds an Oracle %s %i source on the %s engine',
+    (edition, version, factory) => {
+      expect(getCdkEngine(edition, version, 'oracle')).toBe(
+        `rds.DatabaseInstanceEngine.${factory}({ version: rds.OracleEngineVersion.of('${version}', '${version}') })`,
+      );
+    },
+  );
 
-  it('returns the non-CDB Enterprise Edition engine below version 21', () => {
-    expect(getCdkEngine('enterprise-edition', 19, 'oracle')).toBe(
-      'rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.VER_19 })',
-    );
-  });
-
-  it('returns the CDB Standard Edition engine at version 21 and above', () => {
-    expect(getCdkEngine('standard-edition', 21, 'oracle')).toBe(
-      'rds.DatabaseInstanceEngine.oracleSe2Cdb({ version: rds.OracleEngineVersion.VER_21 })',
-    );
-  });
-
-  it('returns the CDB Enterprise Edition engine at version 21 and above', () => {
-    expect(getCdkEngine('enterprise-edition', 21, 'oracle')).toBe(
-      'rds.DatabaseInstanceEngine.oracleEeCdb({ version: rds.OracleEngineVersion.VER_21 })',
-    );
-  });
-
-  it('returns the CDB engine for versions newer than 21', () => {
-    expect(getCdkEngine('enterprise-edition', 23, 'oracle')).toBe(
-      'rds.DatabaseInstanceEngine.oracleEeCdb({ version: rds.OracleEngineVersion.VER_23 })',
-    );
-  });
-
-  it('returns the SQL Server Enterprise engine for a sqlserver source', () => {
-    expect(getCdkEngine('enterprise-edition', 15, 'sqlserver')).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerEe({ version: rds.SqlServerEngineVersion.VER_15 })',
-    );
-  });
-
-  it('returns the SQL Server Standard engine for a sqlserver source', () => {
-    expect(getCdkEngine('standard-edition', 16, 'sqlserver')).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_16 })',
-    );
-  });
-
-  it('does not apply the Oracle CDB rule to SQL Server versions >= 21', () => {
-    expect(getCdkEngine('enterprise-edition', 22, 'sqlserver')).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerEe({ version: rds.SqlServerEngineVersion.VER_22 })',
-    );
-  });
+  it.each([
+    ['enterprise-edition', 15, 'sqlServerEe', '15.00'],
+    ['standard-edition', 16, 'sqlServerSe', '16.00'],
+    ['enterprise-edition', 17, 'sqlServerEe', '17.00'],
+  ])(
+    'builds a SQL Server %s %i source on the %s engine',
+    (edition, version, factory, major) => {
+      expect(getCdkEngine(edition, version, 'sqlserver')).toBe(
+        `rds.DatabaseInstanceEngine.${factory}({ version: rds.SqlServerEngineVersion.of('${major}', '${major}') })`,
+      );
+    },
+  );
 });

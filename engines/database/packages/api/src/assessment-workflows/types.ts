@@ -269,6 +269,10 @@ export type Edition = 'enterprise-edition' | 'standard-edition';
 
 export type SqlServerEdition = Edition | 'web-edition' | 'developer-edition';
 
+export function sqlServerMajorEngineVersion(majorVersion: number): string {
+  return `${majorVersion}.00`;
+}
+
 export const ORACLE_DATA_PUMP_AND_DMS = 'oracle-data-pump-and-aws-dms';
 export const SQLSERVER_NATIVE_BACKUP_RESTORE = 'native-backup-restore';
 
