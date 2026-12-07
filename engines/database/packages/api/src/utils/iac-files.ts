@@ -4,7 +4,7 @@
  */
 import { promises as fs } from 'fs';
 import { createWriteStream } from 'fs';
-import { join, extname, resolve, normalize } from 'path';
+import { join, extname, resolve, sep } from 'path';
 import archiver from 'archiver';
 import { TRPCError } from '@trpc/server';
 
@@ -69,9 +69,9 @@ export function getLanguageFromExtension(ext: string): string {
 // ─── Path Validation ─────────────────────────────────────────────────────────
 
 export function validateFilePath(filePath: string, baseDir: string): string {
-  const resolved = resolve(baseDir, filePath);
-  const normalizedBase = normalize(baseDir);
-  if (!resolved.startsWith(normalizedBase)) {
+  const base = resolve(baseDir);
+  const resolved = resolve(base, filePath);
+  if (resolved !== base && !resolved.startsWith(base + sep)) {
     throw new TRPCError({
       code: 'BAD_REQUEST',
       message: 'Invalid file path: path traversal detected',
