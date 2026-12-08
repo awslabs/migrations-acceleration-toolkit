@@ -667,35 +667,39 @@ describe('generateCdkProject template smoke test', () => {
     expect(migrationSyncStack).not.toContain(`'${projectName}-cdc-only'`);
   });
 
-  it('ensures the DMS account roles instead of owning them', async () => {
-    const migrationSyncStack = await renderSyncStack({});
-    expect(migrationSyncStack).not.toMatch(
+  it('ensures the DMS account roles in the migration stack, which deploys first, instead of owning them', async () => {
+    const project = await renderProject(makeContext({}));
+    const migrationStack = await project('src/stacks/migration-stack.ts');
+    expect(migrationStack).not.toMatch(
       /roleName: 'dms-(vpc|cloudwatch-logs)-role'/,
     );
-    expect(migrationSyncStack).toContain("'dms-vpc-role'");
-    expect(migrationSyncStack).toContain("'dms-cloudwatch-logs-role'");
-    expect(migrationSyncStack).toContain("action: 'CreateRole'");
-    expect(migrationSyncStack).toContain(
+    expect(migrationStack).toContain("'dms-vpc-role'");
+    expect(migrationStack).toContain("'dms-cloudwatch-logs-role'");
+    expect(migrationStack).toContain("action: 'CreateRole'");
+    expect(migrationStack).toContain(
       "ignoreErrorCodesMatching: 'EntityAlreadyExists'",
     );
-    expect(migrationSyncStack).toContain("action: 'AttachRolePolicy'");
+    expect(migrationStack).toContain("action: 'AttachRolePolicy'");
     // Deleting one project must not take the roles from the others.
-    expect(migrationSyncStack).not.toMatch(/onDelete\s*:/);
-    expect(migrationSyncStack).toContain(
-      'dmsSubnetGroup.node.addDependency(dmsVpcRole)',
+    expect(migrationStack).not.toMatch(/onDelete\s*:/);
+    expect(await project('src/stacks/migration-sync-stack.ts')).not.toContain(
+      'ensureDmsAccountRole',
     );
-    expect(migrationSyncStack).toContain(
-      'replicationTask.node.addDependency(dmsCloudWatchLogsRole)',
+    expect(await project('src/main.ts')).toContain(
+      'migrationSyncStack.addDependency(migrationStack)',
     );
   });
 
-  it('leaves the DMS account roles alone when told to skip them', async () => {
-    const migrationSyncStack = await renderSyncStack({
-      createDmsAccountRoles: false,
-    });
-    expect(migrationSyncStack).not.toContain('ensureDmsAccountRole');
-    expect(migrationSyncStack).not.toContain('custom-resources');
-  });
+  it.each(['migration-stack', 'migration-sync-stack'])(
+    'leaves the DMS account roles out of the %s when told to skip them',
+    async (stack) => {
+      const rendered = await (
+        await renderProject(makeContext({ createDmsAccountRoles: false }))
+      )(`src/stacks/${stack}.ts`);
+      expect(rendered).not.toContain('ensureDmsAccountRole');
+      expect(rendered).not.toContain('custom-resources');
+    },
+  );
 
   it('warns before the backups in the bucket go only in a project restored from them', async () => {
     const readme = async (recMigrationStrategy: string) =>

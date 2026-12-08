@@ -502,7 +502,7 @@ interface IacGenerationContext {
   /** Derived: Worker Option B is an ephemeral task, not a long-running service. */
   workerEphemeral: boolean;
   /**
-   * Whether the migration-sync stack also creates DMS's two fixed-name,
+   * Whether the migration stack also ensures DMS's two fixed-name,
    * account-level prerequisite roles, `dms-vpc-role` and
    * `dms-cloudwatch-logs-role`.
    *

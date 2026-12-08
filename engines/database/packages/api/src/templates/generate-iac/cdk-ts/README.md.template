@@ -101,7 +101,9 @@ replication subnet group fails to create at all:
 - Deleting this project's stacks leaves both roles in place, since other DMS
   projects in the account may use them.
 
-This runs as a small Lambda-backed custom resource in the migration-sync stack. The
+This runs as a small Lambda-backed custom resource in the migration stack, which
+deploys before the database, so IAM has made the roles available to DMS long
+before the migration-sync stack uses them. The
 Lambda's own role is granted only `iam:CreateRole` and `iam:AttachRolePolicy`
 on these two role names. If an SCP or permissions boundary forbids that,
 regenerate the IaC with `MAT_SKIP_DMS_ACCOUNT_ROLES=true` and create the roles
@@ -163,6 +165,7 @@ stack replaces the VPC and everything in it, including the Target database.
 <% } %><% if (backupToS3) { %>  - the `<%= backupWriterUserName %>` user whose access key in `<%= s3BackupKeySecretName %>` SQL Server backs up with;
 <% } %><% if (needsSourceDbSecret) { %>  - the Source DB secret;
 <% } %><% if (matVpcCidr) { %>  - MAT's rule on the database's security group;
+<% } %><% if (dmsRunBy && createDmsAccountRoles) { %>  - `dms-vpc-role` and `dms-cloudwatch-logs-role`, if the account doesn't have them yet, which Clean up leaves (see [DMS account-level roles](#dms-account-level-roles));
 <% } %>  - the Client VPN endpoint, when deployed with `clientVpnCertificateArn`.
 <% if (target === 'rds') { %>- `<%= databaseStackName %>`: RDS <%= engineLabel %> instance (<%= edition %>, <%= licenseModelLabel %>).
 <% } %><% if (target === 'rds-custom') { %>- `<%= databaseStackName %>`: RDS Custom <%= engineLabel %> instance.

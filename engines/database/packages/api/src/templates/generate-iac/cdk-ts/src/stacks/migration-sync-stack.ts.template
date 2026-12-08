@@ -9,9 +9,6 @@ import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as logs from 'aws-cdk-lib/aws-logs';
 <% } %>
-<% if (dmsRunBy && createDmsAccountRoles) { %>
-import * as cr from 'aws-cdk-lib/custom-resources';
-<% } %>
 import { Construct } from 'constructs';
 
 export interface MigrationSyncStackProps extends StackProps {
@@ -32,66 +29,11 @@ export class MigrationSyncStack extends Stack {
     super(scope, id, props);
 
 <% if (dmsRunBy) { %>
-    // DMS writes replication task logs by assuming a role with the FIXED name
-    // `dms-cloudwatch-logs-role`. It is not configurable per task, so
-    // EnableLogging silently produces no logs at all unless this role exists in
-    // the target account. Without it a FATAL task failure surfaces only as a
-    // one-line StopReason such as
-    //   "Last Error  Endpoint initialization failed. Stop Reason FATAL_ERROR"
-    // with no log group anywhere to explain it — which makes any CDC problem
-    // effectively undiagnosable for the customer.
-    //
-    // Trusts the GLOBAL principal `dms.amazonaws.com` (like `dms-vpc-role`),
-    // NOT the regional one the endpoint secret-access roles above require.
-    //
-    // Fixed-name, account-level resource — see the `dms-vpc-role` note below
-    // for how it is ensured rather than owned.
-<% if (createDmsAccountRoles) { %>
-    const dmsCloudWatchLogsRole = ensureDmsAccountRole(
-      this,
-      'DmsCloudWatchLogsRole',
-      'dms-cloudwatch-logs-role',
-      'service-role/AmazonDMSCloudWatchLogsRole',
-    );
-
-    // `dms-vpc-role` is a hard prerequisite for AWS::DMS::ReplicationSubnetGroup,
-    // not an optional hardening step. Without it the subnet group fails to
-    // create and the whole stack rolls back (measured):
-    //   CREATE_FAILED AWS::DMS::ReplicationSubnetGroup DmsSubnetGroup
-    //   "The IAM Role arn:aws:iam::…:role/dms-vpc-role is not configured
-    //    properly. (Status Code: 400; Error Code: AccessDeniedFault)"
-    // The message misleads: "not configured properly" reads as a permissions
-    // problem, but the measured cause was that the role did not exist at all
-    // (`get-role --role-name dms-vpc-role` → NoSuchEntity). DMS's own console
-    // creates it on first use, so accounts that have used DMS interactively
-    // already have it — but CloudFormation/CDK never creates it, so an account
-    // that has only ever used DMS through IaC does not.
-    //
-    // Like `dms-cloudwatch-logs-role`, the name is fixed by AWS and therefore
-    // account-global. Both used to be plain `iam.Role` resources, so the stack
-    // OWNED them: a second DataPump + DMS project in the same account — every
-    // wave migrating two such databases — failed with `already exists`, as did
-    // any account that had used DMS from the console. They are ensured instead:
-    // created when absent, left as they are when present, and kept when this
-    // stack is deleted, since other projects in the account rely on them.
-    const dmsVpcRole = ensureDmsAccountRole(
-      this,
-      'DmsVpcRole',
-      'dms-vpc-role',
-      'service-role/AmazonDMSVPCManagementRole',
-    );
-<% } %>
 
     const dmsSubnetGroup = new dms.CfnReplicationSubnetGroup(this, 'DmsSubnetGroup', {
       replicationSubnetGroupDescription: 'DMS subnet group for <%= dbIdentifier %>',
       subnetIds: props.vpc.selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }).subnetIds,
     });
-<% if (createDmsAccountRoles) { %>
-    // DMS resolves `dms-vpc-role` by name, so CloudFormation sees no Ref and
-    // cannot infer the ordering — without this the subnet group can be
-    // attempted before the role exists (with its policy) and fails as above.
-    dmsSubnetGroup.node.addDependency(dmsVpcRole);
-<% } %>
 
     const replicationInstance = new dms.CfnReplicationInstance(this, 'DmsReplicationInstance', {
       replicationInstanceClass: 'dms.r5.large',
@@ -111,7 +53,8 @@ export class MigrationSyncStack extends Stack {
     //    the DMS Regional Service Principal 'dms.ap-southeast-2.amazonaws.com'
     //    as trusted entity"
     // Which form is correct depends on the role's purpose and the two are not
-    // interchangeable: `dms-vpc-role` and `dms-cloudwatch-logs-role` above need
+    // interchangeable: `dms-vpc-role` and `dms-cloudwatch-logs-role`, which the
+    // migration stack ensures, need
     // the GLOBAL principal, the secret-access roles need this REGIONAL one.
     // (dms/latest/userguide/security_iam_secretsmanager.html)
     const sourceDbSecretAccessRole = new iam.Role(this, 'SourceDbSecretAccessRole', {
@@ -457,13 +400,6 @@ export class MigrationSyncStack extends Stack {
       }),
     });
 
-<% if (createDmsAccountRoles) { %>
-    // The logs role must exist before the task that logs through it. CFN cannot
-    // infer this: the task references the role by its fixed name, not by ARN, so
-    // there is no implicit Ref dependency to order them.
-    replicationTask.node.addDependency(dmsCloudWatchLogsRole);
-<% } %>
-
     // The DMS ReplicationTask ARN is assigned by AWS at deploy time — MAT's
     // ab3StartDmsCdc reads it back via cloudformation:DescribeStacks
     // on this stack (§6.4.1 C2), since it can't be derived from any naming
@@ -614,84 +550,3 @@ export class MigrationSyncStack extends Stack {
 <% } %>
   }
 }
-<% if (dmsRunBy && createDmsAccountRoles) { %>
-
-/**
- * Makes sure the account has the DMS service role `roleName`, trusting the
- * GLOBAL principal `dms.amazonaws.com` and carrying the AWS managed policy
- * `managedPolicyName`, without this stack owning the role.
- *
- * - CreateRole ignores `EntityAlreadyExists`, so a role created by the DMS
- *   console, by hand, or by another project's stack is used as it is.
- * - AttachRolePolicy runs either way and is a no-op when the policy is already
- *   attached. On a pre-existing role it adds only the policy DMS needs; it never
- *   detaches anything or touches the trust policy.
- * - Neither call defines onDelete, so deleting this stack leaves the role, which
- *   other DMS projects in the account may be using.
- *
- * Returns the construct to depend on — the role exists with its policy once
- * it has completed.
- */
-function ensureDmsAccountRole(
-  scope: Construct,
-  id: string,
-  roleName: string,
-  managedPolicyName: string,
-): Construct {
-  const roleArn = Stack.of(scope).formatArn({
-    service: 'iam',
-    region: '',
-    resource: 'role',
-    resourceName: roleName,
-  });
-  // The SDK the Lambda runtime already bundles is enough for two IAM calls;
-  // the default would npm-install the latest one at deploy time, which needs
-  // internet access from the Lambda and adds about a minute.
-  const installLatestAwsSdk = false;
-
-  const createRoleCall: cr.AwsSdkCall = {
-    service: '@aws-sdk/client-iam',
-    action: 'CreateRole',
-    parameters: {
-      RoleName: roleName,
-      AssumeRolePolicyDocument: JSON.stringify({
-        Version: '2012-10-17',
-        Statement: [
-          {
-            Effect: 'Allow',
-            Principal: { Service: 'dms.amazonaws.com' },
-            Action: 'sts:AssumeRole',
-          },
-        ],
-      }),
-      Description: `Assumed by DMS (${managedPolicyName}). The role name is fixed by DMS. Ensured by MAT-generated stacks, which never delete it.`,
-    },
-    physicalResourceId: cr.PhysicalResourceId.of(roleName),
-    ignoreErrorCodesMatching: 'EntityAlreadyExists',
-  };
-  const createRole = new cr.AwsCustomResource(scope, `${id}Create`, {
-    onCreate: createRoleCall,
-    onUpdate: createRoleCall,
-    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
-    installLatestAwsSdk,
-  });
-
-  const attachPolicyCall: cr.AwsSdkCall = {
-    service: '@aws-sdk/client-iam',
-    action: 'AttachRolePolicy',
-    parameters: {
-      RoleName: roleName,
-      PolicyArn: `arn:${Stack.of(scope).partition}:iam::aws:policy/${managedPolicyName}`,
-    },
-    physicalResourceId: cr.PhysicalResourceId.of(`${roleName}-${managedPolicyName}`),
-  };
-  const attachPolicy = new cr.AwsCustomResource(scope, `${id}AttachPolicy`, {
-    onCreate: attachPolicyCall,
-    onUpdate: attachPolicyCall,
-    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
-    installLatestAwsSdk,
-  });
-  attachPolicy.node.addDependency(createRole);
-  return attachPolicy;
-}
-<% } %>
