@@ -255,16 +255,46 @@ describe('runImportToRds', () => {
         stderr: '',
         exitCode: 0,
         errors: [],
-      }); // fremove
+      }) // Target FREMOVE of the .dmp
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }); // Target FREMOVE of the .sha256
 
     const output = await runImportToRds(MIGRATION_ID, record);
-    // 5 Import steps + the credential probe + the Source dump removal.
-    expect(mockRunSqlInline).toHaveBeenCalledTimes(7);
+    // 6 Import steps + the credential probe + the Source dump removal.
+    expect(mockRunSqlInline).toHaveBeenCalledTimes(8);
     expect(mockReadCfnStackOutputs).toHaveBeenCalledWith(
       'orcl-db1-rds',
       'credentials',
       'us-east-1',
     );
+    // The id the operator needs to find BDUMP/dbtask-<id>.log.
+    expect(output.s3DownloadTaskId).toBe('12345');
+  });
+
+  it('removes both the .dmp and the .sha256 manifest from the Target', async () => {
+    const ok = { stdout: '', stderr: '', exitCode: 0, errors: [] };
+    mockRunSqlInline
+      .mockResolvedValueOnce({ ...ok, stdout: 'MAT_TASK_ID:12345' })
+      .mockResolvedValueOnce({ ...ok, stdout: 'MAT_TASK_STATE:SUCCESS' })
+      .mockResolvedValueOnce(ok) // import kickoff
+      .mockResolvedValueOnce({ ...ok, stdout: 'MAT_JOB_STATE:COMPLETED' })
+      .mockResolvedValueOnce(ok) // Target FREMOVE of the .dmp
+      .mockResolvedValueOnce(ok) // Target FREMOVE of the .sha256
+      .mockResolvedValueOnce({ ...ok, stdout: 'MAT_FREMOVE:REMOVED' }); // Source FREMOVE
+
+    await runImportToRds(MIGRATION_ID, record);
+
+    const targetRemovals = mockRunSqlInline.mock.calls
+      .filter((c) => !String(c[0]).startsWith('mat_export/'))
+      .map((c) => String(c[1]))
+      .filter((sql) => sql.includes('UTL_FILE.FREMOVE'));
+    expect(targetRemovals).toHaveLength(2);
+    expect(targetRemovals[0]).toMatch(/'orcl-db1-[^']*\.dmp'\)/);
+    expect(targetRemovals[1]).toMatch(/'orcl-db1-[^']*\.dmp\.sha256'\)/);
   });
 
   it('reports no warnings for a clean Import', async () => {
@@ -276,6 +306,7 @@ describe('runImportToRds', () => {
       .mockResolvedValueOnce(ok)
       .mockResolvedValueOnce({ ...ok, stdout: 'MAT_JOB_STATE:COMPLETED' })
       .mockResolvedValueOnce(ok)
+      .mockResolvedValueOnce(ok) // Target FREMOVE of the .sha256
       .mockResolvedValueOnce({ ...ok, stdout: 'MAT_FREMOVE:REMOVED' }); // Source FREMOVE
 
     const output = await runImportToRds(MIGRATION_ID, record);
@@ -291,6 +322,7 @@ describe('runImportToRds', () => {
         .mockResolvedValueOnce(ok)
         .mockResolvedValueOnce({ ...ok, stdout: 'MAT_JOB_STATE:COMPLETED' })
         .mockResolvedValueOnce(ok)
+        .mockResolvedValueOnce(ok) // Target FREMOVE of the .sha256
         .mockResolvedValueOnce({ ...ok, stdout: 'MAT_FREMOVE:REMOVED' }); // Source FREMOVE
     }
 
@@ -615,6 +647,12 @@ describe('runImportToRds', () => {
         errors: [],
       })
       .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // Target FREMOVE of the .sha256
+      .mockResolvedValueOnce({
         stdout: 'MAT_FREMOVE:REMOVED',
         stderr: '',
         exitCode: 0,
@@ -638,6 +676,7 @@ describe('runImportToRds', () => {
         .mockResolvedValueOnce(ok) // import kickoff
         .mockResolvedValueOnce({ ...ok, stdout: 'MAT_JOB_STATE:COMPLETED' })
         .mockResolvedValueOnce(ok) // Target FREMOVE
+        .mockResolvedValueOnce(ok) // Target FREMOVE of the .sha256
         .mockResolvedValueOnce(sourceRemoval); // Source FREMOVE
     const sourceCalls = () =>
       mockRunSqlInline.mock.calls.filter((c) =>
@@ -754,6 +793,12 @@ describe('runImportToRds', () => {
         exitCode: 0,
         errors: [],
       })
+      .mockResolvedValueOnce({
+        stdout: '',
+        stderr: '',
+        exitCode: 0,
+        errors: [],
+      }) // Target FREMOVE of the .sha256
       .mockResolvedValueOnce({
         stdout: 'MAT_FREMOVE:REMOVED',
         stderr: '',

@@ -227,6 +227,30 @@ export async function readLiveDmsTask(
 }
 
 /**
+ * The CloudWatch dimension values for ab3's output, so an operator can query
+ * AWS/DMS without knowing that `ReplicationTaskIdentifier` there is the ARN's
+ * last segment and not the task name `describe-replication-tasks` shows.
+ *
+ * Undefined when they cannot be resolved: by this point CDC is running, and a
+ * value shown for convenience is no reason to fail the task.
+ */
+async function cloudWatchDimensionsFor(
+  client: DatabaseMigrationServiceClient,
+  taskArn: string,
+  task: Awaited<ReturnType<typeof describeReplicationTask>>,
+): Promise<IDmsCdcOutput['cloudWatchDimensions']> {
+  try {
+    const ids = await resolveDmsTaskIdentifiers(client, taskArn, task);
+    return {
+      ReplicationInstanceIdentifier: ids.replicationInstanceIdentifier,
+      ReplicationTaskIdentifier: ids.replicationTaskIdentifier,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Resolves the values of the two CloudWatch dimensions AWS/DMS task metrics
  * are published under (§6.5.1/§6.5.2), `ReplicationInstanceIdentifier` and
  * `ReplicationTaskIdentifier`, for a task ARN.
@@ -253,6 +277,19 @@ export async function getDmsTaskIdentifiers(
   replicationInstanceIdentifier: string;
 }> {
   const task = await describeReplicationTask(client, taskArn);
+  return resolveDmsTaskIdentifiers(client, taskArn, task);
+}
+
+/** getDmsTaskIdentifiers for a task the caller has already described, so
+ * only the instance lookup costs a call. */
+async function resolveDmsTaskIdentifiers(
+  client: DatabaseMigrationServiceClient,
+  taskArn: string,
+  task: Awaited<ReturnType<typeof describeReplicationTask>>,
+): Promise<{
+  replicationTaskIdentifier: string;
+  replicationInstanceIdentifier: string;
+}> {
   const replicationTaskIdentifier = taskResourceIdFromArn(taskArn);
   const replicationInstanceArn = task?.ReplicationInstanceArn;
   if (!task || !replicationTaskIdentifier || !replicationInstanceArn) {
@@ -813,6 +850,11 @@ export async function runStartDmsCdc(
     // than the SCN this task was asked for — they diverge whenever the task
     // was started before this Export (I-34), and a caller that cannot see the
     // divergence has no way to know the dump/CDC boundary is not joined up.
+    const cloudWatchDimensions = await cloudWatchDimensionsFor(
+      client,
+      taskArn,
+      task,
+    );
     return {
       taskArn,
       status: 'running',
@@ -821,6 +863,7 @@ export async function runStartDmsCdc(
       startType: 'already-running',
       scnApplied: false,
       identityColumnsOpened,
+      ...(cloudWatchDimensions ? { cloudWatchDimensions } : {}),
       startedAt: new Date().toISOString(),
     };
   }
@@ -922,6 +965,11 @@ export async function runStartDmsCdc(
     // Read the position back rather than assuming the request took effect —
     // this is the field that showed the divergence in the first place.
     const startedTask = await describeReplicationTask(client, taskArn);
+    const cloudWatchDimensions = await cloudWatchDimensionsFor(
+      client,
+      taskArn,
+      startedTask,
+    );
 
     return {
       taskArn,
@@ -931,6 +979,7 @@ export async function runStartDmsCdc(
       startType,
       scnApplied: startType === 'start-replication',
       identityColumnsOpened,
+      ...(cloudWatchDimensions ? { cloudWatchDimensions } : {}),
       startedAt: new Date().toISOString(),
     };
   }

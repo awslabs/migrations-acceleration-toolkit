@@ -252,6 +252,92 @@ describe('runStartDmsCdc', () => {
     expect(mockDmsSend).toHaveBeenCalledTimes(1); // describe only, no start
   });
 
+  describe('reporting the CloudWatch dimension values', () => {
+    const INSTANCE_ARN = 'arn:aws:dms:us-east-1:123456789012:rep:INST123';
+    // The task as DMS describes it: named by CloudFormation, while AWS/DMS
+    // publishes under the ARN's last segment.
+    const describedTask = (status: string) => ({
+      Status: status,
+      ReplicationTaskIdentifier: 'rt-replicationtask-uzoxqjrmlh9xwd22',
+      ReplicationInstanceArn: INSTANCE_ARN,
+      CdcStartPosition: '123456789',
+    });
+    const answer =
+      (taskStatus: () => string, instances: () => Promise<unknown>) =>
+      (command: { __type: string }) => {
+        switch (command.__type) {
+          case 'DescribeReplicationTasks':
+            return Promise.resolve({
+              ReplicationTasks: [describedTask(taskStatus())],
+            });
+          case 'DescribeReplicationInstances':
+            return instances();
+          default:
+            return Promise.resolve({});
+        }
+      };
+    const instanceFound = () =>
+      Promise.resolve({
+        ReplicationInstances: [
+          { ReplicationInstanceIdentifier: 'orcl-db1-replication-instance' },
+        ],
+      });
+
+    it('reports them when the task was already running', async () => {
+      mockDmsSend.mockImplementation(answer(() => 'running', instanceFound));
+
+      const output = await runStartDmsCdc(MIGRATION_ID, record);
+
+      expect(output.startType).toBe('already-running');
+      expect(output.cloudWatchDimensions).toEqual({
+        ReplicationInstanceIdentifier: 'orcl-db1-replication-instance',
+        // The last segment of the stack's ReplicationTaskArn, not the name.
+        ReplicationTaskIdentifier: 'ABC123',
+      });
+      const instanceLookup = mockDmsSend.mock.calls.find(
+        (c) => c[0].__type === 'DescribeReplicationInstances',
+      );
+      expect(instanceLookup?.[0].input).toEqual({
+        Filters: [{ Name: 'replication-instance-arn', Values: [INSTANCE_ARN] }],
+      });
+    });
+
+    it('reports them when this task started the replication', async () => {
+      let started = false;
+      mockDmsSend.mockImplementation((command: { __type: string }) => {
+        if (command.__type === 'StartReplicationTask') started = true;
+        return answer(
+          () => (started ? 'running' : 'ready'),
+          instanceFound,
+        )(command);
+      });
+
+      const output = await runStartWithFakeTimers();
+
+      expect(output).not.toBeInstanceOf(Error);
+      const result = output as Exclude<typeof output, Error>;
+      expect(result.startType).toBe('start-replication');
+      expect(result.cloudWatchDimensions).toEqual({
+        ReplicationInstanceIdentifier: 'orcl-db1-replication-instance',
+        ReplicationTaskIdentifier: 'ABC123',
+      });
+    });
+
+    it('still succeeds, without them, when the instance cannot be looked up', async () => {
+      mockDmsSend.mockImplementation(
+        answer(
+          () => 'running',
+          () => Promise.reject(new Error('AccessDeniedException')),
+        ),
+      );
+
+      const output = await runStartDmsCdc(MIGRATION_ID, record);
+
+      expect(output.status).toBe('running');
+      expect(output).not.toHaveProperty('cloudWatchDimensions');
+    });
+  });
+
   it('starts the task (start-replication) when the ARN resolves to no record', async () => {
     mockDmsSend
       .mockResolvedValueOnce({ ReplicationTasks: [] }) // initial describe: no task record yet

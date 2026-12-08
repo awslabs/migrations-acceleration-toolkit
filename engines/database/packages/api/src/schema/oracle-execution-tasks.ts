@@ -103,6 +103,10 @@ export type IDataPumpExportOutput = z.TypeOf<typeof DataPumpExportOutputSchema>;
 /** Output of a2ImportToRds. */
 export const ImportToRdsOutputSchema = z.object({
   jobName: z.string(),
+  /** The id `rdsadmin_s3_tasks.download_from_s3` returned for the S3 → RDS
+   * copy; its log on the Target is `BDUMP/dbtask-<id>.log`. Absent on outputs
+   * written before this was recorded. */
+  s3DownloadTaskId: z.string().optional(),
   importedAt: z.string(),
   /** Per-object Import errors that did not stop the job — DataPump's
    * "completed with N error(s)". Typically a source-only role or grant that
@@ -154,6 +158,17 @@ export const DmsCdcOutputSchema = z.object({
    * before the start, so that CDC can insert the Source's ids into them
    * (identity-columns.ts). Absent on outputs written before this was done. */
   identityColumnsOpened: z.number().optional(),
+  /** The values of the two dimensions AWS/DMS publishes the task's metrics
+   * under, keyed by dimension name. `ReplicationTaskIdentifier` here is the
+   * last segment of the task ARN, not the task name `describe-replication-tasks`
+   * shows. Absent when they could not be read, and on outputs written before
+   * this was recorded. */
+  cloudWatchDimensions: z
+    .object({
+      ReplicationInstanceIdentifier: z.string(),
+      ReplicationTaskIdentifier: z.string(),
+    })
+    .optional(),
   startedAt: z.string(),
 });
 export type IDmsCdcOutput = z.TypeOf<typeof DmsCdcOutputSchema>;
