@@ -35,8 +35,15 @@ import { fixtures, workflows } from '../helpers/paths';
 
 import { runToAssessment } from '../helpers/flows';
 
+/**
+ * Every server in `sqlserver-scenarios.csv`, in fixture order. The report's
+ * object counts are asserted against `length`, so a row added to the fixture
+ * has to be added here too — otherwise this reads the new row as a count that
+ * drifted.
+ */
 const ALL_DBS = [
   'SQL-HAPPY-01',
+  'SQL-BYOM-01',
   'SQL-DEV-01',
   'SQL-MULTIAZ-01',
   'SQL-SMALL-01',

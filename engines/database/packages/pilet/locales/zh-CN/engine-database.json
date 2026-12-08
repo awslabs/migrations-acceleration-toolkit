@@ -1274,7 +1274,11 @@
     },
     "recTargetPlatform": {
       "label": "推荐目标平台",
-      "description": "推荐的 AWS 目标平台（例如 rds-li、rds-byol、rds-custom、ec2）。"
+      "description": "推荐的 AWS 目标平台（rds、rds-custom 或 ec2）。许可模式单独报告。"
+    },
+    "recLicenseModel": {
+      "label": "推荐许可模式",
+      "description": "推荐的许可模式：li（License Included — 由 AWS 提供许可）、byom（Bring Your Own Media — 在 Software Assurance / License Mobility 下由客户自备 SQL Server 介质）或 byol（Bring Your Own License）。"
     },
     "recTargetVersion": {
       "label": "推荐目标版本",
@@ -1604,6 +1608,14 @@
       "softwareAssuranceAvailable": {
         "label": "软件保障可用",
         "description": "此许可证是否可用 Microsoft 软件保障？"
+      },
+      "requiresSSRS": {
+        "label": "需要 SSRS",
+        "description": "工作负载是否需要 SQL Server Reporting Services。RDS 在 BYOM 下不提供 SSRS，因此推荐结果仍为 License Included。"
+      },
+      "requiresSSAS": {
+        "label": "需要 SSAS",
+        "description": "工作负载是否需要 SQL Server Analysis Services。RDS 在 BYOM 下不提供 SSAS，因此推荐结果仍为 License Included。"
       },
       "isReadReplicaRequired": {
         "label": "需要只读副本",

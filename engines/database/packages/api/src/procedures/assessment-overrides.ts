@@ -6,6 +6,8 @@ import type { IInventoryRecord } from '../schema/inventory.js';
 import type { IRevisionHistory } from '../schema/revision-history.js';
 import {
   RECOMMENDATION_OVERRIDE_KEYS,
+  isRdsLicenseModel,
+  normalizeTargetPlatform,
   type RecommendationOverrides,
 } from '../assessment-workflows/types.js';
 
@@ -128,6 +130,50 @@ export function buildRecommendationOverrides(
     if (!overrideKey) continue; // not a lever field — ignore
     const value = (record as Record<string, unknown>)[fieldKey];
     if (value === undefined || value === null) continue;
+    // `recTargetPlatform` used to carry the license model too (`rds-li`,
+    // `rds-byom`, …). Normalize so a value typed against the old vocabulary —
+    // whether hand-edited now or persisted by an earlier assessment — still
+    // produces a valid platform, and contributes its license model unless
+    // `recLicenseModel` was overridden explicitly as well.
+    // `recLicenseModel` is free text in the record, so a hand-edited near-miss
+    // ('BYOM', 'li ', 'License Included') must not become an override: the
+    // pricing layer would otherwise size and cost against the wrong SKU.
+    // Dropping it leaves the engine to recompute the license model, which is
+    // the same outcome as never having overridden it.
+    if (overrideKey === 'licenseModel') {
+      if (!isRdsLicenseModel(value)) continue;
+      overrides.licenseModel = value;
+      hasOverride = true;
+      continue;
+    }
+    if (overrideKey === 'targetPlatform') {
+      // Every rejection here has to `continue`, not fall out of the branch.
+      // The type check used to sit in the condition above, so a non-string
+      // value (a number, boolean or object from a malformed or hand-edited
+      // record) skipped normalization and reached the generic assignment at the
+      // end of the loop — writing an unvalidated value straight into
+      // `overrides.targetPlatform` and handing a non-`RdsPlatform` to the
+      // engine and pricing layers. That is the opposite of what the
+      // "unrecognised platform" guard below exists to do.
+      if (typeof value !== 'string') continue;
+      const normalized = normalizeTargetPlatform(value);
+      if (!normalized) continue; // unrecognised platform — ignore the override
+      overrides.targetPlatform = normalized.target;
+      // Only a *valid* license override should suppress the license model a
+      // legacy combined value implies. Keying off mere presence meant an
+      // invalid hand-edited `recLicenseModel` (dropped above) also discarded
+      // the implied model, leaving e.g. `rds-byom` as RDS Custom with no
+      // license model for the engine to recompute — and nothing to stop it
+      // pairing RDS Custom with License Included.
+      const hasValidLicenseOverride =
+        overriddenKeys.has('recLicenseModel') &&
+        isRdsLicenseModel((record as Record<string, unknown>).recLicenseModel);
+      if (value !== normalized.target && !hasValidLicenseOverride) {
+        overrides.licenseModel = normalized.licenseModel;
+      }
+      hasOverride = true;
+      continue;
+    }
     (overrides as Record<string, unknown>)[overrideKey] = value;
     hasOverride = true;
   }

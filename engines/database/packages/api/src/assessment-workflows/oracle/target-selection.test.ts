@@ -116,7 +116,8 @@ describe('decideOracleTarget', () => {
       );
       // RAC is an RDS-unsupported feature, but the target is not keeping it, so
       // it must not be what pushes this database off RDS.
-      expect(result.target).toBe('rds-byol');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('byol');
       expect(trail.some((t) => t.includes('Source uses RAC'))).toBe(true);
       expect(
         trail.some((t) => t.includes('Unsupported features detected')),
@@ -150,7 +151,8 @@ describe('decideOracleTarget', () => {
         { ...baseInput, featureUsage: [], racRequired: false },
         trail,
       );
-      expect(result.target).toBe('rds-byol');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('byol');
       expect(trail.some((t) => t.includes('Source does not use RAC'))).toBe(
         true,
       );
@@ -164,7 +166,8 @@ describe('decideOracleTarget', () => {
         { ...baseInput, preferLicenseIncluded: false },
         trail,
       );
-      expect(result.target).toBe('rds-byol');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('byol');
     });
 
     it('recommends RDS License Included when within the 16-vCPU limit', () => {
@@ -177,7 +180,8 @@ describe('decideOracleTarget', () => {
         },
         trail,
       );
-      expect(result.target).toBe('rds-li');
+      expect(result.target).toBe('rds');
+      expect(result.licenseModel).toBe('li');
     });
 
     it('throws when license-included is preferred but vCPU exceeds 16', () => {

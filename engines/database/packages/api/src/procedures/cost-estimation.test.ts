@@ -288,6 +288,39 @@ describe('computeInstanceCostEstimates', () => {
       );
     });
 
+    it('bills Windows only and says so for a BYOM instance', () => {
+      // BYOM: the customer supplies the SQL Server media under Software
+      // Assurance, so AWS publishes a Windows rate and no SQL Server rate.
+      const r = computeInstanceCostEstimates(
+        specWithPricing({
+          onDemandHourlyUSD: 1,
+          licenseModel: 'Bring your own media',
+          unbundledLicensing: true,
+          licensePricing: {
+            windowsPerVCpuHourUSD: 0.046,
+            sqlServerPerVCpuHourUSD: 0,
+            windowsBillableVCpu: 4,
+            sqlServerBillableVCpu: 0,
+            windowsHourlyUSD: 0.184,
+            sqlServerHourlyUSD: 0,
+            totalHourlyUSD: 0.184,
+          },
+        }),
+        undefined,
+        false,
+        'sqlserver',
+      );
+
+      expect(r.recLicenseYearlyUSD).toBeCloseTo(0.184 * HOURS_PER_YEAR, 6);
+      const trail = r.costEventTrail.join('\n');
+      // The per-core minimum must not be quoted against a fee AWS never charged.
+      expect(trail).toContain(
+        '[License] SQL Server: not billed by AWS — the customer supplies the license',
+      );
+      expect(trail).not.toContain('min 4 licensed cores');
+      expect(trail).toContain('AWS bills no SQL Server license');
+    });
+
     it('does not add a license fee when licensePricing is absent', () => {
       const r = computeInstanceCostEstimates(
         specWithPricing({

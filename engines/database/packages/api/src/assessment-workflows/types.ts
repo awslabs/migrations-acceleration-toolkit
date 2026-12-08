@@ -73,7 +73,35 @@ export interface VersionUpgradeAssessmentResult {
   upgradeNotes?: string;
 }
 
-export type RdsTarget =
+/**
+ * Recommended target *platform*, with no license model baked in.
+ *
+ * The license model is an orthogonal dimension (`RdsLicenseModel`) because a
+ * single platform can be deployed under several of them: regular Amazon RDS for
+ * SQL Server runs License Included *or* BYOM ("Bring your own media", via
+ * Microsoft License Mobility through Software Assurance), and RDS Custom runs
+ * License Included *or* BYOM/BYOL. Collapsing the two into one value (the
+ * previous `RdsTarget`) made "RDS + BYOM" inexpressible.
+ */
+export type RdsPlatform = 'ec2' | 'rds' | 'rds-custom';
+
+/**
+ * Recommended license model, orthogonal to the platform.
+ *
+ * - `li`   — License Included: AWS supplies the engine (and OS) license.
+ * - `byom` — Bring Your Own Media: the customer supplies SQL Server media under
+ *            License Mobility / Software Assurance. SQL Server only.
+ * - `byol` — Bring Your Own License: Oracle (and EC2) bring-your-own-license.
+ */
+export type RdsLicenseModel = 'li' | 'byom' | 'byol';
+
+/**
+ * Combined platform+license values persisted by assessments made before the
+ * platform/license split. Still accepted on input — from a stored record or a
+ * manual `recTargetPlatform` override — and normalized by
+ * `normalizeTargetPlatform`.
+ */
+export type LegacyRdsTarget =
   | 'ec2'
   | 'rds-custom'
   | 'rds-li'
@@ -81,7 +109,160 @@ export type RdsTarget =
   | 'rds-byom';
 
 export interface TargetAssessmentResult {
-  target: RdsTarget;
+  target: RdsPlatform;
+  licenseModel: RdsLicenseModel;
+}
+
+/** Whether a platform is one of the RDS Custom flavours. */
+export function isRdsCustomPlatform(platform: RdsPlatform): boolean {
+  return platform === 'rds-custom';
+}
+
+/** The license models a recommendation may carry. */
+export const RDS_LICENSE_MODELS: readonly RdsLicenseModel[] = [
+  'li',
+  'byom',
+  'byol',
+];
+
+/**
+ * Whether a value is a valid `RdsLicenseModel`.
+ *
+ * Used to validate a hand-edited `recLicenseModel` before it becomes an
+ * override: unlike `recTargetPlatform` (which goes through
+ * `normalizeTargetPlatform`), the raw field is free text in the record, and a
+ * near-miss like `'BYOM'` or `'li '` must not reach the pricing layer.
+ */
+export function isRdsLicenseModel(value: unknown): value is RdsLicenseModel {
+  return (
+    typeof value === 'string' &&
+    (RDS_LICENSE_MODELS as readonly string[]).includes(value)
+  );
+}
+
+/**
+ * Map a recommended license model to the `licenseType` vocabulary the pricing
+ * and orderable-options layers use (`FilterCriteria.licenseType`).
+ *
+ * Exhaustive on purpose: an unrecognised value used to fall through to
+ * License Included, which priced the recommendation against the wrong SKU and
+ * reported a confidently wrong cost with no error anywhere. Callers validate
+ * with `isRdsLicenseModel` first, so reaching the throw is a bug.
+ */
+export function pricingLicenseTypeFor(
+  licenseModel: RdsLicenseModel,
+): FilterCriteria['licenseType'] {
+  switch (licenseModel) {
+    case 'li':
+      return 'rds-li';
+    case 'byom':
+      return 'rds-byom';
+    case 'byol':
+      return 'rds-byol';
+    default: {
+      const unreachable: never = licenseModel;
+      throw new Error(`Unsupported license model: ${String(unreachable)}`);
+    }
+  }
+}
+
+/** The platforms a recommendation may target. */
+export const RDS_PLATFORMS: readonly RdsPlatform[] = [
+  'rds',
+  'rds-custom',
+  'ec2',
+];
+
+/**
+ * Narrow a license model to one the given engine actually offers on the given
+ * platform.
+ *
+ * `normalizeTargetPlatform` is engine-agnostic (it has no engine to reason
+ * about), so every consumer that turns a stored recommendation into a price, a
+ * label or a CloudFormation property has to apply the engine's own rules. This
+ * is that step, in one place, so the UI label, the calculator estimate and the
+ * assessment cannot each narrow slightly differently:
+ *
+ * - **EC2** is self-managed, so the license is customer-provided whatever the
+ *   record says.
+ * - **SQL Server** has no BYOL — its bring-your-own model is BYOM — but it does
+ *   offer License Included on RDS Custom (AWS-provided media), so that must be
+ *   preserved rather than narrowed away.
+ * - **Oracle** has no BYOM, and offers License Included on regular RDS only
+ *   (RDS Custom for Oracle is BYOL-only).
+ *
+ * Anything that is not SQL Server is treated as Oracle, rather than left
+ * un-narrowed. `sourceEngine` is `z.enum(['oracle', 'sqlserver'])` with
+ * `.default('oracle')`, so a missing or unrecognised value only reaches here
+ * from an unparsed object — and both of the other consumers of a stored
+ * recommendation (`generate-iac`'s validation and the calculator estimate)
+ * already read it that way. An earlier version returned the license model
+ * untouched instead, which left the three layers disagreeing about a case none
+ * of them can really see: the helper would accept `byom` on an engine
+ * `generate-iac` then rejected it for.
+ */
+export function narrowLicenseModelForEngine(
+  sourceEngine: string | undefined,
+  platform: RdsPlatform,
+  licenseModel: RdsLicenseModel,
+): RdsLicenseModel {
+  const isSqlServer = sourceEngine === 'sqlserver';
+
+  if (platform === 'ec2') return isSqlServer ? 'byom' : 'byol';
+
+  if (isSqlServer) {
+    return licenseModel === 'byol' ? 'byom' : licenseModel;
+  }
+
+  if (licenseModel === 'byom') return 'byol';
+  if (licenseModel === 'li' && platform !== 'rds') return 'byol';
+  return licenseModel;
+}
+
+/**
+ * Normalize a stored/overridden target-platform string into the
+ * platform + license pair.
+ *
+ * Accepts both the current platform-only values and the legacy combined ones,
+ * so records assessed before the split (and `recTargetPlatform` overrides typed
+ * against the old vocabulary) keep working:
+ *
+ * - `rds-li`     → RDS, License Included
+ * - `rds-byol`   → RDS, BYOL
+ * - `rds-byom`   → RDS **Custom**, BYOM (its only meaning before the split)
+ * - `rds-custom` → RDS Custom, License Included
+ * - `ec2`        → EC2, BYOL
+ *
+ * Returns `undefined` for an unrecognised value so callers can surface it
+ * rather than silently defaulting.
+ *
+ * The license model it reports is **engine-agnostic** and is a default, not a
+ * guarantee: `rds-custom` maps to License Included because RDS Custom for SQL
+ * Server offers it, but RDS Custom for Oracle is BYOL-only. Engine-specific
+ * callers must narrow the result — Oracle through `resolveOracleLicenseModel`,
+ * and the DBC request / calculator estimate through their own platform rule
+ * (RDS Custom and EC2 report the engine's bring-your-own model regardless of
+ * the license model recorded).
+ */
+export function normalizeTargetPlatform(
+  value: string,
+): TargetAssessmentResult | undefined {
+  switch (value) {
+    case 'rds':
+      return { target: 'rds', licenseModel: 'li' };
+    case 'rds-custom':
+      return { target: 'rds-custom', licenseModel: 'li' };
+    case 'ec2':
+      return { target: 'ec2', licenseModel: 'byol' };
+    case 'rds-li':
+      return { target: 'rds', licenseModel: 'li' };
+    case 'rds-byol':
+      return { target: 'rds', licenseModel: 'byol' };
+    case 'rds-byom':
+      return { target: 'rds-custom', licenseModel: 'byom' };
+    default:
+      return undefined;
+  }
 }
 
 export type Edition = 'enterprise-edition' | 'standard-edition';
@@ -119,7 +300,9 @@ export type MigrationDecisionOutput =
 
 export interface SizeRdsInstanceInput {
   utilisationMetrics: OracleUtilisationMetrics | SqlServerUtilisationMetrics;
-  target: RdsTarget;
+  target: RdsPlatform;
+  /** License model to size and price against. */
+  licenseModel: RdsLicenseModel;
   engine: string; // e.g., 'oracle-ee', 'oracle-se2', or just 'oracle' (will be normalized)
   version: number | string;
   region: string;
@@ -404,6 +587,15 @@ export interface SqlServerAssessmentQuestionnaires {
   osLevelAccessRequired: boolean;
   systemAccessRequired: boolean;
   softwareAssuranceAvailable: boolean;
+  /**
+   * Whether the workload requires SQL Server Reporting Services. RDS does not
+   * offer SSRS under BYOM, so this rules the record out of BYOM (it stays a
+   * License Included recommendation). Optional — treated as `false` when the
+   * inventory does not answer it.
+   */
+  requiresSSRS?: boolean;
+  /** As `requiresSSRS`, for SQL Server Analysis Services. */
+  requiresSSAS?: boolean;
   isReadReplicaRequired: boolean;
   /**
    * Number of read-replica instances required. Defaults to 0; set to 1 (or a
@@ -444,8 +636,18 @@ export interface SqlServerAssessmentQuestionnaires {
 export interface RecommendationOverrides {
   /** Overrides the version-upgrade target (maps to `recTargetVersion`). */
   targetVersion?: number;
-  /** Overrides the target platform (maps to `recTargetPlatform`). */
-  targetPlatform?: RdsTarget;
+  /**
+   * Overrides the target platform (maps to `recTargetPlatform`). Legacy
+   * combined values are normalized by `normalizeTargetPlatform` before they
+   * reach here, so this is always platform-only.
+   */
+  targetPlatform?: RdsPlatform;
+  /**
+   * Overrides the license model (maps to `recLicenseModel`). Independent of
+   * `targetPlatform`: a reviewer can force BYOM on an RDS recommendation, or
+   * force License Included on a record the engine routed to BYOM.
+   */
+  licenseModel?: RdsLicenseModel;
   /** Overrides the selected RDS instance class (maps to `recInstanceType`). */
   instanceType?: string;
   /** Overrides the storage type (maps to `recStorageType`). */
@@ -478,6 +680,7 @@ export const RECOMMENDATION_OVERRIDE_KEYS: Record<
 > = {
   recTargetVersion: 'targetVersion',
   recTargetPlatform: 'targetPlatform',
+  recLicenseModel: 'licenseModel',
   recInstanceType: 'instanceType',
   recStorageType: 'storageType',
   recStorageSizeGB: 'storageSizeGB',

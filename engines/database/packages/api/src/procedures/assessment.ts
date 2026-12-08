@@ -354,14 +354,24 @@ export function computeInstanceCostEstimates(
   if (pricing.unbundledLicensing && pricing.licensePricing) {
     const lic = pricing.licensePricing;
     licenseYearlyUSD = lic.totalHourlyUSD * HOURS_PER_YEAR;
+    // AWS bills no SQL Server license when the customer supplies the media
+    // (BYOM) or the edition's licence is free (Developer), so report that rather
+    // than a $0 line annotated with a core minimum that never applied.
+    const sqlServerBilled = lic.sqlServerPerVCpuHourUSD > 0;
     costEventTrail.push(
-      `[License - Unbundled${requireMultiAZ ? ' - Multi-AZ' : ''}] Instance is unbundled; Windows OS and SQL Server licenses billed separately per vCPU-hour.`,
+      `[License - Unbundled${requireMultiAZ ? ' - Multi-AZ' : ''}] Instance is unbundled; ${
+        sqlServerBilled
+          ? 'Windows OS and SQL Server licenses billed separately per vCPU-hour.'
+          : 'the Windows OS license is billed separately per vCPU-hour; AWS bills no SQL Server license for this license model.'
+      }`,
     );
     costEventTrail.push(
       `[License] Windows OS: $${lic.windowsPerVCpuHourUSD}/vCPU-hr × ${lic.windowsBillableVCpu} vCPU = $${lic.windowsHourlyUSD.toFixed(4)}/hr`,
     );
     costEventTrail.push(
-      `[License] SQL Server: $${lic.sqlServerPerVCpuHourUSD}/vCPU-hr × ${lic.sqlServerBillableVCpu} vCPU (min ${SQL_SERVER_MIN_LICENSED_VCPU} licensed cores) = $${lic.sqlServerHourlyUSD.toFixed(4)}/hr`,
+      sqlServerBilled
+        ? `[License] SQL Server: $${lic.sqlServerPerVCpuHourUSD}/vCPU-hr × ${lic.sqlServerBillableVCpu} vCPU (min ${SQL_SERVER_MIN_LICENSED_VCPU} licensed cores) = $${lic.sqlServerHourlyUSD.toFixed(4)}/hr`
+        : '[License] SQL Server: not billed by AWS — the customer supplies the license (BYOM / Developer Edition), so the per-core licensing minimum does not apply.',
     );
     costEventTrail.push(
       `[License] Combined license: $${lic.totalHourlyUSD.toFixed(4)}/hr × ${HOURS_PER_YEAR} hrs/year = $${licenseYearlyUSD.toFixed(2)}/year (added to every pricing scenario)`,
@@ -696,6 +706,7 @@ export async function assessOracleRecord(
       assessmentErrorCode: undefined,
       assessmentEventTrail: [...result.eventTrail, ...costEventTrail],
       recTargetPlatform: result.target.target,
+      recLicenseModel: result.target.licenseModel,
       recTargetVersion: result.versionUpgrade.target,
       recIsUpgradeRequired: result.versionUpgrade.isUpgradeRequired ?? false,
       recUpgradeNotes: result.versionUpgrade.upgradeNotes,
@@ -750,6 +761,36 @@ export async function assessOracleRecord(
  * @returns the combined `featureUsage` list and the raw `enterpriseFeatures`
  *   parsed from the CSV column (used for downstream questionnaire heuristics).
  */
+/**
+ * Translate the SSRS / SSAS questionnaire answers into the BI-feature list the
+ * SQL Server assessment consumes.
+ *
+ * Two consumers, two different bars:
+ * - the BYOM gate rules a record out of BYOM if SSRS or SSAS is required at all
+ *   (RDS offers neither under BYOM) — it reads the booleans directly;
+ * - `sqlServerConfig.unsupportedBIFeatures` lists *combinations* RDS cannot
+ *   serve at any license model, which route the record to a DB Specialist SA.
+ *   Only the combinations derivable from the inventory are emitted here;
+ *   version-dependent entries (e.g. 'SSAS on SQL 2022') depend on the
+ *   recommended target version, which is decided inside the workflow.
+ */
+export function buildSqlServerBiFeatures(
+  sqlRecord: ISqlServerInventoryRecord,
+): string[] {
+  const biFeatures: string[] = [];
+  const requiresSSAS = sqlRecord.requiresSSAS ?? false;
+  const requiresSSRS = sqlRecord.requiresSSRS ?? false;
+  const requiresMultiAZ = sqlRecord.requireMultiAZ ?? false;
+  const requiresReadReplica =
+    sqlRecord.isReadReplicaRequired ?? sqlRecord.readOnlyReplica ?? false;
+
+  if (requiresSSAS && requiresMultiAZ) biFeatures.push('SSAS on Multi-AZ');
+  if (requiresSSRS && requiresReadReplica)
+    biFeatures.push('SSRS with read replica');
+
+  return biFeatures;
+}
+
 export function buildSqlServerFeatureUsage(
   sqlRecord: ISqlServerInventoryRecord,
 ): { featureUsage: string[]; enterpriseFeatures: string[] } {
@@ -840,7 +881,10 @@ async function assessSqlServerRecord(
     databaseVersion: sqlRecord.sqlServerCurrentVersion,
     databaseEdition: edition,
     featureUsage,
-    biFeatures: [],
+    // SSRS / SSAS are asked as discrete questionnaire booleans and mapped onto
+    // the BI feature list the assessment consumes, so both the BYOM gate and
+    // the unsupported-BI-feature check have real input.
+    biFeatures: buildSqlServerBiFeatures(sqlRecord),
     utilisationMetrics,
   };
 
@@ -853,6 +897,8 @@ async function assessSqlServerRecord(
     osLevelAccessRequired: sqlRecord.osLevelAccessRequired ?? false,
     systemAccessRequired: sqlRecord.systemAccessRequired ?? false,
     softwareAssuranceAvailable: sqlRecord.softwareAssuranceAvailable ?? false,
+    requiresSSRS: sqlRecord.requiresSSRS ?? false,
+    requiresSSAS: sqlRecord.requiresSSAS ?? false,
     isReadReplicaRequired:
       sqlRecord.isReadReplicaRequired ?? sqlRecord.readOnlyReplica ?? false,
     readReplicaCount: sqlRecord.readReplicaCount ?? 0,
@@ -919,6 +965,7 @@ async function assessSqlServerRecord(
       assessmentErrorCode: undefined,
       assessmentEventTrail: [...result.eventTrail, ...costEventTrail],
       recTargetPlatform: result.target.target,
+      recLicenseModel: result.target.licenseModel,
       recTargetVersion: result.versionUpgrade.target,
       recIsUpgradeRequired: result.versionUpgrade.isUpgradeRequired ?? false,
       recUpgradeNotes: result.versionUpgrade.upgradeNotes,

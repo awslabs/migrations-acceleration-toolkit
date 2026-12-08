@@ -2,7 +2,10 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
-import { SQLSERVER_NATIVE_BACKUP_RESTORE } from '../assessment-workflows/types.js';
+import {
+  normalizeTargetPlatform,
+  SQLSERVER_NATIVE_BACKUP_RESTORE,
+} from '../assessment-workflows/types.js';
 import type {
   IConfigureExecutionSettingsOutput,
   IConfigureExecutionSettingsRow,
@@ -33,8 +36,21 @@ export function usesNativeBackup(record: {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
 }
 
-/** Targets on RDS, whose subnets the peering commands route. */
-const PEERING_COMMANDS_ROUTE = ['rds-li', 'rds-byol'];
+/**
+ * Targets on RDS, whose subnets the peering commands route.
+ *
+ * Normalized rather than compared literally: `recTargetPlatform` is
+ * platform-only since the platform/license split, so the combined values this
+ * used to list (`rds-li`, `rds-byol`) no longer appear on a freshly assessed
+ * record — matching on them sent every RDS target to `peering-by-hand`.
+ * Records assessed before the split still carry them, which is what
+ * `normalizeTargetPlatform` is for.
+ */
+function routedByPeeringCommands(recTargetPlatform?: string): boolean {
+  // A missing platform is RDS, as Generate IaC reads it.
+  if (!recTargetPlatform) return true;
+  return normalizeTargetPlatform(recTargetPlatform)?.target === 'rds';
+}
 
 /** MAT restores the backups into it: through its VPN from a laptop, over a peering of MAT's VPC in AWS. */
 function targetConnection(
@@ -43,8 +59,7 @@ function targetConnection(
 ): TargetConnection {
   if (!usesNativeBackup(record)) return 'none';
   if (!inAws) return 'client-vpn';
-  // A missing platform is RDS, as Generate IaC reads it.
-  return PEERING_COMMANDS_ROUTE.includes(record.recTargetPlatform || 'rds-byol')
+  return routedByPeeringCommands(record.recTargetPlatform)
     ? 'peering'
     : 'peering-by-hand';
 }

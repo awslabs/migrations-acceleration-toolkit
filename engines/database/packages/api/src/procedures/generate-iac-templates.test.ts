@@ -137,7 +137,7 @@ function makeContext(overrides: Record<string, unknown>) {
     region: 'us-east-1',
     sourceEngine: 'oracle',
     engineLabel: 'Oracle',
-    target: 'rds-byol' as IacTarget,
+    target: 'rds',
     targetVersion: 19,
     customEngine: 'custom-oracle-ee',
     dbPort: 1521,
@@ -162,7 +162,8 @@ function makeContext(overrides: Record<string, unknown>) {
     edition: 'enterprise-edition',
     cdkEngine:
       'rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.VER_19 })',
-    licenseModel: 'BRING_YOUR_OWN_LICENSE',
+    licenseModel: 'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
+    licenseModelLabel: 'Bring Your Own License',
     targetServiceName: 'ORCL',
     multiAz: false,
     readReplica: false,
@@ -482,7 +483,70 @@ describe('generateCdkProject template smoke test', () => {
     });
   }
 
-  // `rdsadmin_s3_tasks.download_from_s3` needs BOTH the
+  // The platform/license split renamed the RDS target from `rds-li`/`rds-byol`
+  // to plain `rds`. main.ts.template gates the RdsStack import *and* its
+  // instantiation on that value, and generateCdkProject deletes the Custom and
+  // EC2 stacks for an RDS target — so a stale condition yields a CDK app that
+  // compiles, passes the syntax smoke test, and deploys no database at all.
+  it('imports and instantiates RdsStack for an rds target', async () => {
+    const context = makeContext({ target: 'rds' });
+    const projectDir = join(tmpDir, 'project');
+    await generateCdkProject(projectDir, context as never);
+
+    const main = await fs.readFile(join(projectDir, 'src/main.ts'), 'utf-8');
+    expect(main).toContain("import { RdsStack } from './stacks/rds-stack'");
+    expect(main).toMatch(/new RdsStack\(/);
+    // The stack file the import resolves to must survive the target-based prune.
+    await expect(
+      fs.readFile(join(projectDir, 'src/stacks/rds-stack.ts'), 'utf-8'),
+    ).resolves.toBeTruthy();
+  });
+
+  // `licenseModel` carries a raw TypeScript expression, and SQL Server BYOM has
+  // no `rds.LicenseModel` member so it is rendered as a quoted cast. EJS escapes
+  // `<%= %>` by default, which turned the quotes into `&#39;` and produced a
+  // project that does not compile — invisible to a parse-only check because the
+  // entity is still a valid identifier sequence in that position.
+  it('renders the licenseModel expression unescaped, including the BYOM cast', async () => {
+    const context = makeContext({
+      target: 'rds',
+      licenseModel: "'bring-your-own-media' as rds.LicenseModel",
+    });
+    const projectDir = join(tmpDir, 'project');
+    await generateCdkProject(projectDir, context as never);
+
+    const stack = await fs.readFile(
+      join(projectDir, 'src/stacks/rds-stack.ts'),
+      'utf-8',
+    );
+    expect(stack).toContain(
+      "licenseModel: 'bring-your-own-media' as rds.LicenseModel,",
+    );
+    expect(stack).not.toContain('&#39;');
+  });
+
+  // The README is generated from the same context as the code, and it had the
+  // same two faults: a stale `rds-li`/`rds-byol` condition left the RDS stack
+  // out of its stack table for every RDS deployment, and it printed the raw CDK
+  // expression (HTML-escaped) where a licence name belonged.
+  it('documents the RDS stack and names the licence in prose', async () => {
+    const context = makeContext({
+      target: 'rds',
+      licenseModel: "'bring-your-own-media' as rds.LicenseModel",
+      licenseModelLabel: 'Bring Your Own Media',
+    });
+    const projectDir = join(tmpDir, 'project');
+    await generateCdkProject(projectDir, context as never);
+
+    const readme = await fs.readFile(join(projectDir, 'README.md'), 'utf-8');
+    expect(readme).toMatch(/`test-project-rds`: RDS Oracle instance/);
+    expect(readme).toContain('Bring Your Own Media');
+    // No TypeScript, and no HTML entities, in the prose.
+    expect(readme).not.toContain('as rds.LicenseModel');
+    expect(readme).not.toContain('&#39;');
+  });
+
+  // Route B's `rdsadmin_s3_tasks.download_from_s3` needs BOTH the
   // S3_INTEGRATION option group AND an IAM role associated with the DB
   // instance under featureName S3_INTEGRATION. The option group alone gives
   // RDS no credential for the landing bucket, so Import fails at runtime — a
@@ -1178,8 +1242,17 @@ describe('generateCdkProject template smoke test', () => {
   it('renders a different executor role name for each project', async () => {
     const rendered: string[] = [];
     for (const projectName of ['orclee', 'freepdb1']) {
-      const read = await renderProject(makeContext({ projectName }));
-      rendered.push(await read('src/stacks/migration-stack.ts'));
+      const projectDir = join(tmpDir, projectName);
+      await generateCdkProject(
+        projectDir,
+        makeContext({ projectName }) as never,
+      );
+      rendered.push(
+        await fs.readFile(
+          join(projectDir, 'src/stacks/migration-stack.ts'),
+          'utf-8',
+        ),
+      );
     }
     const roleNames = rendered.map(
       (content) =>

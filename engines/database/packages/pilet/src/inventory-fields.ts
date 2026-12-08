@@ -180,11 +180,33 @@ const COMMON_FIELDS: FieldDef[] = [
   },
 
   // ── Recommendations ───────────────────────────────────────────────────────────
+  // Both of these are override levers, so a free-text box invited values the
+  // engine then had to defend itself against ('BYOM', 'li ', 'License
+  // Included', a typo'd platform) — the cause of a whole family of wrong
+  // labels, wrong colours and silently-dropped overrides. Constrained to the
+  // engine's vocabulary at the point of entry instead, following
+  // `recStorageRoute`.
   {
     key: 'recTargetPlatform',
     labelKey: 'fields.recTargetPlatform.label',
     descriptionKey: 'fields.recTargetPlatform.description',
-    type: 'string',
+    type: 'enum',
+    options: [
+      { label: 'Amazon RDS (rds)', value: 'rds' },
+      { label: 'Amazon RDS Custom (rds-custom)', value: 'rds-custom' },
+      { label: 'Amazon EC2 (ec2)', value: 'ec2' },
+    ],
+  },
+  {
+    key: 'recLicenseModel',
+    labelKey: 'fields.recLicenseModel.label',
+    descriptionKey: 'fields.recLicenseModel.description',
+    type: 'enum',
+    options: [
+      { label: 'License Included (li)', value: 'li' },
+      { label: 'Bring Your Own Media (byom)', value: 'byom' },
+      { label: 'Bring Your Own License (byol)', value: 'byol' },
+    ],
   },
   {
     key: 'recTargetVersion',
@@ -376,6 +398,7 @@ const COMMON_FIELD_GROUPS: FieldGroup[] = [
       'assessmentStatus',
       'assessmentStatusReason',
       'recTargetPlatform',
+      'recLicenseModel',
       'recTargetVersion',
       'recIsUpgradeRequired',
       'recUpgradeNotes',
@@ -1229,6 +1252,18 @@ const SQLSERVER_ONLY_FIELDS: FieldDef[] = [
     type: 'boolean',
   },
   {
+    key: 'requiresSSRS',
+    labelKey: 'fields.sqlserver.requiresSSRS.label',
+    descriptionKey: 'fields.sqlserver.requiresSSRS.description',
+    type: 'boolean',
+  },
+  {
+    key: 'requiresSSAS',
+    labelKey: 'fields.sqlserver.requiresSSAS.label',
+    descriptionKey: 'fields.sqlserver.requiresSSAS.description',
+    type: 'boolean',
+  },
+  {
     key: 'isRebuildingIndexesOnlineRequired',
     labelKey: 'fields.sqlserver.isRebuildingIndexesOnlineRequired.label',
     descriptionKey:
@@ -1341,6 +1376,8 @@ const SQLSERVER_ONLY_FIELD_GROUPS: FieldGroup[] = [
       'osLevelAccessRequired',
       'systemAccessRequired',
       'softwareAssuranceAvailable',
+      'requiresSSRS',
+      'requiresSSAS',
       'isReadReplicaRequired',
       'readReplicaCount',
       'isRebuildingIndexesOnlineRequired',
@@ -1537,6 +1574,8 @@ export const SQLSERVER_TAB_COLUMNS = {
     'osLevelAccessRequired',
     'systemAccessRequired',
     'softwareAssuranceAvailable',
+    'requiresSSRS',
+    'requiresSSAS',
     'isReadReplicaRequired',
     'readReplicaCount',
     'isRebuildingIndexesOnlineRequired',
@@ -1560,6 +1599,7 @@ export const ASSESSMENT_STATUS_COLUMNS: (keyof InventoryRecord)[] = [
 /** Recommendation columns (populated by assessment) */
 export const RECOMMENDATION_COLUMNS: (keyof InventoryRecord)[] = [
   'recTargetPlatform',
+  'recLicenseModel',
   'recTargetVersion',
   'recIsUpgradeRequired',
   'recUpgradeNotes',

@@ -49,6 +49,19 @@ vi.mock('../rds-client', () => ({
   resolveReadReplicaSizing: vi.fn(),
 }));
 
+/**
+ * BYOM eligibility reaches the Pricing API from inside `getSqlServerAssessment`
+ * (`getSqlServerByomInstanceClasses`), which this suite does not exercise.
+ * Without the stub each test fetches the live pricing dataset — seconds per
+ * test, at the mercy of the network, and over the default 5s timeout under
+ * load. Only that one export is replaced, so everything else here still runs
+ * against the real module.
+ */
+vi.mock('../pricing-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../pricing-client')>()),
+  getSqlServerByomInstanceClasses: async () => new Set<string>(),
+}));
+
 const input: SqlServerAssessmentInput = {
   databaseVersion: '15',
   databaseEdition: 'Standard Edition',

@@ -168,8 +168,7 @@ const ORACLE_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   },
   tablesWithoutKey: {
     scope: 'Database',
-    purpose:
-      'The tables counted in tablesWithoutKeyCount, as OWNER.TABLE.',
+    purpose: 'The tables counted in tablesWithoutKeyCount, as OWNER.TABLE.',
     example: 'HR.AUDIT_LOG,SALES.TMP_IMPORT',
     range: 'Comma-separated OWNER.TABLE names',
   },
@@ -787,8 +786,23 @@ const SQLSERVER_FIELD_DOCS: Record<string, InventoryFieldDoc> = {
   softwareAssuranceAvailable: {
     scope: 'Questionnaire',
     purpose:
-      'Is Microsoft Software Assurance available (enables License Mobility / BYOL)?',
+      'Is Microsoft Software Assurance available (enables License Mobility, ' +
+      'i.e. BYOM on RDS / BYOL)?',
     example: 'Y',
+  },
+  requiresSSRS: {
+    scope: 'Questionnaire',
+    purpose:
+      'Does the workload require SQL Server Reporting Services (SSRS)? ' +
+      'SSRS is not available under BYOM.',
+    example: 'N',
+  },
+  requiresSSAS: {
+    scope: 'Questionnaire',
+    purpose:
+      'Does the workload require SQL Server Analysis Services (SSAS)? ' +
+      'SSAS is not available under BYOM.',
+    example: 'N',
   },
   isReadReplicaRequired: {
     scope: 'Questionnaire',
