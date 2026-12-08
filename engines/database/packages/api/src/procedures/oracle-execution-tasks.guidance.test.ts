@@ -7,14 +7,18 @@ import { t } from '../init.js';
 import {
   ua1DbaQuiesce,
   a1DataPumpExport,
+  ub1SourceDdl,
   u2UploadDmp,
+  uq7qQuiesceSource,
 } from './oracle-execution-tasks.js';
 
 const caller = t.createCallerFactory(
   t.router({
     ua1Guidance: ua1DbaQuiesce.getGuidance,
     a1Guidance: a1DataPumpExport.getGuidance,
+    ub1Guidance: ub1SourceDdl.getGuidance,
     u2Guidance: u2UploadDmp.getGuidance,
+    uq7qGuidance: uq7qQuiesceSource.getGuidance,
   }),
 )({});
 
@@ -109,6 +113,73 @@ describe('u2UploadDmp guidance', () => {
     expect(markdown).toContain('kms:Decrypt');
     expect(markdown).toContain('The deployment does not grant it');
     expect(markdown).toContain('AccessDenied');
+  });
+
+  /**
+   * Downloading the dump back needs free space for all of it (8.5 GiB on one
+   * verification run) and `s3:GetObject`, which the grants above do not
+   * include. While the dump is still on the host, hashing it there is cheaper.
+   * MAT records the hash in upper case and `sha256sum` prints lower case, so
+   * a compare as printed looks like a mismatch.
+   */
+  it('checks the upload on the host first, comparing the hash as one case', async () => {
+    const { markdown } = await caller.u2Guidance({ token: 'any' });
+    const verify = markdown.slice(
+      markdown.indexOf('## Verify the upload before proceeding'),
+    );
+
+    expect(verify).toContain('s3:GetObject');
+    expect(verify).toContain('sha256sum "$DMP"');
+    expect(verify).toContain('tr a-f A-F');
+    expect(verify).toContain('head-object');
+    expect(verify).toContain('aws:kms');
+    // The on-host check comes before the download.
+    expect(verify.indexOf('sha256sum "$DMP"')).toBeLessThan(
+      verify.indexOf('/tmp/check.dmp'),
+    );
+  });
+});
+
+/**
+ * CloudFormation tests the DMS Source endpoint while its secret still holds
+ * placeholders, so the endpoint's last test reads `failed` (ORA-12545 on the
+ * pdb1 run) after the secret is filled, and MAT does not test it again. Until
+ * MAT does, the page has to hand the operator the test.
+ */
+describe('ub1SourceDdl guidance', () => {
+  it('has the operator re-test the DMS Source endpoint before Proceed', async () => {
+    const { markdown } = await caller.ub1Guidance({ token: 'any' });
+    const beforeProceed = markdown.slice(
+      markdown.indexOf('## Before you click Proceed'),
+    );
+
+    expect(beforeProceed).toContain('aws dms test-connection');
+    expect(beforeProceed).toContain('aws dms describe-connections');
+    expect(beforeProceed).toContain('ReplicationTaskArn');
+    expect(beforeProceed).toContain('`successful`');
+  });
+
+  /** A CDB source is read with Binary Reader, which does not use LOGMINING. */
+  it('marks the LOGMINING check as non-CDB only', async () => {
+    const { markdown } = await caller.ub1Guidance({ token: 'any' });
+
+    expect(markdown).toMatch(/non-CDB only[^\n]*LogMiner[\s\S]*'LOGMINING'/);
+  });
+});
+
+/**
+ * Listing sessions does not show writers: DMS's own sessions are always there,
+ * an idle session holds nothing, and a scheduler job writes without a session
+ * until it runs.
+ */
+describe('uq7qQuiesceSource guidance', () => {
+  it('checks open transactions and enabled scheduler jobs, not only sessions', async () => {
+    const { markdown } = await caller.uq7qGuidance({ token: 'any' });
+
+    expect(markdown).toContain('FROM v$transaction');
+    expect(markdown).toContain('FROM dba_scheduler_jobs');
+    expect(markdown).toContain("enabled = 'TRUE'");
+    expect(markdown).toContain('DMS_USER');
   });
 });
 
