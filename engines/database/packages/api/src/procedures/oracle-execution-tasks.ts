@@ -328,7 +328,8 @@ SELECT COUNT(*) FROM dba_tables t
                     WHERE g.owner = t.owner AND g.table_name = t.table_name
                       AND g.log_group_type IN ('PRIMARY KEY LOGGING', 'ALL COLUMN LOGGING'));   -- 0
 
--- dms_user can reach LogMiner.
+-- On a non-CDB only (DMS reads it with LogMiner): dms_user can reach LogMiner.
+-- A CDB source is read with Binary Reader instead, which needs the check below.
 SELECT COUNT(*) FROM dba_sys_privs
  WHERE grantee = 'DMS_USER' AND privilege = 'LOGMINING';   -- 1
 
@@ -341,6 +342,24 @@ Confirm the secrets no longer hold placeholders — each should print \`0\`:
 
 - \`aws secretsmanager get-secret-value --secret-id <project>-dms-source-credentials --query SecretString --output text | grep -c _PLACEHOLDER\`
 - \`aws secretsmanager get-secret-value --secret-id <project>-source-db-credentials --query SecretString --output text | grep -c _PLACEHOLDER\`
+
+**Re-test the DMS Source endpoint after filling the secret.** CloudFormation tested the endpoint when it deployed it, while \`<project>-dms-source-credentials\` still held placeholders, so the endpoint's last test reads \`failed\` however the secret looks now. MAT does not test it again before it starts syncing changes. Run the test yourself:
+
+\`\`\`bash edit
+TASK_ARN=$(aws cloudformation describe-stacks --region <region> --stack-name <project>-migration-sync \\
+  --query "Stacks[0].Outputs[?OutputKey=='ReplicationTaskArn'].OutputValue" --output text)
+read -r ENDPOINT_ARN INSTANCE_ARN <<< "$(aws dms describe-replication-tasks --region <region> \\
+  --filters Name=replication-task-arn,Values="$TASK_ARN" \\
+  --query 'ReplicationTasks[0].[SourceEndpointArn,ReplicationInstanceArn]' --output text)"
+aws dms test-connection --region <region> \\
+  --replication-instance-arn "$INSTANCE_ARN" --endpoint-arn "$ENDPOINT_ARN"
+
+# The test takes about a minute. Repeat until Status is no longer "testing".
+aws dms describe-connections --region <region> --filters Name=endpoint-arn,Values="$ENDPOINT_ARN" \\
+  --query 'Connections[0].[Status,LastFailureMessage]' --output text
+\`\`\`
+
+Do not click Proceed until it reads \`successful\`. A \`failed\` status names the cause in \`LastFailureMessage\`: the secret, the listener or the network between the replication instance and the Source. One exception: when MAT starts syncing changes, it points the endpoint at the \`connectValue\` of \`<project>-source-db-credentials\` if the endpoint names a different database. So a failure that only says the service is unknown (\`ORA-12514\`), on an endpoint whose \`DatabaseName\` differs from that \`connectValue\`, is one MAT corrects itself.
 
 **The archived logs' destination must hold everything written while they are kept.** The retention above means nothing deletes them until syncing has caught up, so the destination fills at the daily rate from the last query: allow at least that rate × the days of retention, beyond what is used now. When it fills, Oracle stops archiving and **the Source stops accepting writes** (\`ORA-00257: archiver error\`) — the application stops, not only syncing. On an Amazon RDS for Oracle Source, archived logs share the instance storage and are kept for \`archivelog retention hours\` (\`rdsadmin.rdsadmin_util.set_configuration\`): check the instance's \`FreeStorageSpace\` against the same rate instead.
 
@@ -434,12 +453,32 @@ The \`.sha256\` checksum file is already there: MAT wrote it when it copied the 
 
 ## Verify the upload before proceeding
 
-When MAT loads the data into the target RDS, it checks that the \`.dmp\` and its \`.sha256\` both exist, but it does **not** compare them — the hash is a record of what the Source produced, not a gate. If the transfer is worth verifying, do it here, while the Source dump is still around. Reading the dump back needs \`s3:GetObject\` on \`<bucket>/*\` too:
+When MAT loads the data into the target RDS, it checks that the \`.dmp\` and its \`.sha256\` both exist, but it does **not** compare them — the hash is a record of what the Source produced, not a gate. If the transfer is worth verifying, do it here, while the Source dump is still around. Both checks below read from the bucket, so the host needs \`s3:GetObject\` on \`<bucket>/*\` as well as the grants above.
+
+**First, on the host that holds the dump.** This reads only the small \`.sha256\` object and the dump's metadata, not the dump itself:
+
+\`\`\`bash edit
+DMP=<data-pump-dir>/<dmp-name>      # the OS path of DATA_PUMP_DIR, from dba_directories
+OBJ=s3://<project>-landing-<account>/<dmp-name>
+
+# The file you uploaded is the one MAT hashed. MAT writes the hash in upper
+# case and sha256sum prints lower case, so compare them as one case.
+LOCAL=$(sha256sum "$DMP" | cut -d' ' -f1 | tr a-f A-F)
+RECORDED=$(aws s3 cp "$OBJ.sha256" - | tr a-f A-F)
+[ "$LOCAL" = "$RECORDED" ] && echo "hash matches" || echo "hash DIFFERS"
+
+# The object is complete and encrypted with the bucket's KMS key.
+stat -c %s "$DMP"
+aws s3api head-object --bucket <project>-landing-<account> --key <dmp-name> \\
+  --query '[ContentLength,ServerSideEncryption]' --output text   # <same size>  aws:kms
+\`\`\`
+
+The hash compares the file on the host with what MAT recorded, and the size shows the upload is not cut short. Neither reads the bytes in S3 back. To check those too, download the dump and hash it, which takes free space for the whole dump wherever you run it:
 
 \`\`\`bash edit
 aws s3 cp s3://<project>-landing-<account>/<dmp-name> /tmp/check.dmp
-shasum -a 256 /tmp/check.dmp
-aws s3 cp s3://<project>-landing-<account>/<dmp-name>.sha256 -   # compare
+sha256sum /tmp/check.dmp | cut -d' ' -f1 | tr a-f A-F
+aws s3 cp s3://<project>-landing-<account>/<dmp-name>.sha256 -; echo
 rm /tmp/check.dmp
 \`\`\`
 ${END_OF_SECTIONS}
@@ -709,13 +748,25 @@ export const uq7qQuiesceSource = makeUserTask(
 
 ## Steps
 
-1. **Stop the application** (or put it into read-only/maintenance mode). Then confirm nothing is still writing:
-   \`\`\`sql
+1. **Stop the application** (or put it into read-only/maintenance mode). Then confirm nothing is still writing. On a CDB, run these inside the PDB being migrated:
+   \`\`\`sql edit
+   -- Who is still connected. DMS's own sessions (DMS_USER, program repctl)
+   -- and your own are expected; any other is a client to stop.
    SELECT username, machine, program, status
      FROM v$session
     WHERE type = 'USER' AND username IS NOT NULL;
+
+   -- Who holds an open transaction. Expect no rows other than DMS_USER's.
+   SELECT s.username, s.machine, s.program, t.start_time
+     FROM v$transaction t JOIN v$session s ON s.saddr = t.ses_addr;
+
+   -- Jobs that would write later. Expect no rows: disable each one, or
+   -- confirm it does not write to the migration schemas.
+   SELECT owner, job_name, next_run_date
+     FROM dba_scheduler_jobs
+    WHERE enabled = 'TRUE' AND owner IN ('<SCHEMA1>', '<SCHEMA2>');
    \`\`\`
-   A single missed writer is the failure this step exists to prevent: a write after the frozen SCN is not replicated and is silently lost at cutover.
+   The session list alone does not show writers: a connected session may be idle, and a scheduler job writes without a session until it runs. A job owned by another user can still write to these schemas, so also check any job you know of that does. A single missed writer is the failure this step exists to prevent: a write after the frozen SCN is not replicated and is silently lost at cutover.
 
 MAT reads and freezes the Source \`CURRENT_SCN\` itself in the next step, so there is nothing to enter here.
 ${END_OF_SECTIONS}
