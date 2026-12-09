@@ -1,3 +1,6 @@
+> ⚠️
+> This toolkit is provided as a deployable solution for non-production usage. As such, it may not address all security considerations for your specific environment. You should work with your security and legal teams to meet your organizational security, regulatory and compliance requirements before deployment.
+
 # Migrations Acceleration Toolkit (MAT)
 
 The Migrations Acceleration Toolkit (MAT) is a self-service platform that helps you plan, design, orchestrate, and run AWS migrations. MAT uses a plugin-based architecture of migration *engines* to handle mixed workloads.
