@@ -461,7 +461,7 @@ MAT loads the data file it exported into the target RDS, the same way for every 
 2. Reads the Target master credentials from \`<project>-target-db-credentials\` and the RDS endpoint from the \`<project>-rds\` stack Outputs, then runs \`SELECT 1 FROM DUAL\` to confirm the credential actually works — so a secret that has drifted from the instance's master password is reported as a credential problem here, rather than as a bare \`ORA-01017\` from inside DataPump later.
 3. Refuses to start if any schema being imported already holds tables. The Import runs at DataPump's default \`TABLE_EXISTS_ACTION = SKIP\`, so it would otherwise "succeed" while leaving old tables in place — a Target holding a mix of old and new rows, with nothing in the output to say so.
 4. Calls \`rdsadmin.rdsadmin_s3_tasks.download_from_s3\` so RDS copies the dump into its own \`DATA_PUMP_DIR\`, polls that task to \`SUCCESS\`, then imports.
-5. Polls the Import job to a terminal state, then deletes the staged dump from the Target's directory.
+5. Polls the Import job to a terminal state, then deletes the staged dump and its \`.sha256\` manifest, which the S3 download copies along with it, from the Target's \`DATA_PUMP_DIR\`. The Import's log, \`mat-import-<project>-<migration-id>.log\`, stays there so the run can be looked into afterwards.
 6. Records each identity column's kind as the Import left it (\`GENERATED ALWAYS\` or \`BY DEFAULT\`, and whether \`ON NULL\`). With DataPump + DMS the columns are changed before syncing starts, and "Compare source and target data" sets them back from this record. If it cannot be recorded, the task still succeeds and says so in its warnings — the data is loaded.
 7. Deletes the dump from the source's \`DATA_PUMP_DIR\`, which the next Export on the same host needs the space of. If that fails, the task still succeeds and says so in its warnings.
 
@@ -475,16 +475,34 @@ A database migrated with DataPump only has no CDC — its application has been s
 
 ## Watching it from outside MAT
 
+The S3 → RDS copy is an RDS task with its own log, \`dbtask-<task-id>.log\`. MAT gives the id as \`s3DownloadTaskId\` in this task's output once the task is done, and in the error if the download fails. While the task is still running, list the logs and take the newest \`dbtask-\` one — this needs no connection to the Target. \`<db-instance-id>\` is the first part of the \`EndpointAddress\` output of the \`<project>-rds\` stack:
+
+\`\`\`bash edit
+aws rds describe-db-log-files --db-instance-identifier <db-instance-id> \\
+  --filename-contains dbtask
+aws rds download-db-log-file-portion --db-instance-identifier <db-instance-id> \\
+  --log-file-name trace/dbtask-<task-id>.log --output text
+\`\`\`
+
 Against the **Target**:
 
 \`\`\`sql edit
-SELECT job_name, state FROM dba_datapump_jobs
- WHERE job_name = 'mat-import-<project>-<migration-id>';
-
 -- The S3 → RDS download stage:
 SELECT text FROM TABLE(rdsadmin.rds_file_util.read_text_file(
   'BDUMP', 'dbtask-<task-id>.log'));
+
+-- The Import job, while it runs:
+SELECT job_name, state FROM dba_datapump_jobs
+ WHERE job_name = 'mat-import-<project>-<migration-id>';
+
+-- The Import's log, while it runs and after:
+SELECT text FROM TABLE(rdsadmin.rds_file_util.read_text_file(
+  'DATA_PUMP_DIR', 'mat-import-<project>-<migration-id>.log'));
 \`\`\`
+
+\`dba_datapump_jobs\` returns no rows once the job has finished. That is normal, not a sign the Import never started: a small Import can be over in a minute or two, and its log says how it ended.
+
+The Target's disk holds the dump and the imported data at the same time until MAT deletes the dump. The instance's \`FreeStorageSpace\` metric (CloudWatch namespace \`AWS/RDS\`) shows how close it is to full.
 
 ## If it fails
 
@@ -589,7 +607,7 @@ export const ab3StartDmsCdc = makeExecutionAsyncTask(
 3. Starts the replication task with \`StartReplicationTask\` at \`CdcStartPosition\` = that SCN, so replay begins exactly where the dump ends.
 4. Polls \`DescribeReplicationTasks\` until the task reports \`running\`, and fails if it reaches \`failed\` or \`stopped\` instead.
 5. Keeps watching for another 30 seconds, and fails if the task falls back out of \`running\` or records a failure in that window. Some of the ways CDC cannot start — a start position the Source can no longer replay, above all — are not reported by \`StartReplicationTask\` at all: the call succeeds, the task goes \`running\`, and nothing is ever replicated.
-6. Reads the start position back off the task and reports it, so the output says where CDC is *actually* replaying from rather than only what MAT asked for.
+6. Reads the start position back off the task and reports it, so the output says where CDC is *actually* replaying from rather than only what MAT asked for. It also reports the values of the task's CloudWatch dimensions (see "Watching it from outside MAT").
 
 After this the migration is in **steady-state CDC**: the application keeps running against the Source, and changes flow continuously to the Target until "Sync the last changes, then stop syncing" stops the task at cutover.
 
@@ -621,7 +639,16 @@ aws dms describe-table-statistics --replication-task-arn <task-arn> \\
   --query 'TableStatistics[?ValidationState!=\`Validated\`]'
 \`\`\`
 
-CloudWatch (namespace \`AWS/DMS\`) carries \`CDCLatencySource\` / \`CDCLatencyTarget\` — the same metrics "Check how far the target is behind" reports as cutover-readiness lag.
+CloudWatch (namespace \`AWS/DMS\`) carries \`CDCLatencySource\` / \`CDCLatencyTarget\` — the same metrics "Check how far the target is behind" reports as cutover-readiness lag. Query them with the two values this task's output gives in \`cloudWatchDimensions\` (absent if MAT could not read them; the task still succeeds). **The \`ReplicationTaskIdentifier\` dimension is the last part of the task ARN, not the \`rt-replicationtask-…\` name \`describe-replication-tasks\` shows** — querying with that name returns no data points, which looks like "no lag data yet":
+
+\`\`\`bash edit
+aws cloudwatch get-metric-statistics --namespace AWS/DMS --metric-name CDCLatencyTarget \\
+  --dimensions Name=ReplicationInstanceIdentifier,Value=<ReplicationInstanceIdentifier> \\
+               Name=ReplicationTaskIdentifier,Value=<ReplicationTaskIdentifier> \\
+  --start-time <start> --end-time <end> --period 60 --statistics Maximum
+\`\`\`
+
+The first data points after the start can be large — CDC is replaying the changes made since the Export — and fall to seconds once it has caught up.
 
 ## If it fails
 

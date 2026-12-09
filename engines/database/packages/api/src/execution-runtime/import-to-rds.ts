@@ -523,7 +523,11 @@ export async function runImportToRds(
     'DATA_PUMP_DIR',
     importPollAttempts(dumpSizeBytes),
   );
+  // download_from_s3 copies every object under the dump's key as prefix, so the
+  // manifest arrives alongside the .dmp. The Import's own log is left for
+  // anyone looking into the run afterwards.
   await runSqlInline(connectString, buildFremoveSql(dumpFileName));
+  await runSqlInline(connectString, buildFremoveSql(`${dumpFileName}.sha256`));
 
   const allWarnings = [...warnings];
   const identityWarning = await recordIdentityColumns(
@@ -543,6 +547,7 @@ export async function runImportToRds(
   if (warning) allWarnings.push(warning);
   return {
     jobName,
+    s3DownloadTaskId: taskId,
     importedAt: new Date().toISOString(),
     ...(allWarnings.length > 0 ? { warnings: allWarnings } : {}),
   };

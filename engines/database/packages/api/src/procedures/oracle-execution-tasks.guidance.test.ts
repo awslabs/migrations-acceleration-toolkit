@@ -8,6 +8,8 @@ import {
   ua1DbaQuiesce,
   a1DataPumpExport,
   u2UploadDmp,
+  a2ImportToRds,
+  ab3StartDmsCdc,
 } from './oracle-execution-tasks.js';
 
 const caller = t.createCallerFactory(
@@ -15,6 +17,8 @@ const caller = t.createCallerFactory(
     ua1Guidance: ua1DbaQuiesce.getGuidance,
     a1Guidance: a1DataPumpExport.getGuidance,
     u2Guidance: u2UploadDmp.getGuidance,
+    a2Guidance: a2ImportToRds.getGuidance,
+    ab3Guidance: ab3StartDmsCdc.getGuidance,
   }),
 )({});
 
@@ -119,5 +123,51 @@ describe('a1DataPumpExport guidance', () => {
     expect(markdown).toContain('UNLIMITED TABLESPACE');
     expect(markdown).toContain('DBMS_CRYPTO');
     expect(markdown).toContain('ORA-31626');
+  });
+});
+
+describe('a2ImportToRds guidance', () => {
+  it('says where the download task id is and how to read its log without connecting', async () => {
+    const { markdown } = await caller.a2Guidance({ token: 'any' });
+
+    expect(markdown).toContain('s3DownloadTaskId');
+    expect(markdown).toContain('--filename-contains dbtask');
+    expect(markdown).toContain('download-db-log-file-portion');
+    expect(markdown).toContain(
+      "'DATA_PUMP_DIR', 'mat-import-<project>-<migration-id>.log'",
+    );
+  });
+
+  it('says an empty dba_datapump_jobs after the job is normal', async () => {
+    const { markdown } = await caller.a2Guidance({ token: 'any' });
+
+    expect(markdown).toMatch(
+      /dba_datapump_jobs` returns no rows once the job has finished/,
+    );
+  });
+
+  it('says the .sha256 is deleted with the dump and the Import log is kept', async () => {
+    const { markdown } = await caller.a2Guidance({ token: 'any' });
+
+    expect(markdown).toMatch(/deletes the staged dump and its `\.sha256`/);
+    expect(markdown).toMatch(/Import's log.*stays there/);
+  });
+});
+
+describe('ab3StartDmsCdc guidance', () => {
+  it('gives the CloudWatch dimensions and warns that the task name is not one', async () => {
+    const { markdown } = await caller.ab3Guidance({ token: 'any' });
+
+    expect(markdown).toContain('cloudWatchDimensions');
+    expect(markdown).toContain('aws cloudwatch get-metric-statistics');
+    expect(markdown).toContain(
+      'Name=ReplicationInstanceIdentifier,Value=<ReplicationInstanceIdentifier>',
+    );
+    expect(markdown).toContain(
+      'Name=ReplicationTaskIdentifier,Value=<ReplicationTaskIdentifier>',
+    );
+    expect(markdown).toMatch(
+      /last part of the task ARN, not the `rt-replicationtask-…` name/,
+    );
   });
 });
