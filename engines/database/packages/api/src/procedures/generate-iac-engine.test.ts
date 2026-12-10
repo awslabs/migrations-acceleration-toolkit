@@ -39,7 +39,7 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.dbPort).toBe(1433);
     expect(ctx.customEngine).toBe('custom-sqlserver-se');
     expect(ctx.cdkEngine).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_15 })',
+      "rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.of('15.00', '15.00') })",
     );
     expect(ctx.needsGoldenGate).toBe(false);
     expect(ctx.needsStagingEc2).toBe(false);
@@ -57,7 +57,7 @@ describe('buildIacGenerationContext engine awareness', () => {
       }),
     );
     expect(ctx.cdkEngine).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerWeb({ version: rds.SqlServerEngineVersion.VER_15 })',
+      "rds.DatabaseInstanceEngine.sqlServerWeb({ version: rds.SqlServerEngineVersion.of('15.00', '15.00') })",
     );
   });
 
@@ -121,7 +121,7 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.dbPort).toBe(1521);
     expect(ctx.customEngine).toBe('custom-oracle-ee');
     expect(ctx.cdkEngine).toBe(
-      'rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.VER_19 })',
+      "rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.of('19', '19') })",
     );
     expect(ctx.needsGoldenGate).toBe(true);
   });

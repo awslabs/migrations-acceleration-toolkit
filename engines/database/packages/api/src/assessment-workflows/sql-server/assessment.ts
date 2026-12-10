@@ -13,6 +13,7 @@ import {
   TargetAssessmentResult,
   isRdsCustomPlatform,
   pricingLicenseTypeFor,
+  sqlServerMajorEngineVersion,
 } from '../types';
 import {
   SIZING_ERRORS,
@@ -310,7 +311,7 @@ async function getSqlServerAssessment(
       sizeRdsInstance(
         {
           engine: engineName,
-          version: `${versionUpgradeAssessment.target}.00`,
+          version: sqlServerMajorEngineVersion(versionUpgradeAssessment.target),
           region: questionaires.targetAWSRegion,
           utilisationMetrics: input.utilisationMetrics,
           target: targetAssessment.target,
@@ -471,7 +472,7 @@ async function getSqlServerAssessment(
         count: readReplicaCount,
         instanceTypeOverride: overrides?.readReplicaInstanceType,
         engine: engineName,
-        version: `${versionUpgradeAssessment.target}.00`,
+        version: sqlServerMajorEngineVersion(versionUpgradeAssessment.target),
         region: questionaires.targetAWSRegion,
         licenseType: pricingLicenseTypeFor(targetAssessment.licenseModel),
         environment: questionaires.environment,

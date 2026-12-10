@@ -7,6 +7,7 @@ import type { SourceEngine } from '../schema/source-engine.js';
 import {
   ORACLE_DATA_PUMP_AND_DMS,
   SQLSERVER_NATIVE_BACKUP_RESTORE,
+  sqlServerMajorEngineVersion,
 } from '../assessment-workflows/types.js';
 
 export type RdsIntegration = 'oracle-s3' | 'sqlserver-backup-restore';
@@ -98,6 +99,18 @@ interface EngineProfile {
   maxAutoscaledStorageGiB: number;
 }
 
+/**
+ * The version is built with `of()`: CDK has no `VER_` member for some versions
+ * RDS offers, such as SQL Server 17 and Oracle 23.
+ */
+function databaseInstanceEngine(
+  factory: string,
+  versionClass: 'OracleEngineVersion' | 'SqlServerEngineVersion',
+  version: string,
+): string {
+  return `rds.DatabaseInstanceEngine.${factory}({ version: rds.${versionClass}.of('${version}', '${version}') })`;
+}
+
 export const ENGINE_PROFILES = {
   oracle: {
     label: 'Oracle',
@@ -108,7 +121,6 @@ export const ENGINE_PROFILES = {
     },
     cdk: {
       engine(edition, version) {
-        const ver = `VER_${version}`;
         // oracle 21 and newer only works with container database (cdb) engine, so we need the cdb variant
         const isCdb = version >= 21;
         const factory =
@@ -119,7 +131,11 @@ export const ENGINE_PROFILES = {
             : isCdb
               ? 'oracleEeCdb'
               : 'oracleEe';
-        return `rds.DatabaseInstanceEngine.${factory}({ version: rds.OracleEngineVersion.${ver} })`;
+        return databaseInstanceEngine(
+          factory,
+          'OracleEngineVersion',
+          `${version}`,
+        );
       },
       customEngine() {
         return 'custom-oracle-ee';
@@ -181,7 +197,11 @@ export const ENGINE_PROFILES = {
             : edition === 'web-edition'
               ? 'sqlServerWeb'
               : 'sqlServerEe';
-        return `rds.DatabaseInstanceEngine.${factory}({ version: rds.SqlServerEngineVersion.VER_${version} })`;
+        return databaseInstanceEngine(
+          factory,
+          'SqlServerEngineVersion',
+          sqlServerMajorEngineVersion(version),
+        );
       },
       customEngine(edition) {
         return edition === 'standard-edition'
