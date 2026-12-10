@@ -75,6 +75,8 @@ export function customerRunsDms({
 /** How the engine's DMS endpoints are built. */
 export interface DmsProfile {
   engineName: string;
+  /** Who can run its DMS tasks: MAT only where its task and CDC monitoring code covers the engine. */
+  runners: readonly DmsRunner[];
   /** The `CfnEndpoint` property its settings go in. */
   settingsProperty: 'oracleSettings' | 'microsoftSqlServerSettings';
   /** The source endpoints' secret. */
@@ -145,6 +147,7 @@ export const ENGINE_PROFILES = {
     },
     dms: {
       engineName: 'oracle',
+      runners: ['mat'],
       settingsProperty: 'oracleSettings',
       sourceSecret: {
         description:
@@ -216,10 +219,11 @@ export const ENGINE_PROFILES = {
     },
     dms: {
       engineName: 'sqlserver',
+      runners: ['customer'],
       settingsProperty: 'microsoftSqlServerSettings',
       sourceSecret: {
         description:
-          'Source SQL Server login for the DMS source endpoints, one for each migration database. Populate host/port/username/password before creating the CDC tasks.',
+          "Source SQL Server login that each migration database's DMS source endpoint uses. Populate host/port/username/password before creating the CDC tasks.",
         passwordLength: 32,
       },
     },

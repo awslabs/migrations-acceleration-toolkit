@@ -687,40 +687,51 @@ describe('configureExecutionSettings task', () => {
       ).toBe('D:\\Backups');
     });
 
-    it('refuses a native backup and restore server whose inventory row has no Migration Databases, before asking for its account, but not one migrated another way', async () => {
-      const migrationId = randomUUID();
-      await writeInventoryRevision(migrationId, [
-        sqlServer('mss-listed'),
-        sqlServer('mss-native', { migrationDatabases: undefined }),
-        sqlServer('mss-dms', {
-          recMigrationStrategy: 'native-backup-restore-dms',
-          migrationDatabases: undefined,
-        }),
-      ]);
-      const token = await startTask(caller, migrationId, {
-        waveId: randomUUID(),
-        entityIds: ['mss-listed', 'mss-native', 'mss-dms'],
-      });
-      await caller.update({
-        token,
-        databases: [
-          {
-            ...settingsFor('mss-listed'),
-            nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
-          },
-          {
-            dbIdentifier: 'mss-native',
-            executionMode: 'hybrid',
-            nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
-          },
-          { dbIdentifier: 'mss-dms', executionMode: 'dba' },
-        ],
-      });
+    it.each([
+      [
+        SQLSERVER_NATIVE_BACKUP_RESTORE,
+        {
+          executionMode: 'hybrid',
+          nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
+        },
+      ],
+      ['native-backup-restore-dms', { executionMode: 'dba' }],
+    ] as const)(
+      'refuses a %s server whose inventory row has no Migration Databases, before asking for its account, but not one migrated another way',
+      async (recMigrationStrategy, settings) => {
+        const migrationId = randomUUID();
+        await writeInventoryRevision(migrationId, [
+          sqlServer('mss-listed'),
+          sqlServer('mss-unlisted', {
+            recMigrationStrategy,
+            migrationDatabases: undefined,
+          }),
+          sqlServer('mss-other', {
+            recMigrationStrategy: 'db-mirroring',
+            migrationDatabases: undefined,
+          }),
+        ]);
+        const token = await startTask(caller, migrationId, {
+          waveId: randomUUID(),
+          entityIds: ['mss-listed', 'mss-unlisted', 'mss-other'],
+        });
+        await caller.update({
+          token,
+          databases: [
+            {
+              ...settingsFor('mss-listed'),
+              nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
+            },
+            { dbIdentifier: 'mss-unlisted', ...settings },
+            { dbIdentifier: 'mss-other', executionMode: 'dba' },
+          ],
+        });
 
-      expect(await refusal(caller.submit({ token }))).toMatch(
-        /Migration Databases.*: mss-native\.$/,
-      );
-    });
+        expect(await refusal(caller.submit({ token }))).toMatch(
+          /Migration Databases.*: mss-unlisted\.$/,
+        );
+      },
+    );
 
     it('backs a SQL Server 2022 server up straight to S3 without a backup folder, but not an older one or Express', async () => {
       const migrationId = randomUUID();

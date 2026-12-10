@@ -845,9 +845,9 @@ export function buildIacGenerationContext(
       .migrationStrategy) as IacGenerationContext['migrationStrategy'];
   const capabilities = profile.capabilities(migrationStrategy);
   const { dmsRunBy } = capabilities;
-  if (dmsRunBy && !profile.dms) {
+  if (dmsRunBy && !profile.dms?.runners.includes(dmsRunBy)) {
     throw new Error(
-      `${record.dbIdentifier}'s migration strategy, ${migrationStrategy}, needs DMS, which Generate IaC doesn't build for ${profile.label}.`,
+      `${record.dbIdentifier}'s migration strategy, ${migrationStrategy}, needs DMS that ${dmsRunBy === 'mat' ? 'MAT runs' : 'you run'}, which Generate IaC doesn't build for ${profile.label}.`,
     );
   }
   const matRunsDms = dmsRunBy === 'mat';
@@ -1005,9 +1005,10 @@ export function buildIacGenerationContext(
   };
 }
 
-const MAX_STACK_OUTPUTS = 200;
-/** One output for the replication instance, and two for each database's endpoints. */
-const MAX_DMS_ENDPOINT_DATABASES = Math.floor((MAX_STACK_OUTPUTS - 1) / 2);
+const MAX_DMS_ENDPOINTS_PER_REPLICATION_INSTANCE = 100;
+/** A source and a target endpoint for each database. */
+const MAX_DMS_ENDPOINT_DATABASES =
+  MAX_DMS_ENDPOINTS_PER_REPLICATION_INSTANCE / 2;
 
 function dmsEndpointDatabasesOf(
   record: IInventoryRecord,
@@ -1020,7 +1021,7 @@ function dmsEndpointDatabasesOf(
   }
   if (databaseNames.length > MAX_DMS_ENDPOINT_DATABASES) {
     throw new Error(
-      `${record.dbIdentifier} lists ${databaseNames.length} Migration Databases, but its DMS endpoints fit at most ${MAX_DMS_ENDPOINT_DATABASES}: a CloudFormation stack has at most ${MAX_STACK_OUTPUTS} outputs, one for the replication instance and two for each database's endpoints. To migrate it with DMS, list at most ${MAX_DMS_ENDPOINT_DATABASES} of its databases in a new migration's inventory.`,
+      `${record.dbIdentifier} lists ${databaseNames.length} Migration Databases, but its DMS endpoints fit at most ${MAX_DMS_ENDPOINT_DATABASES}: a DMS replication instance has at most ${MAX_DMS_ENDPOINTS_PER_REPLICATION_INSTANCE} endpoints, a source and a target for each database. To migrate it with DMS, list at most ${MAX_DMS_ENDPOINT_DATABASES} of its databases in a new migration's inventory.`,
     );
   }
   return databaseNames.map((databaseName) => ({

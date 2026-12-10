@@ -5,6 +5,7 @@
 import {
   normalizeTargetPlatform,
   SQLSERVER_NATIVE_BACKUP_RESTORE,
+  type MigrationDecisionOutput,
 } from '../assessment-workflows/types.js';
 import type {
   IConfigureExecutionSettingsOutput,
@@ -29,11 +30,24 @@ import type {
   ITargetConnectionInputs,
   TargetConnection,
 } from './execution-settings-rules.js';
+import { customerRunsDms, ENGINE_PROFILES } from './engine-profiles.js';
 
 export function usesNativeBackup(record: {
   recMigrationStrategy?: string;
 }): boolean {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
+}
+
+/** MAT restores each of its databases by name, or builds DMS endpoints for each. */
+function needsListedMigrationDatabases(record: IInventoryRecord): boolean {
+  return (
+    usesNativeBackup(record) ||
+    customerRunsDms(
+      ENGINE_PROFILES.sqlserver.capabilities(
+        record.recMigrationStrategy as MigrationDecisionOutput,
+      ),
+    )
+  );
 }
 
 /**
@@ -137,7 +151,7 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
     {
       refusal: NO_MIGRATION_DATABASES_LISTED_FOR,
       breaks: ({ record }) =>
-        usesNativeBackup(record) &&
+        needsListedMigrationDatabases(record) &&
         listedMigrationDatabases(record).length === 0,
     },
     {

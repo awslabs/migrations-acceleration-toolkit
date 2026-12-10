@@ -199,7 +199,10 @@ function makeContext(overrides: Record<string, unknown>) {
 }
 
 /** The context Generate IaC builds for a SQL Server server MAT backs up and restores. */
-function sqlServerContext(settings: Parameters<typeof iacContext>[1] = {}) {
+function sqlServerContext(
+  settings: Parameters<typeof iacContext>[1] = {},
+  record: Partial<IInventoryRecord> = {},
+) {
   return iacContext(
     makeRecord({
       dbIdentifier: 'test-project',
@@ -209,6 +212,7 @@ function sqlServerContext(settings: Parameters<typeof iacContext>[1] = {}) {
       recEdition: 'standard-edition',
       recTargetVersion: 15,
       recMigrationStrategy: 'native-backup-restore',
+      ...record,
     }),
     { executionMode: 'hybrid', ...settings },
   );
@@ -705,17 +709,9 @@ describe('generateCdkProject template smoke test', () => {
     const readme = async (recMigrationStrategy: string) =>
       (
         await renderProject(
-          iacContext(
-            makeRecord({
-              dbIdentifier: 'test-project',
-              sourceEngine: 'sqlserver',
-              dbEngineVersion: '15.0',
-              recTargetPlatform: 'rds-custom',
-              recTargetVersion: 15,
-              recMigrationStrategy,
-              migrationDatabases: ['Sales'],
-            }),
-            { executionMode: 'hybrid' },
+          sqlServerContext(
+            {},
+            { recMigrationStrategy, migrationDatabases: ['Sales'] },
           ),
         )
       )('README.md');
@@ -731,14 +727,13 @@ describe('generateCdkProject template smoke test', () => {
   it('generates a SQL Server server migrated with DMS with no schemas, task or worker', async () => {
     const syncStack = await (
       await renderProject(
-        iacContext(
-          makeRecord({
-            sourceEngine: 'sqlserver',
+        sqlServerContext(
+          { workerPlacement: 'option-a' },
+          {
             recMigrationStrategy: 'native-backup-restore-dms',
             migrationSchemas: [],
             migrationDatabases: ['Sales'],
-          }),
-          { workerPlacement: 'option-a' },
+          },
         ),
       )
     )('src/stacks/migration-sync-stack.ts');

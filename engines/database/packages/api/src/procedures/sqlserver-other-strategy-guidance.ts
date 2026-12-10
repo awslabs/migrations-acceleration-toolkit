@@ -65,7 +65,7 @@ export function otherStrategyToCutoverSection(server: IWaveServer): string {
     ...(withCustomerDms(server)
       ? [
           '',
-          `In \`${migrationSyncStackName(server.plan.projectName)}\`, MAT deployed ${SYNC_STACK_CONTENTS}: fill in \`${dmsSourceSecretName(server.plan.projectName)}\` and set up [change data capture](${DMS_GUIDE}/CHAP_Source.SQLServer.CDC.html) on ${name}. ${CDC_TASK_CREATION_NOTE}`,
+          `\`${migrationSyncStackName(server.plan.projectName)}\` has ${SYNC_STACK_CONTENTS}: fill in \`${dmsSourceSecretName(server.plan.projectName)}\` and set up [change data capture](${DMS_GUIDE}/CHAP_Source.SQLServer.CDC.html) on ${name}. ${CDC_TASK_CREATION_NOTE}`,
         ]
       : []),
     '',

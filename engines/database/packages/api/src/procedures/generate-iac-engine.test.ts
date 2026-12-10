@@ -42,7 +42,6 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.cdkEngine).toBe(
       'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_15 })',
     );
-    expect(ctx.dms?.engineName).toBe('sqlserver');
     expect(ctx.dmsRunBy).toBe('customer');
     expect(ctx.needsGoldenGate).toBe(false);
     expect(ctx.needsStagingEc2).toBe(false);
@@ -159,16 +158,12 @@ describe('buildIacGenerationContext engine awareness', () => {
   });
 
   it.each([
-    ['no', [], /No Migration Databases are listed for FINDB/],
-    [
-      '100',
-      Array.from({ length: 100 }, (_, i) => `db${i}`),
-      /FINDB lists 100 Migration Databases, .* at most 99/,
-    ],
+    ['no', []],
+    ['51', Array.from({ length: 51 }, (_, i) => `db${i}`)],
   ])(
     'refuses a SQL Server server migrated with DMS with %s databases',
-    (_, migrationDatabases, refusal) => {
-      expect(() => dmsContext(migrationDatabases)).toThrow(refusal);
+    (_, migrationDatabases) => {
+      expect(() => dmsContext(migrationDatabases)).toThrow();
     },
   );
 

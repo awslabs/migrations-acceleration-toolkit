@@ -371,7 +371,8 @@ CloudFormation from deleting the VPC.<% } %>
 This deletes every stack, the database and the landing bucket with every file
 in it<% if (usesNativeBackup) { %>, the migration's full backups and all its
 log backups among them. If your backup policy keeps them, copy them out first,
-with the commands on MAT's **Clean up** page<% } %>. An RDS instance with
+with the commands on MAT's **Clean up** page<% } %>.<% if (customerDms) { %>
+<%- customerDms.cdcTaskDeletionNote %><% } %> An RDS instance with
 `deletionProtection: true` cannot be destroyed through CDK: turn its deletion
 protection off in the AWS Console first. Then:
 
