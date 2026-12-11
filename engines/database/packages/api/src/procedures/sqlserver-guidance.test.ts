@@ -460,7 +460,7 @@ describe('SQL Server pages', () => {
       [...sql5.matchAll(/delete-stack .* --stack-name (\S+)/g)].map(
         ([, stackName]) => stackName,
       ),
-    ).toEqual(['sql5-migration']);
+    ).toEqual(['sql5-migration-sync', 'sql5-migration']);
   });
 
   // A log backup restores only on top of a full backup, so both are copied out.

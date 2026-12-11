@@ -25,13 +25,16 @@ import {
 } from './generate-iac.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
 import { iacContext } from './generate-iac.test-support.js';
-import { resolveEngineProfile } from './engine-profiles.js';
+import { ENGINE_PROFILES, resolveEngineProfile } from './engine-profiles.js';
 import {
   landingBucketKeyAlias,
   landingBucketName,
   s3BackupKeySecretName,
 } from '../execution-runtime/landing-bucket.js';
-import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
+import {
+  dmsSourceSecretName,
+  sourceDbSecretName,
+} from '../execution-runtime/source-db-secret.js';
 import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
 import {
   BACKUP_UPLOAD_ROLE_PREFIX,
@@ -146,7 +149,9 @@ function makeContext(overrides: Record<string, unknown>) {
     targetConnection: 'client-vpn',
     databaseSubnetGroup: 'Isolated',
     clientVpnCidr: '172.16.4.0/22',
-    dmsEngineName: 'oracle',
+    dms: ENGINE_PROFILES.oracle.dms,
+    dmsSourceSecretName: dmsSourceSecretName(projectName),
+    customerDms: undefined,
     isUpgradeRequired: false,
     instanceType: 'db.r5.large',
     ec2InstanceType: 'r5.large',
@@ -168,7 +173,7 @@ function makeContext(overrides: Record<string, unknown>) {
     multiAz: false,
     readReplica: false,
     migrationStrategy: 'oracle-data-pump-and-aws-dms',
-    needsDms: true,
+    dmsRunBy: 'mat',
     needsGoldenGate: false,
     needsStagingEc2: false,
     migrationId: '00000000-0000-0000-0000-000000000000',
@@ -456,7 +461,8 @@ describe('generateCdkProject template smoke test', () => {
       name: 'DataPump only',
       overrides: {
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
+        createDmsAccountRoles: false,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,
@@ -464,11 +470,12 @@ describe('generateCdkProject template smoke test', () => {
     },
     {
       // DataPump alone in Hybrid mode still needs the Source DB secret and
-      // the executor role (needsSourceDbSecret is not gated by needsDms).
+      // the executor role (needsSourceDbSecret is not gated by DMS).
       name: 'DataPump only / Hybrid',
       overrides: {
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
+        createDmsAccountRoles: false,
         executionMode: 'hybrid',
         needsSourceDbSecret: true,
         needsVpcWorker: false,
@@ -666,41 +673,50 @@ describe('generateCdkProject template smoke test', () => {
     expect(migrationSyncStack).not.toContain(`'${projectName}-cdc-only'`);
   });
 
-  it('ensures the DMS account roles instead of owning them', async () => {
-    const migrationSyncStack = await renderSyncStack({});
-    expect(migrationSyncStack).not.toMatch(
+  it('ensures the DMS account roles in the migration stack, which deploys first, instead of owning them', async () => {
+    const project = await renderProject(makeContext({}));
+    const migrationStack = await project('src/stacks/migration-stack.ts');
+    expect(migrationStack).not.toMatch(
       /roleName: 'dms-(vpc|cloudwatch-logs)-role'/,
     );
-    expect(migrationSyncStack).toContain("'dms-vpc-role'");
-    expect(migrationSyncStack).toContain("'dms-cloudwatch-logs-role'");
-    expect(migrationSyncStack).toContain("action: 'CreateRole'");
-    expect(migrationSyncStack).toContain(
+    expect(migrationStack).toContain("'dms-vpc-role'");
+    expect(migrationStack).toContain("'dms-cloudwatch-logs-role'");
+    expect(migrationStack).toContain("action: 'CreateRole'");
+    expect(migrationStack).toContain(
       "ignoreErrorCodesMatching: 'EntityAlreadyExists'",
     );
-    expect(migrationSyncStack).toContain("action: 'AttachRolePolicy'");
+    expect(migrationStack).toContain("action: 'AttachRolePolicy'");
     // Deleting one project must not take the roles from the others.
-    expect(migrationSyncStack).not.toMatch(/onDelete\s*:/);
-    expect(migrationSyncStack).toContain(
-      'dmsSubnetGroup.node.addDependency(dmsVpcRole)',
+    expect(migrationStack).not.toMatch(/onDelete\s*:/);
+    expect(await project('src/stacks/migration-sync-stack.ts')).not.toContain(
+      'ensureDmsAccountRole',
     );
-    expect(migrationSyncStack).toContain(
-      'replicationTask.node.addDependency(dmsCloudWatchLogsRole)',
+    expect(await project('src/main.ts')).toContain(
+      'migrationSyncStack.addDependency(migrationStack)',
     );
   });
 
-  it('leaves the DMS account roles alone when told to skip them', async () => {
-    const migrationSyncStack = await renderSyncStack({
-      createDmsAccountRoles: false,
-    });
-    expect(migrationSyncStack).not.toContain('ensureDmsAccountRole');
-    expect(migrationSyncStack).not.toContain('custom-resources');
-  });
+  it.each(['migration-stack', 'migration-sync-stack'])(
+    'leaves the DMS account roles out of the %s when told to skip them',
+    async (stack) => {
+      const rendered = await (
+        await renderProject(makeContext({ createDmsAccountRoles: false }))
+      )(`src/stacks/${stack}.ts`);
+      expect(rendered).not.toContain('ensureDmsAccountRole');
+      expect(rendered).not.toContain('custom-resources');
+    },
+  );
 
   it('warns before the backups in the bucket go only in a project restored from them', async () => {
     const readme = async (recMigrationStrategy: string) =>
-      (await renderProject(sqlServerContext({}, { recMigrationStrategy })))(
-        'README.md',
-      );
+      (
+        await renderProject(
+          sqlServerContext(
+            {},
+            { recMigrationStrategy, migrationDatabases: ['Sales'] },
+          ),
+        )
+      )('README.md');
 
     expect(await readme('native-backup-restore')).toContain(
       "MAT's **Clean up** page",
@@ -710,19 +726,23 @@ describe('generateCdkProject template smoke test', () => {
     );
   });
 
-  it('generates a SQL Server project for native backup and restore, then DMS, with no schemas and no migration-sync stack', async () => {
-    const read = await renderProject(
-      sqlServerContext(
-        {},
-        {
-          recMigrationStrategy: 'native-backup-restore-dms',
-          migrationSchemas: [],
-        },
-      ),
-    );
+  it('generates a SQL Server server migrated with DMS with no schemas, task or worker', async () => {
+    const syncStack = await (
+      await renderProject(
+        sqlServerContext(
+          { workerPlacement: 'option-a' },
+          {
+            recMigrationStrategy: 'native-backup-restore-dms',
+            migrationSchemas: [],
+            migrationDatabases: ['Sales'],
+          },
+        ),
+      )
+    )('src/stacks/migration-sync-stack.ts');
 
-    expect(await read('src/main.ts')).not.toContain('-migration-sync');
-    expect(await read('README.md')).not.toContain('-migration-sync');
+    expect(syncStack).toContain('new dms.CfnEndpoint(');
+    expect(syncStack).not.toContain('CfnReplicationTask');
+    expect(syncStack).not.toContain('ecs.');
   });
 
   it('restores SQL Server backups through the option group, with a role that can only read the bucket', async () => {
@@ -1221,7 +1241,8 @@ describe('generateCdkProject template smoke test', () => {
     const read = await renderProject(
       makeContext({
         migrationStrategy: 'oracle-data-pump',
-        needsDms: false,
+        dmsRunBy: undefined,
+        createDmsAccountRoles: false,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,

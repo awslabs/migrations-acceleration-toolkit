@@ -3,8 +3,18 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 import { escapeMarkdown } from '../utils/markdown.js';
-import type { IWaveServer } from './sqlserver-guidance-wave.js';
+import {
+  withCustomerDms,
+  type IWaveServer,
+} from './sqlserver-guidance-wave.js';
 import { allDatabases, oneOrSeveral } from './sqlserver-guidance-sections.js';
+import { migrationSyncStackName } from '../execution-runtime/project-scoped-names.js';
+import { dmsSourceSecretName } from '../execution-runtime/source-db-secret.js';
+import {
+  CDC_TASK_CREATION_NOTE,
+  DMS_GUIDE,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+} from './customer-dms.js';
 
 const MIGRATION_GUIDE =
   'https://docs.aws.amazon.com/prescriptive-guidance/latest/migration-sql-server';
@@ -18,7 +28,7 @@ const STRATEGY_GUIDES: Record<
   },
   'native-backup-restore-dms': {
     label: 'native backup and restore, then AWS DMS',
-    url: 'https://docs.aws.amazon.com/dms/latest/userguide/CHAP_Source.SQLServer.html',
+    url: `${DMS_GUIDE}/CHAP_Source.SQLServer.html`,
   },
   'db-mirroring': {
     label: 'database mirroring',
@@ -47,10 +57,17 @@ function strategyGuide({ migrationStrategy }: IWaveServer): {
 
 export function otherStrategyToCutoverSection(server: IWaveServer): string {
   const { label, url } = strategyGuide(server);
+  const name = escapeMarkdown(server.serverName);
   return [
-    `### ${escapeMarkdown(server.serverName)} · ${label}`,
+    `### ${name} · ${label}`,
     '',
     `Bring ${allDatabases(server)} up to the cutover as AWS's guide to [${label}](${url}) describes: everything copied to the target except the changes made after the applications stop.`,
+    ...(withCustomerDms(server)
+      ? [
+          '',
+          `\`${migrationSyncStackName(server.plan.projectName)}\` has ${CUSTOMER_DMS_SYNC_STACK_CONTENTS}: fill in \`${dmsSourceSecretName(server.plan.projectName)}\` and set up [change data capture](${DMS_GUIDE}/CHAP_Source.SQLServer.CDC.html) on ${name}. ${CDC_TASK_CREATION_NOTE}`,
+        ]
+      : []),
     '',
   ].join('\n');
 }

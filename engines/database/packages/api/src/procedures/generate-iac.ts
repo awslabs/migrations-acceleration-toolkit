@@ -50,8 +50,11 @@ import {
 } from './inventory-io.js';
 import type { SourceEngine } from '../schema/source-engine.js';
 import {
+  customerRunsDms,
   needsSyncStack,
   resolveEngineProfile,
+  type DmsProfile,
+  type DmsRunner,
   type Gp3Performance,
   type RdsIntegration,
   type SourceDbSecretProfile,
@@ -93,9 +96,23 @@ import {
   RDS_S3_ROLE_PREFIX,
   scopedRoleName,
 } from '../execution-runtime/project-scoped-names.js';
-import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
+import {
+  dmsSourceSecretName,
+  sourceDbSecretName,
+} from '../execution-runtime/source-db-secret.js';
 import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
 import { migrationStacksDeletionCommands } from './migration-stacks.js';
+import { NO_MIGRATION_DATABASES_LISTED_FOR } from '../execution-runtime/resolve-record.js';
+import { onlyAssessed } from './inventory-entities.js';
+import {
+  CDC_TASK_CREATION_NOTE,
+  cdcTaskDeletionNote,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+  dmsEndpointDatabaseNames,
+  MAX_DMS_ENDPOINT_DATABASES,
+  TOO_MANY_DMS_ENDPOINT_DATABASES,
+} from './customer-dms.js';
+import { createHash } from 'crypto';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
   createTaskStateStore<IGenerateIacTaskState>('generate-iac');
@@ -373,7 +390,16 @@ interface IacGenerationContext {
   databaseSubnetGroup: string;
   /** The range the laptop VPN gives its clients unless the deploy names one. */
   clientVpnCidr: string;
-  dmsEngineName: string;
+  dms?: DmsProfile;
+  dmsSourceSecretName: string;
+  /** Set where the customer runs DMS: the databases given endpoints, and what the README says. */
+  customerDms?: {
+    /** Each gets a source and a target endpoint, whose logical IDs end in `logicalIdSuffix`. */
+    endpointDatabases: { databaseName: string; logicalIdSuffix: string }[];
+    stackContents: string;
+    cdcTaskCreationNote: string;
+    cdcTaskDeletionNote: string;
+  };
   isUpgradeRequired: boolean;
   instanceType: string;
   /** {@link instanceType} without its `db.` prefix, as `ec2.InstanceType` takes it. */
@@ -412,7 +438,7 @@ interface IacGenerationContext {
   multiAz: boolean;
   readReplica: boolean;
   migrationStrategy: MigrationDecisionOutput;
-  needsDms: boolean;
+  dmsRunBy?: DmsRunner;
   needsGoldenGate: boolean;
   needsStagingEc2: boolean;
   /** Derived: something sits in subnets with internet egress, which then need
@@ -477,7 +503,7 @@ interface IacGenerationContext {
   /** Derived: Worker Option B is an ephemeral task, not a long-running service. */
   workerEphemeral: boolean;
   /**
-   * Whether the migration-sync stack also creates DMS's two fixed-name,
+   * Whether the migration stack also ensures DMS's two fixed-name,
    * account-level prerequisite roles, `dms-vpc-role` and
    * `dms-cloudwatch-logs-role`.
    *
@@ -508,7 +534,7 @@ interface IacGenerationContext {
    * schema, which costs replication-instance work, produces continuous errors
    * on objects that should never replicate, and fails the task outright the
    * moment a table without a primary key is included (CDC needs one to
-   * identify rows). Only populated when `needsDms`: DataPump alone has no DMS task.
+   * identify rows). Only populated where MAT runs DMS: no other path has MAT's DMS task.
    */
   migrationSchemas: string[];
 }
@@ -818,10 +844,14 @@ export function buildIacGenerationContext(
   const migrationStrategy = (record.recMigrationStrategy ||
     profile.defaults
       .migrationStrategy) as IacGenerationContext['migrationStrategy'];
-  // Resolved here rather than just before the return because the route/worker
-  // consistency check below needs `needsDms`.
   const capabilities = profile.capabilities(migrationStrategy);
-  const needsDms = capabilities.needsDms;
+  const { dmsRunBy } = capabilities;
+  if (dmsRunBy && !profile.dms?.runners.includes(dmsRunBy)) {
+    throw new Error(
+      `${record.dbIdentifier}'s migration strategy, ${migrationStrategy}, needs DMS that ${dmsRunBy === 'mat' ? 'MAT runs' : 'you run'}, which Generate IaC doesn't build for ${profile.label}.`,
+    );
+  }
+  const matRunsDms = dmsRunBy === 'mat';
 
   const { rdsIntegration } = profile;
   const { executionMode, workerPlacement } = settings;
@@ -918,7 +948,16 @@ export function buildIacGenerationContext(
     targetConnection,
     databaseSubnetGroup: subnetGroupName(DATABASE_SUBNET_GROUP),
     clientVpnCidr: settings.clientVpnCidr ?? freeClientVpnCidr([vpcCidr]),
-    dmsEngineName: profile.dms?.engineName ?? '',
+    dms: profile.dms,
+    dmsSourceSecretName: dmsSourceSecretName(projectName),
+    customerDms: customerRunsDms(capabilities)
+      ? {
+          endpointDatabases: dmsEndpointDatabasesOf(record),
+          stackContents: CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+          cdcTaskCreationNote: CDC_TASK_CREATION_NOTE,
+          cdcTaskDeletionNote: cdcTaskDeletionNote(projectName),
+        }
+      : undefined,
     isUpgradeRequired: record.recIsUpgradeRequired || false,
     instanceType,
     ec2InstanceType: instanceType.slice('db.'.length),
@@ -943,7 +982,7 @@ export function buildIacGenerationContext(
     multiAz: record.recRequireMultiAZ ?? record.requireMultiAZ ?? false,
     readReplica: record.isReadReplicaRequired || false,
     migrationStrategy,
-    needsDms,
+    dmsRunBy,
     needsGoldenGate: capabilities.needsGoldenGate,
     needsStagingEc2: capabilities.needsStagingEc2,
     migrationId,
@@ -956,14 +995,37 @@ export function buildIacGenerationContext(
     needsSourceDbSecret:
       executionMode === 'hybrid' && capabilities.usesSourceDbSecret,
     sourceDbSecret: profile.sourceDbSecret,
-    needsVpcWorker: needsDms && workerPlacement !== 'option-c',
-    workerEphemeral: needsDms && workerPlacement === 'option-b',
+    needsVpcWorker: matRunsDms && workerPlacement !== 'option-c',
+    workerEphemeral: matRunsDms && workerPlacement === 'option-b',
     createDmsAccountRoles:
-      needsDms && process.env.MAT_SKIP_DMS_ACCOUNT_ROLES !== 'true',
-    migrationSchemas: needsDms
+      dmsRunBy !== undefined &&
+      process.env.MAT_SKIP_DMS_ACCOUNT_ROLES !== 'true',
+    migrationSchemas: matRunsDms
       ? validateMigrationSchemas(record.migrationSchemas, record.dbIdentifier)
       : [],
   };
+}
+
+function dmsEndpointDatabasesOf(
+  record: IInventoryRecord,
+): NonNullable<IacGenerationContext['customerDms']>['endpointDatabases'] {
+  const databaseNames = dmsEndpointDatabaseNames(record);
+  if (databaseNames.length === 0) {
+    throw new Error(
+      `${NO_MIGRATION_DATABASES_LISTED_FOR} ${record.dbIdentifier}.`,
+    );
+  }
+  if (databaseNames.length > MAX_DMS_ENDPOINT_DATABASES) {
+    throw new Error(
+      `${record.dbIdentifier} lists ${databaseNames.length} Migration Databases. ${TOO_MANY_DMS_ENDPOINT_DATABASES}`,
+    );
+  }
+  return databaseNames.map((databaseName) => ({
+    databaseName,
+    logicalIdSuffix:
+      databaseName.replace(/[^A-Za-z0-9]/g, '') +
+      createHash('sha256').update(databaseName).digest('hex').slice(0, 8),
+  }));
 }
 
 function requiredTargetVpcCidr(
@@ -1238,6 +1300,14 @@ function getIacOutputPaths(
   };
 }
 
+function getsIac(record: IInventoryRecord): boolean {
+  return (
+    record.assessmentStatus === 'success' &&
+    record.included !== false &&
+    !onlyAssessed(record)
+  );
+}
+
 async function runGenerateIac(
   token: string,
   migrationId: string,
@@ -1284,10 +1354,8 @@ async function runGenerateIac(
     }
     await updateProgress(token, 10);
 
-    // 2. Build generation context from assessed records (exclude records marked as not included)
-    const records = sourceRecords.filter(
-      (r) => r.assessmentStatus === 'success' && r.included !== false,
-    );
+    // 2. Build generation context from assessed records (exclude records marked as not included or only assessed)
+    const records = sourceRecords.filter(getsIac);
     if (records.length === 0) {
       throw new Error('No successfully assessed records found');
     }
@@ -1298,9 +1366,7 @@ async function runGenerateIac(
     // same names into the same account overwrites just the same.
     const clashes = projectNameClashes(
       records,
-      (await findAllLatestRecordsAcrossScopes(migrationId)).filter(
-        (r) => r.assessmentStatus === 'success' && r.included !== false,
-      ),
+      (await findAllLatestRecordsAcrossScopes(migrationId)).filter(getsIac),
     );
     if (clashes.length > 0) {
       throw new Error(

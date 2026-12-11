@@ -40,6 +40,7 @@ describe('generateIac — Database Identifier', () => {
 
   afterEach(async () => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     if (originalDataDir !== undefined) {
       process.env.DATA_DIR = originalDataDir;
     } else {
@@ -114,6 +115,42 @@ describe('generateIac — Database Identifier', () => {
     await expect(
       fs.access(join(getMigrationSettingsDir(migrationId), 'iac')),
     ).rejects.toThrow();
+  });
+
+  it('leaves out a server that is only assessed when given no entity ids', async () => {
+    vi.stubEnv('MAT_AWS_ACCOUNT_ID', '111122223333');
+    const migrationId = randomUUID();
+    const dmsServer = {
+      sourceEngine: 'sqlserver',
+      recMigrationStrategy: 'native-backup-restore-dms',
+    } as const;
+    await writeInventory(migrationId, [
+      { ...dmsServer, dbIdentifier: 'SQL1', migrationDatabases: ['Sales'] },
+      { ...dmsServer, dbIdentifier: 'SQL2', migrationDatabases: [] },
+    ]);
+    await saveExecutionSettings(
+      migrationId,
+      MigrationExecutionSettingsSchema.parse({
+        migrationId,
+        targetVpcCidr: '10.20.0.0/16',
+      }),
+    );
+
+    await caller.generateIac({
+      input: {},
+      token: randomUUID(),
+      callback: 'http://localhost:9999/callback',
+      migrationId,
+    });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      { body: string },
+    ];
+    const body = JSON.parse(init.body);
+    expect(body.status).toBe('success');
+    expect(await fs.readdir(body.output.outputPath)).toEqual(['sql1']);
   });
 
   // CloudFormation refuses a stack name that does not start with a letter, so

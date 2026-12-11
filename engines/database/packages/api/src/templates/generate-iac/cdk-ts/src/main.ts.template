@@ -55,11 +55,16 @@ const migrationSyncStack = new MigrationSyncStack(app, '<%= migrationSyncStackNa
   executorRoleArn: migrationStack.executorRole.roleArn,
 <% } %>
 });
-<% if (needsDms) { %>
-// Its DMS Target endpoint names the database stack's
+<% if (dmsRunBy) { %>
+// <%= dmsRunBy === 'mat' ? 'Its' : 'Each' %> DMS Target endpoint names the database stack's
 // `<%= targetDbSecretName %>` secret, which must exist first.
 <% } %>
 migrationSyncStack.addDependency(databaseStack);
+<% if (createDmsAccountRoles) { %>
+// DMS finds dms-vpc-role and dms-cloudwatch-logs-role by name, and the
+// migration stack ensures them.
+migrationSyncStack.addDependency(migrationStack);
+<% } %>
 <% } %>
 
 app.synth();
