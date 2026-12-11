@@ -10,14 +10,12 @@ import { loadServerBackupPlan } from '../execution-runtime/native-backup-plan.js
 import { resolveExecutionRecords } from '../execution-runtime/resolve-record.js';
 import { errorMessage } from '../utils/errors.js';
 import { parseIpv4Cidr } from '../utils/ipv4-cidr.js';
-import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
-import { resolveTargetVersion } from './generate-iac.js';
 import {
-  customerRunsDms,
-  ENGINE_PROFILES,
-  needsSyncStack,
-} from './engine-profiles.js';
-import type { MigrationDecisionOutput } from '../assessment-workflows/types.js';
+  sqlServerCapabilities,
+  usesNativeBackup,
+} from './sqlserver-execution-settings-rules.js';
+import { resolveTargetVersion } from './generate-iac.js';
+import { customerRunsDms, needsSyncStack } from './engine-profiles.js';
 import {
   ACCOUNT_PLACEHOLDER,
   assertCommandAccountId,
@@ -230,20 +228,14 @@ export function targetDatabase({
   return TARGET_DATABASES[targetPlatform];
 }
 
-function capabilitiesOf({ migrationStrategy }: IWaveServer) {
-  return ENGINE_PROFILES.sqlserver.capabilities(
-    migrationStrategy as MigrationDecisionOutput,
-  );
-}
-
 /** Its project has a `-migration-sync` stack too. */
-export function withSyncStack(server: IWaveServer): boolean {
-  return needsSyncStack(capabilitiesOf(server));
+export function withSyncStack({ migrationStrategy }: IWaveServer): boolean {
+  return needsSyncStack(sqlServerCapabilities(migrationStrategy));
 }
 
 /** You create and start the CDC tasks on its DMS endpoints. */
-export function withCustomerDms(server: IWaveServer): boolean {
-  return customerRunsDms(capabilitiesOf(server));
+export function withCustomerDms({ migrationStrategy }: IWaveServer): boolean {
+  return customerRunsDms(sqlServerCapabilities(migrationStrategy));
 }
 
 /** Refuses a server whose names would break the commands MAT renders for it. */

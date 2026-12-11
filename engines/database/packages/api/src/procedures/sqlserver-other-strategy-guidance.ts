@@ -13,7 +13,7 @@ import { dmsSourceSecretName } from '../execution-runtime/source-db-secret.js';
 import {
   CDC_TASK_CREATION_NOTE,
   DMS_GUIDE,
-  SYNC_STACK_CONTENTS,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
 } from './customer-dms.js';
 
 const MIGRATION_GUIDE =
@@ -65,7 +65,7 @@ export function otherStrategyToCutoverSection(server: IWaveServer): string {
     ...(withCustomerDms(server)
       ? [
           '',
-          `\`${migrationSyncStackName(server.plan.projectName)}\` has ${SYNC_STACK_CONTENTS}: fill in \`${dmsSourceSecretName(server.plan.projectName)}\` and set up [change data capture](${DMS_GUIDE}/CHAP_Source.SQLServer.CDC.html) on ${name}. ${CDC_TASK_CREATION_NOTE}`,
+          `\`${migrationSyncStackName(server.plan.projectName)}\` has ${CUSTOMER_DMS_SYNC_STACK_CONTENTS}: fill in \`${dmsSourceSecretName(server.plan.projectName)}\` and set up [change data capture](${DMS_GUIDE}/CHAP_Source.SQLServer.CDC.html) on ${name}. ${CDC_TASK_CREATION_NOTE}`,
         ]
       : []),
     '',

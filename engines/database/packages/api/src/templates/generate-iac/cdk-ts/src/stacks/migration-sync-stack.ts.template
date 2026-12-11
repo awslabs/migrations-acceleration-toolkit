@@ -84,7 +84,7 @@ export class MigrationSyncStack extends Stack {
     // replication instance can reach) and `password` post-deploy.
     const dmsSourceSecret = new secretsmanager.Secret(this, 'DmsSourceCredentials', {
       secretName: `<%= dmsSourceSecretName %>`,
-      description: <%- JSON.stringify(dms.sourceSecret.description) %>,
+      description: <%- JSON.stringify(dms.sourceSecret.description(sourceDbSecretName)) %>,
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
           host: 'SOURCE_HOST_PLACEHOLDER',
@@ -354,8 +354,7 @@ export class MigrationSyncStack extends Stack {
           LimitedSizeLobMode: false,
         },
 
-        // Logging on by default — see DmsCloudWatchLogsRole above for why its
-        // absence leaves task failures with no diagnostic trace at all.
+        // Logging on by default.
         // SOURCE_CAPTURE and TARGET_APPLY carry the redo-log-access and
         // control-table errors respectively, and at DEFAULT severity neither
         // names the object or statement involved; the rest stay at DEFAULT so

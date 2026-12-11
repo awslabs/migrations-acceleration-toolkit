@@ -462,6 +462,7 @@ describe('generateCdkProject template smoke test', () => {
       overrides: {
         migrationStrategy: 'oracle-data-pump',
         dmsRunBy: undefined,
+        createDmsAccountRoles: false,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,
@@ -474,6 +475,7 @@ describe('generateCdkProject template smoke test', () => {
       overrides: {
         migrationStrategy: 'oracle-data-pump',
         dmsRunBy: undefined,
+        createDmsAccountRoles: false,
         executionMode: 'hybrid',
         needsSourceDbSecret: true,
         needsVpcWorker: false,
@@ -1240,6 +1242,7 @@ describe('generateCdkProject template smoke test', () => {
       makeContext({
         migrationStrategy: 'oracle-data-pump',
         dmsRunBy: undefined,
+        createDmsAccountRoles: false,
         needsSourceDbSecret: false,
         needsVpcWorker: false,
         workerEphemeral: false,

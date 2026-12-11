@@ -50,7 +50,10 @@ import {
   migrationStackNames,
   migrationStacksDeletionCommands,
 } from './migration-stacks.js';
-import { cdcTaskDeletionNote, SYNC_STACK_CONTENTS } from './customer-dms.js';
+import {
+  cdcTaskDeletionNote,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+} from './customer-dms.js';
 
 const RDS_USER_REMOVAL_STEP = "Remove MAT's user from the databases on RDS";
 
@@ -238,8 +241,13 @@ function removedWithMigrationStack(server: IWaveServer): string {
       : ['the landing bucket and its KMS key']),
     ...(backedUpByMat ? ["the secret for MAT's source login"] : []),
     ...(server.connection === 'client-vpn' ? ['the VPN into its VPC'] : []),
-    ...(withCustomerDms(server) ? [SYNC_STACK_CONTENTS] : []),
+    ...(withCustomerDms(server) ? [CUSTOMER_DMS_SYNC_STACK_CONTENTS] : []),
   ];
+  return joinWithAnd(parts);
+}
+
+function joinWithAnd(parts: string[]): string {
+  if (parts.length < 2) return parts.join('');
   return `${parts.slice(0, -1).join(', ')}${parts.length > 2 ? ',' : ''} and ${parts[parts.length - 1]}`;
 }
 
@@ -251,13 +259,15 @@ export function leftUntilCleanUp(wave: IWave): string {
   const toS3 = has(backsUpStraightToS3);
   const vpn = has(({ connection }) => connection === 'client-vpn');
   const peering = has(({ connection }) => isPeering(connection));
+  const dms = has(withCustomerDms);
   const networkPath = [
     ...(vpn ? ['VPN'] : []),
     ...(peering ? ['peering'] : []),
   ];
   const costs = [
     ...(vpn ? ['each VPN costs from about $0.10 an hour'] : []),
-    ...(restored ? ['the backups in S3 by their size'] : []),
+    ...(dms ? ['each DMS replication instance costs by the hour'] : []),
+    ...(restored ? ['the backups in S3 cost by their size'] : []),
   ];
   return [
     ...(restored
@@ -281,13 +291,7 @@ export function leftUntilCleanUp(wave: IWave): string {
           `the ${networkPath.join(' or ')} keeps MAT's network path to the databases open`,
         ]
       : []),
-    ...(costs.length > 0
-      ? [
-          costs.length === 1 && restored
-            ? 'the backups in S3 cost by their size'
-            : costs.join(', and '),
-        ]
-      : []),
+    ...(costs.length > 0 ? [joinWithAnd(costs)] : []),
   ]
     .map(
       (item, index, items) =>
@@ -301,5 +305,8 @@ export function whatStaysInAws(wave: IWave): string {
     (platform) =>
       `\`npx cdk deploy --exclusively <project>-${TARGET_DATABASES[platform].stackSuffix}\``,
   );
-  return `Each server keeps \`<project>-network\` and its database's stack, with the database and its admin secret. To deploy its database again later, deploy only that stack from its project, so the migration's stack is not created again: ${redeploys.join(' or ')}${redeploys.length > 1 ? ', by its target' : ''}, ${ADD_REQUIRED_CONTEXT}.`;
+  const dms = waveHas(wave, withCustomerDms)
+    ? ' For a server migrated with DMS, `<project>-network` keeps its NAT gateway, which goes on costing by the hour, and its account keeps `dms-vpc-role` and `dms-cloudwatch-logs-role`, since other DMS projects in it may use them.'
+    : '';
+  return `Each server keeps \`<project>-network\` and its database's stack, with the database and its admin secret.${dms} To deploy its database again later, deploy only that stack from its project, so no migration stack is created again: ${redeploys.join(' or ')}${redeploys.length > 1 ? ', by its target' : ''}, ${ADD_REQUIRED_CONTEXT}.`;
 }

@@ -102,14 +102,15 @@ import {
 } from '../execution-runtime/source-db-secret.js';
 import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
 import { migrationStacksDeletionCommands } from './migration-stacks.js';
-import {
-  listedMigrationDatabases,
-  NO_MIGRATION_DATABASES_LISTED_FOR,
-} from '../execution-runtime/resolve-record.js';
+import { NO_MIGRATION_DATABASES_LISTED_FOR } from '../execution-runtime/resolve-record.js';
+import { onlyAssessed } from './inventory-entities.js';
 import {
   CDC_TASK_CREATION_NOTE,
   cdcTaskDeletionNote,
-  SYNC_STACK_CONTENTS,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+  dmsEndpointDatabaseNames,
+  MAX_DMS_ENDPOINT_DATABASES,
+  TOO_MANY_DMS_ENDPOINT_DATABASES,
 } from './customer-dms.js';
 import { createHash } from 'crypto';
 
@@ -952,7 +953,7 @@ export function buildIacGenerationContext(
     customerDms: customerRunsDms(capabilities)
       ? {
           endpointDatabases: dmsEndpointDatabasesOf(record),
-          stackContents: SYNC_STACK_CONTENTS,
+          stackContents: CUSTOMER_DMS_SYNC_STACK_CONTENTS,
           cdcTaskCreationNote: CDC_TASK_CREATION_NOTE,
           cdcTaskDeletionNote: cdcTaskDeletionNote(projectName),
         }
@@ -1005,15 +1006,10 @@ export function buildIacGenerationContext(
   };
 }
 
-const MAX_DMS_ENDPOINTS_PER_REPLICATION_INSTANCE = 100;
-/** A source and a target endpoint for each database. */
-const MAX_DMS_ENDPOINT_DATABASES =
-  MAX_DMS_ENDPOINTS_PER_REPLICATION_INSTANCE / 2;
-
 function dmsEndpointDatabasesOf(
   record: IInventoryRecord,
 ): NonNullable<IacGenerationContext['customerDms']>['endpointDatabases'] {
-  const databaseNames = [...new Set(listedMigrationDatabases(record))];
+  const databaseNames = dmsEndpointDatabaseNames(record);
   if (databaseNames.length === 0) {
     throw new Error(
       `${NO_MIGRATION_DATABASES_LISTED_FOR} ${record.dbIdentifier}.`,
@@ -1021,7 +1017,7 @@ function dmsEndpointDatabasesOf(
   }
   if (databaseNames.length > MAX_DMS_ENDPOINT_DATABASES) {
     throw new Error(
-      `${record.dbIdentifier} lists ${databaseNames.length} Migration Databases, but its DMS endpoints fit at most ${MAX_DMS_ENDPOINT_DATABASES}: a DMS replication instance has at most ${MAX_DMS_ENDPOINTS_PER_REPLICATION_INSTANCE} endpoints, a source and a target for each database. To migrate it with DMS, list at most ${MAX_DMS_ENDPOINT_DATABASES} of its databases in a new migration's inventory.`,
+      `${record.dbIdentifier} lists ${databaseNames.length} Migration Databases. ${TOO_MANY_DMS_ENDPOINT_DATABASES}`,
     );
   }
   return databaseNames.map((databaseName) => ({
@@ -1304,6 +1300,14 @@ function getIacOutputPaths(
   };
 }
 
+function getsIac(record: IInventoryRecord): boolean {
+  return (
+    record.assessmentStatus === 'success' &&
+    record.included !== false &&
+    !onlyAssessed(record)
+  );
+}
+
 async function runGenerateIac(
   token: string,
   migrationId: string,
@@ -1350,10 +1354,8 @@ async function runGenerateIac(
     }
     await updateProgress(token, 10);
 
-    // 2. Build generation context from assessed records (exclude records marked as not included)
-    const records = sourceRecords.filter(
-      (r) => r.assessmentStatus === 'success' && r.included !== false,
-    );
+    // 2. Build generation context from assessed records (exclude records marked as not included or only assessed)
+    const records = sourceRecords.filter(getsIac);
     if (records.length === 0) {
       throw new Error('No successfully assessed records found');
     }
@@ -1364,9 +1366,7 @@ async function runGenerateIac(
     // same names into the same account overwrites just the same.
     const clashes = projectNameClashes(
       records,
-      (await findAllLatestRecordsAcrossScopes(migrationId)).filter(
-        (r) => r.assessmentStatus === 'success' && r.included !== false,
-      ),
+      (await findAllLatestRecordsAcrossScopes(migrationId)).filter(getsIac),
     );
     if (clashes.length > 0) {
       throw new Error(

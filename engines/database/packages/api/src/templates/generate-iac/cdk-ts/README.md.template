@@ -165,7 +165,7 @@ stack replaces the VPC and everything in it, including the Target database.
 <% } %><% if (backupToS3) { %>  - the `<%= backupWriterUserName %>` user whose access key in `<%= s3BackupKeySecretName %>` SQL Server backs up with;
 <% } %><% if (needsSourceDbSecret) { %>  - the Source DB secret;
 <% } %><% if (matVpcCidr) { %>  - MAT's rule on the database's security group;
-<% } %><% if (dmsRunBy && createDmsAccountRoles) { %>  - `dms-vpc-role` and `dms-cloudwatch-logs-role`, if the account doesn't have them yet, which Clean up leaves (see [DMS account-level roles](#dms-account-level-roles));
+<% } %><% if (createDmsAccountRoles) { %>  - `dms-vpc-role` and `dms-cloudwatch-logs-role`, if the account doesn't have them yet, which Clean up leaves (see [DMS account-level roles](#dms-account-level-roles));
 <% } %>  - the Client VPN endpoint, when deployed with `clientVpnCertificateArn`.
 <% if (target === 'rds') { %>- `<%= databaseStackName %>`: RDS <%= engineLabel %> instance (<%= edition %>, <%= licenseModelLabel %>).
 <% } %><% if (target === 'rds-custom') { %>- `<%= databaseStackName %>`: RDS Custom <%= engineLabel %> instance.
@@ -246,6 +246,7 @@ Notes:
 <% if (customerDms) { %>
 `<%= migrationSyncStackName %>` has <%- customerDms.stackContents %>. The secret is
 `<%= dmsSourceSecretName %>`, and the endpoints' ARNs are in the stack's Outputs.
+Populate the secret with the Source `host`, `port`, `username` and `password` before creating the CDC tasks.
 <%- customerDms.cdcTaskCreationNote %>
 <% } else { %>
 **There is nothing to edit in `src/stacks/migration-sync-stack.ts`.** Both endpoints

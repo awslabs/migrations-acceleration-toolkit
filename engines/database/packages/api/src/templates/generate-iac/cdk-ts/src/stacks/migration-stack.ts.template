@@ -17,7 +17,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 <% if (needsSourceDbSecret || backupToS3) { %>
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 <% } %>
-<% if (dmsRunBy && createDmsAccountRoles) { %>
+<% if (createDmsAccountRoles) { %>
 import * as cr from 'aws-cdk-lib/custom-resources';
 <% } %>
 import { Construct } from 'constructs';
@@ -497,7 +497,7 @@ export class MigrationStack extends Stack {
         description: 'The VPN endpoint MAT on a laptop reaches the database through',
       });
     }
-<% if (dmsRunBy && createDmsAccountRoles) { %>
+<% if (createDmsAccountRoles) { %>
 
     // DMS writes replication task logs by assuming a role with the FIXED name
     // `dms-cloudwatch-logs-role`. It is not configurable per task, so
@@ -555,7 +555,7 @@ export class MigrationStack extends Stack {
 <% } %>
   }
 }
-<% if (dmsRunBy && createDmsAccountRoles) { %>
+<% if (createDmsAccountRoles) { %>
 
 /**
  * Makes sure the account has the DMS service role `roleName`, trusting the

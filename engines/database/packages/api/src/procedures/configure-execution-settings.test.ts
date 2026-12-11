@@ -690,30 +690,38 @@ describe('configureExecutionSettings task', () => {
     it.each([
       [
         SQLSERVER_NATIVE_BACKUP_RESTORE,
+        'no',
+        undefined,
         {
           executionMode: 'hybrid',
           nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
         },
       ],
-      ['native-backup-restore-dms', { executionMode: 'dba' }],
+      ['native-backup-restore-dms', 'no', undefined, { executionMode: 'dba' }],
+      [
+        'native-backup-restore-dms',
+        '51',
+        Array.from({ length: 51 }, (_, index) => `Db${index}`),
+        { executionMode: 'dba' },
+      ],
     ] as const)(
-      'refuses a %s server whose inventory row has no Migration Databases, before asking for its account, but not one migrated another way',
-      async (recMigrationStrategy, settings) => {
+      'refuses a %s server whose inventory row lists %s Migration Databases, before asking for its account, but not one migrated another way',
+      async (recMigrationStrategy, _, migrationDatabases, settings) => {
         const migrationId = randomUUID();
         await writeInventoryRevision(migrationId, [
           sqlServer('mss-listed'),
-          sqlServer('mss-unlisted', {
+          sqlServer('mss-refused', {
             recMigrationStrategy,
-            migrationDatabases: undefined,
+            migrationDatabases,
           }),
           sqlServer('mss-other', {
             recMigrationStrategy: 'db-mirroring',
-            migrationDatabases: undefined,
+            migrationDatabases,
           }),
         ]);
         const token = await startTask(caller, migrationId, {
           waveId: randomUUID(),
-          entityIds: ['mss-listed', 'mss-unlisted', 'mss-other'],
+          entityIds: ['mss-listed', 'mss-refused', 'mss-other'],
         });
         await caller.update({
           token,
@@ -722,13 +730,13 @@ describe('configureExecutionSettings task', () => {
               ...settingsFor('mss-listed'),
               nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
             },
-            { dbIdentifier: 'mss-unlisted', ...settings },
+            { dbIdentifier: 'mss-refused', ...settings },
             { dbIdentifier: 'mss-other', executionMode: 'dba' },
           ],
         });
 
         expect(await refusal(caller.submit({ token }))).toMatch(
-          /Migration Databases.*: mss-unlisted\.$/,
+          /Migration Databases.*: mss-refused\.$/,
         );
       },
     );

@@ -15,7 +15,10 @@ import {
   type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
-import { SYNC_STACK_CONTENTS } from './customer-dms.js';
+import {
+  cdcTaskDeletionNote,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+} from './customer-dms.js';
 import {
   deploymentSection,
   type ICommandBlock,
@@ -223,6 +226,11 @@ export function deployedStacksSection(wave: IWave): string {
     '  - the landing bucket, the KMS key it is encrypted with, and the role RDS reads it with;',
     '  - for a server that uploads its backups from disk, the role they are uploaded with, and for one that backs up straight to S3, the user whose access key SQL Server backs up with;',
     "  - the secret for MAT's source login;",
+    ...(anyCustomerDms
+      ? [
+          "  - for a server migrated with DMS, `dms-vpc-role` and `dms-cloudwatch-logs-role`, if the account doesn't have them yet, which **Clean up** leaves;",
+        ]
+      : []),
     `  - ${matPath}.`,
     ...platforms.map((platform) => {
       const { stackSuffix, stackContents } = TARGET_DATABASES[platform];
@@ -230,7 +238,7 @@ export function deployedStacksSection(wave: IWave): string {
     }),
     ...(anyCustomerDms
       ? [
-          `- \`<project>-migration-sync\`: For a server migrated with DMS, deployed after the database: ${SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`.`,
+          `- \`<project>-migration-sync\`: For a server migrated with DMS, deployed after the database: ${CUSTOMER_DMS_SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`.`,
         ]
       : []),
   ].join('\n');
@@ -252,6 +260,9 @@ export function rollbackDeploymentSection(server: IWaveServer): string {
         ];
   return deploymentSection(server, [
     {
+      intro: withCustomerDms(server)
+        ? cdcTaskDeletionNote(plan.projectName)
+        : undefined,
       language: 'bash',
       placeholders: [
         '<IaC folder>',

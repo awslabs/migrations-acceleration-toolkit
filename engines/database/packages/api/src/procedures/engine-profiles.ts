@@ -80,7 +80,10 @@ export interface DmsProfile {
   /** The `CfnEndpoint` property its settings go in. */
   settingsProperty: 'oracleSettings' | 'microsoftSqlServerSettings';
   /** The source endpoints' secret. */
-  sourceSecret: { description: string; passwordLength: number };
+  sourceSecret: {
+    description(sourceDbSecretName: string): string;
+    passwordLength: number;
+  };
 }
 
 // Per-engine values needed to generate IaC.
@@ -150,8 +153,8 @@ export const ENGINE_PROFILES = {
       runners: ['mat'],
       settingsProperty: 'oracleSettings',
       sourceSecret: {
-        description:
-          'Source Oracle credentials for the DMS SOURCE endpoint. Distinct from the Source DB secret, which carries the host MAT itself reaches the Source at. Populate host/username/password before starting CDC.',
+        description: (sourceDbSecretName) =>
+          `Source Oracle credentials for the DMS SOURCE endpoint. Distinct from ${sourceDbSecretName}, which carries the host MAT itself reaches the Source at. Populate host/username/password before starting CDC.`,
         // ORA-00972 beyond 30 characters.
         passwordLength: 30,
       },
@@ -222,7 +225,7 @@ export const ENGINE_PROFILES = {
       runners: ['customer'],
       settingsProperty: 'microsoftSqlServerSettings',
       sourceSecret: {
-        description:
+        description: () =>
           "Source SQL Server login that each migration database's DMS source endpoint uses. Populate host/port/username/password before creating the CDC tasks.",
         passwordLength: 32,
       },

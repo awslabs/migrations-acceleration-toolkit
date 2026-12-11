@@ -60,7 +60,7 @@ const migrationSyncStack = new MigrationSyncStack(app, '<%= migrationSyncStackNa
 // `<%= targetDbSecretName %>` secret, which must exist first.
 <% } %>
 migrationSyncStack.addDependency(databaseStack);
-<% if (dmsRunBy && createDmsAccountRoles) { %>
+<% if (createDmsAccountRoles) { %>
 // DMS finds dms-vpc-role and dms-cloudwatch-logs-role by name, and the
 // migration stack ensures them.
 migrationSyncStack.addDependency(migrationStack);
