@@ -49,10 +49,10 @@ export default defineConfig({
             { label: 'Concepts', link: '/introduction/concepts/' },
           ],
         },
-        {
-          label: 'Getting started',
+         {
+          label: 'Quick start guide',
           collapsed: true,
-          items: [{ label: 'Overview', link: '/getting-started/' }],
+          items: [{ label: 'Overview', link: '/quick-start/' }],
         },
         {
           label: 'Architecture',
