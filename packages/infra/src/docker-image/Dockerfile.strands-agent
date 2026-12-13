@@ -18,7 +18,7 @@ ENV MAT_DATA_DIR=/data/mat
 
 # BYO LLM on Amazon Bedrock using the container's AWS credentials (instance
 # role / AWS_* env). Override MAT_CHAT_MODEL per deploy.
-ENV MAT_CHAT_MODEL=global.anthropic.claude-sonnet-4-5-20250929-v1:0
+ENV MAT_CHAT_MODEL=global.anthropic.claude-sonnet-5-5
 
 ARG MAT_PLATFORM_VERSION=dev
 ARG MAT_GIT_COMMIT_SHORT=
