@@ -9,16 +9,15 @@
  * at a different Bedrock model / region per deployment:
  *
  * - `MAT_CHAT_MODEL` — Bedrock model / inference-profile id (e.g.
- *   `global.anthropic.claude-sonnet-4-5-20250929-v1:0`).
+ *   `global.anthropic.claude-sonnet-5-5`).
  * - `AWS_REGION` — Bedrock region. Credentials come from the usual AWS chain
  *   (env, instance role).
  * - `MAT_CHAT_MAX_TURNS` — safety cap on agentic tool-use turns per prompt.
  */
 import { matDataPath } from ':mat/common';
 
-/** Default parity with the kiro profile's `claude-sonnet-4.5`. */
-export const DEFAULT_CHAT_MODEL =
-  'global.anthropic.claude-sonnet-4-5-20250929-v1:0';
+/** Default parity with the kiro profile's `claude-sonnet-5.5`. */
+export const DEFAULT_CHAT_MODEL = 'global.anthropic.claude-sonnet-5-5';
 
 export const CHAT_MODEL: string =
   process.env.MAT_CHAT_MODEL || DEFAULT_CHAT_MODEL;

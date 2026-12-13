@@ -39,7 +39,7 @@ engines never collide; the chat surface renders them as `server/tool`.
 
 | Variable             | Default                                            | Purpose                                                                               |
 | -------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `MAT_CHAT_MODEL`     | `global.anthropic.claude-sonnet-4-5-20250929-v1:0` | Bedrock model / inference-profile id.                                                 |
+| `MAT_CHAT_MODEL`     | `global.anthropic.claude-sonnet-5-5` | Bedrock model / inference-profile id.                                                 |
 | `AWS_REGION`         | —                                                  | Bedrock region. Credentials come from the usual AWS chain (env, instance role).       |
 | `MAT_CHAT_MAX_TURNS` | `50`                                               | Cap on agentic tool-use turns per prompt.                                             |
 | `MAT_DATA_DIR`       | —                                                  | Chat sessions (`chat/sessions/<user>`) and Strands snapshots (`chat/strands/<user>`). |
@@ -74,7 +74,7 @@ bundle.
 
 ## Deploying
 
-`deploy.sh` asks which chat agent to run (`kiro` default, `strands`) and, for
+`deploy.sh` asks which chat agent to run (`strands` default, `kiro`) and, for
 `strands`, the Bedrock model id; the choice is stored in
 `packages/infra/cdk.context.json` (`chatAgent`, `chatModel`). Both images are
 always built and pushed to ECR; the EC2 user-data runs the selected one.

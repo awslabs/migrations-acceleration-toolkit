@@ -42,8 +42,8 @@ read_cdk_context() {
     SAVED_INSTANCE_SIZE="large"
     SAVED_EBS_VOLUME_SIZE="100"
     SAVED_DATA_STORAGE="ebs"
-    SAVED_CHAT_AGENT="kiro"
-    SAVED_CHAT_MODEL="global.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    SAVED_CHAT_AGENT="strands"
+    SAVED_CHAT_MODEL="global.anthropic.claude-sonnet-5-5"
 
     if [ -f "$context_file" ]; then
         SAVED_HOSTED_ZONE_ID=$(jq -r '.hostedZoneId // empty' "$context_file")
@@ -57,8 +57,8 @@ read_cdk_context() {
         SAVED_INSTANCE_SIZE=$(jq -r '.instanceSize // "large"' "$context_file")
         SAVED_EBS_VOLUME_SIZE=$(jq -r '.ebsVolumeSize // "100"' "$context_file")
         SAVED_DATA_STORAGE=$(jq -r '.dataStorage // "ebs"' "$context_file")
-        SAVED_CHAT_AGENT=$(jq -r '.chatAgent // "kiro"' "$context_file")
-        SAVED_CHAT_MODEL=$(jq -r '.chatModel // "global.anthropic.claude-sonnet-4-5-20250929-v1:0"' "$context_file")
+        SAVED_CHAT_AGENT=$(jq -r '.chatAgent // "strands"' "$context_file")
+        SAVED_CHAT_MODEL=$(jq -r '.chatModel // "global.anthropic.claude-sonnet-5-5"' "$context_file")
     fi
 }
 
@@ -224,7 +224,7 @@ if [[ $DATA_STORAGE == "ebs" ]]; then
     fi
 fi
 
-echo -n "Chat agent: kiro (default; kiro-cli with a Kiro API key) or strands (Strands Agents on Amazon Bedrock via the instance role) (enter to use current value: $SAVED_CHAT_AGENT):"
+echo -n "Chat agent: strands (default; Strands Agents on Amazon Bedrock via the instance role) or kiro (kiro-cli with a Kiro API key) (enter to use current value: $SAVED_CHAT_AGENT):"
 read CHAT_AGENT
 CHAT_AGENT=${CHAT_AGENT:-$SAVED_CHAT_AGENT}
 

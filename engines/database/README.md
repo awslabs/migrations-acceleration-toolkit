@@ -149,7 +149,7 @@ Environment variables:
 | `WORKFLOWS_DIR` | - | Directory containing workflow definitions |
 | `NODE_ENV` | - | Environment (development/production) |
 | `AWS_DEPLOYMENT` | - | Set to `1` by the MAT EC2 hosting stack. Enables AWS-only features (Secrets Manager credential store, DBC labor cost). |
-| `MAT_CHAT_MODEL` | `global.anthropic.claude-sonnet-4-5-20250929-v1:0` | Amazon Bedrock model / inference-profile id used by the AI features (assessment report prose, IaC refinement agent). The MAT backend forwards its own value to every engine container. |
+| `MAT_CHAT_MODEL` | `global.anthropic.claude-sonnet-5-5` | Amazon Bedrock model / inference-profile id used by the AI features (assessment report prose, IaC refinement agent). The MAT backend forwards its own value to every engine container. |
 | `AWS_REGION` | - | Bedrock region for the AI features. Credentials come from the usual AWS chain (env vars locally, the instance role on AWS). |
 
 ### AI features (Bedrock)

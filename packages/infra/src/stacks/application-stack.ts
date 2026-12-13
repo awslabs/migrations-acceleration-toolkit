@@ -69,8 +69,8 @@ function resolveDataStorage(value?: string): DataStorageMode {
   return value;
 }
 
-// kiro (kiro-cli + Kiro API key) is the default; strands (Strands Agents on
-// Bedrock with the instance role) is opt-in.
+// strands (Strands Agents on Bedrock with the instance role) is the default;
+// kiro (kiro-cli + Kiro API key) is opt-in.
 function resolveChatAgent(value?: string): ChatAgentKind {
   if (!value) return 'strands';
   if (value !== 'kiro' && value !== 'strands') {
@@ -94,7 +94,7 @@ export interface ApplicationStackProps extends StackProps {
   instanceSize?: string;
   ebsVolumeSize?: string;
   dataStorage?: string;
-  /** Chat agent runtime to deploy: `kiro` (default) or `strands`. */
+  /** Chat agent runtime to deploy: `strands` (default) or `kiro`. */
   chatAgent?: string;
   /** Bedrock model / inference-profile id for the `strands` chat agent. */
   chatModel?: string;

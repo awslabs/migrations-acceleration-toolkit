@@ -56,8 +56,8 @@ You can deploy MAT from your own computer or from an EC2 instance.
     - **Instance Size of EC2 Instance t4g large/xlarge/2xlarge**: Enter to use current value, large, or change to other instance sizes as required.
     - **Data storage for /data**: You can choose from **ebs** (default; brief maintenance page during deploys), or **efs** (zero-downtime deploys) (enter to use current value: ebs).
     - **EBS Volume Size for data storage in Gigabytes**: Enter to use current value 100
-    - **Chat agent**: Choose from kiro (default; kiro-cli with a Kiro API key), or strands (Strands Agents on Amazon Bedrock via the instance role). Enter to use current value kiro.
-    - **Bedrock model / inference profile id for the database engine AI features and the strands chat agent**: Enter to use current value of global.anthropic.claude-sonnet-4-5-20250929-v1:0.
+    - **Chat agent**: Choose from strands (default; Strands Agents on Amazon Bedrock via the instance role), or kiro (kiro-cli with a Kiro API key). Enter to use current value strands.
+    - **Bedrock model / inference profile id for the database engine AI features and the strands chat agent**: Enter to use current value of global.anthropic.claude-sonnet-5-5.
     - **Admin User Email**: Type in an email address. You receive login details for the web UI via email.
 
    **Note: [Self-signed certificates]**
@@ -80,7 +80,7 @@ If your computer cannot build MAT (ARM64 Graviton is required) or you prefer to 
 
 ### Chat agent (optional)
 
-MAT ships two interchangeable chat agents: the default `kiro` agent (uses your Kiro API key) and a `strands` agent (runs on Amazon Bedrock using the EC2 instance role, no API key needed). 
+MAT ships two interchangeable chat agents: the default `strands` agent (runs on Amazon Bedrock using the EC2 instance role, no API key needed) and a `kiro` agent (uses your Kiro API key). 
 
 Select `strands` with `-c chatAgent=strands` and, optionally, `-c chatModel=<bedrock-model-id>`.
 
