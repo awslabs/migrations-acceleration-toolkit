@@ -5,10 +5,10 @@ description: Deploy MAT, sign in, and upload your database inventory for assessm
 
 import { Steps } from '@astrojs/starlight/components';
 
-This page provides quick start instructions from deploying MAT from an EC2 instance, to loging into a signed-in MAT web UI, and uploading your first database inventory for agentic assessment.
+This page provides quick start instructions from deploying MAT from an EC2 instance, to logging into a signed-in MAT web UI, and uploading your first database inventory for agentic assessment.
 
 :::note
-For instructions in this quick start, you will use Amazon EC2 for deployment.
+For instructions in this quick start, we will use Amazon EC2 for deployment.
 ::: 
 
 For the full reference, see [Prerequisites](/migrations-acceleration-toolkit/deployment/prerequisites/), [set up your AWS account](/migrations-acceleration-toolkit/deployment/setup/), and [deploy from an EC2 instance](/migrations-acceleration-toolkit/deployment/deploy-ec2instance/).
@@ -25,9 +25,8 @@ Confirm each item before you start:
 | A Region where the Kiro chat agent is supported | If using Kiro, see [Supported Regions for Kiro CLI](https://kiro.dev/docs/cli/enterprise/supported-regions/). |
 | Quota for at least 2 Elastic IPs and 1 VPC in that Region | Check the [Service Quotas](https://docs.aws.amazon.com/general/latest/gr/aws_service_limits.html) console and request an increase if needed. |
 | A network path from MAT to your source databases | For a production migration you need a VPN, AWS Direct Connect, or VPC peering to reach the source databases. You do not need this for the sample-data walkthrough. |
-| A Kiro API key, for the default `kiro` chat agent | Generate one at [https://app.kiro.dev](https://app.kiro.dev). You do not need a key if you choose the `strands` agent on Amazon Bedrock. |
 
-## Step 1: Deploy MAT from an EC2 instance
+## Step 1: Deploying MAT from an EC2 instance
 
 We recommend deploying from an EC2 instance. Deploying from your computer needs an ARM or AWS Graviton Mac or Linux machine with at least 64 GB of RAM, so EC2 is the simpler path for most people. 
 
@@ -73,7 +72,7 @@ For a first install, select **Enter** to accept the default unless you want to p
 | Instance Size | Select Enter for `large` | |
 | Data storage for `/data` (`ebs`/`efs`) | Select Enter for `ebs` | `efs` gives zero-downtime deploys. |
 | EBS Volume Size (GB) | Select Enter for `100` | Asked only if you chose `ebs`. |
-| Chat agent (`kiro`/`strands`) | Select `strands` | `kiro` needs a Kiro API key (Step 2). `strands` runs on Amazon Bedrock through the instance role and needs no key. |
+| Chat agent (`kiro`/`strands`) | Choose `strands` and select Enter. | `strands` runs on Amazon Bedrock through the instance role and needs no key. |
 | Bedrock model / inference profile id | Enter your model id | Used by the database engine AI features and the `strands` agent. |
 | Admin User Email | Type your email (required) | You receive the web UI sign-in details at this address. |
 
@@ -85,39 +84,21 @@ If you did not provide a Route 53 hosted zone, MAT creates a self-signed certifi
 Choose **Advanced**, and **Proceed**.
 :::
 
-## Step 2: Add your Kiro API key
-
-:::tip
-If you chose `kiro` as your chat agent, you will need to add your Kiro API key to MAT.
-
-If you chose `strands`, skip to Step 3.
-:::attention
-
-:::
-1. Open the **AWS Secrets Manager** console in your deployment Region.
-2. Open the secret named `mat/kiro-cli-credentials`.
-3. Set its value to your Kiro API key, and save your changes.
-
-:::note[TODO: confirm these details]
-- The exact value format the `mat/kiro-cli-credentials` secret expects (a plain string, or a JSON key/value pair).
-- Whether the deployment must finish before you add the key, or the key can be added first.
-:::
-
-## Step 3: Sign in to the web UI
+## Step 2: Signing in to the web UI
 
 1. Open the **AWS CloudFormation** console and select **Stacks**.
 2. Select the MAT stack, open the **Outputs** tab, and open the URL in the `mat-url` output.
 3. On the sign-in page, sign in with the admin email from Step 1 and the temporary password emailed to you.
 4. Change the temporary password when prompted. The MAT web UI displays.
 
-## Step 4: Create a migration
+## Step 3: Creating a migration
 
 1. From the left navigation, choose **Migrations**, and choose **New**.
 2. Under **Select a migration workflow**, choose the **Oracle DB Migration** workflow and the latest **Version**.
 3. Enter a **Migration Name**, for example `Quick start test`, and create the migration.
 The Task board opens, with the **Discover Inventory** task in the **Requires action** column.
 
-## Step 5: Upload your first inventory
+## Step 4: Uploading your first inventory
 
 You can try MAT with sample data instead of a real database. 
 
