@@ -11,8 +11,7 @@
  */
 
 /** Same default as the platform's strands chat agent. */
-export const DEFAULT_CHAT_MODEL =
-  'global.anthropic.claude-sonnet-4-5-20250929-v1:0';
+export const DEFAULT_CHAT_MODEL = 'global.anthropic.claude-sonnet-5-5';
 
 export function chatModelId(): string {
   return process.env.MAT_CHAT_MODEL || DEFAULT_CHAT_MODEL;
