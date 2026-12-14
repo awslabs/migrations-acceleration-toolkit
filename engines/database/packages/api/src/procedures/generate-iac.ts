@@ -59,13 +59,18 @@ import {
 } from './engine-profiles.js';
 import { TRPCError } from '@trpc/server';
 import { promises as fs } from 'fs';
-import { createWriteStream } from 'fs';
-import { join, extname, resolve, normalize } from 'path';
+import { join, extname } from 'path';
 import ejs from 'ejs';
 import prettier from 'prettier';
-import archiver from 'archiver';
 import { createTaskStateStore } from './task-state-store.js';
 import { sleep } from '../utils/sleep.js';
+import {
+  countFiles,
+  createZipArchive,
+  getLanguageFromExtension,
+  listFilesRecursive,
+  validateFilePath,
+} from '../utils/iac-files.js';
 import {
   admittedMatVpcCidr,
   DATABASE_SUBNET_GROUP,
@@ -586,6 +591,7 @@ export function dmsTaskResourceIdentifier(projectName: string): string {
  * docs.aws.amazon.com/AmazonRDS/latest/UserGuide/CHAP_Storage.html
  */
 const IO2_MIN_IOPS = 1000;
+const IO2_MIN_IOPS_PER_GIB = 0.5;
 const GP3_MAX_THROUGHPUT_MIBPS_PER_IOPS = 0.25;
 const GP3_MAX_IOPS_PER_GIB = 500;
 
@@ -860,7 +866,13 @@ export function buildIacGenerationContext(
           perVolumeThroughputMiBps,
         )
       : {
-          iops: clampToStorageMinimum(perVolumeIops, IO2_MIN_IOPS),
+          iops: clampToStorageMinimum(
+            perVolumeIops,
+            Math.max(
+              IO2_MIN_IOPS,
+              Math.ceil(primaryStorageGiB * IO2_MIN_IOPS_PER_GIB),
+            ),
+          ),
           throughputMiBps: undefined,
         };
   const additionalVolumes = buildAdditionalVolumes({
@@ -1126,86 +1138,6 @@ async function renderTemplateDir(
       await fs.copyFile(srcPath, destPath);
     }
   }
-}
-
-async function createZipArchive(
-  sourceDir: string,
-  outputPath: string,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const output = createWriteStream(outputPath);
-    const archive = archiver('zip', { zlib: { level: 9 } });
-    output.on('close', resolve);
-    archive.on('error', reject);
-    archive.pipe(output);
-    archive.glob('**/*', { cwd: sourceDir, ignore: ['*.zip'] });
-    archive.finalize();
-  });
-}
-
-async function listFilesRecursive(
-  dir: string,
-): Promise<Array<{ path: string; size: number; isDirectory: boolean }>> {
-  const entries: Array<{ path: string; size: number; isDirectory: boolean }> =
-    [];
-
-  async function walk(currentDir: string, prefix: string) {
-    let items;
-    try {
-      items = await fs.readdir(currentDir, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const item of items) {
-      if (item.name.endsWith('.zip')) continue;
-      const relativePath = prefix ? `${prefix}/${item.name}` : item.name;
-      if (item.isDirectory()) {
-        entries.push({ path: relativePath, size: 0, isDirectory: true });
-        await walk(join(currentDir, item.name), relativePath);
-      } else {
-        const stat = await fs.stat(join(currentDir, item.name));
-        entries.push({
-          path: relativePath,
-          size: stat.size,
-          isDirectory: false,
-        });
-      }
-    }
-  }
-
-  await walk(dir, '');
-  return entries;
-}
-
-function getLanguageFromExtension(ext: string): string {
-  const map: Record<string, string> = {
-    '.ts': 'typescript',
-    '.json': 'json',
-    '.md': 'markdown',
-    '.yml': 'yaml',
-    '.yaml': 'yaml',
-  };
-  return map[ext] || 'plaintext';
-}
-
-async function countFiles(dir: string): Promise<number> {
-  const files = await listFilesRecursive(dir);
-  return files.filter((f) => !f.isDirectory).length;
-}
-
-/**
- * Validate that a file path is safe (no path traversal).
- */
-function validateFilePath(filePath: string, baseDir: string): string {
-  const resolved = resolve(baseDir, filePath);
-  const normalizedBase = normalize(baseDir);
-  if (!resolved.startsWith(normalizedBase)) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: 'Invalid file path: path traversal detected',
-    });
-  }
-  return resolved;
 }
 
 // ─── Core Generation Logic ──────────────────────────────────────────────────

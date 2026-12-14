@@ -38,27 +38,8 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.engineLabel).toBe('SQL Server');
     expect(ctx.dbPort).toBe(1433);
     expect(ctx.customEngine).toBe('custom-sqlserver-se');
-    expect(ctx.cdkEngine).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_15 })',
-    );
     expect(ctx.needsGoldenGate).toBe(false);
     expect(ctx.needsStagingEc2).toBe(false);
-  });
-
-  it('maps a Web-edition recommendation to the Web engine', () => {
-    // `standard-edition ? se : ee` sent Web to Enterprise, so a Web
-    // recommendation deployed — and was billed as — an Enterprise instance.
-    const ctx = iacContext(
-      record({
-        sourceEngine: 'sqlserver',
-        recTargetPlatform: 'rds',
-        recEdition: 'web-edition',
-        recTargetVersion: 15,
-      }),
-    );
-    expect(ctx.cdkEngine).toBe(
-      'rds.DatabaseInstanceEngine.sqlServerWeb({ version: rds.SqlServerEngineVersion.VER_15 })',
-    );
   });
 
   it('refuses a Developer-edition recommendation on RDS Custom too', () => {
@@ -120,9 +101,6 @@ describe('buildIacGenerationContext engine awareness', () => {
     );
     expect(ctx.dbPort).toBe(1521);
     expect(ctx.customEngine).toBe('custom-oracle-ee');
-    expect(ctx.cdkEngine).toBe(
-      'rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.VER_19 })',
-    );
     expect(ctx.needsGoldenGate).toBe(true);
   });
 

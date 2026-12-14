@@ -15,6 +15,7 @@ import {
   ReadReplicaSizing,
   SqlServerEdition,
   StorageType,
+  sqlServerMajorEngineVersion,
 } from './types';
 import {
   BYOM_OCPU_LICENSE_EDITIONS,
@@ -579,9 +580,7 @@ export async function getDeveloperEditionInstanceClasses(
   variant: 'ee' | 'se',
 ): Promise<DeveloperEditionInstanceClasses | undefined> {
   const engine = `custom-sqlserver-${variant}`;
-  // RDS reports MajorEngineVersion as e.g. "15.00", matching the format used
-  // elsewhere for SQL Server engine-version lookups.
-  const majorEngineVersion = `${majorVersion}.00`;
+  const majorEngineVersion = sqlServerMajorEngineVersion(majorVersion);
   const engineVersion = await getEngineVersion(
     region,
     engine,
