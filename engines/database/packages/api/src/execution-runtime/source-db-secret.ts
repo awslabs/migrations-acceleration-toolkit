@@ -132,6 +132,11 @@ export function sourceDbSecretName(projectName: string): string {
   return `${projectName}-source-db-credentials`;
 }
 
+export function dmsSourceSecretName(projectName: string): string {
+  assertProjectName(projectName, 'the DMS source login secret name');
+  return `${projectName}-dms-source-credentials`;
+}
+
 async function readSourceDbSecret<TEngine extends SourceEngine>(
   engine: TEngine,
   projectName: string,

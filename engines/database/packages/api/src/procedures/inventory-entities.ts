@@ -63,7 +63,7 @@ export function entityStatusOf(
   return record.assessmentStatus === 'success' ? 'assessed' : stageDefault;
 }
 
-function onlyAssessed(record: Record<string, unknown>): boolean {
+export function onlyAssessed(record: Record<string, unknown>): boolean {
   const inventoryRecord = record as IInventoryRecord;
   return (
     executionRouteOf(inventoryRecord.sourceEngine).onlyAssessed?.(

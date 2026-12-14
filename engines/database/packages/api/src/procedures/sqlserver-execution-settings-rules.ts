@@ -5,6 +5,7 @@
 import {
   normalizeTargetPlatform,
   SQLSERVER_NATIVE_BACKUP_RESTORE,
+  type MigrationDecisionOutput,
 } from '../assessment-workflows/types.js';
 import type {
   IConfigureExecutionSettingsOutput,
@@ -16,7 +17,7 @@ import {
 } from '../execution-runtime/sqlserver-execution-route.js';
 import {
   listedMigrationDatabases,
-  NO_MIGRATION_DATABASES,
+  NO_MIGRATION_DATABASES_LISTED_FOR,
 } from '../execution-runtime/resolve-record.js';
 import { nativeBackupSettings } from '../schema/execution-settings.js';
 import type { IInventoryRecord } from '../schema/inventory.js';
@@ -29,11 +30,32 @@ import type {
   ITargetConnectionInputs,
   TargetConnection,
 } from './execution-settings-rules.js';
+import { customerRunsDms, ENGINE_PROFILES } from './engine-profiles.js';
+import {
+  dmsEndpointDatabaseNames,
+  MAX_DMS_ENDPOINT_DATABASES,
+  TOO_MANY_DMS_ENDPOINT_DATABASES,
+} from './customer-dms.js';
 
 export function usesNativeBackup(record: {
   recMigrationStrategy?: string;
 }): boolean {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
+}
+
+export function sqlServerCapabilities(migrationStrategy: string | undefined) {
+  return ENGINE_PROFILES.sqlserver.capabilities(
+    migrationStrategy as MigrationDecisionOutput,
+  );
+}
+
+function getsDmsEndpointsPerDatabase(record: IInventoryRecord): boolean {
+  return customerRunsDms(sqlServerCapabilities(record.recMigrationStrategy));
+}
+
+/** MAT restores each of its databases by name, or builds DMS endpoints for each. */
+function needsListedMigrationDatabases(record: IInventoryRecord): boolean {
+  return usesNativeBackup(record) || getsDmsEndpointsPerDatabase(record);
 }
 
 /**
@@ -135,10 +157,16 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
   ],
   submitChecks: [
     {
-      refusal: `${NO_MIGRATION_DATABASES} No Migration Databases are listed for`,
+      refusal: NO_MIGRATION_DATABASES_LISTED_FOR,
       breaks: ({ record }) =>
-        usesNativeBackup(record) &&
+        needsListedMigrationDatabases(record) &&
         listedMigrationDatabases(record).length === 0,
+    },
+    {
+      refusal: `${TOO_MANY_DMS_ENDPOINT_DATABASES} More than ${MAX_DMS_ENDPOINT_DATABASES} are listed for`,
+      breaks: ({ record }) =>
+        getsDmsEndpointsPerDatabase(record) &&
+        dmsEndpointDatabaseNames(record).length > MAX_DMS_ENDPOINT_DATABASES,
     },
     {
       refusal: 'Source backup folder is required for',

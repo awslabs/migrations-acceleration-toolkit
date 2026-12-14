@@ -17,6 +17,9 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 <% if (needsSourceDbSecret || backupToS3) { %>
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 <% } %>
+<% if (createDmsAccountRoles) { %>
+import * as cr from 'aws-cdk-lib/custom-resources';
+<% } %>
 import { Construct } from 'constructs';
 
 export interface MigrationStackProps extends StackProps {
@@ -494,5 +497,90 @@ export class MigrationStack extends Stack {
         description: 'The VPN endpoint MAT on a laptop reaches the database through',
       });
     }
+<% if (createDmsAccountRoles) { %>
+
+    // DMS assumes these two roles by fixed, account-wide names: without
+    // dms-vpc-role the replication subnet group fails to create, and without
+    // dms-cloudwatch-logs-role tasks log nothing. They're created only if
+    // missing and kept when this stack is deleted, since other DMS projects may
+    // use them. They live here, before the database, because IAM takes time to
+    // make a new role usable by DMS.
+    ensureDmsAccountRole(
+      this,
+      'DmsCloudWatchLogsRole',
+      'dms-cloudwatch-logs-role',
+      'service-role/AmazonDMSCloudWatchLogsRole',
+    );
+    ensureDmsAccountRole(
+      this,
+      'DmsVpcRole',
+      'dms-vpc-role',
+      'service-role/AmazonDMSVPCManagementRole',
+    );
+<% } %>
   }
 }
+<% if (createDmsAccountRoles) { %>
+
+/** Creates `roleName` if missing and attaches `managedPolicyName`; never deletes the role, detaches a policy or changes its trust. */
+function ensureDmsAccountRole(
+  scope: Construct,
+  id: string,
+  roleName: string,
+  managedPolicyName: string,
+): void {
+  const roleArn = Stack.of(scope).formatArn({
+    service: 'iam',
+    region: '',
+    resource: 'role',
+    resourceName: roleName,
+  });
+  // The runtime's bundled SDK is enough; installing the latest needs internet access.
+  const installLatestAwsSdk = false;
+
+  const createRoleCall: cr.AwsSdkCall = {
+    service: '@aws-sdk/client-iam',
+    action: 'CreateRole',
+    parameters: {
+      RoleName: roleName,
+      AssumeRolePolicyDocument: JSON.stringify({
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Effect: 'Allow',
+            // Global, unlike the endpoints' secret-access roles.
+            Principal: { Service: 'dms.amazonaws.com' },
+            Action: 'sts:AssumeRole',
+          },
+        ],
+      }),
+      Description: `Assumed by DMS (${managedPolicyName}). The role name is fixed by DMS. Ensured by MAT-generated stacks, which never delete it.`,
+    },
+    physicalResourceId: cr.PhysicalResourceId.of(roleName),
+    ignoreErrorCodesMatching: 'EntityAlreadyExists',
+  };
+  const createRole = new cr.AwsCustomResource(scope, `${id}Create`, {
+    onCreate: createRoleCall,
+    onUpdate: createRoleCall,
+    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
+    installLatestAwsSdk,
+  });
+
+  const attachPolicyCall: cr.AwsSdkCall = {
+    service: '@aws-sdk/client-iam',
+    action: 'AttachRolePolicy',
+    parameters: {
+      RoleName: roleName,
+      PolicyArn: `arn:${Stack.of(scope).partition}:iam::aws:policy/${managedPolicyName}`,
+    },
+    physicalResourceId: cr.PhysicalResourceId.of(`${roleName}-${managedPolicyName}`),
+  };
+  const attachPolicy = new cr.AwsCustomResource(scope, `${id}AttachPolicy`, {
+    onCreate: attachPolicyCall,
+    onUpdate: attachPolicyCall,
+    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
+    installLatestAwsSdk,
+  });
+  attachPolicy.node.addDependency(createRole);
+}
+<% } %>
