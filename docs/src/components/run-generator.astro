@@ -1,0 +1,272 @@
+---
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * The command that runs a generator — the thing a guide's reader came for.
+ *
+ * `positional` names the options the generator takes as arguments rather than
+ * flags, shortening the command without changing what the Nx Console lists.
+ * `readonly` marks a walkthrough step whose prose is written around the values it
+ * passes, leaving `editable` the options the reader still chooses for themselves.
+ * `noOptions` drops the option controls altogether, for a command recorded at a
+ * point in time — a migration write-up — which shouldn't follow later renames.
+ */
+import { Steps, TabItem, Tabs } from '@astrojs/starlight/components';
+import {
+  createSchemaLookup,
+  resolveGeneratorsJson,
+} from '../../../packages/nx-plugin/src/mcp-server/schema-registry';
+import {
+  resolveCardOptions,
+  type GeneratorCardConfig,
+} from '../lib/command-card';
+import { commandCardStrings } from '../lib/command-card-strings';
+import {
+  effectiveValues,
+  readGeneratorOptions,
+  type GeneratorOption,
+} from '../lib/generator-options';
+import { pinnedPageOptions, type PageWhen } from '../lib/page-options';
+import CommandCard from './command-card.astro';
+import CommandCardTerminals from './command-card-terminals.astro';
+
+const {
+  namespace = '@aws/nx-plugin',
+  generator,
+  requiredParameters = {},
+  positional = [],
+  noInteractive = false,
+  readonly = false,
+  editable = [],
+  noOptions = false,
+} = Astro.props;
+const locale = Astro.currentLocale || 'en';
+const strings = commandCardStrings(locale);
+
+// A tutorial may run a generator it has just written, which no schema describes.
+// Those cards show the command alone.
+let options: GeneratorOption[] = [];
+try {
+  const generatorsJson = resolveGeneratorsJson(process.cwd());
+  if (generatorsJson && namespace === '@aws/nx-plugin' && !noOptions) {
+    options = readGeneratorOptions(
+      createSchemaLookup(generatorsJson)(generator),
+    );
+  }
+} catch {
+  options = [];
+}
+
+// The values the page prescribes are the card's starting point, so the command
+// reads exactly as the guide intends until the reader changes something.
+const prescribed: Record<string, string> = Object.fromEntries(
+  Object.entries(requiredParameters).map(([key, value]) => [
+    key,
+    String(value),
+  ]),
+);
+const initial: Record<string, string> = {
+  // A page can pass an option the schema doesn't declare, which still makes the
+  // command even though there's no control for it.
+  ...prescribed,
+  ...Object.fromEntries(
+    options.map((option) => [
+      option.key,
+      prescribed[option.key] ??
+        (option.control === 'boolean' ? (option.default ?? 'false') : ''),
+    ]),
+  ),
+};
+
+// The guide's own generator, whose card the reader picks the page's option values
+// in: its controls drive the sections the guide shows. A page runs other
+// generators too (the connections at the end of an agent guide), which speak only
+// for their own command.
+const pageGenerator = (
+  Astro.locals.starlightRoute?.entry?.data as { generator?: string } | undefined
+)?.generator;
+const pageOwnerSymbol = Symbol.for('npfa:page-options-owner');
+const ownerLocals = Astro.locals as Record<symbol, boolean>;
+const ownsPage = generator === pageGenerator && !ownerLocals[pageOwnerSymbol];
+if (ownsPage) ownerLocals[pageOwnerSymbol] = true;
+
+// A guide written for one variant of a generator — the tRPC guide's
+// `when: framework: [trpc]` — is that variant: readers come for its command, so
+// an option the page both fixes and passes is shown rather than offered.
+const pinnedByPage = pinnedPageOptions(
+  (Astro.locals.starlightRoute?.entry?.data as { when?: PageWhen } | undefined)
+    ?.when,
+);
+const locked = new Set(
+  options
+    .map((option) => option.key)
+    .filter(
+      (key) =>
+        (readonly && !editable.includes(key)) ||
+        (pinnedByPage[key] !== undefined && prescribed[key] !== undefined),
+    ),
+);
+
+// An option that can't apply, because the guide fixes the value it depends on,
+// has nothing to contribute — the Smithy namespace on the tRPC guide. One that
+// depends on a value the reader can still change stays, and the card disables it
+// while it doesn't apply.
+// Only the options the guide fixes count as forced: the rest are the reader's to
+// choose, and the card follows along as they do.
+const forced = effectiveValues(
+  Object.fromEntries(
+    [...locked].map((key) => [key, initial[key]]).filter(([, value]) => !!value),
+  ),
+  options.filter((option) => locked.has(option.key)),
+);
+// An option the guide's own values rule out is not one the reader can reach, and
+// nor is a value they rule out — `http-lambda` can't apply on a guide written for
+// the Smithy framework.
+const { applicable, values } = resolveCardOptions(options, forced, initial);
+
+const config: GeneratorCardConfig = {
+  kind: 'generator',
+  namespace,
+  generator,
+  positional,
+  noInteractive,
+  order: applicable.map((option) => option.key),
+  // The options this guide pins, which a restored selection must not overwrite.
+  prescribed: Object.keys(prescribed),
+  options: applicable.map(
+    ({ key, control, default: fallback, when, valueWhen }) => ({
+      key,
+      control,
+      default: fallback,
+      when,
+      valueWhen,
+    }),
+  ),
+};
+
+const vscodeStrings = {
+  installPlugin: {
+    en: 'Install the',
+    jp: 'インストール',
+    ko: '설치',
+    fr: 'Installez le',
+    it: 'Installa il',
+    es: 'Instale el',
+    pt: 'Instale o',
+    zh: '安装',
+    vi: 'Cài đặt'
+  },
+  ifNotAlready: {
+    en: 'if you haven\'t already',
+    jp: 'まだインストールしていない場合',
+    ko: '아직 설치하지 않았다면',
+    fr: 'si ce n\'est pas déjà fait',
+    it: 'se non l\'hai già fatto',
+    es: 'si aún no lo ha hecho',
+    pt: 'se ainda não o fez',
+    zh: '如果您尚未安装',
+    vi: 'nếu bạn chưa cài đặt'
+  },
+  openNxConsole: {
+    en: 'Open the Nx Console in VSCode',
+    jp: 'VSCodeでNxコンソールを開く',
+    ko: 'VSCode에서 Nx 콘솔 열기',
+    fr: 'Ouvrez la console Nx dans VSCode',
+    it: 'Apri la console Nx in VSCode',
+    es: 'Abra la consola Nx en VSCode',
+    pt: 'Abra o console Nx no VSCode',
+    zh: '在VSCode中打开Nx控制台',
+    vi: 'Mở Nx Console trong VSCode'
+  },
+  clickGenerate: {
+    en: 'Click',
+    jp: 'クリック',
+    ko: '클릭',
+    fr: 'Cliquez sur',
+    it: 'Clicca su',
+    es: 'Haga clic en',
+    pt: 'Clique em',
+    zh: '点击',
+    vi: 'Nhấp'
+  },
+  inCommonNxCommands: {
+    en: 'in the "Common Nx Commands" section',
+    jp: '"Common Nx Commands"セクションで',
+    ko: '"Common Nx Commands" 섹션에서',
+    fr: 'dans la section "Common Nx Commands"',
+    it: 'nella sezione "Common Nx Commands"',
+    es: 'en la sección "Common Nx Commands"',
+    pt: 'na seção "Common Nx Commands"',
+    zh: '在"Common Nx Commands"部分',
+    vi: 'trong phần "Common Nx Commands"'
+  },
+  searchFor: {
+    en: 'Search for',
+    jp: '検索',
+    ko: '검색',
+    fr: 'Recherchez',
+    it: 'Cerca',
+    es: 'Busque',
+    pt: 'Procure por',
+    zh: '搜索',
+    vi: 'Tìm kiếm'
+  },
+  fillRequiredParams: {
+    en: 'Fill in the required parameters',
+    jp: '必須パラメータを入力',
+    ko: '필수 매개변수 입력',
+    fr: 'Remplissez les paramètres requis',
+    it: 'Compila i parametri richiesti',
+    es: 'Complete los parámetros requeridos',
+    pt: 'Preencha os parâmetros obrigatórios',
+    zh: '填写必需参数',
+    vi: 'Điền các tham số bắt buộc'
+  }
+};
+const vscodeString = (name) =>
+  vscodeStrings[name][locale] || vscodeStrings[name]['en'];
+---
+
+<CommandCard
+  config={config}
+  options={applicable}
+  initial={initial}
+  title={strings.runTitle}
+  target={`${namespace}:${generator}`}
+  locked={locked}
+  strings={strings}
+  ownsPage={ownsPage}
+  showDryRun
+>
+  <Tabs syncKey="generator-usage">
+    <TabItem label="CLI">
+      <CommandCardTerminals
+        config={config}
+        values={values}
+        copyLabel={strings.copyCommand}
+      />
+    </TabItem>
+    <TabItem label="VSCode">
+      <Steps>
+        <ol>
+          <li>{vscodeString('installPlugin')} <a href="https://marketplace.visualstudio.com/items?itemName=nrwl.angular-console">Nx Console VSCode Plugin</a> {vscodeString('ifNotAlready')}</li>
+          <li>{vscodeString('openNxConsole')}</li>
+          <li>{vscodeString('clickGenerate')} <code>Generate (UI)</code> {vscodeString('inCommonNxCommands')}</li>
+          <li>{vscodeString('searchFor')} <code>{namespace} - {generator}</code></li>
+          <li>
+            {vscodeString('fillRequiredParams')}
+            <ul data-command-card-values>
+              {Object.entries(values).map(([key, value]) => (
+                <li><b>{key}:</b> {value}</li>
+              ))}
+            </ul>
+          </li>
+          <li>{vscodeString('clickGenerate')} <code>Generate</code></li>
+        </ol>
+      </Steps>
+    </TabItem>
+  </Tabs>
+</CommandCard>

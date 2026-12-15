@@ -12,10 +12,15 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.2",
-    "starlight-links-validator": "^0.27.1",
+    "@astrojs/react": "^7.1.10",
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "astro": "~7.3.8",
-    "sharp": "^0.35.6"
+    "astro-contributors": "^0.10.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6",
+    "starlight-links-validator": "^0.27.1"
   },
   "engines": {
     "node": ">=22.12.0"

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 290" width="340" height="290"><g transform="translate(12,14) scale(0.88)"><g fill="none" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="#8c6cff"><ellipse cx="38" cy="34" rx="20" ry="7"/><path d="M18 34 V64 A20 7 0 0 0 58 64 V34"/><path d="M18 44 A20 7 0 0 0 58 44"/><path d="M18 54 A20 7 0 0 0 58 54"/></g>
+<g stroke="#ff9900"><rect x="16" y="82" width="44" height="34" rx="5"/><path d="M16 92 H60"/><path d="M32 99 L27 104 L32 109 M44 99 L49 104 L44 109"/></g>
+<g stroke="#2ea3f2"><rect x="16" y="132" width="44" height="14" rx="3"/><rect x="16" y="152" width="44" height="14" rx="3"/><path d="M24 139 H34 M24 159 H34"/></g></g>
+<g fill="none" stroke-width="8" stroke-linecap="round"><path d="M70 49 C120 49 128 100 172 100" stroke="#8c6cff"/><path d="M70 100 H172" stroke="#ff9900"/><path d="M70 150 C120 150 128 100 172 100" stroke="#2ea3f2"/></g>
+<path d="M176 82 L204 100 L176 118 Z" fill="#ff9900"/>
+<path d="M230 136 H316 A28 28 0 0 0 312 80 A38 38 0 0 0 240 76 A30 30 0 0 0 230 136 Z" fill="#eef4fb" stroke="#232f3e" stroke-width="6" stroke-linejoin="round"/>
+<path d="M258 112 L274 96 L290 112 M274 96 V124" fill="none" stroke="#ff9900" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g><text x="170" y="234" text-anchor="middle" font-family="'Segoe UI','Inter','Helvetica Neue',Arial,sans-serif" font-size="76" font-weight="700" letter-spacing="6" fill="#232f3e">MAT</text><rect x="92" y="252" width="48" height="7" rx="3.5" fill="#8c6cff"/><rect x="146" y="252" width="48" height="7" rx="3.5" fill="#ff9900"/><rect x="200" y="252" width="48" height="7" rx="3.5" fill="#2ea3f2"/></svg>

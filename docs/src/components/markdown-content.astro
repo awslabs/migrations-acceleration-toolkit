@@ -1,0 +1,136 @@
+---
+/**
+ * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+import StarlightBlogContent from 'starlight-blog/components/MarkdownContent.astro';
+import StarlightVideosContent from 'starlight-videos/components/MarkdownContent.astro';
+import { isBlogPostRoute } from '../lib/blog-route';
+import {
+  postProcessGuide,
+  renderExperimentalWarning,
+} from '../../../packages/nx-plugin/src/mcp-server/generator-info';
+import type { SnippetContentProvider } from '../../../packages/nx-plugin/src/mcp-server/generator-info';
+import {
+  buildGeneratorInfoList,
+  findGeneratorsJsonEntry,
+} from '../../../packages/nx-plugin/src/utils/generators';
+import { parseMdx } from '../../../packages/nx-plugin/src/mcp-server/guide-pipeline';
+import { stripFrontmatterAndEsm } from '../../../packages/nx-plugin/src/mcp-server/mdx-ast';
+import ExperimentalBanner from './experimental-banner.astro';
+import PageOptions from './page-options.astro';
+import Snippet from './snippet.astro';
+import * as path from 'path';
+import * as fs from 'fs';
+
+const starlightRoute = Astro.locals.starlightRoute;
+const isSnippet = starlightRoute?.id?.includes('/snippets/');
+
+const generatorFrontmatter: string | undefined = (
+  starlightRoute?.entry?.data as { generator?: string } | undefined
+)?.generator;
+
+let resolvedMarkdown = '';
+let rawMdxForFilter = '';
+
+if (!isSnippet && starlightRoute?.entry?.id) {
+  try {
+    // Resolve the docs source directory.
+    // In both build and dev, the astro config 'cwd' option is set to 'docs',
+    // but process.cwd() may point to the repo root. Try both.
+    let docsDir = process.cwd();
+    if (!fs.existsSync(path.join(docsDir, 'src', 'content', 'docs'))) {
+      docsDir = path.join(docsDir, 'docs');
+    }
+    const docsContentDir = path.join(docsDir, 'src', 'content', 'docs');
+    const mdxPath = path.join(docsContentDir, `${starlightRoute.entry.id}.mdx`);
+    let rawMdx = '';
+    try {
+      rawMdx = fs.readFileSync(mdxPath, 'utf-8');
+    } catch {
+      try {
+        rawMdx = fs.readFileSync(mdxPath.replace(/\.mdx$/, '.md'), 'utf-8');
+      } catch {
+        // No source file found
+      }
+    }
+
+    if (rawMdx) {
+      rawMdxForFilter = rawMdx;
+      const pluginDir = path.resolve(docsDir, '..', 'packages', 'nx-plugin');
+      const generators = buildGeneratorInfoList(pluginDir);
+
+      // Strip frontmatter and ESM statements from MDX content
+      const stripMdxPreamble = async (content: string) =>
+        stripFrontmatterAndEsm(content, await parseMdx(content));
+
+      // Create a local filesystem snippet provider (reads from en locale)
+      const snippetsDir = path.join(docsContentDir, 'en', 'snippets');
+      const localSnippetProvider: SnippetContentProvider = (snippetName: string) => {
+        try {
+          const raw = fs.readFileSync(path.join(snippetsDir, `${snippetName}.mdx`), 'utf-8');
+          return stripMdxPreamble(raw);
+        } catch {
+          return '';
+        }
+      };
+
+      const bodyWithoutImports = await stripMdxPreamble(rawMdx);
+
+      // Run the same resolution as the MCP server
+      const processed = await postProcessGuide(
+        bodyWithoutImports,
+        generators,
+        undefined,
+        localSnippetProvider,
+      );
+
+      // Strip snippet wrapper tags
+      const cleanedMarkdown = processed
+        .replace(/<Snippet name="[^"]*">\n?/g, '')
+        .replace(/<\/Snippet>/g, '');
+
+      // Carry the experimental caveat into the copied markdown, so pasting a
+      // guide into an agent keeps the warning the MCP tools also emit.
+      const experimental =
+        generatorFrontmatter !== undefined &&
+        findGeneratorsJsonEntry(generatorFrontmatter)?.experimental === true;
+      const body = experimental
+        ? `${renderExperimentalWarning(generatorFrontmatter)}\n\n${cleanedMarkdown.trim()}`
+        : cleanedMarkdown.trim();
+
+      // Add the page title
+      const title = starlightRoute.entry.data.title;
+      resolvedMarkdown = title ? `# ${title}\n\n${body}` : body;
+    }
+  } catch {
+    // If anything fails, we just won't have the copy button
+  }
+}
+
+// Generator guides assume a workspace with the plugin installed, so point
+// readers at the starting point if they don't have one yet.
+const showWorkspacePrerequisite =
+  starlightRoute?.id?.includes('/guides/') === true &&
+  (generatorFrontmatter !== undefined ||
+    rawMdxForFilter.includes('<RunGenerator'));
+
+// starlight-blog renders the post date and authors, starlight-videos the video
+// player and transcript; both fall back to Starlight's own content rendering.
+// starlight-blog resolves posts per locale, so a locale still awaiting its
+// translation renders the English body on its own.
+const isLocalisedBlogPost =
+  isBlogPostRoute(starlightRoute?.id ?? '') &&
+  starlightRoute?.isFallback !== true;
+const Content = isLocalisedBlogPost
+  ? StarlightBlogContent
+  : StarlightVideosContent;
+---
+
+{resolvedMarkdown && <div data-copy-markdown={resolvedMarkdown} style="display:none" />}
+{generatorFrontmatter && <ExperimentalBanner generatorId={generatorFrontmatter} />}
+{generatorFrontmatter && rawMdxForFilter && (
+  <PageOptions generatorId={generatorFrontmatter} rawMdx={rawMdxForFilter} />
+)}
+{showWorkspacePrerequisite && <Snippet name="workspace-prerequisite" />}
+<Content><slot /></Content>
