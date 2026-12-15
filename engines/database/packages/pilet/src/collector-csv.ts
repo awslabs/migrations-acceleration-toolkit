@@ -107,6 +107,11 @@ export function serializeCsv(headers: string[], rows: CsvRow[]): string {
 
 // ─── Import payload ───────────────────────────────────────────────────────────
 
+/** Column the engine adds to each row of a combined collection CSV, naming the
+ * connection the row came from. It is not an inventory field, so it is never
+ * uploaded: the upload would keep it as an annotation column. */
+export const COLLECTOR_CONNECTION_ID_COLUMN = 'collectorConnectionId';
+
 export interface BuildImportCsvOptions {
   /** The collected data as downloaded from the engine. */
   csv: CollectionCsv;
@@ -138,9 +143,12 @@ export function buildImportCsv({
     return { ...row, ...edits };
   });
 
-  const headers = csv.headers.includes('targetAWSRegion')
-    ? csv.headers
-    : [...csv.headers, 'targetAWSRegion'];
+  const collected = csv.headers.filter(
+    (h) => h !== COLLECTOR_CONNECTION_ID_COLUMN,
+  );
+  const headers = collected.includes('targetAWSRegion')
+    ? collected
+    : [...collected, 'targetAWSRegion'];
 
   return serializeCsv(headers, rows);
 }
