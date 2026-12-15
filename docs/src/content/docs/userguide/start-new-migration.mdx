@@ -26,6 +26,7 @@ Before you create a new migration, make sure you have:
       - SQL Server DB Migration,
       - Other custom workflows configured by your administrator.
     - **Version**: Select the workflow version (for example, `v1.0.0 (latest)`). 
+        
         :::tip
         We recommend using the latest version, unless you need to specifically use assessment and execution stages from an earlier version.
         :::
@@ -40,8 +41,6 @@ Before you create a new migration, make sure you have:
 ## Migration tasks
 A database migration progresses through these predefined tasks:
 
-<Steps>
-
 1. **[Discover inventory](/migrations-acceleration-toolkit/userguide/migration-stage-1)**: Populate your database inventory by uploading a spreadsheet.
 
 2. **[Review inventory](/migrations-acceleration-toolkit/userguide/migration-stage-2)**: A governance checkpoint where a reviewer approves or rejects the submitted inventory.
@@ -52,6 +51,4 @@ A database migration progresses through these predefined tasks:
 
 5. **[Plan waves](/migrations-acceleration-toolkit/userguide/migration-stage-5)**: Organize assessed databases into execution waves based on environment, complexity, size, or other factors.
 
-6. **[Start a wave](/migrations-acceleration-toolkit/userguide/migration-stage-6)**: Execute migration waves through IaC generation, infrastructure deployment, data migration, and validation.
-
-</Steps>
+6. **[Start wave execution](/migrations-acceleration-toolkit/userguide/migration-stage-6)**: Execute migration waves through IaC generation, infrastructure deployment, data migration, and validation.

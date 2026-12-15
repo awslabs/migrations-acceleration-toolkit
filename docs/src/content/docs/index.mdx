@@ -1,43 +1,52 @@
 ---
-title: Migrations Acceleration Toolkit (MAT)
-description: Migrations Acceleration Toolkit
+title: Migrations Acceleration Toolkit
+description: Toolkit for migrating and modernizing databases, applications, and infrastructure on AWS
+head:
+  - tag: title
+    content: Migrations Acceleration Toolkit (MAT) | Migrate your databases
 template: splash
 hero:
-  tagline: A toolkit for migrating and modernizing databases, applications, and infrastructure on AWS.
+  tagline: Open-source, agentic AI-assisted toolkit that helps plan and execute database migrations to AWS at portfolio scale
   image:
-    file: ../../assets/hero-migration.svg
+    file: ../../assets/mat-new-logo.svg
   actions:
     - text: Quick start
       link: /migrations-acceleration-toolkit/quick-start/
       icon: right-arrow
       variant: primary
+    - text: Concepts
+      link: /migrations-acceleration-toolkit/introduction/concepts/
+      icon: open-book
+      variant: secondary
     - text: View on GitHub
       link: https://www.github.com/awslabs/migrations-acceleration-toolkit
       icon: external
       variant: minimal
 ---
 
+import { ContributorList } from "astro-contributors";
+import WhyGrid from "@components/why-grid.astro";
+import WhyCard from "@components/why-card.astro";
+import Link from "@components/link.astro";
 import { Card, CardGrid, LinkButton } from '@astrojs/starlight/components';
 
-<CardGrid>
-  <Card title="🗄️ Database migration">
-    Seamlessly migrate from Oracle, and SQL Server to AWS managed databases with AI-powered assessments.
-    
-    <LinkButton href="/migrations-acceleration-toolkit/userguide/start-new-migration/" variant="primary">Explore Database migration</LinkButton>
-  </Card>
-  <Card title="⚙️ Application modernization">
-    Transform monoliths to microservices, containerize apps, and adopt serverless patterns with guided workflows.
-    <br/>
-    <b>Coming soon</b>
-  </Card>
-  <Card title="🏗️ Infrastructure as code">
-    Automate infrastructure migration with CloudFormation, CDK, and Terraform templates generated automatically.
-    <br/>
-    <b>Coming soon</b>
-  </Card>
-  <Card title="📊 Assessment tools">
-    Analyze your current environment and get AI-powered recommendations for optimal migration paths.
-    <br/>
-    <b>Coming soon</b>
-  </Card>
-</CardGrid>
+<div class="landing-section landing-showcase">
+  <h2 class="landing-heading">Database migrations</h2>
+  <p class="landing-lede">Seamlessly <Link path="userguide/start-new-migration/">migrate from Oracle, and SQL Server to AWS managed databases</Link> with AI-powered assessments.</p>
+</div>
+
+<div class="landing-section landing-why">
+  <h2 class="landing-heading">Why use MAT</h2>
+  <WhyGrid>
+    <WhyCard title="Self-service, firewall-friendly" icon="layers">Open source with no licensing fees. Runs in the customer's own environment (on-premises, AWS or another cloud), unlike vendor-hosted SaaS tools. Data never leaves their perimeter.</WhyCard>
+    <WhyCard title="Humans in charge, AI on tap" icon="pencil">Task-level workflows with validation checkpoints. The AI agent (Kiro CLI or BYO LLM) guides users without taking control.</WhyCard>
+    <WhyCard title="Portfolio-scale orchestration" icon="terminal">BPMN workflows run wave by wave with parallelism and can be tailored to organizational processes such as change control. Assess and migrate hundreds of databases at once.</WhyCard>
+    <WhyCard title="Infrastructure-as-Code ready" icon="shield">Generates AWS CDK IaC per workload, turning a recommendation into a deployable foundation in minutes.</WhyCard>
+    <WhyCard title="End-to-end database migration" icon="sparkle">Assessment, sizing, edition and HA/DR recommendations, pricing, target architecture, IaC and data migration orchestration in one toolkit.</WhyCard>
+  </WhyGrid>
+</div>
+
+<div class="landing-section">
+  <h2 class="landing-heading">Thank you to our amazing contributors!</h2>
+  <ContributorList githubRepo="awslabs/migrations-acceleration-toolkit" />
+</div>

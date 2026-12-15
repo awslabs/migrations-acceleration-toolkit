@@ -1545,3 +1545,14 @@ a:hover {
         padding: 20px 16px;
     }
 }
+
+/* Styles from Quick */
+
+/* MAT home page, light design. Scoped to the splash page so docs pages are unaffected. */
+:root[data-theme='light'] {
+  --sl-color-accent-low: #fff1dc;
+  --sl-color-accent: #ff9900;
+  --sl-color-accent-high: #c45f00;
+  --sl-color-white: #16233a;
+  --sl-color-black: #f7f9fc;
+}

@@ -22,8 +22,6 @@ As an administrator, you can register new engines, monitor their status, view th
 
 To view registered engines, from the left navigation plan, under **Admin**, choose **Engines**.
 
-_TODO: Insert clean screenshot_
-
 The **Migration Engines** page displays:
 
 - A count of registered engines in the page title.
@@ -47,8 +45,6 @@ Each engine card provides two buttons:
 ## Engine details
 
 To view the engine details, choose **View details** on the engine card, or select the engine name from the breadcrumb navigation.
-
-_TODO: Insert clean screenshot_
 
 The engine detail page contains two main sections: the **Engine details** card and a set of tabbed views.
 
@@ -90,9 +86,7 @@ The **MCP tools** tab lists all tools the engine exposes through the Model Conte
 
 MCP tools enable AI-assisted interactions with the engine during migration workflows. These tools allow automated agents to query migration status, invoke engine capabilities, and interact with migration data programmatically.
 
-### Migration overview dashboard
-
-_TODO: Is this going to stay here on this page or move to a different tab?_
+### Dashboard tab
 
 Below the tabs, the engine detail page displays a **migration overview dashboard** with visualizations specific to the engine's domain. For a database migration engine, the dashboard includes the following charts:
 
@@ -106,14 +100,21 @@ Below the tabs, the engine detail page displays a **migration overview dashboard
 
 These visualizations update as migrations progress and provide a high-level view of migration health and planning metrics for the engine's workload.
 
+### Settings
+
+Allows you to toggle AWS pricing calculator for your assessment. 
+
+- If enabled, your assessment results display a **AWS Pricing Calculator** link per row to open a pre-filled estimate. 
+
+  :::note
+  Your assessment data is sent to an external tool [AWS Pricing Calculator](https://calculator.aws/#/) for this integration. 
+  ::: 
+
+- When disabled, no data is sent to the AWS Pricing Calculator.
+
 ## Managing engines
 
-To manage an engine, choose the **Actions** dropdown on either the engines list page or the engine detail page.
-
-_TODO: Insert clean screenshot_
-
-The following actions are available:
-_TODO: Revisit these after UX review changes_
+To manage an engine, choose the **Actions** dropdown on either the engines list page or the engine detail page. The following actions are available:
 
 | Action | Description |
 |--------|-------------|
@@ -128,24 +129,18 @@ To add a new migration engine to MAT:
 
 1. From the left navigation panel, under **Admin**, choose **Engines**.
 2. Choose **Register new engine** in the upper-right corner. The **Register migration engine** page opens.
-
-_TODO: Insert clean screenshot_
-
 3. Enter the following information:
    - **Docker Image name**: The Docker image of the migration engine. This is the image name as it appears in your container registry (for example, `mat-core` or a full ECR URI).
    - **Version**: The version or tag of the Docker image to deploy (for example, `1.0.0` or `latest`).
-
 4. Choose **Submit** to register the engine.
-  - To reset the form, choose **Clear**.
-  - To return to the engines list without registering, choose **Back**.
+    - To reset the form, choose **Clear**.
+    - To return to the engines list without registering, choose **Back**.
 
 After registration, MAT pulls the specified Docker image, starts the engine container, and the engine registers its workflows and tasks with the platform. 
 
 After the engine status shows **Ready** and both the API and MCP ports show **Available**, the engine is fully operational and its workflows can be used to start migrations.
 
 ## Engine status reference
-
-_TODO: Revisit these after UX review changes_
 
 | Status | Description |
 |--------|-------------|

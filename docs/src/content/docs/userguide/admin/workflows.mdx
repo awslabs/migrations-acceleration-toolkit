@@ -96,7 +96,6 @@ Schemas are displayed in JSON Schema format below the workflow diagram. For exam
 ### Downloading workflow artifacts
 
 At the top of the workflow preview, three download buttons are available:
-_TODO: This may be updated into 1 dropdown_
 
 - **Download metadata**: Downloads the workflow metadata as a file.
 - **Download the Assessment BPMN**: Downloads the assessment workflow definition in BPMN (Business Process Model and Notation) format.
@@ -143,6 +142,7 @@ In addition to using engine-registered workflows, you can create a custom workfl
 
 - **Assessment workflow**: Define the steps for the assessment stage. This tab is active by default.
 - **Execution workflow (Optional)**: Define the steps for the execution stage. This stage is optional; some workflows only require an assessment stage.
+    
     :::note
     Design each stage independently. The assessment workflow output feeds into the execution workflow input when both stages are defined.
     :::
@@ -187,6 +187,7 @@ The canvas provides zoom controls (+/-), a fit-to-screen button, and a save butt
 ### Using the XML editor
 
 Choose **XML Editor** at the top of the BPMN definition section to switch to a text-based XML view. 
+
 :::tip
 Use this option if you have an existing BPMN XML definition to paste in, or if you prefer to author the workflow definition directly in XML.
 :::
@@ -212,14 +213,3 @@ Cloned workflows have their own version history and support additional actions t
 - **Delete**: Permanently remove the cloned workflow.
 
 Cloned workflows display both the **Edit** and **Delete** buttons, alongside **Start Migration** and **Clone**.
-
-## Starting a migration
-
-_TODO: Revisit this section after UX review_
-
-To start a migration using a workflow:
-
-1. Navigate to the workflow you want to use.
-2. Choose **Start Migration** in the upper-right corner of the page.
-
-The migration launches using the latest version of the workflow. If you are viewing an older version, navigate to the latest version before starting the migration to ensure you are using the most current workflow definition.

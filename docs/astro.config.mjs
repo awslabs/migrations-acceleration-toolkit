@@ -6,6 +6,9 @@
  * Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
+
+import react from '@astrojs/react';
+
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightLinksValidator from 'starlight-links-validator';
@@ -46,59 +49,49 @@ export default defineConfig({
           items: [
             { label: 'What is MAT?', link: '/introduction/' },
             { label: 'Features and benefits', link: '/introduction/features/' },
+            { label: 'How it works (Architecture)', link: '/architecture/' },
             { label: 'Concepts', link: '/introduction/concepts/' },
           ],
         },
          {
           label: 'Quick start guide',
-          collapsed: true,
+          collapsed: false,
           items: [{ label: 'Overview', link: '/quick-start/' }],
         },
         {
-          label: 'Architecture',
+          label: 'Before you install',
           collapsed: true,
           items: [
-            { label: 'Architecture overview', link: '/architecture/' },
-          ],
-        },
-        {
-          label: 'Plan your deployment',
-          collapsed: true,
-          items: [
-            { label: 'Overview', link: '/plan-deployment/' },
+            { label: 'Prerequisites', link: '/deployment/prerequisites/' },
+            { label: 'Choose a deployment method', link: '/deployment/' },            
+            { label: 'Regions', link: '/plan-deployment/regions/' },
             { label: 'Security', link: '/plan-deployment/security/' },
             { label: 'Quotas', link: '/plan-deployment/quotas/' },
           ],
         },
         {
-          label: 'Deployment',
+          label: 'Deploy MAT',
           collapsed: true,
           items: [
-            { label: 'Prerequisites', link: '/deployment/prerequisites/' },
             { label: 'Set up your AWS account', link: '/deployment/setup/' },
-            {
-              label: 'Deploy using an EC2 instance',
-              link: '/deployment/deploy-ec2instance/',
-            },
-            {
-              label: 'Deploy from your computer',
-              link: '/deployment/deploy-local/',
-            },
+            { label: 'Using an EC2 instance', link: '/deployment/deploy-ec2instance/' },
+            { label: 'From your computer', link: '/deployment/deploy-local/' },
           ],
         },
         {
-          label: 'User guide',
+          label: 'Using the web UI',
           collapsed: true,
           items: [
-            { label: 'Overview', link: '/userguide/' },
             { label: 'Logging into the web UI', link: '/userguide/logging/' },
             { label: 'Navigating the web UI', link: '/userguide/about-mat-ux/' },
             { label: 'Managing migrations', link: '/userguide/migration/' },
             { label: 'Monitoring tasks', link: '/userguide/my-tasks/' },
             { label: 'Using Metrics', link: '/userguide/metrics/' },
             { label: 'Working with Dashboards', link: '/userguide/dashboards/' },
-            {
-              label: 'Database migrations',
+          ],
+        },
+        {
+              label: 'Run a migration',
               collapsed: true,
               items: [
                 {
@@ -134,7 +127,7 @@ export default defineConfig({
                   link: 'userguide/migration-stage-6/'
                 },
                 {
-                  label: 'Data migration (Oracle)',
+                  label: 'Migrating Oracle data',
                   collapsed: true,
                   items: [
                     {
@@ -220,7 +213,7 @@ export default defineConfig({
                   ]
                 },
                 {
-                  label: 'Data migration (SQL Server)',
+                  label: 'Migrating SQL Server data',
                   collapsed: true,
                   items: [
                     {
@@ -278,9 +271,9 @@ export default defineConfig({
                   ]
                 }
               ]
-            },
-            {
-              label: 'Admin settings',
+        },
+        {
+              label: 'Configure admin settings',
               collapsed: true,
               items: [
                 {
@@ -300,8 +293,6 @@ export default defineConfig({
                   link: 'userguide/admin/manage-system-admin/'
                 },
               ],
-            },
-          ],
         },
       ],
     }),
