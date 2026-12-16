@@ -15,6 +15,11 @@ export function targetDbSecretName(projectName: string): string {
   return `${projectName}-target-db-credentials`;
 }
 
+/** What the generated admin password leaves out. The RDS stack's template
+ * says which consumer forbids which. */
+export const TARGET_DB_PASSWORD_EXCLUDED_CHARACTERS =
+  '/@"\' ;.:+{}*&,%\\`$!#()|<>^~[]?=';
+
 /**
  * Reads the Target DB master credentials secret (always present, §6.4.1
  * B3 Import — common to Path A/B and both execution modes). The secret name

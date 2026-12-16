@@ -53,7 +53,7 @@ export class RdsStack extends Stack {
     // still ample for the 30-character default length.
     const credentials = rds.Credentials.fromGeneratedSecret('admin', {
       secretName: '<%= targetDbSecretName %>',
-      excludeCharacters: '/@"\' ;.:+{}*&,%\\`$!#()|<>^~[]?=',
+      excludeCharacters: <%- JSON.stringify(targetDbPasswordExcludedCharacters) %>,
     });
 
     // Created by the migration stack, which is deployed first. Named rather
@@ -109,7 +109,7 @@ export class RdsStack extends Stack {
       storageEncrypted: true,
       removalPolicy: RemovalPolicy.SNAPSHOT,
       deletionProtection: true,
-      backupRetention: Duration.days(7),
+      backupRetention: Duration.days(<%= backupRetentionDays %>),
       optionGroup,
     });
 

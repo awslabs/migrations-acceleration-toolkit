@@ -155,7 +155,7 @@ stack replaces the VPC and everything in it, including the Target database.
 
 ## Stacks
 
-- `<%= projectName %>-network`: VPC, subnets<% if (needsEgressSubnets) { %> (with a NAT gateway for the subnets with internet egress)<% } %>, the database's security group.
+- `<%= projectName %>-network`: VPC, subnets<% if (needsEgressSubnets) { %> (with a NAT gateway for the subnets with internet egress)<% } %>, the database's security group<% if (rdsCustom) { %>, and the VPC endpoints RDS Custom reaches AWS services through. Its <%= rdsCustom.vpcEndpoints.interfaceServices.length %> interface endpoints cost from about $0.01 an hour each in each of the two Availability Zones, plus $0.01 per GB they carry<% } %>.
 - `<%= migrationStackName %>`: What MAT migrates the database with, deployed before the database stack and deleted at [Clean up](#clean-up):
   - `<%= executorRoleName %>`, the role MAT assumes cross-account to run the migration steps;
   - the landing S3 bucket, the KMS key `<%= landingBucketKeyAlias %>` it is encrypted with, and the role RDS reads it with;
@@ -165,7 +165,7 @@ stack replaces the VPC and everything in it, including the Target database.
 <% } %><% if (matVpcCidr) { %>  - MAT's rule on the database's security group;
 <% } %>  - the Client VPN endpoint, when deployed with `clientVpnCertificateArn`.
 <% if (target === 'rds') { %>- `<%= databaseStackName %>`: RDS <%= engineLabel %> instance (<%= edition %>, <%= licenseModelLabel %>).
-<% } %><% if (target === 'rds-custom') { %>- `<%= databaseStackName %>`: RDS Custom <%= engineLabel %> instance.
+<% } %><% if (target === 'rds-custom') { %>- `<%= databaseStackName %>`: RDS Custom <%= engineLabel %> instance (<%= edition %>, <%= licenseModelLabel %>), and its admin secret `<%= targetDbSecretName %>`.
 <% } %><% if (target === 'ec2') { %>- `<%= databaseStackName %>`: EC2 <%= engineLabel %> instance.
 <% } %><% if (needsSyncStack) { const syncParts = [needsDms && 'DMS', needsVpcWorker && 'MAT worker', needsGoldenGate && 'GoldenGate Hub', needsStagingEc2 && 'XTTS Staging'].filter(Boolean); %>- `<%= migrationSyncStackName %>`: <%= syncParts.join(', ') %>. Deployed after the database stack<% if (needsDms) { %>, whose Target DB secret the DMS Target endpoint names<% } %>, and deleted at [Clean up](#clean-up).
 <% } %>
@@ -360,9 +360,9 @@ CloudFormation from deleting the VPC.<% } %>
 This deletes every stack, the database and the landing bucket with every file
 in it<% if (usesNativeBackup) { %>, the migration's full backups and all its
 log backups among them. If your backup policy keeps them, copy them out first,
-with the commands on MAT's **Clean up** page<% } %>. An RDS instance with
+with the commands on MAT's **Clean up** page<% } %>.<% if (target === 'rds') { %> An RDS instance with
 `deletionProtection: true` cannot be destroyed through CDK: turn its deletion
-protection off in the AWS Console first. Then:
+protection off in the AWS Console first.<% } %> Then:
 
 ```bash
 npm run destroy

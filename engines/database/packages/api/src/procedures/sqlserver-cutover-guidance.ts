@@ -266,6 +266,7 @@ function targetAddressStep(server: IWaveServer): ICommandBlock[] {
   const placeholders = regionPlaceholders(server);
   switch (targetPlatform) {
     case 'rds':
+    case 'rds-custom':
       return [
         {
           intro:
@@ -277,15 +278,6 @@ function targetAddressStep(server: IWaveServer): ICommandBlock[] {
               targetAddressCommand(server),
               `aws secretsmanager get-secret-value --region ${region} --secret-id ${targetDbSecretName(plan.projectName)} --query SecretString --output text`,
             ].join('\n'),
-        },
-      ];
-    case 'rds-custom':
-      return [
-        {
-          intro: `**Find the database's address and admin login.** With credentials for the target account, this prints its address and port. Its admin login is the \`masterUsername\` in the project's \`src/stacks/rds-custom-stack.ts\`, with the password you set there on **${DEPLOY_STEP}**:`,
-          language: 'bash',
-          placeholders,
-          build: () => targetAddressCommand(server),
         },
       ];
     case 'ec2':

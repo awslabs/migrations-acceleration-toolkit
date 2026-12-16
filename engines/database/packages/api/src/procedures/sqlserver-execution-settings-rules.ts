@@ -29,11 +29,30 @@ import type {
   ITargetConnectionInputs,
   TargetConnection,
 } from './execution-settings-rules.js';
+import { resolveMigrationStrategy } from './engine-profiles.js';
 
 export function usesNativeBackup(record: {
   recMigrationStrategy?: string;
 }): boolean {
   return record.recMigrationStrategy === SQLSERVER_NATIVE_BACKUP_RESTORE;
+}
+
+/** MAT restores with the `rds_restore_*` procedures of Amazon RDS. */
+export const NATIVE_BACKUP_NEEDS_RDS =
+  "MAT restores native backups with Amazon RDS's own restore procedures, which RDS Custom doesn't have. Choose another migration strategy, or Amazon RDS as the target platform, in Review recommended migration";
+
+/** Refused at Data Migration Settings submit and at Generate IaC, reading a
+ * blank strategy as Generate IaC builds it. */
+export function restoresNativeBackupOnRdsCustom(record: {
+  sourceEngine?: string;
+  recTargetPlatform?: string;
+  recMigrationStrategy?: string;
+}): boolean {
+  return (
+    normalizeTargetPlatform(record.recTargetPlatform ?? '')?.target ===
+      'rds-custom' &&
+    usesNativeBackup({ recMigrationStrategy: resolveMigrationStrategy(record) })
+  );
 }
 
 /**
@@ -134,6 +153,10 @@ export const SQLSERVER_EXECUTION_SETTINGS_RULES = {
     },
   ],
   submitChecks: [
+    {
+      refusal: `${NATIVE_BACKUP_NEEDS_RDS}. Native backup and restore onto RDS Custom is recommended for`,
+      breaks: ({ record }) => restoresNativeBackupOnRdsCustom(record),
+    },
     {
       refusal: `${NO_MIGRATION_DATABASES} No Migration Databases are listed for`,
       breaks: ({ record }) =>

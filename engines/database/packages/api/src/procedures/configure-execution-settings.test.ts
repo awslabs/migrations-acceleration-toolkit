@@ -34,6 +34,7 @@ import {
   ORACLE_DATA_PUMP_AND_DMS,
   SQLSERVER_NATIVE_BACKUP_RESTORE,
 } from '../assessment-workflows/types.js';
+import { NATIVE_BACKUP_NEEDS_RDS } from './sqlserver-execution-settings-rules.js';
 import {
   assessedRecord,
   saveDatabaseSettings,
@@ -719,6 +720,35 @@ describe('configureExecutionSettings task', () => {
 
       expect(await refusal(caller.submit({ token }))).toMatch(
         /Migration Databases.*: mss-native\.$/,
+      );
+    });
+
+    it('refuses native backup and restore onto RDS Custom, but not another strategy there', async () => {
+      const migrationId = randomUUID();
+      await writeInventoryRevision(migrationId, [
+        sqlServer('mss-native', { recTargetPlatform: 'rds-custom' }),
+        sqlServer('mss-mirroring', {
+          recTargetPlatform: 'rds-custom',
+          recMigrationStrategy: 'db-mirroring',
+        }),
+      ]);
+      const token = await startTask(caller, migrationId, {
+        waveId: randomUUID(),
+        entityIds: ['mss-native', 'mss-mirroring'],
+      });
+      await caller.update({
+        token,
+        databases: [
+          {
+            ...settingsFor('mss-native'),
+            nativeBackup: { sourceBackupFolder: 'D:\\Backups' },
+          },
+          settingsFor('mss-mirroring', 'dba'),
+        ],
+      });
+
+      expect(await refusal(caller.submit({ token }))).toBe(
+        `${NATIVE_BACKUP_NEEDS_RDS}. Native backup and restore onto RDS Custom is recommended for: mss-native.`,
       );
     });
 

@@ -271,8 +271,6 @@ cdk diff
 
 Review the output carefully. Pay particular attention to:
 
-- **RDS Custom for Oracle**: The generated stack uses \`custom-oracle-ee\` engine. You must have already created a **Custom Engine Version (CEV)** in your AWS account by uploading your Oracle installation media to S3. See [Creating a CEV for RDS Custom](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/custom-cev.create.html).
-- **RDS Custom**: The master password is set to \`CHANGE_ME_BEFORE_DEPLOY\` — update this in the stack or use AWS Secrets Manager before deploying.
 - **EC2 Oracle**: The instance uses Oracle Linux 8 AMI. You will need to install Oracle Database software manually after the instance is running.
 - **DMS replication instance**: Placeholder source/target endpoint credentials must be updated before the DMS task can run.
 

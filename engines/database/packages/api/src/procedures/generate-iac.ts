@@ -32,8 +32,14 @@ import type {
 import {
   isRdsLicenseModel,
   normalizeTargetPlatform,
+  RDS_PLATFORMS,
+  type RdsPlatform,
 } from '../assessment-workflows/types.js';
-import { usesNativeBackup } from './sqlserver-execution-settings-rules.js';
+import {
+  NATIVE_BACKUP_NEEDS_RDS,
+  restoresNativeBackupOnRdsCustom,
+  usesNativeBackup,
+} from './sqlserver-execution-settings-rules.js';
 import { checkTargetEngineVersionOffered } from '../assessment-workflows/oracle/target-engine-version.js';
 import {
   getEngineVersion,
@@ -52,7 +58,10 @@ import type { SourceEngine } from '../schema/source-engine.js';
 import {
   needsSyncStack,
   resolveEngineProfile,
+  resolveMigrationStrategy,
+  type EngineProfile,
   type Gp3Performance,
+  type RdsCustomProfile,
   type RdsIntegration,
   type SourceDbSecretProfile,
   type SyncStackCapabilities,
@@ -90,11 +99,15 @@ import {
   fitProjectName,
   migrationStackName,
   migrationSyncStackName,
+  RDS_CUSTOM_INSTANCE_ROLE_PREFIX,
   RDS_S3_ROLE_PREFIX,
   scopedRoleName,
 } from '../execution-runtime/project-scoped-names.js';
 import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
-import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
+import {
+  TARGET_DB_PASSWORD_EXCLUDED_CHARACTERS,
+  targetDbSecretName,
+} from '../execution-runtime/target-db-secret.js';
 import { migrationStacksDeletionCommands } from './migration-stacks.js';
 
 const { ensureTasksDir, readTaskState, writeTaskState } =
@@ -156,23 +169,18 @@ const BYOM_CAPABLE_SQLSERVER_EDITIONS: readonly string[] = [
  * precisely because the Developer licence is free — that meant generating a
  * stack for a **paid Enterprise** database on either platform.
  *
- * Web now maps to its own regular-RDS engine. Developer maps to nothing on
- * either managed platform:
+ * Web now maps to its own engine on both platforms. Developer maps to nothing
+ * on either managed platform:
  *
  * - regular RDS: `sqlserver-dev-ee`/`-se` have no CDK L2 engine factory, and
  *   every published version is `requires-custom-engine-version` with zero
  *   orderable options (verified against live AWS);
- * - RDS Custom: `engine-profiles.customEngine` only ever returns `-se` or
- *   `-ee`. `getDeveloperEditionInstanceClasses` borrows `custom-sqlserver-*`
- *   as a *sizing* proxy for Developer, which is sound for picking an instance
+ * - RDS Custom: `custom-sqlserver-dev` needs a custom engine version (CEV) made
+ *   from the customer's own installation media, which MAT doesn't create.
+ *   `getDeveloperEditionInstanceClasses` borrows `custom-sqlserver-*` as a
+ *   *sizing* proxy for Developer, which is sound for picking an instance
  *   class — but naming it in a generated stack deploys that edition's engine,
  *   which is the Enterprise substitution all over again.
- *
- * Which engine a deployable RDS Custom Developer stack should name is an open
- * question for the SQL Server specialist (`custom-sqlserver-dev` has been
- * suggested; it does not appear in this account's `DescribeDBEngineVersions`).
- * Until that is settled, refusing is visible and has a way forward; quietly
- * generating an Enterprise engine is neither.
  *
  * EC2 is deliberately exempt: the database is installed by the customer, so the
  * stack names no engine and Developer is a perfectly ordinary target there.
@@ -185,9 +193,40 @@ function unsupportedRdsEdition(
   if (sourceEngine !== 'sqlserver' || target === 'ec2') return undefined;
   if (edition === 'developer-edition') {
     const platform = target === 'rds' ? 'Amazon RDS' : 'RDS Custom';
-    return `SQL Server Developer Edition has no deployable ${platform} engine to generate against (regular RDS: \`sqlserver-dev-*\` is CEV-gated with no CDK L2 factory; RDS Custom: the custom engine name for Developer is unconfirmed, and \`custom-sqlserver-ee\` would deploy Enterprise) — deploy Developer on EC2, or override the recommended edition to Standard or Enterprise`;
+    return `SQL Server Developer Edition has no deployable ${platform} engine to generate against (regular RDS: \`sqlserver-dev-*\` is CEV-gated with no CDK L2 factory; RDS Custom: \`custom-sqlserver-dev\` needs a custom engine version made from your own installation media, which MAT doesn't create) — deploy Developer on EC2, or override the recommended edition to Standard or Enterprise`;
   }
   return undefined;
+}
+
+/**
+ * How the engine's RDS Custom target is built, refusing one MAT doesn't
+ * build. It builds License Included only: Bring Your Own Media needs a custom
+ * engine version (CEV) made from the customer's own media.
+ */
+function rdsCustomProfileOf(
+  { rdsCustom }: EngineProfile,
+  licenseModel: RdsLicenseModel,
+  record: IInventoryRecord,
+): RdsCustomProfile {
+  const { dbIdentifier } = record;
+  if ('refusal' in rdsCustom) return refuse(rdsCustom.refusal, dbIdentifier);
+  if (licenseModel !== 'li') {
+    return refuse(
+      `MAT builds RDS Custom with License Included only. ${licenseModelLabel(licenseModel)} needs a custom engine version (CEV) made from your own installation media, which MAT doesn't create`,
+      dbIdentifier,
+    );
+  }
+  if (restoresNativeBackupOnRdsCustom(record)) {
+    return refuse(NATIVE_BACKUP_NEEDS_RDS, dbIdentifier);
+  }
+  return rdsCustom;
+}
+
+function refuse(reason: string, dbIdentifier: string): never {
+  throw new TRPCError({
+    code: 'BAD_REQUEST',
+    message: `${reason} (database ${dbIdentifier}).`,
+  });
 }
 
 /**
@@ -197,8 +236,7 @@ function unsupportedRdsEdition(
  * `RdsLicenseModel` is engine-agnostic by design — `types.ts` says
  * engine-specific callers must narrow it — and IaC generation is the last place
  * to do so before the value becomes a CloudFormation property. RDS Custom is
- * excluded: its stack template does not take a license model (the media type is
- * a property of the engine it is created from).
+ * excluded: `rdsCustomProfileOf` refuses all but License Included.
  */
 function unsupportedEngineLicenseModel(
   sourceEngine: SourceEngine,
@@ -358,12 +396,24 @@ interface IacGenerationContext {
   region: string;
   sourceEngine: SourceEngine;
   engineLabel: string;
-  target: 'ec2' | 'rds-custom' | 'rds';
+  target: RdsPlatform;
   migrationStackName: string;
   migrationSyncStackName: string;
   databaseStackName: string;
   targetVersion: number;
-  customEngine: string;
+  /** Set where the target is RDS Custom. */
+  rdsCustom?: {
+    engine: string;
+    /** The recommended major version, as RDS reports it. */
+    majorEngineVersion: string;
+    /** Set for io2, and for gp3 beyond its baseline. */
+    iops?: number;
+    vpcEndpoints: RdsCustomProfile['vpcEndpoints'];
+    /** Set for Multi-AZ, whose hosts reach each other on it. */
+    multiAzPort?: number;
+    /** Physical name of the instance profile and its role. */
+    instanceRoleName: string;
+  };
   dbPort: number;
   vpcCidr: string;
   /** Admitted to the database's port: MAT reaches it over VPC peering. */
@@ -462,6 +512,9 @@ interface IacGenerationContext {
   landingBucketKeyAlias: string;
   sourceDbSecretName: string;
   targetDbSecretName: string;
+  targetDbPasswordExcludedCharacters: string;
+  /** How long the target database keeps its automated backups. */
+  backupRetentionDays: number;
   s3BackupKeySecretName: string;
   /** Set when the target region offers no RDS engine version for the
    * recommended major version. */
@@ -791,10 +844,7 @@ export function buildIacGenerationContext(
     edition,
   );
   if (unsupportedLicenseModel) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: `${unsupportedLicenseModel} (database ${record.dbIdentifier}).`,
-    });
+    refuse(unsupportedLicenseModel, record.dbIdentifier);
   }
 
   // Same reasoning one step earlier: the edition itself decides which engine
@@ -805,23 +855,22 @@ export function buildIacGenerationContext(
     edition,
   );
   if (unsupportedEdition) {
-    throw new TRPCError({
-      code: 'BAD_REQUEST',
-      message: `${unsupportedEdition} (database ${record.dbIdentifier}).`,
-    });
+    refuse(unsupportedEdition, record.dbIdentifier);
   }
   // Via the helper, not inline: `sqlserver-guidance-wave.ts` resolves the
   // target version the same way, and two copies of the fallback chain can
   // drift — the generated stack naming one major version while the wave
   // guidance names another.
   const targetVersion = resolveTargetVersion(record);
-  const migrationStrategy = (record.recMigrationStrategy ||
-    profile.defaults
-      .migrationStrategy) as IacGenerationContext['migrationStrategy'];
+  const migrationStrategy = resolveMigrationStrategy(record);
   // Resolved here rather than just before the return because the route/worker
   // consistency check below needs `needsDms`.
   const capabilities = profile.capabilities(migrationStrategy);
   const needsDms = capabilities.needsDms;
+  const rdsCustom =
+    target === 'rds-custom'
+      ? rdsCustomProfileOf(profile, licenseModel, record)
+      : undefined;
 
   const { rdsIntegration } = profile;
   const { executionMode, workerPlacement } = settings;
@@ -871,6 +920,11 @@ export function buildIacGenerationContext(
     perVolumeThroughputMiBps: primaryThroughputMBps,
   });
 
+  // The Assessment's decision, which the pricing estimate is also built on —
+  // not the Source's `haSetup`, which the Collector writes as 'None' (never
+  // the lowercase 'none' this used to compare against), so every Target came
+  // out Multi-AZ regardless of what was assessed and priced.
+  const multiAz = record.recRequireMultiAZ ?? record.requireMultiAZ ?? false;
   const projectName = sanitizeProjectName(record.dbIdentifier);
   const targetConnection = targetConnectionOf(record);
   const vpcCidr = requiredTargetVpcCidr(settings, record.dbIdentifier);
@@ -898,6 +952,8 @@ export function buildIacGenerationContext(
     landingBucketKeyAlias: landingBucketKeyAlias(projectName),
     sourceDbSecretName: sourceDbSecretName(projectName),
     targetDbSecretName: targetDbSecretName(projectName),
+    targetDbPasswordExcludedCharacters: TARGET_DB_PASSWORD_EXCLUDED_CHARACTERS,
+    backupRetentionDays: 7,
     s3BackupKeySecretName: s3BackupKeySecretName(projectName),
     dbIdentifier: record.dbIdentifier,
     sourceServiceName: record.sourceServiceName?.trim() || record.dbIdentifier,
@@ -911,7 +967,24 @@ export function buildIacGenerationContext(
     target,
     ...stackLayout(projectName, record.targetAWSRegion, target, capabilities),
     targetVersion,
-    customEngine: profile.cdk.customEngine(edition),
+    rdsCustom: rdsCustom && {
+      engine: rdsCustom.engine(edition),
+      majorEngineVersion: rdsCustom.majorEngineVersion(targetVersion),
+      // io2 needs IOPS, which CDK defaults to this floor for the RDS stack.
+      iops: storageType === 'io2' ? (primaryIops ?? IO2_MIN_IOPS) : primaryIops,
+      vpcEndpoints: {
+        ...rdsCustom.vpcEndpoints,
+        interfaceServices: [
+          ...rdsCustom.vpcEndpoints.interfaceServices,
+          ...(multiAz ? rdsCustom.multiAz.interfaceServices : []),
+        ],
+      },
+      multiAzPort: multiAz ? rdsCustom.multiAz.port : undefined,
+      instanceRoleName: scopedRoleName(
+        RDS_CUSTOM_INSTANCE_ROLE_PREFIX,
+        projectName,
+      ),
+    },
     dbPort: profile.dbPort,
     vpcCidr,
     matVpcCidr: admittedMatVpcCidr(targetConnection),
@@ -936,11 +1009,7 @@ export function buildIacGenerationContext(
     licenseModel: cdkLicenseModelExpression(licenseModel),
     licenseModelLabel: licenseModelLabel(licenseModel),
     targetServiceName: DEFAULT_TARGET_SERVICE_NAME,
-    // The Assessment's decision, which the pricing estimate is also built on —
-    // not the Source's `haSetup`, which the Collector writes as 'None' (never
-    // the lowercase 'none' this used to compare against), so every Target came
-    // out Multi-AZ regardless of what was assessed and priced.
-    multiAz: record.recRequireMultiAZ ?? record.requireMultiAZ ?? false,
+    multiAz,
     readReplica: record.isReadReplicaRequired || false,
     migrationStrategy,
     needsDms,
@@ -1025,29 +1094,21 @@ export async function generateCdkProject(
     process.env.TEMPLATES_DIR ||
     join(__dirname, '..', 'templates', 'generate-iac', 'cdk-ts');
 
+  // The stacks of the other targets, which are not rendered.
+  const unused = [
+    ...RDS_PLATFORMS.filter((target) => target !== context.target).map(
+      (target) => `src/stacks/${target}-stack.ts`,
+    ),
+    ...(context.needsSyncStack ? [] : ['src/stacks/migration-sync-stack.ts']),
+  ];
+
   // Walk the template directory and render each .template file with EJS
   await renderTemplateDir(
     templateDir,
     outputDir,
     context as unknown as Record<string, unknown>,
+    new Set(unused.map((file) => join(outputDir, file))),
   );
-
-  // Remove inapplicable stack templates based on target
-  const stacksToRemove: Record<string, string[]> = {
-    rds: ['src/stacks/rds-custom-stack.ts', 'src/stacks/ec2-stack.ts'],
-    'rds-custom': ['src/stacks/rds-stack.ts', 'src/stacks/ec2-stack.ts'],
-    ec2: ['src/stacks/rds-stack.ts', 'src/stacks/rds-custom-stack.ts'],
-  };
-  for (const file of stacksToRemove[context.target] || []) {
-    const filePath = join(outputDir, file);
-    await fs.rm(filePath, { force: true });
-  }
-
-  if (!context.needsSyncStack) {
-    await fs.rm(join(outputDir, 'src/stacks/migration-sync-stack.ts'), {
-      force: true,
-    });
-  }
 }
 
 /**
@@ -1097,6 +1158,7 @@ async function renderTemplateDir(
   templateDir: string,
   outputDir: string,
   context: Record<string, unknown>,
+  skipped: ReadonlySet<string>,
 ): Promise<void> {
   const entries = await fs.readdir(templateDir, { withFileTypes: true });
 
@@ -1106,11 +1168,12 @@ async function renderTemplateDir(
     if (entry.isDirectory()) {
       const destSubDir = join(outputDir, entry.name);
       await fs.mkdir(destSubDir, { recursive: true });
-      await renderTemplateDir(srcPath, destSubDir, context);
+      await renderTemplateDir(srcPath, destSubDir, context, skipped);
     } else if (entry.name.endsWith('.template')) {
       // Strip .template suffix for the output filename
       const outputName = entry.name.replace(/\.template$/, '');
       const destPath = join(outputDir, outputName);
+      if (skipped.has(destPath)) continue;
 
       const templateContent = await fs.readFile(srcPath, 'utf-8');
       const rendered = ejs.render(templateContent, context);

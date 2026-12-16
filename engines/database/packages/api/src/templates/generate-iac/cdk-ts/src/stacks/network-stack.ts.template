@@ -56,6 +56,32 @@ export class NetworkStack extends Stack {
       ec2.Port.tcp(22),
       'SSH access',
     );
+<% if (rdsCustom) { %>
+
+    // RDS Custom's automation reaches these AWS services from the database's
+    // subnets, which have no route to the internet.
+    const databaseSubnets = { subnetGroupName: <%- JSON.stringify(databaseSubnetGroup) %> };
+    for (const service of <%- JSON.stringify(rdsCustom.vpcEndpoints.interfaceServices) %> as const) {
+      this.vpc.addInterfaceEndpoint(`${service}Endpoint`, {
+        service: ec2.InterfaceVpcEndpointAwsService[service],
+        subnets: databaseSubnets,
+      });
+    }
+    for (const service of <%- JSON.stringify(rdsCustom.vpcEndpoints.gatewayServices) %> as const) {
+      this.vpc.addGatewayEndpoint(`${service}GatewayEndpoint`, {
+        service: ec2.GatewayVpcEndpointAwsService[service],
+        subnets: [databaseSubnets],
+      });
+    }
+<% if (rdsCustom.multiAzPort) { %>
+
+    this.dbSecurityGroup.addIngressRule(
+      this.dbSecurityGroup,
+      ec2.Port.tcp(<%= rdsCustom.multiAzPort %>),
+      'RDS Custom Multi-AZ hosts reach each other',
+    );
+<% } %>
+<% } %>
 
     // Read back when building the network path from MAT to the Target
     // (README "Network path from MAT to the Target"), which is outside this IaC.
