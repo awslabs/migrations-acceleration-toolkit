@@ -368,8 +368,9 @@ describe('SQL Server pages', () => {
       '--secret-id sql-2-target-db-credentials',
     );
     expect(findStep(onRdsCustom)).toContain('--stack-name sql5-rds-custom ');
-    expect(findStep(onRdsCustom)).toContain('masterUsername');
-    expect(findStep(onRdsCustom)).not.toContain('target-db-credentials');
+    expect(findStep(onRdsCustom)).toContain(
+      '--secret-id sql5-target-db-credentials',
+    );
     expect(findStep(onEc2)).toContain("OutputKey=='PrivateIp'");
     expect(findStep(onEc2)).not.toContain('target-db-credentials');
   });

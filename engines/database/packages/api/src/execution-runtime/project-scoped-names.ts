@@ -15,6 +15,9 @@ export const BACKUP_UPLOAD_ROLE_PREFIX = 'mat-backup-upload-';
 /** Name prefix for the role RDS reads the landing bucket with. */
 export const RDS_S3_ROLE_PREFIX = 'mat-rds-s3-';
 export const BACKUP_WRITER_USER_PREFIX = 'mat-backup-writer-';
+/** Name prefix for the RDS Custom instance profile and its role, which RDS
+ * Custom requires to start with `AWSRDSCustom`. */
+export const RDS_CUSTOM_INSTANCE_ROLE_PREFIX = 'AWSRDSCustom-mat-';
 
 /** What a page that knows no project shows for it. */
 export const PROJECT_PLACEHOLDER = '<project>';

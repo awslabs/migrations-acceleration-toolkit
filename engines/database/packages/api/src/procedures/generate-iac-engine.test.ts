@@ -11,7 +11,9 @@
 import { describe, it, expect } from 'vitest';
 
 import type { IInventoryRecord } from '../schema/inventory.js';
+import { ENGINE_PROFILES } from './engine-profiles.js';
 import { iacContext } from './generate-iac.test-support.js';
+import { NATIVE_BACKUP_NEEDS_RDS } from './sqlserver-execution-settings-rules.js';
 
 function record(overrides: Partial<IInventoryRecord> = {}): IInventoryRecord {
   return {
@@ -20,6 +22,17 @@ function record(overrides: Partial<IInventoryRecord> = {}): IInventoryRecord {
     targetAWSRegion: 'us-east-1',
     ...overrides,
   } as unknown as IInventoryRecord;
+}
+
+function rdsCustomRecord(
+  overrides: Partial<IInventoryRecord> = {},
+): IInventoryRecord {
+  return record({
+    sourceEngine: 'sqlserver',
+    recTargetPlatform: 'rds-custom',
+    recMigrationStrategy: 'db-mirroring',
+    ...overrides,
+  });
 }
 
 describe('buildIacGenerationContext engine awareness', () => {
@@ -37,7 +50,6 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.sourceEngine).toBe('sqlserver');
     expect(ctx.engineLabel).toBe('SQL Server');
     expect(ctx.dbPort).toBe(1433);
-    expect(ctx.customEngine).toBe('custom-sqlserver-se');
     expect(ctx.cdkEngine).toBe(
       'rds.DatabaseInstanceEngine.sqlServerSe({ version: rds.SqlServerEngineVersion.VER_15 })',
     );
@@ -62,10 +74,8 @@ describe('buildIacGenerationContext engine awareness', () => {
   });
 
   it('refuses a Developer-edition recommendation on RDS Custom too', () => {
-    // This used to assert `customEngine === 'custom-sqlserver-ee'`, which
-    // blessed the same billing substitution the Web case above fixes:
-    // `engine-profiles.customEngine` only returns `-se` or `-ee`, so a
-    // free-licence Developer recommendation generated an **Enterprise** engine.
+    // Building Developer as `custom-sqlserver-ee` would deploy, and bill, an
+    // **Enterprise** engine for a free-licence Developer recommendation.
     // `getDeveloperEditionInstanceClasses` borrows `custom-sqlserver-*` as a
     // sizing proxy, which is fine for choosing an instance class and not fine
     // for naming the engine a stack deploys.
@@ -96,11 +106,57 @@ describe('buildIacGenerationContext engine awareness', () => {
     expect(ctx.target).toBe('ec2');
   });
 
-  it('uses the SQL Server Enterprise custom engine for an enterprise record', () => {
+  it.each([
+    ['standard-edition', 'custom-sqlserver-se'],
+    ['enterprise-edition', 'custom-sqlserver-ee'],
+    ['web-edition', 'custom-sqlserver-web'],
+  ])('builds %s on RDS Custom from %s', (recEdition, engine) => {
     const ctx = iacContext(
-      record({ sourceEngine: 'sqlserver', recEdition: 'enterprise-edition' }),
+      rdsCustomRecord({ recEdition, recTargetVersion: 16 }),
     );
-    expect(ctx.customEngine).toBe('custom-sqlserver-ee');
+    expect(ctx.rdsCustom).toMatchObject({
+      engine,
+      majorEngineVersion: '16.00',
+    });
+  });
+
+  it.each([
+    [true, 1120],
+    [false, undefined],
+  ])(
+    'with Multi-AZ %s, adds the SQS endpoint and the port between its hosts only for Multi-AZ',
+    (recRequireMultiAZ, multiAzPort) => {
+      const { rdsCustom } = iacContext(rdsCustomRecord({ recRequireMultiAZ }));
+      expect(rdsCustom?.multiAzPort).toBe(multiAzPort);
+      expect(rdsCustom?.vpcEndpoints.interfaceServices.includes('SQS')).toBe(
+        recRequireMultiAZ,
+      );
+    },
+  );
+
+  it.each([
+    [
+      'Oracle',
+      record({ sourceEngine: 'oracle', recTargetPlatform: 'rds-custom' }),
+      ENGINE_PROFILES.oracle.rdsCustom.refusal,
+    ],
+    [
+      'SQL Server Bring Your Own Media',
+      rdsCustomRecord({ recLicenseModel: 'byom' }),
+      'License Included only',
+    ],
+    [
+      'SQL Server Bring Your Own Media, assessed before the license split',
+      rdsCustomRecord({ recTargetPlatform: 'rds-byom' }),
+      'License Included only',
+    ],
+    [
+      'SQL Server native backup and restore',
+      rdsCustomRecord({ recMigrationStrategy: 'native-backup-restore' }),
+      NATIVE_BACKUP_NEEDS_RDS,
+    ],
+  ] as const)('refuses %s on RDS Custom', (_target, targetRecord, refusal) => {
+    expect(() => iacContext(targetRecord)).toThrow(refusal);
   });
 
   it('defaults an unset SQL Server version and strategy from the profile', () => {
@@ -119,7 +175,6 @@ describe('buildIacGenerationContext engine awareness', () => {
       }),
     );
     expect(ctx.dbPort).toBe(1521);
-    expect(ctx.customEngine).toBe('custom-oracle-ee');
     expect(ctx.cdkEngine).toBe(
       'rds.DatabaseInstanceEngine.oracleEe({ version: rds.OracleEngineVersion.VER_19 })',
     );
@@ -322,16 +377,13 @@ describe('buildIacGenerationContext license model', () => {
       ).toThrowError(/Standard Edition 2 only/);
     });
 
-    it('defaults a platform-only RDS Custom target per engine', () => {
-      // RDS Custom for Oracle is BYOL-only; for SQL Server, License Included
-      // exists. Neither reaches the license check (the Custom stack takes no
-      // license model), but the context value should still be engine-correct.
+    it('defaults a platform-only SQL Server RDS Custom target to License Included', () => {
       expect(
-        buildOracle({ recTargetPlatform: 'rds-custom' }).licenseModel,
-      ).toBe('rds.LicenseModel.BRING_YOUR_OWN_LICENSE');
-      expect(build({ recTargetPlatform: 'rds-custom' }).licenseModel).toBe(
-        'rds.LicenseModel.LICENSE_INCLUDED',
-      );
+        build({
+          recTargetPlatform: 'rds-custom',
+          recMigrationStrategy: 'db-mirroring',
+        }).licenseModel,
+      ).toBe('rds.LicenseModel.LICENSE_INCLUDED');
     });
 
     it('defaults an EC2 target to BYOL for both engines', () => {
@@ -342,12 +394,6 @@ describe('buildIacGenerationContext license model', () => {
         'rds.LicenseModel.BRING_YOUR_OWN_LICENSE',
       );
     });
-  });
-
-  it('leaves RDS Custom alone — its stack takes no license model', () => {
-    expect(() =>
-      build({ recTargetPlatform: 'rds-custom', recLicenseModel: 'byol' }),
-    ).not.toThrow();
   });
 
   it('falls back to the platform license model when recLicenseModel is blank', () => {

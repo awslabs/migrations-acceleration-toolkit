@@ -32,7 +32,10 @@ import {
   s3BackupKeySecretName,
 } from '../execution-runtime/landing-bucket.js';
 import { sourceDbSecretName } from '../execution-runtime/source-db-secret.js';
-import { targetDbSecretName } from '../execution-runtime/target-db-secret.js';
+import {
+  TARGET_DB_PASSWORD_EXCLUDED_CHARACTERS,
+  targetDbSecretName,
+} from '../execution-runtime/target-db-secret.js';
 import {
   BACKUP_UPLOAD_ROLE_PREFIX,
   BACKUP_WRITER_USER_PREFIX,
@@ -130,6 +133,8 @@ function makeContext(overrides: Record<string, unknown>) {
     landingBucketKeyAlias: landingBucketKeyAlias(projectName),
     sourceDbSecretName: sourceDbSecretName(projectName),
     targetDbSecretName: targetDbSecretName(projectName),
+    targetDbPasswordExcludedCharacters: TARGET_DB_PASSWORD_EXCLUDED_CHARACTERS,
+    backupRetentionDays: 7,
     s3BackupKeySecretName: s3BackupKeySecretName(projectName),
     dbIdentifier: 'db-1',
     sourceServiceName: 'DB1',
@@ -139,7 +144,7 @@ function makeContext(overrides: Record<string, unknown>) {
     engineLabel: 'Oracle',
     target: 'rds',
     targetVersion: 19,
-    customEngine: 'custom-oracle-ee',
+    rdsCustom: undefined,
     dbPort: 1521,
     vpcCidr: '10.1.0.0/16',
     matVpcCidr: undefined,
@@ -485,9 +490,10 @@ describe('generateCdkProject template smoke test', () => {
 
   // The platform/license split renamed the RDS target from `rds-li`/`rds-byol`
   // to plain `rds`. main.ts.template gates the RdsStack import *and* its
-  // instantiation on that value, and generateCdkProject deletes the Custom and
-  // EC2 stacks for an RDS target — so a stale condition yields a CDK app that
-  // compiles, passes the syntax smoke test, and deploys no database at all.
+  // instantiation on that value, and generateCdkProject skips rendering the
+  // Custom and EC2 stacks for an RDS target — so a stale condition yields a
+  // CDK app that compiles, passes the syntax smoke test, and deploys no
+  // database at all.
   it('imports and instantiates RdsStack for an rds target', async () => {
     const context = makeContext({ target: 'rds' });
     const projectDir = join(tmpDir, 'project');
@@ -496,7 +502,7 @@ describe('generateCdkProject template smoke test', () => {
     const main = await fs.readFile(join(projectDir, 'src/main.ts'), 'utf-8');
     expect(main).toContain("import { RdsStack } from './stacks/rds-stack'");
     expect(main).toMatch(/new RdsStack\(/);
-    // The stack file the import resolves to must survive the target-based prune.
+    // The stack file the import resolves to must still be rendered.
     await expect(
       fs.readFile(join(projectDir, 'src/stacks/rds-stack.ts'), 'utf-8'),
     ).resolves.toBeTruthy();

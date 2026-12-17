@@ -33,7 +33,7 @@ export function deployServerSection(server: IWaveServer): string {
 
 function deployStacksBlock(server: IWaveServer): ICommandBlock {
   assertSafeServer(server);
-  const { plan, accountId, region, vpnClientCidr, targetPlatform } = server;
+  const { plan, accountId, region, vpnClientCidr } = server;
   const clientVpn = throughClientVpn(server)
     ? ' -c clientVpnCertificateArn=<certificate ARN>'
     : '';
@@ -41,12 +41,8 @@ function deployStacksBlock(server: IWaveServer): ICommandBlock {
     clientVpn && vpnClientCidr
       ? ` Its VPN gives this computer an address in \`${vpnClientCidr}\`. If this computer already uses that range, for example for another VPN, or the source server's network does, add \`-c clientVpnCidr=<another /22 range>\` to the deploy command.`
       : '';
-  const adminPassword =
-    targetPlatform === 'rds-custom'
-      ? " First set `masterUserPassword` in `src/stacks/rds-custom-stack.ts` to a password you choose: it is the database's admin password."
-      : '';
   return {
-    intro: `**Deploy its stacks**, from the server's project in the IaC folder.${adminPassword}${vpnRange}`,
+    intro: `**Deploy its stacks**, from the server's project in the IaC folder.${vpnRange}`,
     language: 'bash',
     placeholders: ['<IaC folder>', ...(clientVpn ? ['<certificate ARN>'] : [])],
     build: () =>
@@ -244,12 +240,12 @@ export function rollbackDeploymentSection(server: IWaveServer): string {
   const { region, plan, targetPlatform } = server;
   const iacFolder = `cd <IaC folder>/${plan.projectName}`;
   const deletionProtectionOff =
-    targetPlatform === 'ec2'
-      ? []
-      : [
+    targetPlatform === 'rds'
+      ? [
           `aws cloudformation describe-stack-resources --region ${region} --stack-name ${targetStackName(server)} --query "StackResources[?ResourceType=='AWS::RDS::DBInstance'].PhysicalResourceId" --output text`,
           `aws rds modify-db-instance --region ${region} --no-deletion-protection --apply-immediately --db-instance-identifier <DB instance identifier>`,
-        ];
+        ]
+      : [];
   return deploymentSection(server, [
     {
       language: 'bash',

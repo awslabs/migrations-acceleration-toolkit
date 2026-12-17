@@ -88,9 +88,13 @@ describe('storageAutoscalingThreshold', () => {
 });
 
 describe('buildIacGenerationContext', () => {
-  it("builds RDS Custom with the customer's own media as RDS Custom, and refuses a target it doesn't build", () => {
+  it("builds RDS Custom as its own stack, and refuses a target it doesn't build", () => {
     const context = iacContext(
-      makeDmsRecord({ ...sqlServer, recTargetPlatform: 'rds-byom' }),
+      makeDmsRecord({
+        ...sqlServer,
+        recTargetPlatform: 'rds-custom',
+        recMigrationStrategy: 'db-mirroring',
+      }),
     );
     expect(context.target).toBe('rds-custom');
     expect(context.databaseStackName).toBe(`${context.projectName}-rds-custom`);

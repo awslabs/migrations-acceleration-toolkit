@@ -61,8 +61,26 @@ export function needsSyncStack({
   return needsDms || needsGoldenGate || needsStagingEc2;
 }
 
+export interface RdsCustomProfile {
+  /** `CfnDBInstance.engine` of an edition. */
+  engine(edition: string): string;
+  /** A major version as RDS reports it in `MajorEngineVersion`. */
+  majorEngineVersion(version: number): string;
+  /**
+   * The VPC endpoints its automation reaches AWS services through from the
+   * database's subnets, as `ec2.InterfaceVpcEndpointAwsService` and
+   * `ec2.GatewayVpcEndpointAwsService` members.
+   */
+  vpcEndpoints: {
+    interfaceServices: readonly string[];
+    gatewayServices: readonly string[];
+  };
+  /** What a Multi-AZ instance needs too: its hosts reach each other on `port`. */
+  multiAz: { interfaceServices: readonly string[]; port: number };
+}
+
 // Per-engine values needed to generate IaC.
-interface EngineProfile {
+export interface EngineProfile {
   /** Human-readable name for generated docs/comments, e.g. 'SQL Server'. */
   label: string;
   /** Listener port for the DB security group. */
@@ -76,9 +94,9 @@ interface EngineProfile {
   cdk: {
     /** `DatabaseInstanceEngine` expression for a managed RDS instance. */
     engine(edition: string, version: number): string;
-    /** RDS Custom `CfnDBInstance.engine` string. */
-    customEngine(edition: string): string;
   };
+  /** How an RDS Custom target is built, or why MAT doesn't build one. */
+  rdsCustom: RdsCustomProfile | { refusal: string };
   /** DMS endpoint settings; omitted for engines that don't use DMS here. */
   dms?: {
     engineName: string;
@@ -96,6 +114,35 @@ interface EngineProfile {
    * the engine allows (USER_PIOPS.Autoscaling.html).
    */
   maxAutoscaledStorageGiB: number;
+}
+
+/** Each SQL Server edition's CDK engine factory and RDS Custom engine. */
+const SQLSERVER_EDITION_ENGINES: Readonly<
+  Record<string, { cdkFactory: string; rdsCustomEngine: string }>
+> = {
+  'standard-edition': {
+    cdkFactory: 'sqlServerSe',
+    rdsCustomEngine: 'custom-sqlserver-se',
+  },
+  'web-edition': {
+    cdkFactory: 'sqlServerWeb',
+    rdsCustomEngine: 'custom-sqlserver-web',
+  },
+  'enterprise-edition': {
+    cdkFactory: 'sqlServerEe',
+    rdsCustomEngine: 'custom-sqlserver-ee',
+  },
+};
+
+/**
+ * Enterprise for any edition the map doesn't name. Generate IaC refuses
+ * Developer before asking, rather than build it as Enterprise.
+ */
+function sqlServerEditionEngines(edition: string) {
+  return (
+    SQLSERVER_EDITION_ENGINES[edition] ??
+    SQLSERVER_EDITION_ENGINES['enterprise-edition']
+  );
 }
 
 export const ENGINE_PROFILES = {
@@ -121,9 +168,10 @@ export const ENGINE_PROFILES = {
               : 'oracleEe';
         return `rds.DatabaseInstanceEngine.${factory}({ version: rds.OracleEngineVersion.${ver} })`;
       },
-      customEngine() {
-        return 'custom-oracle-ee';
-      },
+    },
+    rdsCustom: {
+      refusal:
+        "AWS ends RDS Custom for Oracle on 31 March 2027, so MAT doesn't build it. Choose Amazon RDS or EC2 as the target platform in Review recommended migration",
     },
     dms: {
       engineName: 'oracle',
@@ -170,24 +218,28 @@ export const ENGINE_PROFILES = {
     },
     cdk: {
       engine(edition, version) {
-        // Each recommended edition maps to its own engine. A two-way
-        // `standard-edition ? se : ee` sent Web *and* Developer to Enterprise,
-        // so a Web recommendation deployed (and was billed as) an Enterprise
-        // instance. Developer has no RDS engine in CDK at all — generate-iac
-        // refuses it before reaching here rather than substituting one.
-        const factory =
-          edition === 'standard-edition'
-            ? 'sqlServerSe'
-            : edition === 'web-edition'
-              ? 'sqlServerWeb'
-              : 'sqlServerEe';
-        return `rds.DatabaseInstanceEngine.${factory}({ version: rds.SqlServerEngineVersion.VER_${version} })`;
+        const { cdkFactory } = sqlServerEditionEngines(edition);
+        return `rds.DatabaseInstanceEngine.${cdkFactory}({ version: rds.SqlServerEngineVersion.VER_${version} })`;
       },
-      customEngine(edition) {
-        return edition === 'standard-edition'
-          ? 'custom-sqlserver-se'
-          : 'custom-sqlserver-ee';
+    },
+    rdsCustom: {
+      engine: (edition) => sqlServerEditionEngines(edition).rdsCustomEngine,
+      majorEngineVersion: (version) => `${version}.00`,
+      // docs.aws.amazon.com/AmazonRDS/latest/UserGuide/custom-setup-sqlserver.html#custom-setup-sqlserver.vpc
+      vpcEndpoints: {
+        interfaceServices: [
+          'CLOUDWATCH_MONITORING',
+          'CLOUDWATCH_LOGS',
+          'EVENTBRIDGE',
+          'EC2',
+          'EC2_MESSAGES',
+          'SECRETS_MANAGER',
+          'SSM',
+          'SSM_MESSAGES',
+        ],
+        gatewayServices: ['S3'],
       },
+      multiAz: { interfaceServices: ['SQS'], port: 1120 },
     },
     capabilities(strategy) {
       return {
@@ -231,6 +283,16 @@ export function resolveEngineProfile(sourceEngine: string | undefined): {
   throw new Error(
     `Cannot generate IaC: unknown source engine "${sourceEngine ?? '(unset)'}"`,
   );
+}
+
+/** The record's migration strategy, or its engine's default where it names none. */
+export function resolveMigrationStrategy(record: {
+  sourceEngine?: string;
+  recMigrationStrategy?: string;
+}): MigrationDecisionOutput {
+  return (record.recMigrationStrategy ||
+    resolveEngineProfile(record.sourceEngine).profile.defaults
+      .migrationStrategy) as MigrationDecisionOutput;
 }
 
 export function getCdkEngine(
