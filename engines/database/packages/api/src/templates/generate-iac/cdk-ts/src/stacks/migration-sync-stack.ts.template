@@ -1,16 +1,13 @@
 import { Stack, StackProps, CfnOutput<% if (needsVpcWorker) { %>, RemovalPolicy<% } %> } from 'aws-cdk-lib';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as iam from 'aws-cdk-lib/aws-iam';
-<% if (needsDms) { %>
+<% if (dmsRunBy) { %>
 import * as dms from 'aws-cdk-lib/aws-dms';
 import * as secretsmanager from 'aws-cdk-lib/aws-secretsmanager';
 <% } %>
 <% if (needsVpcWorker) { %>
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import * as logs from 'aws-cdk-lib/aws-logs';
-<% } %>
-<% if (needsDms && createDmsAccountRoles) { %>
-import * as cr from 'aws-cdk-lib/custom-resources';
 <% } %>
 import { Construct } from 'constructs';
 
@@ -31,67 +28,12 @@ export class MigrationSyncStack extends Stack {
   constructor(scope: Construct, id: string, props: MigrationSyncStackProps) {
     super(scope, id, props);
 
-<% if (needsDms) { %>
-    // DMS writes replication task logs by assuming a role with the FIXED name
-    // `dms-cloudwatch-logs-role`. It is not configurable per task, so
-    // EnableLogging (see replicationTaskSettings below) silently produces no
-    // logs at all unless this role exists in the target account. Without it a
-    // FATAL task failure surfaces only as a one-line StopReason such as
-    //   "Last Error  Endpoint initialization failed. Stop Reason FATAL_ERROR"
-    // with no log group anywhere to explain it — which makes any CDC problem
-    // effectively undiagnosable for the customer.
-    //
-    // Trusts the GLOBAL principal `dms.amazonaws.com` (like `dms-vpc-role`),
-    // NOT the regional one the endpoint secret-access roles above require.
-    //
-    // Fixed-name, account-level resource — see the `dms-vpc-role` note below
-    // for how it is ensured rather than owned.
-<% if (createDmsAccountRoles) { %>
-    const dmsCloudWatchLogsRole = ensureDmsAccountRole(
-      this,
-      'DmsCloudWatchLogsRole',
-      'dms-cloudwatch-logs-role',
-      'service-role/AmazonDMSCloudWatchLogsRole',
-    );
-
-    // `dms-vpc-role` is a hard prerequisite for AWS::DMS::ReplicationSubnetGroup,
-    // not an optional hardening step. Without it the subnet group fails to
-    // create and the whole stack rolls back (measured):
-    //   CREATE_FAILED AWS::DMS::ReplicationSubnetGroup DmsSubnetGroup
-    //   "The IAM Role arn:aws:iam::…:role/dms-vpc-role is not configured
-    //    properly. (Status Code: 400; Error Code: AccessDeniedFault)"
-    // The message misleads: "not configured properly" reads as a permissions
-    // problem, but the measured cause was that the role did not exist at all
-    // (`get-role --role-name dms-vpc-role` → NoSuchEntity). DMS's own console
-    // creates it on first use, so accounts that have used DMS interactively
-    // already have it — but CloudFormation/CDK never creates it, so an account
-    // that has only ever used DMS through IaC does not.
-    //
-    // Like `dms-cloudwatch-logs-role`, the name is fixed by AWS and therefore
-    // account-global. Both used to be plain `iam.Role` resources, so the stack
-    // OWNED them: a second DataPump + DMS project in the same account — every
-    // wave migrating two such databases — failed with `already exists`, as did
-    // any account that had used DMS from the console. They are ensured instead:
-    // created when absent, left as they are when present, and kept when this
-    // stack is deleted, since other projects in the account rely on them.
-    const dmsVpcRole = ensureDmsAccountRole(
-      this,
-      'DmsVpcRole',
-      'dms-vpc-role',
-      'service-role/AmazonDMSVPCManagementRole',
-    );
-<% } %>
+<% if (dmsRunBy) { %>
 
     const dmsSubnetGroup = new dms.CfnReplicationSubnetGroup(this, 'DmsSubnetGroup', {
       replicationSubnetGroupDescription: 'DMS subnet group for <%= dbIdentifier %>',
       subnetIds: props.vpc.selectSubnets({ subnetType: ec2.SubnetType.PRIVATE_WITH_EGRESS }).subnetIds,
     });
-<% if (createDmsAccountRoles) { %>
-    // DMS resolves `dms-vpc-role` by name, so CloudFormation sees no Ref and
-    // cannot infer the ordering — without this the subnet group can be
-    // attempted before the role exists (with its policy) and fails as above.
-    dmsSubnetGroup.node.addDependency(dmsVpcRole);
-<% } %>
 
     const replicationInstance = new dms.CfnReplicationInstance(this, 'DmsReplicationInstance', {
       replicationInstanceClass: 'dms.r5.large',
@@ -111,13 +53,15 @@ export class MigrationSyncStack extends Stack {
     //    the DMS Regional Service Principal 'dms.ap-southeast-2.amazonaws.com'
     //    as trusted entity"
     // Which form is correct depends on the role's purpose and the two are not
-    // interchangeable: `dms-vpc-role` and `dms-cloudwatch-logs-role` above need
+    // interchangeable: `dms-vpc-role` and `dms-cloudwatch-logs-role`, which the
+    // migration stack ensures, need
     // the GLOBAL principal, the secret-access roles need this REGIONAL one.
     // (dms/latest/userguide/security_iam_secretsmanager.html)
     const sourceDbSecretAccessRole = new iam.Role(this, 'SourceDbSecretAccessRole', {
       assumedBy: new iam.ServicePrincipal(`dms.${this.region}.amazonaws.com`),
     });
 
+<% if (dmsRunBy === 'mat') { %>
     // The DMS source endpoint's own credentials secret. In Hybrid mode this is
     // deliberately a SECOND secret alongside MAT's own
     // `<%= sourceDbSecretName %>` (migration stack), even though both describe
@@ -133,17 +77,18 @@ export class MigrationSyncStack extends Stack {
     // Pinning the DNS name to loopback in the worker's /etc/hosts was considered
     // and does not work: DMS does not read the worker's /etc/hosts.
     //
+<% } -%>
     // Only `host`/`port`/`username` are templated — DMS requires exactly
     // username/password/port/host and ignores extra JSON members, so this
     // carries topology only. The customer overwrites `host` (the address the
     // replication instance can reach) and `password` post-deploy.
     const dmsSourceSecret = new secretsmanager.Secret(this, 'DmsSourceCredentials', {
-      secretName: `<%= projectName %>-dms-source-credentials`,
-      description: 'Source Oracle credentials for the DMS SOURCE endpoint. Distinct from <%= sourceDbSecretName %>, which carries the host MAT itself reaches the Source at. Populate host/username/password before starting CDC.',
+      secretName: `<%= dmsSourceSecretName %>`,
+      description: <%- JSON.stringify(dms.sourceSecret.description(sourceDbSecretName)) %>,
       generateSecretString: {
         secretStringTemplate: JSON.stringify({
           host: 'SOURCE_HOST_PLACEHOLDER',
-          port: 1521,
+          port: <%= dbPort %>,
           username: 'SOURCE_USER_PLACEHOLDER',
         }),
         generateStringKey: 'password',
@@ -151,17 +96,15 @@ export class MigrationSyncStack extends Stack {
         // about the charset when it fails, so even the generated placeholder
         // avoids them. Excluding all punctuation is the blunt safe superset.
         excludePunctuation: true,
-        // Oracle passwords are at most 30 characters (ORA-00972 beyond that);
-        // Secrets Manager generates 32 unless told otherwise.
-        passwordLength: 30,
+        passwordLength: <%= dms.sourceSecret.passwordLength %>,
       },
     });
     dmsSourceSecret.grantRead(sourceDbSecretAccessRole);
 
+<% if (dmsRunBy === 'mat') { %>
     const sourceEndpoint = new dms.CfnEndpoint(this, 'SourceEndpoint', {
       endpointType: 'source',
-      engineName: '<%= dmsEngineName %>',
-
+      engineName: '<%= dms.engineName %>',
       // `serverName`/`port`/`username`/`password` are deliberately absent.
       // AWS allows one of two credential sets, "but not both": clear-text
       // UserName/Password/ServerName/Port, or SecretsManagerSecretId +
@@ -177,7 +120,7 @@ export class MigrationSyncStack extends Stack {
       // connectValue before starting CDC when the two differ; in DBA mode it
       // stays as generated.
       databaseName: '<%= sourceServiceName %>',
-      oracleSettings: {
+      <%= dms.settingsProperty %>: {
         secretsManagerSecretId: dmsSourceSecret.secretArn,
         secretsManagerAccessRoleArn: sourceDbSecretAccessRole.roleArn,
       },
@@ -232,9 +175,10 @@ export class MigrationSyncStack extends Stack {
       extraConnectionAttributes: 'useLogMinerReader=Y;useBfile=N',
 <% } %>
     });
+<% } %>
 
     // The Target's placeholders could not be filled in by hand even in
-    // principle, which is why this endpoint is secret-based rather than
+    // principle, which is why Target endpoints are secret-based rather than
     // clear-text: `serverName` is the RDS EndpointAddress and the master
     // password is generated, so neither value exists until after the RDS
     // instance is created.
@@ -246,7 +190,7 @@ export class MigrationSyncStack extends Stack {
     // Referenced BY NAME: the name is the one MAT's own migration steps use to
     // find it, so this is a shared contract rather than a guess. A name carries
     // no deploy ordering, though, so main.ts declares this stack's dependency
-    // on the RDS stack explicitly — without it the endpoint was created before
+    // on the RDS stack explicitly — without it an endpoint was created before
     // the secret existed and the stack failed with `SecretsManagerSecretId is
     // invalid` (measured).
     const targetDbSecret = secretsmanager.Secret.fromSecretNameV2(
@@ -260,10 +204,10 @@ export class MigrationSyncStack extends Stack {
     });
     targetDbSecret.grantRead(targetDbSecretAccessRole);
 
+<% if (dmsRunBy === 'mat') { %>
     const targetEndpoint = new dms.CfnEndpoint(this, 'TargetEndpoint', {
       endpointType: 'target',
-      engineName: '<%= dmsEngineName %>',
-
+      engineName: '<%= dms.engineName %>',
       // Same one-set-or-the-other rule as the Source: no serverName/port/
       // username/password alongside the secret.
       //
@@ -271,7 +215,7 @@ export class MigrationSyncStack extends Stack {
       // its own default and emits it as the DatabaseName output — this is that
       // same value, and emphatically not the Source's database/PDB name.
       databaseName: '<%= targetServiceName %>',
-      oracleSettings: {
+      <%= dms.settingsProperty %>: {
         secretsManagerSecretId: targetDbSecret.secretArn,
         secretsManagerAccessRoleArn: targetDbSecretAccessRole.roleArn,
         // `UseDirectPathFullLoad` defaults to TRUE, and direct-path loading
@@ -410,8 +354,7 @@ export class MigrationSyncStack extends Stack {
           LimitedSizeLobMode: false,
         },
 
-        // Logging on by default — see DmsCloudWatchLogsRole above for why its
-        // absence leaves task failures with no diagnostic trace at all.
+        // Logging on by default.
         // SOURCE_CAPTURE and TARGET_APPLY carry the redo-log-access and
         // control-table errors respectively, and at DEFAULT severity neither
         // names the object or statement involved; the rest stay at DEFAULT so
@@ -456,13 +399,6 @@ export class MigrationSyncStack extends Stack {
       }),
     });
 
-<% if (createDmsAccountRoles) { %>
-    // The logs role must exist before the task that logs through it. CFN cannot
-    // infer this: the task references the role by its fixed name, not by ARN, so
-    // there is no implicit Ref dependency to order them.
-    replicationTask.node.addDependency(dmsCloudWatchLogsRole);
-<% } %>
-
     // The DMS ReplicationTask ARN is assigned by AWS at deploy time — MAT's
     // ab3StartDmsCdc reads it back via cloudformation:DescribeStacks
     // on this stack (§6.4.1 C2), since it can't be derived from any naming
@@ -471,6 +407,33 @@ export class MigrationSyncStack extends Stack {
       value: replicationTask.ref,
       description: 'DMS ReplicationTask ARN MAT starts CDC with',
     });
+<% } else { %>
+    new CfnOutput(this, 'ReplicationInstanceArn', {
+      value: replicationInstance.ref,
+      description: 'DMS replication instance for the CDC tasks',
+    });
+    const endpointKinds = [
+      { endpointType: 'source', name: 'Source', secret: dmsSourceSecret, accessRole: sourceDbSecretAccessRole },
+      { endpointType: 'target', name: 'Target', secret: targetDbSecret, accessRole: targetDbSecretAccessRole },
+    ];
+    for (const { databaseName, logicalIdSuffix } of <%- JSON.stringify(customerDms.endpointDatabases) %>) {
+      for (const { endpointType, name, secret, accessRole } of endpointKinds) {
+        const endpoint = new dms.CfnEndpoint(this, `${name}Endpoint${logicalIdSuffix}`, {
+          endpointType,
+          engineName: '<%= dms.engineName %>',
+          <%= dms.settingsProperty %>: {
+            databaseName,
+            secretsManagerSecretId: secret.secretArn,
+            secretsManagerAccessRoleArn: accessRole.roleArn,
+          },
+        });
+        new CfnOutput(this, `${name}Endpoint${logicalIdSuffix}Arn`, {
+          value: endpoint.ref,
+          description: `DMS ${endpointType} endpoint for ${databaseName}`,
+        });
+      }
+    }
+<% } %>
 <% } %>
 
 <% if (needsVpcWorker) { %>
@@ -532,9 +495,6 @@ export class MigrationSyncStack extends Stack {
     // invokes RunTask against workerTaskDefinition on demand and the task
     // terminates at Phase 9 end (cost-sensitive customers, §6.7.7).
 <% } %>
-    // Option C (out-of-VPC): no in-VPC worker resources are
-    // generated. MAT's own worker assumes <%= executorRoleName %>
-    // cross-account via STS.
 
 <% if (needsGoldenGate) { %>
     const goldenGateRole = new iam.Role(this, 'GoldenGateRole', {
@@ -589,84 +549,3 @@ export class MigrationSyncStack extends Stack {
 <% } %>
   }
 }
-<% if (needsDms && createDmsAccountRoles) { %>
-
-/**
- * Makes sure the account has the DMS service role `roleName`, trusting the
- * GLOBAL principal `dms.amazonaws.com` and carrying the AWS managed policy
- * `managedPolicyName`, without this stack owning the role.
- *
- * - CreateRole ignores `EntityAlreadyExists`, so a role created by the DMS
- *   console, by hand, or by another project's stack is used as it is.
- * - AttachRolePolicy runs either way and is a no-op when the policy is already
- *   attached. On a pre-existing role it adds only the policy DMS needs; it never
- *   detaches anything or touches the trust policy.
- * - Neither call defines onDelete, so deleting this stack leaves the role, which
- *   other DMS projects in the account may be using.
- *
- * Returns the construct to depend on — the role exists with its policy once
- * it has completed.
- */
-function ensureDmsAccountRole(
-  scope: Construct,
-  id: string,
-  roleName: string,
-  managedPolicyName: string,
-): Construct {
-  const roleArn = Stack.of(scope).formatArn({
-    service: 'iam',
-    region: '',
-    resource: 'role',
-    resourceName: roleName,
-  });
-  // The SDK the Lambda runtime already bundles is enough for two IAM calls;
-  // the default would npm-install the latest one at deploy time, which needs
-  // internet access from the Lambda and adds about a minute.
-  const installLatestAwsSdk = false;
-
-  const createRoleCall: cr.AwsSdkCall = {
-    service: '@aws-sdk/client-iam',
-    action: 'CreateRole',
-    parameters: {
-      RoleName: roleName,
-      AssumeRolePolicyDocument: JSON.stringify({
-        Version: '2012-10-17',
-        Statement: [
-          {
-            Effect: 'Allow',
-            Principal: { Service: 'dms.amazonaws.com' },
-            Action: 'sts:AssumeRole',
-          },
-        ],
-      }),
-      Description: `Assumed by DMS (${managedPolicyName}). The role name is fixed by DMS. Ensured by MAT-generated stacks, which never delete it.`,
-    },
-    physicalResourceId: cr.PhysicalResourceId.of(roleName),
-    ignoreErrorCodesMatching: 'EntityAlreadyExists',
-  };
-  const createRole = new cr.AwsCustomResource(scope, `${id}Create`, {
-    onCreate: createRoleCall,
-    onUpdate: createRoleCall,
-    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
-    installLatestAwsSdk,
-  });
-
-  const attachPolicyCall: cr.AwsSdkCall = {
-    service: '@aws-sdk/client-iam',
-    action: 'AttachRolePolicy',
-    parameters: {
-      RoleName: roleName,
-      PolicyArn: `arn:${Stack.of(scope).partition}:iam::aws:policy/${managedPolicyName}`,
-    },
-    physicalResourceId: cr.PhysicalResourceId.of(`${roleName}-${managedPolicyName}`),
-  };
-  const attachPolicy = new cr.AwsCustomResource(scope, `${id}AttachPolicy`, {
-    onCreate: attachPolicyCall,
-    onUpdate: attachPolicyCall,
-    policy: cr.AwsCustomResourcePolicy.fromSdkCalls({ resources: [roleArn] }),
-    installLatestAwsSdk,
-  });
-  attachPolicy.node.addDependency(createRole);
-  return attachPolicy;
-}
-<% } %>

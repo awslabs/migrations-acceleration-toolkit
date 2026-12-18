@@ -106,10 +106,10 @@ describe('buildIacGenerationContext', () => {
       }),
       { workerPlacement: 'option-a', executionMode: 'hybrid' },
     );
-    expect(context.needsDms).toBe(false);
+    expect(context.dmsRunBy).toBeUndefined();
     expect(context.rdsIntegration).toBe('oracle-s3');
     // DataPump alone in Hybrid mode still connects to the Source DB to run
-    // the Export, so needsSourceDbSecret is not gated by needsDms.
+    // the Export, so needsSourceDbSecret is not gated by DMS.
     expect(context.needsSourceDbSecret).toBe(true);
     expect(context.needsVpcWorker).toBe(false);
   });

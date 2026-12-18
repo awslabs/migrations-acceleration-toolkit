@@ -7,15 +7,18 @@ import { isAwsDeployment } from '../dbc-calculator/config.js';
 import { isPeering } from './execution-settings-rules.js';
 import {
   assertSafeServer,
-  SYNC_STACK_CONTENTS,
   TARGET_DATABASES,
   targetDatabase,
   targetStackName,
   wavePlatforms,
-  withSyncStack,
+  withCustomerDms,
   type IWave,
   type IWaveServer,
 } from './sqlserver-guidance-wave.js';
+import {
+  cdcTaskDeletionNote,
+  CUSTOMER_DMS_SYNC_STACK_CONTENTS,
+} from './customer-dms.js';
 import {
   deploymentSection,
   type ICommandBlock,
@@ -206,7 +209,7 @@ ${codeFence('ts', APPLICATIONS_INGRESS_RULE, ['<applications range>'])}
 /** What each of a project's stacks holds, for the platforms the wave deploys. */
 export function deployedStacksSection(wave: IWave): string {
   const platforms = wavePlatforms(wave);
-  const anySyncStack = wave.servers?.some(withSyncStack) ?? false;
+  const anyCustomerDms = wave.servers?.some(withCustomerDms) ?? false;
   const matPath = isAwsDeployment()
     ? "the rule that admits MAT's VPC to the database"
     : 'the VPN into the VPC, for a server MAT restores';
@@ -223,14 +226,19 @@ export function deployedStacksSection(wave: IWave): string {
     '  - the landing bucket, the KMS key it is encrypted with, and the role RDS reads it with;',
     '  - for a server that uploads its backups from disk, the role they are uploaded with, and for one that backs up straight to S3, the user whose access key SQL Server backs up with;',
     "  - the secret for MAT's source login;",
+    ...(anyCustomerDms
+      ? [
+          "  - for a server migrated with DMS, `dms-vpc-role` and `dms-cloudwatch-logs-role`, if the account doesn't have them yet, which **Clean up** leaves;",
+        ]
+      : []),
     `  - ${matPath}.`,
     ...platforms.map((platform) => {
       const { stackSuffix, stackContents } = TARGET_DATABASES[platform];
       return `- \`<project>-${stackSuffix}\`: ${stackContents}`;
     }),
-    ...(anySyncStack
+    ...(anyCustomerDms
       ? [
-          `- \`<project>-migration-sync\`: For a server migrated with DMS, deployed after the database: ${SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`.`,
+          `- \`<project>-migration-sync\`: For a server migrated with DMS, deployed after the database: ${CUSTOMER_DMS_SYNC_STACK_CONTENTS}. **Clean up** deletes it before \`<project>-migration\`.`,
         ]
       : []),
   ].join('\n');
@@ -252,6 +260,9 @@ export function rollbackDeploymentSection(server: IWaveServer): string {
         ];
   return deploymentSection(server, [
     {
+      intro: withCustomerDms(server)
+        ? cdcTaskDeletionNote(plan.projectName)
+        : undefined,
       language: 'bash',
       placeholders: [
         '<IaC folder>',
