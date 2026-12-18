@@ -157,6 +157,19 @@ describe('buildImportCsv', () => {
     });
   });
 
+  it('does not upload the connection column of a combined collection', () => {
+    const collected = parseCsv(
+      'dbIdentifier,clusterName,collectorConnectionId\nXEPDB1,host-a,conn-1',
+    );
+    const csv = buildImportCsv({ csv: collected, targetRegion: 'us-east-1' });
+
+    expect(parseCsv(csv).headers).toEqual([
+      'dbIdentifier',
+      'clusterName',
+      'targetAWSRegion',
+    ]);
+  });
+
   it('preserves the header row when there is nothing collected', () => {
     const csv = buildImportCsv({
       csv: { headers: ['dbIdentifier'], rows: [] },
