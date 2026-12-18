@@ -8,9 +8,15 @@ import {
 } from '../execution-runtime/project-scoped-names.js';
 import { assertCommandRegion } from '../schema/execution-settings.js';
 
-/** Synth builds every stack, even for a deploy of one. */
+/**
+ * Synth builds every stack, even for a deploy of one. The README has a
+ * Required CDK context section only when the project needs one (a MAT worker
+ * or an EC2 target); its Optional section holds the Client VPN values, which
+ * a redeploy of the database stack does not need: the VPN endpoint is in the
+ * migration stack, which is deleted by then.
+ */
 export const ADD_REQUIRED_CONTEXT =
-  "adding any `-c` values the project's README lists under **Required CDK context**";
+  "adding the `-c` values the project's README lists under **Required CDK context**, if it has that section (without it there are none to add). The Client VPN values under **Optional CDK context** are not needed: the VPN endpoint was in the migration stack and was deleted with it";
 
 interface IMigrationStacks {
   withSyncStack: boolean;
