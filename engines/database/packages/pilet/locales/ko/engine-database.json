@@ -209,6 +209,9 @@
     "undoEdits": "편집 취소",
     "reAssess": "재평가",
     "finalizeAssessment": "평가 확정",
+    "migrationSchemasMissingHeader": "확정하기 전에 데이터베이스 {{count}}개의 마이그레이션 스키마를 설정하십시오",
+    "migrationSchemasMissingMessage": "{{databases}}은(는) DataPump + DMS로 마이그레이션됩니다. DMS 작업은 마이그레이션 스키마에 나열된 스키마만 복제하므로 목록이 비어 있으면 인프라를 생성할 수 없습니다. 이 페이지 이후에는 목록을 편집할 수 없습니다.",
+    "migrationSchemasMissingHowToFix": "데이터베이스를 편집하고(아래 표의 연필 아이콘), 일반 정보 탭의 마이그레이션 스키마에 마이그레이션할 스키마를 입력한 다음 저장하고 재평가를 선택하십시오. 모든 데이터베이스에 설정되면 평가 확정을 다시 사용할 수 있습니다.",
     "resultsHeader": "평가 결과",
     "resultsHeaderReadOnly": "평가 결과 (읽기 전용)",
     "editRecord": "레코드 편집"

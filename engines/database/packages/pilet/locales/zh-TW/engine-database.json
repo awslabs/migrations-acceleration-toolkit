@@ -209,6 +209,9 @@
     "undoEdits": "復原編輯",
     "reAssess": "重新評估",
     "finalizeAssessment": "確定評估",
+    "migrationSchemasMissingHeader": "確定之前，請設定 {{count}} 個資料庫的移轉結構描述",
+    "migrationSchemasMissingMessage": "{{databases}} 將使用 DataPump + DMS 移轉。其 DMS 任務僅複寫「移轉結構描述」中列出的結構描述，清單為空時無法產生基礎設施。此頁面之後將無法再編輯該清單。",
+    "migrationSchemasMissingHowToFix": "編輯該資料庫（下表中的鉛筆圖示），在「一般資訊」索引標籤的「移轉結構描述」中輸入要移轉的結構描述，儲存後選擇「重新評估」。所有資料庫都設定後，即可再次選擇「確定評估」。",
     "resultsHeader": "評估結果",
     "resultsHeaderReadOnly": "評估結果（唯讀）",
     "editRecord": "編輯記錄"

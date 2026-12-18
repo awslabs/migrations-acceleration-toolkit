@@ -242,8 +242,149 @@ describe('submitReviewAssessment', () => {
     expect(callbackBodies).toHaveLength(1);
   });
 
+  describe('a DataPump + DMS database without migration schemas', () => {
+    const dms = (fields: Record<string, unknown>) => ({
+      dbIdentifier: 'TESTCDB_PDB1',
+      included: true,
+      recMigrationStrategy: 'oracle-data-pump-and-aws-dms',
+      migrationSchemas: [],
+      ...fields,
+    });
+    const withRecords = (records: Record<string, unknown>[]) =>
+      vi.mocked(loadRevision).mockResolvedValue({
+        ...inventory,
+        records,
+      } as never);
+
+    it('refuses to finalize, naming it, and leaves the task open', async () => {
+      withRecords([dms({}), { dbIdentifier: 'ORCLCDB_PDB1', included: true }]);
+      await store.writeTaskState('tok', taskState());
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toThrow(
+        /Set the migration schemas of TESTCDB_PDB1 before finalizing/,
+      );
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(state.submittedRevisionId).toBeUndefined();
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('still lets an edited inventory go back to the assessment', async () => {
+      withRecords([dms({})]);
+      await store.writeTaskState('tok', taskState({ inventoryEdited: true }));
+
+      const result = await callSubmit({ token: 'tok' });
+
+      expect(result.inventoryEdited).toBe(true);
+      expect(callbackBodies).toHaveLength(1);
+    });
+
+    it.each([
+      ['its schemas are set', dms({ migrationSchemas: ['HR', 'CO'] })],
+      ['it is excluded from the migration', dms({ included: false })],
+      [
+        'it migrates with DataPump only',
+        dms({ recMigrationStrategy: 'oracle-data-pump' }),
+      ],
+    ])('finalizes once %s', async (_case, record) => {
+      withRecords([record]);
+      await store.writeTaskState('tok', taskState());
+
+      const result = await callSubmit({ token: 'tok' });
+
+      expect(result.status).toBe('completed');
+      expect(callbackBodies).toHaveLength(1);
+    });
+
+    it('refuses to finalize when the revision cannot be read to check it', async () => {
+      vi.mocked(loadRevision).mockRejectedValue(new Error('disk error'));
+      await store.writeTaskState('tok', taskState());
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+        code: 'INTERNAL_SERVER_ERROR',
+      });
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('refuses to finalize a revision that changed while it was checked', async () => {
+      // An excluded database passes the check; it is included again, without
+      // marking an edit, before the task is claimed.
+      await store.writeTaskState('tok', taskState());
+      vi.mocked(loadRevision).mockImplementation((async () => {
+        await store.updateTaskState('tok', (state) => {
+          state.currentRevisionId = EDITED_REVISION_ID;
+        });
+        return { ...inventory, records: [dms({ included: false })] };
+      }) as never);
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+        code: 'CONFLICT',
+      });
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(state.currentRevisionId).toBe(EDITED_REVISION_ID);
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('refuses a re-assessment that Undo edits turned into a finalize', async () => {
+      // The submit reads an edited inventory, so it skips the check; Undo
+      // edits then restores the original revision and clears the mark before
+      // the task is claimed.
+      withRecords([dms({})]);
+      await store.writeTaskState('tok', taskState());
+      vi.spyOn(fs, 'readFile').mockResolvedValueOnce(
+        JSON.stringify(
+          taskState({
+            inventoryEdited: true,
+            currentRevisionId: EDITED_REVISION_ID,
+          }),
+        ),
+      );
+
+      await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+        code: 'CONFLICT',
+      });
+
+      const state = await store.readTaskState('tok');
+      expect(state.status).not.toBe('completed');
+      expect(callbackBodies).toHaveLength(0);
+    });
+
+    it('sends an edit made while it was checked back to the assessment', async () => {
+      await store.writeTaskState('tok', taskState());
+      vi.mocked(loadRevision).mockImplementation((async () => {
+        await store.updateTaskState('tok', (state) => {
+          state.currentRevisionId = EDITED_REVISION_ID;
+          state.inventoryEdited = true;
+        });
+        return { ...inventory, records: [dms({ migrationSchemas: ['HR'] })] };
+      }) as never);
+
+      const result = await callSubmit({ token: 'tok' });
+
+      expect(result.inventoryEdited).toBe(true);
+      expect(result.inventoryRevisionId).toBe(EDITED_REVISION_ID);
+    });
+  });
+
   it('rejects a token with no task state', async () => {
-    await expect(callSubmit({ token: 'missing' })).rejects.toThrow();
+    await expect(callSubmit({ token: 'missing' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(callbackBodies).toHaveLength(0);
+  });
+
+  it('reports a task state that cannot be read as a server error, not a missing task', async () => {
+    await fs.writeFile(store.getTaskFilePath('tok'), '{ not json', 'utf-8');
+
+    await expect(callSubmit({ token: 'tok' })).rejects.toMatchObject({
+      code: 'INTERNAL_SERVER_ERROR',
+    });
     expect(callbackBodies).toHaveLength(0);
   });
 
